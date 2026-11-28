@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.30.59
+
+- **Danger warnings are quiet unless you want the sound.** When something that killed you before shows up, the
+  diary still says so and the overlay still flashes red, but the warning sound only plays if you tick "Play a
+  warning sound with danger warnings" (Home settings, under Danger warnings).
+
 ## 2.30.58
 
 - **Your Biscuit link is your recap link too.** If you've done /pup link, you don't need the separate bot recap

@@ -153,7 +153,7 @@ public class WhiteBagNotifier {
                 shortWhy.add(nearly == 1 ? "nearly killed you once" : "nearly killed you " + nearly + "×");
             }
             log((accounts.size() > 1 ? a.prefix() : "") + "*growls* careful! " + enemy + " is here (" + String.join(", and ", why) + ").");
-            Squeak.playDanger();
+            if ("true".equals(settings.getProperty("danger.sound", "false"))) Squeak.playDanger(); // off unless ticked (2.30.59)
             if (overlay != null) overlay.danger("Careful: " + enemy + " (" + String.join(", ", shortWhy) + ")");
         }
         @Override public ContestPage.Ctl contestCtl() { return contestCtl; }
@@ -1212,13 +1212,22 @@ public class WhiteBagNotifier {
         overlayFoldedDps.addActionListener(e -> overlay.setFoldedDps(overlayFoldedDps.isSelected()));
         overlay.onFoldedDpsChanged = on -> { if (overlayFoldedDps.isSelected() != on) overlayFoldedDps.setSelected(on); };
         section(home, overlayFoldedDps, 2);
-        Pixel.Check dangerBox = new Pixel.Check("Danger warnings (a warning sound and the overlay flashes red when something that killed you before shows up)",
+        Pixel.Check dangerBox = new Pixel.Check("Danger warnings (the diary says so and the overlay flashes red when something that killed you before shows up)",
                 !"false".equals(settings.getProperty("danger.on", "true")));
+        Pixel.Check dangerSound = new Pixel.Check("Play a warning sound with danger warnings", "true".equals(settings.getProperty("danger.sound", "false")));
         dangerBox.addActionListener(e -> {
             settings.setProperty("danger.on", String.valueOf(dangerBox.isSelected()));
             saveSettings();
+            dangerSound.setEnabled(dangerBox.isSelected());
+        });
+        dangerSound.setEnabled(dangerBox.isSelected());
+        dangerSound.addActionListener(e -> {
+            settings.setProperty("danger.sound", String.valueOf(dangerSound.isSelected()));
+            saveSettings();
+            if (dangerSound.isSelected()) Squeak.playDanger();
         });
         section(home, dangerBox, 2);
+        section(home, dangerSound, 2);
         Pixel.Check shinyBox = new Pixel.Check("Sparkle sound when a shiny item drops", !"false".equals(settings.getProperty("shiny.sound", "true")));
         shinyBox.addActionListener(e -> {
             settings.setProperty("shiny.sound", String.valueOf(shinyBox.isSelected()));
