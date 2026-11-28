@@ -76,7 +76,21 @@ final class Recap {
      * recap with ◀ ▶ buttons instead of a picture gallery.
      */
     static boolean isBotUrl(String url) {
-        return url != null && url.trim().matches("(?i)https://[a-z0-9.-]+(:\\d+)?/recap\\?(.*&)?key=[^&\\s]{8,}(&\\S*)?");
+        // key=: the bot's shared recap key; code=: a Biscuit link's code (/pup link), which works the same since 2.30.58
+        return url != null && url.trim().matches("(?i)https://[a-z0-9.-]+(:\\d+)?/recap\\?(.*&)?(key|code)=[^&\\s]{8,}(&\\S*)?");
+    }
+
+    /** The recap link to use: the one saved, or (set by the app) one made from the Biscuit link when none is saved. */
+    static volatile java.util.function.Function<Properties, String> linkOf = s -> s.getProperty("recap.url", "");
+
+    /** A bot recap link made from a Biscuit link (https://x/pup/post?code=C becomes https://x/recap?code=C), or null. */
+    static String fromBiscuitLink(String biscuitLink) {
+        if (!DiscordWebhook.isBiscuitLink(biscuitLink)) return null;
+        String t = biscuitLink.trim();
+        int p = t.indexOf("/pup/post?");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[?&]code=([\\w-]+)").matcher(t);
+        if (p < 0 || !m.find()) return null;
+        return t.substring(0, p) + "/recap?code=" + m.group(1);
     }
 
     /** A Discord webhook or a bot recap link. */
@@ -94,7 +108,7 @@ final class Recap {
      */
     static boolean tick(Properties s, Poster poster, java.util.function.Consumer<String> log) {
         String m = mode(s);
-        if (m.equals("off") || !isValidUrl(s.getProperty("recap.url", ""))) return false;
+        if (m.equals("off") || !isValidUrl(linkOf.apply(s))) return false;
         boolean changed = false;
         ZonedDateTime now = ZonedDateTime.now();
         for (Period p : Period.values()) {
@@ -127,7 +141,7 @@ final class Recap {
     /** True if a recap would be posted on this tick. */
     static boolean isDue(Properties s) {
         String m = mode(s);
-        if (m.equals("off") || !isValidUrl(s.getProperty("recap.url", ""))) return false;
+        if (m.equals("off") || !isValidUrl(linkOf.apply(s))) return false;
         ZonedDateTime now = ZonedDateTime.now();
         for (Period p : Period.values()) {
             if (!(m.equals("both") || m.equals(p.name().toLowerCase(Locale.ROOT)))) continue;
@@ -151,7 +165,7 @@ final class Recap {
         String legacy = s.getProperty("accounts.legacyOwner", "");
         int n = 0;
         for (String account : accounts(start, end, legacy)) {
-            Built b = build(p, start, end, account, legacy, bagFilter(s), isBotUrl(s.getProperty("recap.url", "")));
+            Built b = build(p, start, end, account, legacy, bagFilter(s), isBotUrl(linkOf.apply(s)));
             if (b == null) continue;
             poster.post(b.json, b.files, p.label.toLowerCase(Locale.ROOT) + " recap");
             n++;
