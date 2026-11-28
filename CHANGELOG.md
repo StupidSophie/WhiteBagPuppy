@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.30.58
+
+- **Your Biscuit link is your recap link too.** If you've done /pup link, you don't need the separate bot recap
+  link any more: with the recap box empty, recaps go to Biscuit through your Biscuit link, and the friends
+  leaderboard (and white bags adding up) works with just the Biscuit link. A recap link you've saved still wins.
+
 ## 2.30.57
 
 - **Missing item pictures on femcore.gay.** The website draws items from RealmShark's sprite sheet, which lacks some

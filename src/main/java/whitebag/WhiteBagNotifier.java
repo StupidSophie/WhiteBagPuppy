@@ -420,7 +420,7 @@ public class WhiteBagNotifier {
         JPanel urlRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         urlRow.setOpaque(false);
         JLabel ul = Pixel.label("Recap webhook URL  ");
-        JTextField recapUrl = Pixel.field(settings.getProperty("recap.url", ""), 22, "a webhook or bot recap link");
+        JTextField recapUrl = Pixel.field(settings.getProperty("recap.url", ""), 22, "empty: through your Biscuit link");
         Pixel.Button saveUrl = new Pixel.Button("Save", false);
         saveUrl.addActionListener(e -> {
             String u = recapUrl.getText().trim();
@@ -430,7 +430,8 @@ public class WhiteBagNotifier {
             }
             settings.setProperty("recap.url", u);
             saveSettings();
-            log(u.isEmpty() ? "*boop* recap webhook cleared." : Recap.isBotUrl(u) ? "*boop* bot recap link saved! Recaps get arrow buttons." : "*boop* recap webhook saved!");
+            log(u.isEmpty() ? (Recap.fromBiscuitLink(biscuitLink()) != null ? "*boop* recap webhook cleared: recaps go through your Biscuit link."
+                    : "*boop* recap webhook cleared.") : Recap.isBotUrl(u) ? "*boop* bot recap link saved! Recaps get arrow buttons." : "*boop* recap webhook saved!");
         });
         urlRow.add(ul);
         urlRow.add(recapUrl);
@@ -503,9 +504,9 @@ public class WhiteBagNotifier {
         for (Recap.Period per : Recap.Period.values()) {
             Pixel.Button b = new Pixel.Button("Post " + per.label.toLowerCase(java.util.Locale.ROOT) + " recap now", false);
             b.addActionListener(e -> {
-                String u = settings.getProperty("recap.url", "");
+                String u = recapLink();
                 if (!Recap.isValidUrl(u)) {
-                    log("*tilts head* paste a recap webhook URL and press Save first.");
+                    log("*tilts head* paste a recap webhook URL (or a Biscuit link from /pup link) and press Save first.");
                     return;
                 }
                 for (Account a : accounts) a.me.checkpointPlay();
@@ -521,12 +522,12 @@ public class WhiteBagNotifier {
         // friends leaderboard (through the same bot as the recaps)
         Pixel.Check join = new Pixel.Check("Join the friends leaderboard", Boolean.parseBoolean(settings.getProperty("leaderboard.join", "true")));
         join.addActionListener(e -> {
-            String u = settings.getProperty("recap.url", "");
+            String u = botLink();
             if (join.isSelected() && !Recap.isBotUrl(u)) {
-                // stays ticked: it starts sending once a bot recap link is saved above
+                // stays ticked: it starts sending once there's a bot recap link or a Biscuit link
                 settings.setProperty("leaderboard.join", "true");
                 saveSettings();
-                log("*tilts head* the friends leaderboard will start once there's a bot recap link (https://.../recap?key=...) above.");
+                log("*tilts head* the friends leaderboard will start once there's a Biscuit link (/pup link) or a bot recap link (https://.../recap?key=...).");
                 return;
             }
             settings.setProperty("leaderboard.join", String.valueOf(join.isSelected()));
@@ -1387,11 +1388,36 @@ public class WhiteBagNotifier {
     private int leaderboardTick = 0;
     private volatile String leaderboardProblem = null;
 
-    /** Sends each account's totals to the bot for the friends leaderboard (when joined and the recap link is a bot link). */
+    /** The first Biscuit link (from /pup link) in the settings, or null. */
+    private String biscuitLink() {
+        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url"}) {
+            String u = settings.getProperty(k, "");
+            if (DiscordWebhook.isBiscuitLink(u)) return u.trim();
+        }
+        return null;
+    }
+
+    /** Where recaps go: the recap link if one is saved, else (since 2.30.58) Biscuit through the Biscuit link, else "". */
+    private String recapLink() {
+        String u = settings.getProperty("recap.url", "").trim();
+        if (Recap.isValidUrl(u)) return u;
+        String b = Recap.fromBiscuitLink(biscuitLink());
+        return b == null ? "" : b;
+    }
+
+    /** The bot for the friends leaderboard: a bot recap link if one is saved, else one made from the Biscuit link, else "". */
+    private String botLink() {
+        String u = settings.getProperty("recap.url", "").trim();
+        if (Recap.isBotUrl(u)) return u;
+        String b = Recap.fromBiscuitLink(biscuitLink());
+        return b == null ? "" : b;
+    }
+
+    /** Sends each account's totals to the bot for the friends leaderboard (when joined and there's a bot to send to). */
     private void sendLeaderboard(boolean force) {
         if (!Boolean.parseBoolean(settings.getProperty("leaderboard.join", "true"))) return;
-        String u = settings.getProperty("recap.url", "");
-        if (!force && !Recap.isBotUrl(u)) return; // ticked from the start, but nothing to send to until there's a bot recap link
+        String u = botLink();
+        if (!force && !Recap.isBotUrl(u)) return; // ticked from the start, but nothing to send to until there's a bot link
         for (Account a : accounts) {
             if (a.key() == null) continue;
             String problem = Leaderboard.send(u, a.key(), a::isMine, force);
@@ -1410,7 +1436,7 @@ public class WhiteBagNotifier {
         });
         t.scheduleWithFixedDelay(() -> {
             try {
-                String u = settings.getProperty("recap.url", "");
+                String u = recapLink();
                 for (Account a : accounts) checkBadges(a);
                 if (Recap.isDue(settings)) for (Account a : accounts) a.me.checkpointPlay();
                 boolean changed = Recap.tick(settings, (json, files, what) -> webhook.sendJson(u, json, files, what), this::log);
@@ -2627,6 +2653,7 @@ public class WhiteBagNotifier {
             log("*whimper* couldn't read " + SETTINGS_FILE + ": " + e);
         }
         moveBiscuitLinks();
+        Recap.linkOf = p -> recapLink(); // an empty recap link means "through the Biscuit link"
     }
 
     /** Biscuit's old addresses and where it lives now. Its links keep their code, so only the address changes. */
