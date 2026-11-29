@@ -3,6 +3,29 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.31.0
+
+- **A fresh new look.** The pup has had a makeover: softer and cleaner, still cute.
+  - **Pages down the left.** The folder tabs are now a sidebar with Home, Loot, Fights, Me, Chat and UPE (with a
+    count of what's new on each), Settings at the bottom, and a little card saying what the pup is doing, on which
+    server and where. Each page's title and its sub-pages sit along the top, with the search box.
+  - **Rounded cards, pill buttons and on/off switches** everywhere, in the bundled Nunito font. Tick boxes are switches
+    now, and the drop-down boxes match.
+  - **Home in cards:** the bags to watch (with a small Sound toggle under each), the pup with Start watching and the
+    everyday switches (Dark mode is one of them now), today's numbers, and the diary. On a narrow window the pup's card
+    moves under the bags.
+  - **Settings in sections:** one card per section, with a list down the side that jumps to each. The old Backups
+    section is split into Backups, Updates, Overlay, and Look and sounds.
+  - **The DPS board** has smooth bars and your own row highlighted. **UPE** opens with your score, items scored and
+    best item.
+  - **The overlay** is a dark card that reads over any game background, with a pink LIVE tag while watching and the
+    numbers lined up on the right.
+  - **Search as you type:** the search box shows matching items and nearby players in a drop-down; click one to jump to
+    it (Enter still searches everything).
+  - **First-time setup:** a new install walks through Npcap, your Biscuit link, which bags to watch and starting. You
+    can skip any step, and it doesn't show again once it's done or you already have a link saved.
+  - Dark mode, accent colours and background pictures all still work with the new look.
+
 ## 2.30.59
 
 - **Danger warnings are quiet unless you want the sound.** When something that killed you before shows up, the

@@ -27,11 +27,17 @@ final class Pixel {
 
     // ------------------------------------------------------------------ palette
 
-    static final Color PAGE = Theme.c(0xE9E2F3);
+    static final Color PAGE = Theme.c(0xF6F2FB);
+    /** The sidebar down the left. */
+    static final Color SIDE = Theme.c(0xEFE8F7);
     static final Color SHEET = Theme.WHITE;
-    static final Color INK = Theme.c(0x3A2B4E);
-    static final Color MUTED = Theme.BLACK; // was grey (0x84779A); black reads better over a background picture
-    static final Color LINE = Theme.c(0xD5C9E4);
+    static final Color INK = Theme.c(0x2F2540);
+    static final Color MUTED = Theme.c(0x6E6283); // soft plum: quiet, but still reads over a background picture
+    static final Color LINE = Theme.c(0xE6DDF1);
+    /** Soft lavender fill for empty tiles, switches that are off and quiet chips. */
+    static final Color LAV_SOFT = Theme.c(0xF1EBFB);
+    static final Color LAV = Theme.c(0xB79CE6);
+    static final Color GREEN = Theme.c(0x3FBF7F);
     static final Color TAB_OFF = Theme.c(0xDCD2EA);
     static final Color PINK = Theme.c(0xFF6FA8);
     static final Color PINK_SOFT = Theme.c(0xFFE2EE);
@@ -40,9 +46,9 @@ final class Pixel {
     static final Color TRACK = Theme.c(0xF1ECF7);
     static final Color OTHERS = Theme.c(0xBBA8F0);
     /** The picked option in a row of choices: plum with white text by day, soft pink at night. */
-    static final Color CHOSEN = Theme.DARK ? Theme.accent(new Color(0x5A2A4F)) : INK;
+    static final Color CHOSEN = Theme.DARK ? Theme.accent(new Color(0xFF6FA8)) : INK;
     static final Color CHOSEN_EDGE = Theme.DARK ? PINK : CHOSEN;
-    static final Color CHOSEN_TEXT = Theme.DARK ? INK : Color.WHITE;
+    static final Color CHOSEN_TEXT = Color.WHITE;
 
     /**
      * Fill for the card the tab pages sit on. Plain white normally; see-through white when a
@@ -83,31 +89,66 @@ final class Pixel {
         return p;
     }
 
-    /** Filled stepped frame with a crisp outline of thickness t. */
-    static void frame(Graphics2D g, int x, int y, int w, int h, Color fill, Color outline, int t) {
-        Object aa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        if (outline != null && t > 0 && fill != null && fill.getAlpha() < 255) {
-            // see-through fill: draw only the outline ring, so the outline colour doesn't show through
-            Shape inner = stepped(x + t, y + t, w - 2 * t, h - 2 * t, t);
-            java.awt.geom.Area ring = new java.awt.geom.Area(stepped(x, y, w, h, t));
-            ring.subtract(new java.awt.geom.Area(inner));
-            g.setColor(outline);
-            g.fill(ring);
-            g.setColor(fill);
-            g.fill(inner);
-        } else if (outline != null && t > 0) {
-            g.setColor(outline);
-            g.fill(stepped(x, y, w, h, t));
+    /** How round a box of this size is: soft cards, gently rounded small tiles. */
+    static double radius(int w, int h) {
+        int m = Math.min(w, h);
+        return m <= 10 ? 3 : Math.min(16, Math.max(6, m * 0.28));
+    }
+
+    static Shape round(double x, double y, double w, double h, double r) {
+        return new java.awt.geom.RoundRectangle2D.Double(x, y, w, h, r * 2, r * 2);
+    }
+
+    /** A filled rounded box with a soft outline (thickness t; 0 or a null outline for none). */
+    static void frame(Graphics2D g0, int x, int y, int w, int h, Color fill, Color outline, int t) {
+        if (w <= 0 || h <= 0) return;
+        Graphics2D g = (Graphics2D) g0.create();
+        Cute.smooth(g);
+        double r = radius(w, h);
+        if (outline != null && t > 0 && !outline.equals(fill)) {
+            // outlines are thinner than they were in the pixel look: 2 -> 1.5, 3 -> 2
+            float sw = t >= 3 ? 2f : t == 2 ? 1.5f : 1f;
+            java.awt.geom.Area ring = new java.awt.geom.Area(round(x, y, w, h, r));
+            java.awt.geom.Area inner = new java.awt.geom.Area(round(x + sw, y + sw, w - 2 * sw, h - 2 * sw, Math.max(1, r - sw)));
+            ring.subtract(inner);
             if (fill != null) {
                 g.setColor(fill);
-                g.fill(stepped(x + t, y + t, w - 2 * t, h - 2 * t, t));
+                g.fill(inner);
             }
+            g.setColor(outline);
+            g.fill(ring);
         } else if (fill != null) {
             g.setColor(fill);
-            g.fill(stepped(x, y, w, h, P));
+            g.fill(round(x, y, w, h, r));
         }
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa);
+        g.dispose();
+    }
+
+    /** A soft drop shadow under a card (drawn before the card). */
+    static void shadow(Graphics2D g0, int x, int y, int w, int h, double r) {
+        if (glass()) return;
+        Graphics2D g = (Graphics2D) g0.create();
+        Cute.smooth(g);
+        Color base = Theme.DARK ? new Color(0, 0, 0) : new Color(120, 90, 170);
+        for (int i = 6; i >= 1; i--) {
+            g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), Theme.DARK ? 10 : 5));
+            g.fill(round(x - i + 2, y - i + 4, w + 2 * i - 4, h + 2 * i - 4, r + i));
+        }
+        g.dispose();
+    }
+
+    /** A white card with rounded corners, a hairline edge and a soft shadow. */
+    static void card(Graphics2D g, int x, int y, int w, int h) {
+        double r = Math.min(18, Math.max(8, Math.min(w, h) * 0.2));
+        shadow(g, x, y, w, h, r);
+        Graphics2D c = (Graphics2D) g.create();
+        Cute.smooth(c);
+        c.setColor(sheetFill);
+        c.fill(round(x, y, w, h, r));
+        c.setColor(glass() ? new Color(255, 255, 255, 90) : Theme.c(0xF1EBF8));
+        c.setStroke(new BasicStroke(1f));
+        c.draw(round(x + 0.5, y + 0.5, w - 1, h - 1, r));
+        c.dispose();
     }
 
     /** Border that draws a stepped frame around a component (fields, scroll panes). */
@@ -121,12 +162,22 @@ final class Pixel {
         @Override
         public void paintBorder(Component c, Graphics g0, int x, int y, int w, int h) {
             Graphics2D g = (Graphics2D) g0.create();
-            Color col = c.isFocusOwner() ? PINK : LINE;
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-            g.setColor(col);
-            java.awt.geom.Area ring = new java.awt.geom.Area(stepped(x, y, w, h, 2));
-            ring.subtract(new java.awt.geom.Area(stepped(x + 2, y + 2, w - 4, h - 4, 2)));
-            g.fill(ring);
+            Cute.smooth(g);
+            boolean focus = c.isFocusOwner();
+            double r = Math.min(12, Math.max(6, h * 0.3));
+            // round off the corners of whatever the box filled in square
+            java.awt.geom.Area outside = new java.awt.geom.Area(new Rectangle(x, y, w, h));
+            outside.subtract(new java.awt.geom.Area(round(x, y, w, h, r)));
+            Container parent = c.getParent();
+            Color behind = parent != null && parent.isOpaque() ? parent.getBackground() : null;
+            if (behind != null && !glass()) {
+                g.setColor(behind);
+                g.fill(outside);
+            }
+            g.setColor(focus ? PINK : LINE);
+            g.setStroke(new BasicStroke(focus ? 2f : 1.2f));
+            float o = focus ? 1f : 0.6f;
+            g.draw(round(x + o, y + o, w - 2 * o, h - 2 * o, r));
             g.dispose();
         }
 
@@ -209,7 +260,7 @@ final class Pixel {
     private static final java.awt.image.BufferedImage MEASURE = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
 
     static Font headingFont(int scale) {
-        return Cute.font(Font.BOLD, scale * 8.5f);
+        return Cute.heavy(scale * 8f);
     }
 
     static String titleCase(String s) {
@@ -220,7 +271,7 @@ final class Pixel {
             if (i > 0) out.append(' ');
             if (w.isEmpty()) continue;
             if (w.equalsIgnoreCase("dps")) out.append("DPS");
-            else if (i > 0 && SMALL_WORDS.contains(w.toLowerCase(java.util.Locale.ROOT))) out.append(w);
+            else if (i > 0) out.append(w); // sentence case: "Bags to watch"
             else out.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
         }
         return out.toString();
@@ -281,6 +332,10 @@ final class Pixel {
             this.text = text;
             this.scale = scale;
             setAlignmentX(LEFT_ALIGNMENT);
+        }
+
+        String headingText() {
+            return text;
         }
 
         /** Optional small text on the right of the heading line (e.g. a count). */
@@ -353,29 +408,38 @@ final class Pixel {
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
+            Cute.smooth(g);
             int w = getWidth(), h = getHeight() - 3;
             boolean on = isEnabled();
             boolean pressed = down && on;
-            int dy = pressed ? 3 : 0;
-            Color fill = !on ? TRACK : primary ? (over ? Theme.c(0xFF85B6) : PINK) : (over ? PINK_SOFT : SHEET);
-            Color edge = on ? INK : LINE;
-            if (on && !pressed) frame(g, 0, 3, w, h, edge, edge, 2);
-            frame(g, 0, dy, w, h, fill, edge, 2);
-            if (isFocusOwner()) {
-                g.setColor(PINK_INK);
-                g.fillRect(6, dy + h - 6, w - 12, 2);
+            int dy = pressed ? 1 : 0;
+            double r = Math.min(14, h / 2.0);
+            Color fill = !on ? LAV_SOFT : primary ? (over ? Theme.c(0xFF85B6) : PINK) : (over ? Theme.c(0xE9DFF7) : LAV_SOFT);
+            if (on && primary && !pressed && !glass()) { // soft pink glow under the main button
+                for (int i = 4; i >= 1; i--) {
+                    g.setColor(new Color(PINK.getRed(), PINK.getGreen(), PINK.getBlue(), 18));
+                    g.fill(round(-i + 3, dy + 2 + i, w + 2 * i - 6, h, r + i));
+                }
             }
-            Cute.smooth(g);
+            g.setColor(fill);
+            g.fill(round(0, dy, w, h, r));
+            if (isFocusOwner()) {
+                g.setColor(primary ? Theme.WHITE : PINK);
+                g.setStroke(new BasicStroke(1.5f));
+                g.draw(round(2.5, dy + 2.5, w - 5, h - 5, r - 2));
+            }
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
-            g.setColor(!on ? MUTED : primary ? Theme.WHITE : INK);
+            g.setColor(!on ? MUTED : primary ? Color.WHITE : INK);
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2, dy + (h - fm.getHeight()) / 2 + fm.getAscent());
             g.dispose();
         }
     }
 
-    /** Square pixel checkbox with a label. */
+    /** An on/off switch with its label to the right (pink when on). */
     static class Check extends JToggleButton {
+        static final int SW = 32, SH = 18, TEXT_X = 42;
+
         Check(String text, boolean on) {
             super(text, on);
             setFont(Cute.font(Font.PLAIN, 13));
@@ -384,29 +448,44 @@ final class Pixel {
             setFocusPainted(false);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setBorder(new EmptyBorder(4, 28, 4, 4));
+            setBorder(new EmptyBorder(5, TEXT_X, 5, 4));
             addActionListener(e -> Squeak.boop());
+        }
+
+        /** Room for the switch even when a caller gives a narrower left border. */
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension d = super.getPreferredSize();
+            int extra = Math.max(0, textX() - getInsets().left);
+            return new Dimension(d.width + extra, Math.max(d.height, SH + 6));
+        }
+
+        private int textX() {
+            return getText() == null || getText().isEmpty() ? SW : TEXT_X;
         }
 
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
-            int h = getHeight(), s = 18, y = (h - s) / 2;
-            frame(g, 0, y, s, s, isSelected() ? PINK : SHEET, INK, 2);
-            if (isSelected()) {
-                g.setColor(Theme.WHITE);
-                int[][] tick = {{4, 9}, {6, 11}, {8, 9}, {10, 7}, {12, 5}};
-                for (int[] t : tick) g.fillRect(t[0], y + t[1] - 1, 2, 3);
-            }
+            Cute.smooth(g);
+            int h = getHeight(), y = (h - SH) / 2;
+            boolean on = isSelected();
+            g.setColor(!isEnabled() ? LAV_SOFT : on ? PINK : Theme.c(0xDDD3EA));
+            g.fill(round(0, y, SW, SH, SH / 2.0));
+            int k = SH - 4, kx = on ? SW - k - 2 : 2;
+            g.setColor(new Color(0, 0, 0, 30));
+            g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 3, k, k));
+            g.setColor(Color.WHITE);
+            g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 2, k, k));
             if (isFocusOwner()) {
                 g.setColor(PINK_INK);
-                g.fillRect(0, y + s + 2, s, 2);
+                g.setStroke(new BasicStroke(1.5f));
+                g.draw(round(-1.5, y - 1.5, SW + 3, SH + 3, SH / 2.0 + 1.5));
             }
-            Cute.smooth(g);
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
-            g.setColor(INK);
-            g.drawString(getText(), 28, (h - fm.getHeight()) / 2 + fm.getAscent());
+            g.setColor(isEnabled() ? INK : MUTED);
+            g.drawString(getText(), textX(), (h - fm.getHeight()) / 2 + fm.getAscent());
             g.dispose();
         }
     }
@@ -418,6 +497,14 @@ final class Pixel {
 
         Status() {
             setFont(Cute.font(Font.BOLD, 13));
+        }
+
+        String text() {
+            return text;
+        }
+
+        boolean active() {
+            return active;
         }
 
         void set(String text, boolean active) {
@@ -436,9 +523,13 @@ final class Pixel {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             int h = getHeight();
-            g.setColor(active ? TEAL : LINE);
-            g.fillRect(0, h / 2 - 5, 10, 10);
             Cute.smooth(g);
+            if (active) {
+                g.setColor(new Color(GREEN.getRed(), GREEN.getGreen(), GREEN.getBlue(), 50));
+                g.fill(new java.awt.geom.Ellipse2D.Double(-1, h / 2.0 - 7, 14, 14));
+            }
+            g.setColor(active ? GREEN : Theme.c(0xCFC4DD));
+            g.fill(new java.awt.geom.Ellipse2D.Double(2, h / 2.0 - 4, 8, 8));
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
             g.setColor(active ? Theme.c(0x1F7A67) : MUTED);
@@ -451,12 +542,17 @@ final class Pixel {
         JTextField f = new JTextField(text, cols) {
             @Override
             protected void paintComponent(Graphics g0) {
+                // a rounded box (not square corners poking out over a background picture)
+                Graphics2D bg = (Graphics2D) g0.create();
+                Cute.smooth(bg);
+                bg.setColor(getBackground());
+                bg.fill(round(0, 0, getWidth(), getHeight(), Math.min(12, Math.max(6, getHeight() * 0.3))));
+                bg.dispose();
                 super.paintComponent(g0);
                 if (getText().isEmpty() && !isFocusOwner()) {
                     Graphics2D p = (Graphics2D) g0.create();
                     Cute.smooth(p);
-                    p.setColor(Theme.BLACK);
-                    p.setFont(getFont().deriveFont(Font.ITALIC)); // italic so example text doesn't look like something you typed
+                    p.setColor(Theme.c(0x9A8FAB)); // soft grey so example text doesn't look like something you typed
                     Insets in = getInsets();
                     FontMetrics fm = p.getFontMetrics();
                     p.drawString(placeholder, in.left, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
@@ -465,12 +561,13 @@ final class Pixel {
             }
         };
         f.setBackground(SHEET);
+        f.setOpaque(false);
         f.setFont(Cute.font(Font.PLAIN, 13));
         f.setForeground(INK);
         f.setCaretColor(PINK_INK);
         f.setSelectionColor(PINK_SOFT);
         f.setSelectedTextColor(INK);
-        f.setBorder(new FrameBorder(7));
+        f.setBorder(new FrameBorder(8));
         f.addFocusListener(new FocusAdapter() {
             @Override public void focusGained(FocusEvent e) { f.repaint(); }
             @Override public void focusLost(FocusEvent e) { f.repaint(); }
@@ -526,35 +623,41 @@ final class Pixel {
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
+            Cute.smooth(g);
             boolean on = isSelected();
             int s = SIZE;
-            if (on) frame(g, 0, 3, s, s, INK, INK, 2);
-            frame(g, 0, 0, s, s, on ? PINK_SOFT : (over ? Theme.c(0xF7F3FB) : SHEET), on ? INK : (over ? INK : LINE), on ? 3 : 2);
+            g.setColor(on ? PINK_SOFT : over ? Theme.c(0xE9DFF7) : LAV_SOFT);
+            g.fill(round(0, 0, s, s, 14));
+            if (on) {
+                g.setColor(PINK);
+                g.setStroke(new BasicStroke(2f));
+                g.draw(round(1, 1, s - 2, s - 2, 13));
+            }
             if (sprite == null) {
                 BufferedImage raw = LootImage.sprites.sprite(type.spriteType());
                 if (raw != null) sprite = LootImage.pixelIcon(raw, 40);
             }
             if (sprite != null) {
                 Composite c = g.getComposite();
-                if (!on) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f));
+                if (!on) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
                 g.drawImage(sprite, (s - sprite.getWidth()) / 2, (s - sprite.getHeight()) / 2, null);
                 g.setComposite(c);
             } else {
                 Graphics2D gb = (Graphics2D) g.create();
-                if (!on) gb.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f));
+                if (!on) gb.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
                 Cute.drawBag(gb, 10, 8, 36, Cute.chipColor(type), false, false);
                 gb.dispose();
             }
             if (type.name().startsWith("BOOSTED")) {
-                // small "+" tab in the corner marks a boosted bag
-                frame(g, s - 17, 4, 13, 13, on ? PINK : SHEET, on ? INK : LINE, 2);
-                g.setColor(on ? Theme.WHITE : MUTED);
-                g.fillRect(s - 12, 7, 3, 7);
-                g.fillRect(s - 14, 9, 7, 3);
-            }
-            if (isFocusOwner()) {
+                // small "+" badge in the corner marks a boosted bag
+                g.setColor(on ? PINK : LAV);
+                g.fill(round(s - 18, 4, 14, 13, 5));
+                g.setColor(Color.WHITE);
+                g.fillRect(s - 12, 7, 2, 7);
+                g.fillRect(s - 14, 9, 6, 2);
+            }            if (isFocusOwner()) {
                 g.setColor(PINK_INK);
-                g.fillRect(8, s - 6, s - 16, 2);
+                g.fillRect(14, s - 6, s - 28, 2);
             }
             g.dispose();
         }
@@ -574,6 +677,8 @@ final class Pixel {
         private final Rectangle[] boxes;
         private final Select onSelect;
         private int selected = 0, hover = -1;
+        /** Told whenever the chosen tab or an unread count changes (the sidebar repaints). */
+        Runnable changed = () -> { };
 
         Tabs(String[] names, Select onSelect) {
             this.names = names;
@@ -711,6 +816,7 @@ final class Pixel {
             repaint();
             if (getParent() != null) getParent().repaint();
             onSelect.selected(i);
+            changed.run();
         }
 
         /** The unread counts (copied), so another account's counts can be swapped in. */
@@ -721,12 +827,14 @@ final class Pixel {
         void setUnread(int[] counts) {
             for (int i = 0; i < unread.length; i++) unread[i] = i == selected || i >= counts.length ? 0 : counts[i];
             repaint();
+            changed.run();
         }
 
         void bump(int i) {
             if (i != selected) {
                 unread[i] = Math.min(99, unread[i] + 1);
                 repaint();
+                changed.run();
             }
         }
 
@@ -777,6 +885,125 @@ final class Pixel {
         }
     }
 
+    /** A white rounded card that holds a group of things (the fresh look's main building block). */
+    static class Card extends JPanel {
+        Card(LayoutManager l) {
+            super(l);
+            setOpaque(false);
+            setBorder(new EmptyBorder(18, 20, 22, 20));
+        }
+
+        /** Stacked from the top. */
+        static Card column() {
+            Card c = new Card(null);
+            c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
+            return c;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            card(g, 0, 0, getWidth(), getHeight() - 4);
+            g.dispose();
+        }
+    }
+
+    /**
+     * A number tile: a small caps label, a big number and a line under it. The pink one (the main number) has a
+     * pink-to-lavender fill with white text.
+     */
+    static JComponent statTile(String label, String big, String under, boolean pink) {
+        return new JComponent() {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(200, 104);
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, 104);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                int w = getWidth(), h = getHeight() - 4;
+                if (pink) {
+                    shadow(g, 0, 0, w, h, 16);
+                    g.setPaint(new GradientPaint(0, 0, Theme.c(0xF78CC0), w, h, Theme.c(0xB79CE6)));
+                    g.fill(round(0, 0, w, h, 16));
+                } else {
+                    g.setColor(PAGE);
+                    g.fill(round(0, 0, w, h, 16));
+                }
+                Color text = pink ? Color.WHITE : INK, quiet = pink ? new Color(255, 255, 255, 220) : MUTED;
+                g.setFont(Cute.font(Font.BOLD, 11));
+                g.setColor(quiet);
+                g.drawString(label.toUpperCase(java.util.Locale.ROOT), 16, 24);
+                g.setFont(Cute.heavy(32));
+                g.setColor(text);
+                FontMetrics fm = g.getFontMetrics();
+                String b = big;
+                while (b.length() > 2 && fm.stringWidth(b) > w - 28) b = b.substring(0, b.length() - 2) + "…";
+                g.drawString(b, 15, 62);
+                g.setFont(Cute.font(Font.BOLD, 12));
+                g.setColor(quiet);
+                fm = g.getFontMetrics();
+                String u = under == null ? "" : under;
+                while (u.length() > 2 && fm.stringWidth(u) > w - 28) u = u.substring(0, u.length() - 2) + "…";
+                g.drawString(u, 16, 84);
+                g.dispose();
+            }
+        };
+    }
+
+    /** A little "Sound" toggle with a bell, pink when on (under each bag). */
+    static class SoundToggle extends JToggleButton {
+        SoundToggle(String text, boolean on) {
+            super(text, on);
+            setFont(Cute.font(Font.BOLD, 11));
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setBorder(new EmptyBorder(2, 16, 2, 2));
+            addActionListener(e -> Squeak.boop());
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Cute.smooth(g);
+            boolean on = isSelected();
+            g.setFont(getFont());
+            FontMetrics fm = g.getFontMetrics();
+            int tw = fm.stringWidth(getText()), total = 14 + tw, x = (getWidth() - total) / 2, h = getHeight();
+            Color c = on ? PINK_INK : Theme.c(0xA69BB6);
+            g.setColor(c);
+            // a tiny bell
+            int by = (h - 11) / 2;
+            java.awt.geom.Path2D.Double bell = new java.awt.geom.Path2D.Double();
+            bell.moveTo(x + 1, by + 8.5);
+            bell.lineTo(x + 10, by + 8.5);
+            bell.quadTo(x + 8.5, by + 7, x + 8.5, by + 4.5);
+            bell.quadTo(x + 8.5, by + 1, x + 5.5, by + 1);
+            bell.quadTo(x + 2.5, by + 1, x + 2.5, by + 4.5);
+            bell.quadTo(x + 2.5, by + 7, x + 1, by + 8.5);
+            if (on) g.fill(bell);
+            else {
+                g.setStroke(new BasicStroke(1.2f));
+                g.draw(bell);
+                g.draw(new java.awt.geom.Line2D.Double(x + 1, by + 10.5, x + 10, by + 0.5)); // crossed out
+            }
+            g.fill(new java.awt.geom.Ellipse2D.Double(x + 4.3, by + 9, 2.4, 2.4));
+            g.drawString(getText(), x + 14, (h - fm.getHeight()) / 2 + fm.getAscent());
+            if (isFocusOwner()) g.fillRect(x + 14, h - 2, tw, 1);
+            g.dispose();
+        }
+    }
+
     /** The white sheet the tab pages sit on; the selected tab opens into it. */
     static class Sheet extends JPanel {
         Tabs tabs;
@@ -807,18 +1034,24 @@ final class Pixel {
             return new Dimension(d.width + in.left + in.right, h + in.top + in.bottom);
         }
 
+        /** True when the page on show lays itself out as its own cards (Home), so the sheet steps aside. */
+        private boolean bare() {
+            Component shown = null;
+            for (Component c : getComponents()) if (c.isVisible()) shown = c;
+            if (shown instanceof GroupPage) shown = ((GroupPage) shown).current();
+            return shown instanceof JComponent && Boolean.TRUE.equals(((JComponent) shown).getClientProperty("pixel.bare"));
+        }
+
+        @Override
+        public Insets getInsets() {
+            return bare() ? new Insets(0, 0, 0, 0) : super.getInsets();
+        }
+
         @Override
         protected void paintComponent(Graphics g0) {
+            if (bare()) return;
             Graphics2D g = (Graphics2D) g0.create();
-            Rectangle r = tabs != null ? tabs.selectedBox() : null;
-            Shape oldClip = g.getClip();
-            if (r != null) g.clip(gapClip(r)); // leave the top edge open under the selected tab
-            frame(g, 0, 0, getWidth(), getHeight(), sheetFill, LINE, 2);
-            if (r != null) {
-                g.setClip(oldClip);
-                g.setColor(sheetFill);
-                g.fillRect(r.x + 2, 0, r.width - 4, 2);
-            }
+            card(g, 0, 0, getWidth(), getHeight() - 6);
             g.dispose();
         }
 
@@ -902,7 +1135,11 @@ final class Pixel {
         @Override
         protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
             if (r.isEmpty()) return;
-            frame((Graphics2D) g, r.x + 3, r.y + 2, r.width - 6, r.height - 4, isDragging ? MUTED : LINE, null, 0);
+            Graphics2D t = (Graphics2D) g.create();
+            Cute.smooth(t);
+            t.setColor(isDragging ? LAV : Theme.c(0xDCD1EA));
+            t.fill(round(r.x + 3, r.y + 2, r.width - 6, r.height - 4, (r.width - 6) / 2.0));
+            t.dispose();
         }
     }
 }

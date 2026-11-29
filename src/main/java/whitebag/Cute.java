@@ -82,6 +82,12 @@ final class Cute {
         return new Font(FONT, style, Math.round(size));
     }
 
+    /** The extra bold font, for headings and page titles. */
+    static Font heavy(float size) {
+        if (BUNDLED != null) return BUNDLED[2].deriveFont(Font.PLAIN, (float) Math.round(size));
+        return font(Font.BOLD, size);
+    }
+
     private static String pickFont(String... names) {
         java.util.List<String> have = java.util.Arrays.asList(
                 GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
@@ -369,8 +375,19 @@ final class Cute {
             setToolTipText(null);
         }
 
+        private boolean hero;
+        private int pupX;
+
+        /** Just the pup, centred, with a line about what it's doing under it (Home's pup card). */
+        void setHero(boolean on) {
+            hero = on;
+            setPreferredSize(on ? new Dimension(300, PUP_H + 70) : new Dimension(560, PUP_H + 4));
+            setMaximumSize(on ? new Dimension(Integer.MAX_VALUE, PUP_H + 70) : null);
+            revalidate();
+        }
+
         private boolean overPup(Point p) {
-            return p.x < PUP_W && p.y > PUP_H * 0.25;
+            return p.x >= pupX && p.x < pupX + PUP_W && p.y > (hero ? 0 : PUP_H * 0.25) && p.y < (hero ? PUP_H + 8 : getHeight());
         }
 
         void setWatching(boolean w) {
@@ -432,7 +449,8 @@ final class Cute {
             if (t >= 1) celebrateStart = -1;
             int hop = (int) Math.round(-Math.abs(Math.sin(t * Math.PI * 3)) * 14 * (1 - t));
             hop -= hop % SCALE; // move in whole sprite pixels
-            int px = 0, py = getHeight() - PUP_H + hop;
+            int px = hero ? (getWidth() - PUP_W) / 2 : 0, py = (hero ? 4 + PUP_H : getHeight()) - PUP_H + hop;
+            pupX = px;
             PixelPup.draw(g, currentFrame(), px, py, SCALE);
 
             // sleepy z's drifting up
@@ -462,6 +480,23 @@ final class Cute {
                 }
             }
 
+            if (hero) {
+                smooth(g);
+                String title = !watching ? "The pup is asleep" : isSad() ? "Still looking..." : "The pup is awake!";
+                String sub = !watching ? "Press Start watching to wake the pup." : isSad() ? "No white bag for a while. Keep going!"
+                        : "Watching for white bags, deaths and UPE drops.";
+                g.setFont(Cute.heavy(18));
+                g.setColor(Pixel.INK);
+                FontMetrics fm = g.getFontMetrics();
+                int ty = PUP_H + 8 + 26;
+                g.drawString(title, (getWidth() - fm.stringWidth(title)) / 2, ty);
+                g.setFont(font(Font.PLAIN, 13));
+                g.setColor(Pixel.MUTED);
+                fm = g.getFontMetrics();
+                g.drawString(sub, (getWidth() - fm.stringWidth(sub)) / 2, ty + 22);
+                g.dispose();
+                return;
+            }
             int tx = PUP_W + 18;
             Pixel.text(g, "white bag puppy", tx, getHeight() - 88, 4, Pixel.INK);
             smooth(g);

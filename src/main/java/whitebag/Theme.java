@@ -86,6 +86,22 @@ final class Theme {
         NIGHT.put(0x1F8A70, 0x5FD6B8);
         NIGHT.put(0x1F8A72, 0x5FD6B8);
         NIGHT.put(0xB0305F, 0xFF7FAE);
+        // the fresh look (2.31)
+        NIGHT.put(0xF6F2FB, 0x17131E); // page
+        NIGHT.put(0xEFE8F7, 0x1D1826); // sidebar
+        NIGHT.put(0x2F2540, 0xF1EAFA); // ink
+        NIGHT.put(0x6E6283, 0xB4A9C6); // quiet text
+        NIGHT.put(0xE6DDF1, 0x3A3148); // lines
+        NIGHT.put(0xF1EBFB, 0x302840); // soft lavender fill
+        NIGHT.put(0xE9DFF7, 0x3B3150); // ...under the mouse
+        NIGHT.put(0xDDD3EA, 0x4A3F5C); // switch that's off
+        NIGHT.put(0xF1EBF8, 0x332A42); // card edge
+        NIGHT.put(0x9A8FAB, 0x8C819E); // example text in boxes
+        NIGHT.put(0xDCD1EA, 0x4A3F5C); // scroll bar
+        NIGHT.put(0xCFC4DD, 0x51466A); // status light off
+        NIGHT.put(0xB79CE6, 0x9C80D6); // lavender
+        NIGHT.put(0xE9E1F4, 0x251F30); // the page switch's track
+        NIGHT.put(0xF4EFFA, 0x31293F); // ...a part of it under the mouse
     }
 
     static final Color WHITE = c(0xFFFFFF), BLACK = c(0x000000);
@@ -187,6 +203,8 @@ final class Theme {
 
     /** Dark colours for the plain Swing bits (dialogs, file picker, tooltips, scroll bars, menus). */
     static void installUi() {
+        UIManager.put("ComboBoxUI", RoundCombo.class.getName()); // rounded drop-downs, day and night
+        UIManager.put(RoundCombo.class.getName(), RoundCombo.class);
         if (!DARK) return;
         Color bg = c(0xE9E2F3), card = WHITE, text = BLACK, line = c(0xD5C9E4), field = c(0xFFF9FB), sel = c(0xFFE2EE);
         String[] backs = {"Panel.background", "OptionPane.background", "Viewport.background", "ScrollPane.background",

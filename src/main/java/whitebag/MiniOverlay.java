@@ -982,6 +982,10 @@ final class MiniOverlay {
     /** Draws the overlay (the same look as the app's cards). */
     private final class Painter extends JComponent {
         private BufferedImage pup;
+        // a dark plum card in both themes: it sits over the game, where a dark card is easiest to read
+        private final Color bg = new Color(0x24, 0x1D, 0x2E, 242), edge = new Color(255, 255, 255, 34),
+                bright = new Color(0xF4EEFB), quiet = new Color(0xB4A9C6), hair = new Color(255, 255, 255, 22),
+                pinkText = new Color(0xFF8FC0);
 
         @Override
         protected void paintComponent(Graphics g0) {
@@ -990,11 +994,11 @@ final class MiniOverlay {
             g.scale(scale, scale);
             int w = (int) Math.round(getWidth() / scale), h = (int) Math.round(getHeight() / scale);
             if (!rounded) {
-                g.setColor(Pixel.SHEET);
+                g.setColor(new Color(bg.getRGB() & 0xFFFFFF));
                 g.fillRect(0, 0, w, h);
             }
-            RoundRectangle2D card = new RoundRectangle2D.Double(1, 1, w - 3, h - 3, rounded ? 22 : 4, rounded ? 22 : 4);
-            g.setColor(Pixel.SHEET);
+            RoundRectangle2D card = new RoundRectangle2D.Double(1, 1, w - 3, h - 3, rounded ? 24 : 4, rounded ? 24 : 4);
+            g.setColor(rounded ? bg : new Color(bg.getRGB() & 0xFFFFFF));
             g.fill(card);
             double glow = flashLevel();
             if (glow > 0) {
@@ -1006,8 +1010,8 @@ final class MiniOverlay {
                     g.draw(card);
                 }
             }
-            g.setColor(glow > 0 ? Cute.mix(Pixel.LINE, flashColour, glow) : Pixel.LINE);
-            g.setStroke(new BasicStroke(2f + (float) (glow * 1.5)));
+            g.setColor(glow > 0 ? Cute.mix(new Color(0x4A3F5C), flashColour, glow) : edge);
+            g.setStroke(new BasicStroke(1.2f + (float) (glow * 2)));
             g.draw(card);
             if (pup == null) pup = PixelPup.frame(PixelPup.Face.HAPPY, PixelPup.Ears.UP, PixelPup.Tail.UP,
                     PixelPup.hatFor(java.time.LocalDate.now()), PixelPup.outfitNow());
@@ -1018,8 +1022,8 @@ final class MiniOverlay {
             p.drawImage(pup, 12, 6 + hop, pup.getWidth() * pupScale, pup.getHeight() * pupScale, null);
             p.dispose();
             int tx = small ? 44 : 62;
-            g.setColor(Pixel.INK);
-            g.setFont(Cute.font(Font.BOLD, 15));
+            g.setColor(bright);
+            g.setFont(Cute.heavy(15));
             // folded with your numbers on: the zone and timer take the title line, so nothing gets squeezed out
             boolean folded = small || shownRows.isEmpty();
             boolean zoneTitle = folded && foldedDps && watching.getAsBoolean() && current() != null && current().visitMap() != null;
@@ -1027,19 +1031,31 @@ final class MiniOverlay {
             {
                 FontMetrics tfm = g.getFontMetrics();
                 String t = title;
-                while (tfm.stringWidth(t) > w - tx - 70 && t.length() > 6) t = t.substring(0, t.length() - 2);
-                g.drawString(t.equals(title) ? title : t + "…", tx, 28);
+                while (tfm.stringWidth(t) > w - tx - 70 - (watching.getAsBoolean() && !small ? 44 : 0) && t.length() > 6) t = t.substring(0, t.length() - 2);
+                String shown = t.equals(title) ? title : t + "…";
+                g.drawString(shown, tx, 28);
+                if (watching.getAsBoolean() && !small) { // a pink LIVE tag after the title
+                    int lx = tx + tfm.stringWidth(shown) + 8;
+                    g.setFont(Cute.font(Font.BOLD, 9));
+                    FontMetrics lf = g.getFontMetrics();
+                    int lw = lf.stringWidth("LIVE") + 10;
+                    g.setColor(Pixel.PINK);
+                    g.fill(new RoundRectangle2D.Double(lx, 16, lw, 15, 15, 15));
+                    g.setColor(Color.WHITE);
+                    g.drawString("LIVE", lx + 5, 27);
+                    g.setFont(Cute.heavy(15));
+                }
             }
             boolean awake = watching.getAsBoolean();
-            g.setColor(awake ? Pixel.TEAL : Theme.c(0xC9BFD6));
+            g.setColor(awake ? new Color(0x4CD08F) : new Color(0x6E6283));
             g.fillOval(tx, 38, 8, 8);
-            g.setColor(Theme.c(0x8A7F99));
+            g.setColor(quiet);
             g.setFont(Cute.font(Font.PLAIN, 11));
             String mine = foldedDps ? myDps() : "";
             if (mine.endsWith("  ·  ")) mine = mine.substring(0, mine.length() - 5);
             boolean danger = System.currentTimeMillis() < dangerUntil && !dangerText.isEmpty();
             if (danger) {
-                g.setColor(new Color(0xD8342E));
+                g.setColor(new Color(0xFF7A85));
                 g.setFont(Cute.font(Font.BOLD, 11));
             }
             String sub = danger ? dangerText : !awake ? "asleep: press Start watching" : folded ? (zoneTitle ? (mine.isEmpty() ? "watching" : mine) : runText()) : "watching" + (onlyDungeons ? "  ·  only in dungeons" : "");
@@ -1051,15 +1067,22 @@ final class MiniOverlay {
                 g.drawString(cut.equals(sub) ? sub : cut + "…", tx + 13, 46);
             }
             g.setFont(Cute.font(Font.BOLD, 15));
+            g.setColor(quiet);
             g.drawString("–", w - 56, 28);
             g.drawString("×", w - 32, 28);
             if (!small && !shownRows.isEmpty()) {
-                g.setColor(Pixel.LINE);
+                g.setColor(hair);
                 g.fillRect(14, 64, w - 30, 1);
                 int y = 88;
+                boolean firstRow = true;
                 for (String[] r : rows()) {
+                    if (!firstRow) {
+                        g.setColor(hair);
+                        g.fillRect(16, y - 17, w - 34, 1);
+                    }
+                    firstRow = false;
                     g.setFont(Cute.font(Font.PLAIN, 12));
-                    g.setColor(Theme.c(0x8A7F99));
+                    g.setColor(quiet);
                     {
                         FontMetrics lfm = g.getFontMetrics();
                         String lab = r[0];
@@ -1067,18 +1090,20 @@ final class MiniOverlay {
                         g.drawString(lab.equals(r[0]) ? lab : lab + "…", 16, y);
                     }
                     g.setFont(Cute.font(Font.BOLD, 12));
-                    g.setColor(r[0].equals("Last white") && !lastWhite.isEmpty() ? Pixel.PINK_INK : Pixel.INK);
+                    g.setColor(r[0].equals("Last white") && !lastWhite.isEmpty() ? pinkText : bright);
                     int[] dust = dustNow;
                     if (r[0].equals("Dust") && dust != null) {
-                        // three coloured dots, each with its amount
+                        // three coloured dots, each with its amount, lined up on the right
                         FontMetrics fm = g.getFontMetrics();
-                        int dx = 124;
+                        int all = 0;
+                        for (int k = 0; k < 3; k++) all += 12 + fm.stringWidth(String.format(java.util.Locale.ROOT, "%,d", dust[k])) + (k < 2 ? 14 : 0);
+                        int dx = Math.max(124, w - 16 - all);
                         Color[] dots = {new Color(0x4CC46A), new Color(0xE0483E), new Color(0x9B5CFF)};
                         for (int k = 0; k < 3; k++) {
                             g.setColor(dots[k]);
                             g.fill(new java.awt.geom.Ellipse2D.Double(dx, y - 9, 8, 8));
                             dx += 12;
-                            g.setColor(Pixel.INK);
+                            g.setColor(bright);
                             String n = String.format(java.util.Locale.ROOT, "%,d", dust[k]);
                             g.drawString(n, dx, y);
                             dx += fm.stringWidth(n) + 14;
@@ -1089,17 +1114,18 @@ final class MiniOverlay {
                     String full = r[1];
                     if (full.startsWith(YOU_MARK)) {
                         full = full.substring(1);
-                        g.setColor(Pixel.PINK_INK);
+                        g.setColor(pinkText);
                     }
                     String v = full;
                     FontMetrics fm = g.getFontMetrics();
                     while (fm.stringWidth(v) > w - 140 && v.length() > 6) v = v.substring(0, v.length() - 2);
-                    g.drawString(v.equals(full) ? v : v + "…", 124, y);
+                    String vv = v.equals(full) ? v : v + "…";
+                    g.drawString(vv, w - 16 - fm.stringWidth(vv), y); // values line up on the right
                     y += 25;
                 }
             }
             // the resize corner: three little diagonal lines
-            g.setColor(Pixel.LINE);
+            g.setColor(new Color(255, 255, 255, 50));
             g.setStroke(new BasicStroke(1.5f));
             for (int k = 0; k < 3; k++) g.drawLine(w - 6 - k * 4, h - 4, w - 4, h - 6 - k * 4);
             g.dispose();
