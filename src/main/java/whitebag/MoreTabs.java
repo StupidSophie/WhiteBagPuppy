@@ -43,6 +43,29 @@ final class MoreTabs {
             refresh = new Timer(600, e -> rebuild());
             refresh.setRepeats(false);
             SwingUtilities.invokeLater(this::rebuild);
+            list.addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override
+                public void componentResized(java.awt.event.ComponentEvent e) {
+                    int k = layoutKey();
+                    if (k != lastKey) { // wide enough for another column now (or not): lay it out again
+                        lastKey = k;
+                        changed();
+                    }
+                }
+            });
+        }
+
+        private int lastKey = Integer.MIN_VALUE;
+
+        /** Changes when the page should be laid out again for its new width (e.g. a column count). */
+        int layoutKey() {
+            return 0;
+        }
+
+        /** The room across the page, inside its padding. */
+        int width() {
+            int w = list.getWidth();
+            return w > 0 ? w - 32 : 860;
         }
 
         void changed() {

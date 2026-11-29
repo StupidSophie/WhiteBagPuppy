@@ -25,6 +25,15 @@ Download the latest from [Releases](../../releases/latest).
   - **First-time setup:** a new install walks through Npcap, your Biscuit link, which bags to watch and starting. You
     can skip any step, and it doesn't show again once it's done or you already have a link saved.
   - Dark mode, accent colours and background pictures all still work with the new look.
+- **Your guild rank on the UPE page.** With a Biscuit link, the UPE page shows where your contest character stands on
+  the guild's UPE leaderboard (e.g. "#2 of 14 · 30 behind Moonpie"), straight from Biscuit, updated every two minutes.
+- **Characters, reworked.** Each character is a card with its picture, level, class and fame, how many stats are maxed,
+  a stat grid (maxed stats in green), and its gear and inventory, two across on a wide window. The Graveyard matches.
+- **Vault, reworked, with Regular and Seasonal.** Seasonal characters have a vault of their own, so the pup now keeps
+  both (whichever you walk into) instead of the last one you saw. A switch at the top picks Regular or Seasonal; each
+  shows its vault, potion storage, gift chest and characters, with number tiles and the stat potions at a glance.
+  Search and the item-type filters stay on the side you picked. (The vault you saw before updating counts as regular
+  until you visit again.)
 
 ## 2.30.59
 

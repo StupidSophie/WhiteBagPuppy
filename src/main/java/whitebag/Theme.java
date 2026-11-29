@@ -102,6 +102,8 @@ final class Theme {
         NIGHT.put(0xB79CE6, 0x9C80D6); // lavender
         NIGHT.put(0xE9E1F4, 0x251F30); // the page switch's track
         NIGHT.put(0xF4EFFA, 0x31293F); // ...a part of it under the mouse
+        NIGHT.put(0xE3F6EC, 0x1E3A2E); // a maxed stat
+        NIGHT.put(0x1F8A5C, 0x6FD9A3); // ...its text
     }
 
     static final Color WHITE = c(0xFFFFFF), BLACK = c(0x000000);

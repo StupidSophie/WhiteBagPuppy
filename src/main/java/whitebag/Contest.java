@@ -973,6 +973,11 @@ final class Contest {
         return p.getProperty("contest.account", "");
     }
 
+    /** The contest character's name ("" if none yet). */
+    String charName() {
+        return p.getProperty("contest.name", "");
+    }
+
     String who() {
         String name = p.getProperty("contest.name", ""), cls = p.getProperty("contest.class", "");
         return (cls.isEmpty() ? "character" : cls) + (name.isEmpty() ? "" : " " + name) + " #" + charId();

@@ -58,6 +58,7 @@ public class WhiteBagNotifier {
         public Properties settings() { return settings; }
         public void save() { saveSettings(); }
         public boolean pick(Account a) {
+            askUpeRankSoon();
             int charId = a.me.charId();
             MeTracker.Thing ch = a.me.character();
             if (a.key() == null || charId < 0 || ch == null) return false;
@@ -71,6 +72,7 @@ public class WhiteBagNotifier {
         }
         public void postTotal() { postContestTotal(false); }
         public UpeMini mini() { return upeMini; }
+        public boolean hasBiscuit() { return biscuitLink() != null; }
         public void test(String url) {
             if (!DiscordWebhook.isDiscordWebhook(url)) {
                 JOptionPane.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\nIn Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.",
@@ -81,6 +83,21 @@ public class WhiteBagNotifier {
             webhook.sendTest(url, settings.getProperty("ping.userId", ""));
         }
     };
+
+    /** Asks Biscuit for the contest character's place on the UPE leaderboard (off the Swing thread). */
+    private void askUpeRankSoon() {
+        String link = biscuitLink();
+        if (link == null || !contest.on()) return;
+        Thread t = new Thread(() -> {
+            try {
+                Thread.sleep(1500); // after pick() has saved the new character
+            } catch (InterruptedException ignored) {
+            }
+            if (UpeRank.refresh(link, contest.charName())) refreshContest();
+        }, "upe-rank");
+        t.setDaemon(true);
+        t.start();
+    }
 
     private void refreshContest() {
         SwingUtilities.invokeLater(() -> { for (Account a : accounts) if (a.contestPage != null) a.contestPage.changed(); });
@@ -2287,6 +2304,9 @@ public class WhiteBagNotifier {
         });
         statTimer.setInitialDelay(0);
         statTimer.start();
+        Timer upeRankTimer = new Timer(120_000, e -> askUpeRankSoon()); // the UPE page's guild rank, from Biscuit
+        upeRankTimer.setInitialDelay(8000);
+        upeRankTimer.start();
         section(diary, stats, 0);
         section(diary, new Pixel.Heading("pup diary", 2), 16);
         logArea = new JTextArea(7, 50);

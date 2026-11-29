@@ -65,83 +65,94 @@ final class CharactersPage extends MoreTabs.Page {
         section("seasonal", seasonal);
     }
 
+    /** Two columns of character cards when the page is wide enough, else one. */
+    private int cols() {
+        return width() >= 760 ? 2 : 1;
+    }
+
+    @Override
+    int layoutKey() {
+        return cols();
+    }
+
     private void section(String title, List<CharacterBags.Char> chars) {
         if (chars.isEmpty()) return;
-        gap(16);
+        gap(18);
         list.add(heading(title, String.valueOf(chars.size())));
-        gap(8);
-        for (CharacterBags.Char c : chars) {
-            String cls = AboutMe.objectName(c.classType, "Character");
-            int[] max = ClassMax.of(c.classType);
-            int maxed = 0;
-            boolean known = c.stats.length == 8 && c.stats[0] >= 0;
-            if (known && max != null) for (int k = 0; k < 8; k++) if (max[k] > 0 && c.stats[k] >= max[k]) maxed++;
-            String line2 = (c.level > 0 ? "Level " + c.level + " " : "") + cls
-                    + (known && max != null ? "  ·  " + maxed + "/8 maxed" : "");
-            String line3 = (c.fame >= 0 ? String.format(Locale.ROOT, "%,d fame  ·  ", c.fame) : "")
-                    + "seen " + new SimpleDateFormat("d MMM, h:mm a", Locale.ROOT).format(new Date(c.at * 1000L));
-            list.add(new AboutMe.Card(c.classType, (c.name.isEmpty() ? cls : c.name) + "  #" + c.charId, line2, line3));
-            gap(6);
-            // fame if it died now (with the dungeon bonuses the puppy knows about), and the next bonus to get
-            if (c.fame >= 0) {
-                FameDungeons.Char fd = FameDungeons.get(c.account, c.charId);
-                double[] got = FameDungeons.earned(fd);
-                long total = Math.round(c.fame * (1 + got[0] / 100.0) + got[1]);
-                String bonus = got[0] > 0 || got[1] > 0 ? String.format(Locale.ROOT, "  (%,d base + %s%% and %,d from dungeon bonuses)",
-                        c.fame, got[0] == Math.rint(got[0]) ? String.valueOf((int) got[0]) : String.valueOf(got[0]), Math.round(got[1])) : "";
-                JLabel fame = new JLabel("<html><b>If it died now:</b> about " + String.format(Locale.ROOT, "%,d", total) + " fame" + bonus + "</html>");
-                fame.setFont(Cute.font(Font.PLAIN, 12));
-                fame.setForeground(Pixel.INK);
-                fame.setToolTipText("Base fame plus the dungeon fame bonuses on Me > Fame > Fame Bonuses. Other death bonuses (like Well Equipped or Thirsty) aren't counted.");
-                list.add(left(fame));
-                String next = FameDungeons.nextBonus(fd);
-                if (next != null) {
-                    gap(2);
-                    list.add(note("Next bonus: " + next));
-                }
-                gap(6);
+        gap(10);
+        int cols = cols();
+        int blockW = (width() - (cols - 1) * 14) / cols;
+        List<JComponent> cards = new ArrayList<>();
+        for (CharacterBags.Char c : chars) cards.add(card(c, MeCards.perRow(blockW)));
+        list.add(MeCards.columns(cards, cols));
+    }
+
+    /** One character: picture, name, level and class, fame; maxed dots and stats; gear and inventory. */
+    private JComponent card(CharacterBags.Char c, int perRow) {
+        MeCards.Block b = new MeCards.Block();
+        String cls = AboutMe.objectName(c.classType, "Character");
+        int[] max = ClassMax.of(c.classType);
+        int maxed = 0;
+        boolean known = c.stats.length == 8 && c.stats[0] >= 0;
+        if (known && max != null) for (int k = 0; k < 8; k++) if (max[k] > 0 && c.stats[k] >= max[k]) maxed++;
+        String line = (c.level > 0 ? "Level " + c.level + " " : "") + cls + "  ·  #" + c.charId;
+        String seen = "seen " + new SimpleDateFormat("d MMM", Locale.ROOT).format(new Date(c.at * 1000L));
+        b.add(MeCards.header(AboutMe.sprite(c.classType, 48), c.name.isEmpty() ? cls : c.name, c.seasonal ? "Seasonal" : null, line,
+                c.fame >= 0 ? String.format(Locale.ROOT, "%,d", c.fame) : "", c.fame >= 0 ? "fame  ·  " + seen : seen));
+        if (known) {
+            b.add(Box.createVerticalStrut(12));
+            if (max != null) {
+                b.add(MeCards.maxedDots(maxed));
+                b.add(Box.createVerticalStrut(8));
             }
-            if (known) {
-                // e.g. "ATT 70/75   DEF 25 MAX ..."
-                StringBuilder sb = new StringBuilder("<html>");
-                for (int k = 0; k < 8; k++) {
-                    boolean full = max != null && max[k] > 0 && c.stats[k] >= max[k];
-                    String v = full ? "<b><span style='color:" + Theme.hex(0x1F8A72) + "'>" + c.stats[k] + " MAX</span></b>"
-                            : c.stats[k] + (max != null && max[k] > 0 ? "/" + max[k] : "");
-                    sb.append("<b>").append(NAMES[k]).append("</b>&nbsp;").append(v).append(k == 3 ? "<br>" : "&nbsp;&nbsp;&nbsp;&nbsp;");
-                }
-                JLabel stats = new JLabel(sb.append("</html>").toString());
-                stats.setFont(Cute.font(Font.PLAIN, 12));
-                stats.setForeground(Pixel.INK);
-                list.add(left(stats));
-                gap(6);
-            }
-            list.add(small("Equipped"));
-            gap(3);
-            List<Integer> gear = new ArrayList<>();
-            for (int id : c.gear) gear.add(id);
-            list.add(strip(gear));
-            List<Integer> bag = new ArrayList<>();
-            for (int id : c.bags) if (id > 0) bag.add(id);
-            if (!bag.isEmpty()) {
-                gap(6);
-                list.add(small("Inventory and backpack  (" + bag.size() + ")"));
-                gap(3);
-                for (int k = 0; k < bag.size(); k += 12) list.add(strip(bag.subList(k, Math.min(bag.size(), k + 12))));
-            }
-            gap(6);
-            Pixel.Button forget = new Pixel.Button("Forget this character", false);
-            forget.addActionListener(e -> {
-                CharacterBags.forget(c.account, c.charId);
-                changed();
-            });
-            JPanel fr = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-            fr.setOpaque(false);
-            fr.add(forget);
-            fr.setMaximumSize(new Dimension(Integer.MAX_VALUE, fr.getPreferredSize().height));
-            list.add(left(fr));
-            gap(18);
+            b.add(MeCards.stats(c.stats, max));
         }
+        b.add(Box.createVerticalStrut(12));
+        b.add(MeCards.label("Equipped"));
+        List<Integer> gear = new ArrayList<>();
+        for (int id : c.gear) gear.add(id);
+        MeCards.items(b, gear, perRow);
+        List<Integer> bag = new ArrayList<>();
+        for (int id : c.bags) if (id > 0) bag.add(id);
+        if (!bag.isEmpty()) {
+            b.add(Box.createVerticalStrut(10));
+            b.add(MeCards.label("Inventory and backpack  (" + bag.size() + ")"));
+            MeCards.items(b, bag, perRow);
+        }
+        // fame if it died now (with the dungeon bonuses the puppy knows about), and the next bonus to get
+        if (c.fame >= 0) {
+            FameDungeons.Char fd = FameDungeons.get(c.account, c.charId);
+            double[] got = FameDungeons.earned(fd);
+            long total = Math.round(c.fame * (1 + got[0] / 100.0) + got[1]);
+            b.add(Box.createVerticalStrut(10));
+            JLabel fame = new JLabel("<html><b>If it died now:</b> about " + String.format(Locale.ROOT, "%,d", total) + " fame"
+                    + (got[0] > 0 || got[1] > 0 ? " (with dungeon bonuses)" : "") + "</html>");
+            fame.setFont(Cute.font(Font.PLAIN, 12.5f));
+            fame.setForeground(Pixel.INK);
+            fame.setToolTipText(String.format(Locale.ROOT, "%,d base fame", c.fame) + (got[0] > 0 || got[1] > 0
+                    ? String.format(Locale.ROOT, " + %s%% and %,d from the dungeon bonuses on Me > Fame > Fame Bonuses",
+                    got[0] == Math.rint(got[0]) ? String.valueOf((int) got[0]) : String.valueOf(got[0]), Math.round(got[1])) : "")
+                    + ". Other death bonuses (like Well Equipped or Thirsty) aren't counted.");
+            b.add(left(fame));
+            String next = FameDungeons.nextBonus(fd);
+            if (next != null) {
+                b.add(Box.createVerticalStrut(2));
+                b.add(left(note("Next bonus: " + next)));
+            }
+        }
+        b.add(Box.createVerticalStrut(12));
+        Pixel.Button forget = new Pixel.Button("Forget", false);
+        forget.setToolTipText("Take this character off the list (if you deleted it)");
+        forget.addActionListener(e -> {
+            CharacterBags.forget(c.account, c.charId);
+            changed();
+        });
+        JPanel fr = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        fr.setOpaque(false);
+        fr.add(forget);
+        fr.setMaximumSize(new Dimension(Integer.MAX_VALUE, fr.getPreferredSize().height));
+        b.add(left(fr));
+        return b;
     }
 
     /** Every time your HP got really low but you lived. */
@@ -216,49 +227,43 @@ final class CharactersPage extends MoreTabs.Page {
             gap(10);
         }
         SimpleDateFormat date = new SimpleDateFormat("d MMM yyyy, h:mm a", Locale.ROOT);
+        int cols = cols();
+        int perRow = MeCards.perRow((width() - (cols - 1) * 14) / cols);
+        List<JComponent> cards = new ArrayList<>();
         for (DeathLog.Death d : all) {
+            MeCards.Block b = new MeCards.Block();
             String cls = AboutMe.objectName(d.classType, "Character");
             int[] max = ClassMax.of(d.classType);
             int maxed = 0;
             boolean known = d.stats != null && d.stats.length == 8 && d.stats[0] >= 0;
             if (known && max != null) for (int k = 0; k < 8; k++) if (max[k] > 0 && d.stats[k] >= max[k]) maxed++;
-            String title = (d.name == null || d.name.isEmpty() ? cls : d.name) + (d.seasonal ? "  (seasonal)" : "");
-            String line2 = (d.level > 0 ? "Level " + d.level + " " : "") + cls + (known && max != null ? "  ·  " + maxed + "/8 maxed" : "")
-                    + (d.killedBy.isEmpty() ? "" : "  ·  killed by " + d.killedBy);
-            String line3 = (d.where.isEmpty() ? "" : "in " + d.where + ", ") + date.format(new Date(d.at * 1000L))
-                    + (d.lastHits == null || d.lastHits.isEmpty() ? "" : "  ·  last hits: " + d.lastHits);
-            list.add(new AboutMe.Card(d.classType, title, line2, line3));
-            gap(6);
-            if (d.totalFame >= 0 || d.baseFame >= 0) {
-                String f = d.totalFame >= 0 && d.baseFame >= 0 && d.totalFame != d.baseFame
-                        ? String.format(Locale.ROOT, "<b>Fame:</b> %,d total  (%,d base + %,d from death bonuses)", d.totalFame, d.baseFame, d.totalFame - d.baseFame)
-                        : String.format(Locale.ROOT, "<b>Fame:</b> %,d", Math.max(d.totalFame, d.baseFame));
-                JLabel fl = new JLabel("<html>" + f + "</html>");
-                fl.setFont(Cute.font(Font.PLAIN, 12));
-                fl.setForeground(Pixel.INK);
-                list.add(left(fl));
-                gap(2);
-            }
-            if (d.bonuses != null && !d.bonuses.isEmpty()) {
-                list.add(note("Bonuses: " + String.join(", ", d.bonuses)));
-                gap(2);
+            String line = (d.level > 0 ? "Level " + d.level + " " : "") + cls + (known && max != null ? "  ·  " + maxed + "/8 maxed" : "");
+            long dFame = Math.max(d.totalFame, d.baseFame);
+            b.add(MeCards.header(AboutMe.sprite(d.classType, 48), d.name == null || d.name.isEmpty() ? cls : d.name,
+                    d.seasonal ? "Seasonal" : null, line, dFame >= 0 ? String.format(Locale.ROOT, "%,d", dFame) : "", dFame >= 0 ? "fame" : null));
+            b.add(Box.createVerticalStrut(10));
+            JLabel how = new JLabel("<html>" + (d.killedBy.isEmpty() ? "" : "<b>Killed by " + esc(d.killedBy) + "</b><br>")
+                    + esc((d.where.isEmpty() ? "" : "in " + d.where + ", ") + date.format(new Date(d.at * 1000L)))
+                    + (d.lastHits == null || d.lastHits.isEmpty() ? "" : "<br>Last hits: " + esc(d.lastHits)) + "</html>");
+            how.setFont(Cute.font(Font.PLAIN, 12.5f));
+            how.setForeground(Pixel.INK);
+            b.add(left(how));
+            if (d.totalFame >= 0 && d.baseFame >= 0 && d.totalFame != d.baseFame) {
+                b.add(Box.createVerticalStrut(4));
+                b.add(left(note(String.format(Locale.ROOT, "%,d base + %,d from death bonuses", d.baseFame, d.totalFame - d.baseFame)
+                        + (d.bonuses != null && !d.bonuses.isEmpty() ? ": " + String.join(", ", d.bonuses) : ""))));
             }
             List<Integer> gear = new ArrayList<>();
             if (d.gear != null) for (int id : d.gear) gear.add(id);
+            if (d.bags != null) for (int id : d.bags) if (id > 0) gear.add(id);
             if (!gear.isEmpty()) {
-                gap(4);
-                list.add(small("Lost with it"));
-                gap(3);
-                list.add(strip(gear));
-                List<Integer> bag = new ArrayList<>();
-                if (d.bags != null) for (int id : d.bags) if (id > 0) bag.add(id);
-                if (!bag.isEmpty()) {
-                    gap(3);
-                    for (int k = 0; k < bag.size(); k += 12) list.add(strip(bag.subList(k, Math.min(bag.size(), k + 12))));
-                }
+                b.add(Box.createVerticalStrut(10));
+                b.add(MeCards.label("Lost with it"));
+                MeCards.items(b, gear, perRow);
             }
-            gap(6);
-            Pixel.Button rm = new Pixel.Button("Remove from graveyard", false);
+            b.add(Box.createVerticalStrut(12));
+            Pixel.Button rm = new Pixel.Button("Remove", false);
+            rm.setToolTipText("Take this one out of the graveyard");
             rm.addActionListener(e -> {
                 DeathLog.remove(d);
                 changed();
@@ -267,16 +272,13 @@ final class CharactersPage extends MoreTabs.Page {
             fr.setOpaque(false);
             fr.add(rm);
             fr.setMaximumSize(new Dimension(Integer.MAX_VALUE, fr.getPreferredSize().height));
-            list.add(left(fr));
-            gap(18);
+            b.add(left(fr));
+            cards.add(b);
         }
+        list.add(MeCards.columns(cards, cols));
     }
 
-    private static JComponent strip(List<Integer> ids) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        row.setOpaque(false);
-        row.add(new AboutMe.ItemStrip(ids, null));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
-        return left(row);
+    private static String esc(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

@@ -30,6 +30,8 @@ final class TreasuryPage extends MoreTabs.Page {
     private final JTextField fromDungeon = Pixel.field("", 16, "From dungeon (e.g. shatters)");
     private static final String[] KINDS = {"Everything", "Weapons", "Abilities", "Armor", "Rings", "Potions", "Other"};
     private int kind = 0;
+    /** Which side you're looking at: your regular things, or your seasonal characters and their vault. */
+    private boolean seasonalSide = false;
 
     TreasuryPage(VaultStore vault, Predicate<String> mine) {
         this.vault = vault;
@@ -40,6 +42,13 @@ final class TreasuryPage extends MoreTabs.Page {
         top.setBorder(new EmptyBorder(0, 0, 10, 0));
         JPanel r1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         r1.setOpaque(false);
+        LogTabs.Segments side = new LogTabs.Segments(new String[]{"Regular", "Seasonal"}, 0, i -> {
+            seasonalSide = i == 1;
+            changed();
+        });
+        side.setTrack(true);
+        r1.add(side);
+        r1.add(Box.createHorizontalStrut(6));
         r1.add(search);
         r1.add(fromDungeon);
         r1.setAlignmentX(LEFT_ALIGNMENT);
@@ -75,6 +84,8 @@ final class TreasuryPage extends MoreTabs.Page {
         final List<Integer> items = new ArrayList<>();
         /** For the vault, gift chest and spoils: every slot in order, empty ones as -1, drawn as 8-slot chests. */
         int[] slots;
+        /** A character's class (its picture), or 0 for a storage place. */
+        int classType;
 
         Place(String name, String sub) {
             this.name = name;
@@ -88,21 +99,21 @@ final class TreasuryPage extends MoreTabs.Page {
 
     private List<Place> places() {
         List<Place> out = new ArrayList<>();
-        long at = vault.updatedAt();
+        VaultStore.Copy cp = vault.copy(seasonalSide);
+        long at = cp.at;
         String seen = at > 0 ? when(at / (at > 100_000_000_000L ? 1000 : 1)) : "";
-        int[] v = vault.vault(), pots = vault.potions();
-        int used = 0;
-        for (int id : v) if (id > 0) used++;
-        add(out, new Place("Vault", (v.length > used ? (v.length - used) + " empty slots  ·  " : "") + seen), v);
-        int potUsed = 0;
-        for (int id : pots) if (id > 0) potUsed++;
-        add(out, new Place("Potion storage", (vault.potionMax() > 0 ? potUsed + " / " + vault.potionMax() + "  ·  " : "") + seen), pots);
-        add(out, new Place("Gift chest", seen), vault.gifts());
-        add(out, new Place("Seasonal spoils", seen), vault.spoils());
+        int[] v = cp.vault, pots = cp.potions;
+        int used = VaultStore.count(v);
+        add(out, new Place(seasonalSide ? "Seasonal vault" : "Vault", (v.length > used ? (v.length - used) + " empty slots  ·  " : "") + seen), v);
+        int potUsed = VaultStore.count(pots);
+        add(out, new Place("Potion storage", (cp.potionMax > 0 ? potUsed + " / " + cp.potionMax + "  ·  " : "") + seen), pots);
+        add(out, new Place("Gift chest", seen), cp.gifts);
+        add(out, new Place("Seasonal spoils", seen), cp.spoils);
         for (CharacterBags.Char c : CharacterBags.of(mine)) {
+            if (c.seasonal != seasonalSide) continue;
             String cls = AboutMe.objectName(c.classType, "Character");
-            Place p = new Place((c.name.isEmpty() ? "" : c.name + "'s ") + cls + (c.seasonal ? " (seasonal)" : ""),
-                    "#" + c.charId + "  ·  " + when(c.at));
+            Place p = new Place((c.name.isEmpty() ? "" : c.name + "'s ") + cls, "#" + c.charId + "  ·  " + when(c.at));
+            p.classType = c.classType;
             for (int id : c.gear) if (id > 0) p.items.add(id);
             for (int id : c.bags) if (id > 0) p.items.add(id);
             out.add(p);
@@ -193,15 +204,7 @@ final class TreasuryPage extends MoreTabs.Page {
                 return;
             }
             for (Place p : kept) {
-                list.add(small(p.name + "   " + p.items.size() + (p.items.size() == 1 ? " item" : " items")));
-                gap(4);
-                for (int k = 0; k < p.items.size(); k += 12) {
-                    JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-                    row.setOpaque(false);
-                    row.add(new AboutMe.ItemStrip(p.items.subList(k, Math.min(p.items.size(), k + 12)), null));
-                    row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
-                    list.add(left(row));
-                }
+                list.add(block(p, false));
                 gap(12);
             }
             return;
@@ -254,55 +257,135 @@ final class TreasuryPage extends MoreTabs.Page {
         }
 
         // ---- everything, place by place
-        list.add(heading("vault", total == 0 ? null : String.format(Locale.ROOT, "%,d items", total)));
-        gap(8);
-        list.add(note("Everything you own, from what the puppy has seen: your vault the last time you went in, and each "
-                + "character the last time you played it while the puppy was watching. Search above to find an item."));
+        VaultStore.Copy cp = vault.copy(seasonalSide);
+        int chars = 0, charItems = 0;
+        for (Place p : places) {
+            if (p.classType != 0) {
+                chars++;
+                charItems += p.items.size();
+            }
+        }
+        list.add(heading(seasonalSide ? "seasonal" : "vault", total == 0 ? null : String.format(Locale.ROOT, "%,d items", total)));
+        gap(6);
+        list.add(note(seasonalSide
+                ? "Your seasonal characters and their own vault (it's separate from your regular one). Go into the vault on a seasonal character and it shows up here."
+                : "Everything you own, from what the puppy has seen: your vault the last time you went in, and each character the last time you played it while the puppy was watching."));
         gap(12);
-        // ---- stat potions across the vault, potion storage and gift chest
-        if (vault.updatedAt() > 0) {
-            String[] stats = {"Life", "Mana", "Attack", "Defense", "Speed", "Dexterity", "Vitality", "Wisdom"};
-            int[] normal = new int[8], greater = new int[8];
-            for (int[] where : new int[][]{vault.vault(), vault.potions(), vault.gifts()}) {
-                for (int id : where) {
-                    if (id <= 0) continue;
-                    String n = name(id);
-                    for (int k = 0; k < 8; k++) {
-                        if (n.equalsIgnoreCase("Potion of " + stats[k])) normal[k]++;
-                        else if (n.equalsIgnoreCase("Greater Potion of " + stats[k])) greater[k]++;
-                    }
+        // ---- the numbers at a glance
+        int empty = cp.vault.length - VaultStore.count(cp.vault);
+        String[] stats = {"Life", "Mana", "Attack", "Defense", "Speed", "Dexterity", "Vitality", "Wisdom"};
+        int[] normal = new int[8], greater = new int[8];
+        for (int[] where : new int[][]{cp.vault, cp.potions, cp.gifts}) {
+            for (int id : where) {
+                if (id <= 0) continue;
+                String n = name(id);
+                for (int k = 0; k < 8; k++) {
+                    if (n.equalsIgnoreCase("Potion of " + stats[k])) normal[k]++;
+                    else if (n.equalsIgnoreCase("Greater Potion of " + stats[k])) greater[k]++;
                 }
             }
-            list.add(small("Stat potions (vault, potion storage and gift chest)"));
-            gap(6);
-            List<String[]> rows = new ArrayList<>();
-            rows.add(new String[]{"Potion", "Normal", "Greater"});
-            for (int k = 0; k < 8; k++) rows.add(new String[]{stats[k], String.valueOf(normal[k]), String.valueOf(greater[k])});
-            list.add(table(rows));
-            gap(14);
         }
+        int pots = 0, greats = 0;
+        for (int k = 0; k < 8; k++) {
+            pots += normal[k];
+            greats += greater[k];
+        }
+        list.add(MeCards.tiles(
+                Pixel.statTile(seasonalSide ? "Seasonal vault" : "Vault", cp.at > 0 ? String.format(Locale.ROOT, "%,d", VaultStore.count(cp.vault)) : "-",
+                        cp.at > 0 ? (empty > 0 ? empty + " empty slots" : "Full!") : "Not seen yet", true),
+                Pixel.statTile("Stat potions", String.valueOf(pots + greats), greats > 0 ? greats + " greater" : "In the vault and gift chest", false),
+                Pixel.statTile("On characters", String.format(Locale.ROOT, "%,d", charItems), chars + (chars == 1 ? " character" : " characters"), false)));
+        gap(14);
+        if (cp.at > 0 && pots + greats > 0) list.add(potionGrid(stats, normal, greater));
+        if (cp.at > 0 && pots + greats > 0) gap(14);
         boolean any = false;
+        List<JComponent> charBlocks = new ArrayList<>();
         for (Place p : places) {
             if (p.items.isEmpty()) continue;
             any = true;
-            list.add(small(p.name + "   " + p.items.size() + (p.items.size() == 1 ? " item" : " items")
-                    + (p.sub.isEmpty() ? "" : "   ·   " + p.sub)));
-            gap(4);
-            if (p.slots != null && p.slots.length > 0) {
-                list.add(chests(p.slots));
-                gap(8);
+            if (p.classType != 0) {
+                charBlocks.add(block(p, false));
                 continue;
             }
-            for (int k = 0; k < p.items.size(); k += 12) {
-                JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-                row.setOpaque(false);
-                row.add(new AboutMe.ItemStrip(p.items.subList(k, Math.min(p.items.size(), k + 12)), null));
-                row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
-                list.add(left(row));
-            }
+            list.add(block(p, true));
             gap(14);
         }
-        if (!any) list.add(note("Open your vault in game, or load in on a character, and your things show up here."));
+        if (!charBlocks.isEmpty()) {
+            list.add(heading(seasonalSide ? "seasonal characters" : "characters", String.valueOf(charBlocks.size())));
+            gap(8);
+            list.add(MeCards.columns(charBlocks, width() >= 760 ? 2 : 1));
+        }
+        if (!any) list.add(note(seasonalSide
+                ? "Nothing seasonal yet. Load in on a seasonal character, or go into the vault on one, and it shows up here."
+                : "Open your vault in game, or load in on a character, and your things show up here."));
+    }
+
+    @Override
+    int layoutKey() {
+        return width() >= 760 ? 2 : 1;
+    }
+
+    /** One place as a soft block: its name, how many items and when it was seen, then its chests or item rows. */
+    private JComponent block(Place p, boolean asChests) {
+        MeCards.Block b = new MeCards.Block();
+        String count = p.items.size() + (p.items.size() == 1 ? " item" : " items");
+        b.add(MeCards.header(p.classType != 0 ? AboutMe.sprite(p.classType, 48) : null, p.name, null,
+                p.sub.isEmpty() ? count : p.sub, p.classType != 0 ? null : String.valueOf(p.items.size()), p.classType != 0 ? null : "items"));
+        b.add(Box.createVerticalStrut(10));
+        if (asChests && p.slots != null && p.slots.length > 0) {
+            JComponent c = chests(p.slots);
+            c.setAlignmentX(LEFT_ALIGNMENT);
+            b.add(c);
+        } else {
+            int cols = p.classType != 0 && width() >= 760 ? 2 : 1;
+            MeCards.items(b, p.items, MeCards.perRow((width() - (cols - 1) * 14) / cols));
+        }
+        return b;
+    }
+
+    /** The eight stat potions as little tiles: how many normal, and greater. */
+    private static JComponent potionGrid(String[] stats, int[] normal, int[] greater) {
+        String[] shortName = {"Life", "Mana", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"};
+        JComponent c = new JComponent() {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(400, 2 * 50 + 8);
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                int cw = (getWidth() - 3 * 8) / 4;
+                for (int k = 0; k < 8; k++) {
+                    int x = (k % 4) * (cw + 8), y = (k / 4) * 58;
+                    g.setColor(Pixel.PAGE);
+                    g.fill(Pixel.round(x, y, cw, 50, 12));
+                    g.setFont(Cute.font(Font.BOLD, 11));
+                    g.setColor(Pixel.MUTED);
+                    g.drawString(shortName[k].toUpperCase(Locale.ROOT), x + 12, y + 19);
+                    g.setFont(Cute.heavy(16));
+                    g.setColor(normal[k] + greater[k] == 0 ? Pixel.MUTED : Pixel.INK);
+                    String n = String.valueOf(normal[k]);
+                    g.drawString(n, x + 12, y + 39);
+                    if (greater[k] > 0) {
+                        int nx = x + 12 + g.getFontMetrics().stringWidth(n) + 6;
+                        g.setFont(Cute.font(Font.BOLD, 11.5f));
+                        g.setColor(Pixel.PINK_INK);
+                        g.drawString("+" + greater[k] + " greater", nx, y + 38);
+                    }
+                }
+                g.dispose();
+            }
+        };
+        c.setToolTipText("Stat potions in the vault, potion storage and gift chest");
+        c.setAlignmentX(LEFT_ALIGNMENT);
+        return c;
     }
 
     /** Which of the KINDS an item is: 1 weapons, 2 abilities, 3 armor, 4 rings, 5 potions and consumables, 6 other. */

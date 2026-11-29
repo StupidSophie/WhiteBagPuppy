@@ -37,6 +37,11 @@ final class ContestPage extends MoreTabs.Page {
         /** A line in the diary. */
         default void log(String line) {
         }
+
+        /** True if a Biscuit link is saved (the guild rank comes from Biscuit). */
+        default boolean hasBiscuit() {
+            return false;
+        }
     }
 
     private final Account account;
@@ -217,8 +222,13 @@ final class ContestPage extends MoreTabs.Page {
         tiles.setOpaque(false);
         boolean playing = c.on() && c.charId() >= 0;
         tiles.add(Pixel.statTile("Your score", String.valueOf(c.on() ? c.total() : 0),
-                !c.on() ? "Contest mode is off" : playing ? c.who() : "No contest character yet", true));
-        tiles.add(Pixel.statTile("Items scored", String.valueOf(c.on() ? c.items() : 0), "UT and ST items this run", false));
+                !c.on() ? "Contest mode is off" : playing ? c.charName() + " · " + c.items() + (c.items() == 1 ? " item" : " items") : "No contest character yet", true));
+        // the guild rank comes from Biscuit's leaderboard
+        UpeRank.Info rank = playing ? UpeRank.latest(c.charName()) : null;
+        String rankBig = rank != null && rank.rank > 0 ? "#" + rank.rank + (rank.of > 0 ? " of " + rank.of : "") : "-";
+        String rankUnder = !playing ? "Set a contest character" : !ctl.hasBiscuit() ? "Needs your Biscuit link (/pup link)"
+                : rank == null ? "Asking Biscuit..." : rank.line();
+        tiles.add(Pixel.statTile("Guild rank", rankBig, rankUnder, false));
         tiles.add(Pixel.statTile("Best item", top.isEmpty() ? "-" : "+" + top.get(0)[1], top.isEmpty() ? "nothing scored yet" : top.get(0)[0], false));
         tiles.setAlignmentX(LEFT_ALIGNMENT);
         tiles.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
