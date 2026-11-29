@@ -75,7 +75,7 @@ public class WhiteBagNotifier {
         public boolean hasBiscuit() { return biscuitLink() != null; }
         public void test(String url) {
             if (!DiscordWebhook.isDiscordWebhook(url)) {
-                JOptionPane.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\nIn Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.",
+                CuteDialog.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\nIn Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.",
                         "Contest webhook", JOptionPane.WARNING_MESSAGE);
                 return;
             }
@@ -397,7 +397,7 @@ public class WhiteBagNotifier {
                 app.saveSettings();
                 Badges.reload();
                 app.log("*happy wiggle* moved " + n + " saved lines into this account: your badges are back! Close and reopen the pup so your bags and stats catch up too.");
-                JOptionPane.showMessageDialog(app.frame, "Done! Your badges are back.\nClose and reopen the pup so the bags and stats catch up too.", "Badges", JOptionPane.INFORMATION_MESSAGE);
+                CuteDialog.showMessageDialog(app.frame, "Done! Your badges are back.\nClose and reopen the pup so the bags and stats catch up too.", "Badges", JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception ex) {
                 app.log("*whimper* couldn't move the account data: " + ex.getMessage() + ". Nothing is lost: there's a backup in the backups folder.");
             }
@@ -423,7 +423,7 @@ public class WhiteBagNotifier {
                     + "3. Press <b>Paste my link</b> here<br><br>"
                     + "No webhooks needed: Biscuit posts in the right channels with your Discord name and picture.</body></html>";
             Object[] options = {"Paste my link", "Later", "Don't ask again"};
-            int pick = JOptionPane.showOptionDialog(frame, msg, "White Bag Puppy", JOptionPane.DEFAULT_OPTION,
+            int pick = CuteDialog.showOptionDialog(frame, msg, "White Bag Puppy", JOptionPane.DEFAULT_OPTION,
                     JOptionPane.INFORMATION_MESSAGE, null, options, options[0]);
             if (pick == 2) {
                 settings.setProperty("biscuit.dontAsk", "true");
@@ -446,7 +446,7 @@ public class WhiteBagNotifier {
         } catch (Exception ignored) {
         }
         while (true) {
-            Object got = JOptionPane.showInputDialog(frame, "Paste the link from /pup link:", "Biscuit link", JOptionPane.PLAIN_MESSAGE, null, null, clip);
+            Object got = CuteDialog.showInputDialog(frame, "Paste the link from /pup link:", "Biscuit link", JOptionPane.PLAIN_MESSAGE, null, null, clip);
             if (got == null) return;
             String u = got.toString().trim();
             if (DiscordWebhook.isBiscuitLink(u)) {
@@ -459,7 +459,7 @@ public class WhiteBagNotifier {
                 webhook.sendTest(u, settings.getProperty("ping.userId", ""));
                 return;
             }
-            JOptionPane.showMessageDialog(frame, "That isn't a Biscuit link. It looks like https://.../pup/post?code=WBP-...\n\n"
+            CuteDialog.showMessageDialog(frame, "That isn't a Biscuit link. It looks like https://.../pup/post?code=WBP-...\n\n"
                     + "Type /pup link in the Femcore Discord and copy the whole link.", "Biscuit link", JOptionPane.WARNING_MESSAGE);
             clip = u;
         }
@@ -1090,7 +1090,7 @@ public class WhiteBagNotifier {
 
     private void forgetAccount(String key, String name, int chars) {
         String who = name.isEmpty() ? "this account (#" + Integer.toHexString(key.hashCode()) + ")" : name;
-        int ok = JOptionPane.showConfirmDialog(frame, "Forget " + who + "?\n\nIts name" + (chars > 0 ? " and " + chars + (chars == 1 ? " saved character" : " saved characters") : "")
+        int ok = CuteDialog.showConfirmDialog(frame, "Forget " + who + "?\n\nIts name" + (chars > 0 ? " and " + chars + (chars == 1 ? " saved character" : " saved characters") : "")
                         + " come off the pup. Its old bags and runs stay.\nIf it plays on this computer again, the pup will notice it again.",
                 "Forget an account", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
@@ -1119,7 +1119,7 @@ public class WhiteBagNotifier {
             }
         }
         if (all.size() < 2) {
-            JOptionPane.showMessageDialog(frame, all.isEmpty() ? "The pup hasn't saved any account data yet."
+            CuteDialog.showMessageDialog(frame, all.isEmpty() ? "The pup hasn't saved any account data yet."
                             : "There's only one account in the saved data:\n" + all.get(0).label()
                             + "\n\nIf the badges are under a new ID, play for a minute with the pup watching (so it sees the new one), then try again.",
                     "Accounts", JOptionPane.INFORMATION_MESSAGE);
@@ -1147,18 +1147,18 @@ public class WhiteBagNotifier {
         box.add(intoBox);
         box.add(new JLabel("<html><div style='width:460px'>Only do this if both are really yours (the same game account). "
                 + "A backup is made first. Afterwards close and reopen the pup.</div></html>"));
-        int ok = JOptionPane.showConfirmDialog(frame, box, "Move account data", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        int ok = CuteDialog.showConfirmDialog(frame, box, "Move account data", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         AccountMerge.Found f = all.get(fromBox.getSelectedIndex()), to = all.get(intoBox.getSelectedIndex());
         if (f == to) {
-            JOptionPane.showMessageDialog(frame, "Pick two different accounts.", "Accounts", JOptionPane.WARNING_MESSAGE);
+            CuteDialog.showMessageDialog(frame, "Pick two different accounts.", "Accounts", JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {
             int n = AccountMerge.move(f.key, to.key, settings);
             saveSettings();
             log("*happy wiggle* moved " + n + " saved lines (" + f.label() + ") into " + to.label() + ". Close and reopen the pup to see them.");
-            JOptionPane.showMessageDialog(frame, "Done! Moved " + n + " saved lines.\nClose and reopen the pup to see the badges and stats.", "Accounts", JOptionPane.INFORMATION_MESSAGE);
+            CuteDialog.showMessageDialog(frame, "Done! Moved " + n + " saved lines.\nClose and reopen the pup to see the badges and stats.", "Accounts", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception ex) {
             log("*whimper* couldn't move the account data: " + ex.getMessage() + ". Nothing is lost: there's a backup in the backups folder.");
         }
@@ -1311,7 +1311,7 @@ public class WhiteBagNotifier {
             settings.setProperty("theme.dark", String.valueOf(dark.isSelected()));
             saveSettings();
             if (dark.isSelected() == Theme.DARK) return;
-            int ok = JOptionPane.showConfirmDialog(frame, "The pup needs to restart to switch to " + (dark.isSelected() ? "dark" : "light")
+            int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to " + (dark.isSelected() ? "dark" : "light")
                     + " mode.\nRestart now?", "Dark mode", JOptionPane.YES_NO_OPTION);
             if (ok == JOptionPane.YES_OPTION) restartPup();
             else log("*nods* " + (dark.isSelected() ? "dark" : "light") + " mode starts next time you open the pup.");
@@ -1413,7 +1413,7 @@ public class WhiteBagNotifier {
                     settings.setProperty("theme.accent", ac.name());
                     saveSettings();
                     if (ac == Theme.ACCENT) return;
-                    int ok = JOptionPane.showConfirmDialog(frame, "The pup needs to restart to turn " + ac.label.toLowerCase(java.util.Locale.ROOT)
+                    int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to turn " + ac.label.toLowerCase(java.util.Locale.ROOT)
                             + ".\nRestart now?", "Accent colour", JOptionPane.YES_NO_OPTION);
                     if (ok == JOptionPane.YES_OPTION) restartPup();
                     else log("*nods* the pup turns " + ac.label.toLowerCase(java.util.Locale.ROOT) + " next time you open it.");
@@ -1502,7 +1502,7 @@ public class WhiteBagNotifier {
         pick.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("White Bag Puppy backups (.zip)", "zip"));
         if (pick.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) return;
         java.io.File zip = pick.getSelectedFile();
-        int ok = JOptionPane.showConfirmDialog(frame,
+        int ok = CuteDialog.showConfirmDialog(frame,
                 "Restore " + zip.getName() + "?\n\nWhat's there now is backed up first, so you can go back.\n"
                         + "The pup closes afterwards: open it again to load the restored files.",
                 "Restore backup", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -1510,7 +1510,7 @@ public class WhiteBagNotifier {
         stopSniffer();
         try {
             int n = Backup.restore(zip);
-            JOptionPane.showMessageDialog(frame, "Restored " + n + " files. The pup will close now: open it again.",
+            CuteDialog.showMessageDialog(frame, "Restored " + n + " files. The pup will close now: open it again.",
                     "Restore backup", JOptionPane.INFORMATION_MESSAGE);
             Runtime.getRuntime().halt(0); // skip the save-on-exit, so the restored logs stay as they were
         } catch (Exception ex) {
@@ -1708,7 +1708,7 @@ public class WhiteBagNotifier {
             }
             return;
         }
-        int ok = JOptionPane.showConfirmDialog(frame,
+        int ok = CuteDialog.showConfirmDialog(frame,
                 "Update to White Bag Puppy " + updateTag + "?\n\nThe pup backs up your files, downloads the update from GitHub,\n"
                         + "then closes and opens again on the new version (your old one is kept as " + jar.getName() + ".old).",
                 "Update", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -2617,7 +2617,7 @@ public class WhiteBagNotifier {
 
     private boolean checkUrl(String url) {
         if (DiscordWebhook.isValidUrl(url)) return true;
-        JOptionPane.showMessageDialog(frame,
+        CuteDialog.showMessageDialog(frame,
                 "That doesn't look like a Discord webhook URL.\n\n"
                         + "In Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.\n"
                         + "It should start with https://discord.com/api/webhooks/\n\n"

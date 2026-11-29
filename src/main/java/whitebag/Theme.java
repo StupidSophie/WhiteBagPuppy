@@ -103,6 +103,7 @@ final class Theme {
         NIGHT.put(0xE9E1F4, 0x251F30); // the page switch's track
         NIGHT.put(0xF4EFFA, 0x31293F); // ...a part of it under the mouse
         NIGHT.put(0xE3F6EC, 0x1E3A2E); // a maxed stat
+        NIGHT.put(0xFFE8EC, 0x3D2330); // the sad pup's tile in a warning box
         NIGHT.put(0x1F8A5C, 0x6FD9A3); // ...its text
     }
 

@@ -72,7 +72,7 @@ final class BadgesPage extends MoreTabs.Page {
                 gap(6);
                 Pixel.Button move = new Pixel.Button("Move " + (f.name.isEmpty() ? "those" : f.name + "'s") + " " + f.badges + " badges and stats here", true);
                 move.addActionListener(e -> {
-                    int ok = JOptionPane.showConfirmDialog(this, "Move everything saved under " + f.label() + "\ninto this account?\n\n"
+                    int ok = CuteDialog.showConfirmDialog(this, "Move everything saved under " + f.label() + "\ninto this account?\n\n"
                             + "Only if it's really yours. A backup is made first.", "Move badges here", JOptionPane.OK_CANCEL_OPTION);
                     if (ok != JOptionPane.OK_OPTION) return;
                     moveAccount.accept(f.key, key);

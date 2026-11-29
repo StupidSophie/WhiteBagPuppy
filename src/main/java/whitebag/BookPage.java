@@ -248,7 +248,7 @@ final class BookPage extends MoreTabs.Page {
     /** Forgets vault and character items seen in the last hour, today, or ever (they come back from your own vault). */
     private void forgetOwned() {
         String[] choices = {"Last hour", "Today", "Everything", "Cancel"};
-        int pick = JOptionPane.showOptionDialog(this,
+        int pick = CuteDialog.showOptionDialog(this,
                 "Forget items the pup saw in vaults and on characters?\n\n"
                         + "Use this if you logged into another account by mistake and its items went into your Collection.\n"
                         + "Items you looted in bags stay. Your own vault and characters are read again the next time you\n"
@@ -259,7 +259,7 @@ final class BookPage extends MoreTabs.Page {
         long since = pick == 0 ? now - 3600
                 : pick == 1 ? java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond() : 0;
         int n = Owned.forget("*", since); // the Collection shows every account's items, so forget them all
-        JOptionPane.showMessageDialog(this, n == 0 ? "Nothing to remove from then." : "Removed " + n + (n == 1 ? " item." : " items.")
+        CuteDialog.showMessageDialog(this, n == 0 ? "Nothing to remove from then." : "Removed " + n + (n == 1 ? " item." : " items.")
                 + "\nGo into your own vault (and seasonal vault) again to put your real items back.");
         changed();
     }

@@ -95,12 +95,12 @@ final class ContestPage extends MoreTabs.Page {
         pick.addActionListener(e -> {
             Contest c = ctl.contest();
             if (c.charId() >= 0 && c.charId() != account.me.charId() && c.total() > 0) {
-                int ok = JOptionPane.showConfirmDialog(this, "Start a new contest run on this character?\nYour current " + c.who() + " has "
+                int ok = CuteDialog.showConfirmDialog(this, "Start a new contest run on this character?\nYour current " + c.who() + " has "
                         + c.total() + " points, which will be reset to 0.", "New contest character", JOptionPane.OK_CANCEL_OPTION);
                 if (ok != JOptionPane.OK_OPTION) return;
             }
             if (!ctl.pick(account)) {
-                JOptionPane.showMessageDialog(this, "Load in on your UPE character while the puppy is watching\n(change area once if you're already in game), then press this again.",
+                CuteDialog.showMessageDialog(this, "Load in on your UPE character while the puppy is watching\n(change area once if you're already in game), then press this again.",
                         "Contest character", JOptionPane.INFORMATION_MESSAGE);
             }
             on.setSelected(ctl.contest().on());
@@ -116,14 +116,14 @@ final class ContestPage extends MoreTabs.Page {
             undo.setToolTipText("Picked a new UPE character by mistake? This puts your last run back, with its points and items "
                     + "(drops since then join it, without counting what it already had twice).");
             undo.addActionListener(e -> {
-                int ok = JOptionPane.showConfirmDialog(this, "Go back to your " + back[0] + " run, with its " + back[1] + " points?",
+                int ok = CuteDialog.showConfirmDialog(this, "Go back to your " + back[0] + " run, with its " + back[1] + " points?",
                         "Undo new contest character", JOptionPane.OK_CANCEL_OPTION);
                 if (ok != JOptionPane.OK_OPTION) return;
                 if (ctl.contest().undoNewRun()) {
                     ctl.save();
                     ctl.log("*happy wiggle* UPE: back to " + ctl.contest().who() + " with " + ctl.contest().total() + " points.");
                 } else {
-                    JOptionPane.showMessageDialog(this, "I couldn't put the last run back.", "Undo", JOptionPane.WARNING_MESSAGE);
+                    CuteDialog.showMessageDialog(this, "I couldn't put the last run back.", "Undo", JOptionPane.WARNING_MESSAGE);
                 }
                 on.setSelected(ctl.contest().on());
                 changed();

@@ -28,6 +28,8 @@ Download the latest from [Releases](../../releases/latest).
     on a short one it shrinks its buttons and drops the status card instead of overlapping, the search box shrinks or
     steps aside so the page's switch always shows, the bags grid and chips wrap, and Settings' cards take the whole
     width with their rows wrapping instead of being cut off.
+  - **Cuter pop-up boxes:** questions and warnings are rounded cards with the pup (happy, curious, or sad for a
+    warning), a bold title and pill buttons, the main one pink. Enter picks it, Esc cancels, and you can drag the box.
   - Dark mode, accent colours and background pictures all still work with the new look.
 - **Your guild rank on the UPE page.** With a Biscuit link, the UPE page shows where your contest character stands on
   the guild's UPE leaderboard (e.g. "#2 of 14 · 30 behind Moonpie"), straight from Biscuit, updated every two minutes.
