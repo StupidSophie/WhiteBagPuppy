@@ -86,10 +86,24 @@ public class WhiteBagNotifier {
         SwingUtilities.invokeLater(() -> { for (Account a : accounts) if (a.contestPage != null) a.contestPage.changed(); });
     }
 
+    /**
+     * Where UPE posts go: the contest webhook if one is saved, else (since 2.30.60) the Biscuit link with kind=upe, which
+     * Biscuit posts in the link owner's own UPE channel; "" if neither.
+     */
+    static String upeUrl(java.util.Properties s) {
+        String c = s.getProperty("contest.webhook", "").trim();
+        if (DiscordWebhook.isDiscordWebhook(c)) return c;
+        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url"}) {
+            String u = s.getProperty(k, "").trim();
+            if (DiscordWebhook.isBiscuitLink(u)) return u.replaceAll("&kind=\\w+", "") + "&kind=upe";
+        }
+        return "";
+    }
+
     private void postContestTotal(boolean died) {
         log((died ? "Final UPE total: " : "UPE total: ") + contest.total() + " points.");
-        String url = settings.getProperty("contest.webhook", "");
-        if (!DiscordWebhook.isDiscordWebhook(url)) return;
+        String url = upeUrl(settings);
+        if (url.isEmpty()) return;
         // RIP: a picture of the game at that moment
         byte[] shot = died && !"false".equals(settings.getProperty("contest.ripShot")) ? GameShot.capture() : null;
         if (died && shot == null && GameShot.lastProblem != null) log("*tilts head* no RIP picture: " + GameShot.lastProblem + ".");
@@ -190,8 +204,8 @@ public class WhiteBagNotifier {
             String why = Contest.lines(scores);
             if (!blueprints.isEmpty()) why = why.isEmpty() ? Contest.blueprintLines(blueprints) : why + "\n" + Contest.blueprintLines(blueprints);
             if (sum > 0) log("*BARK!* UPE +" + sum + " points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
-            String url = settings.getProperty("contest.webhook", "");
-            if (!DiscordWebhook.isDiscordWebhook(url)) return;
+            String url = upeUrl(settings);
+            if (url.isEmpty()) return;
             // its own post for the contest channel (the normal bag post, if any, goes to your usual webhook)
             BagDrop post = drop.copy();
             post.note = contest.bagNote(sum);
@@ -210,8 +224,8 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             log((got > 0 ? "*BARK!* UPE +" + got + " points: " : "*sniffs* UPE, no points: ") + line + ". Total: " + contest.total() + ".");
-            String url = settings.getProperty("contest.webhook", "");
-            if (got > 0 && DiscordWebhook.isDiscordWebhook(url)) {
+            String url = upeUrl(settings);
+            if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(soulFire ? "Forged with Concentrated Soul Fire" : "Forged at the Forge")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xE8742E + "}]}";
                 webhook.sendJson(url, json, java.util.Collections.emptyMap(), "forge post");
@@ -227,8 +241,8 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             log("*BARK!* UPE +" + got + " points: " + line + ". Total: " + contest.total() + ".");
-            String url = settings.getProperty("contest.webhook", "");
-            if (got > 0 && DiscordWebhook.isDiscordWebhook(url)) {
+            String url = upeUrl(settings);
+            if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str("Upgraded an item")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xB98CFF + "}]}";
                 webhook.sendJson(url, json, java.util.Collections.emptyMap(), "upgrade post");

@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.30.60
+
+- **Your Biscuit link posts your UPE points too.** With no contest webhook saved on the UPE tab, UPE posts (points,
+  forges, upgrades, the total) go through your Biscuit link from /pup link, and Biscuit puts them in your own UPE
+  channel. A contest webhook you've saved still wins.
+
 ## 2.30.59
 
 - **Danger warnings are quiet unless you want the sound.** When something that killed you before shows up, the
