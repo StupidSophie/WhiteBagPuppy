@@ -15,8 +15,12 @@ import java.util.Properties;
  * A UPE contest for Loot Puppy: one character (until it dies), only UT and ST items count, scored by how much they
  * dismantle for plus their modification and shiny bonuses (added together). Points count when an item drops in your bag.
  *
- * <p>Default points (the contest sheet): dismantling tier 5 = 15, 4 = 10, 3 = 7, 2 = 5, 1 = 1, none = 0; then
- * uncommon +1, rare +2, legendary +3, divine +5, shiny +4. ST items are a flat 7 instead of their tier (9 from the Shatters). All of them can be changed in loot-puppy.properties.
+ * <p>Default points (the contest sheet, the same as Biscuit's upe_contest.py): dismantling tier 5 = 15, 4 = 10, 3 = 7,
+ * 2 = 5, 1 = 1, a UT with no tier 7; then uncommon +1, rare +2, legendary +3, divine +5, shiny +4. ST items are a flat 7
+ * instead of their tier (12 from the Shatters). A white bag from Oryx's Sanctuary or Moonlight Village +3, Umi or the
+ * Shatters +5. Neo Reality Reactor +10, Neo Laser Rifle +5, other Neo weapons and armor +3; Neo rings and cores don't
+ * count. A Forge craft is 5 with Concentrated Soul Fire, 0 without (plus the item's own points the first time).
+ * All of them can be changed in the settings (contest.points.*).
  *
  * <p>The dismantling tier comes from the item's power tier in the game files (POWERTIER_S = tier 5, A = 4, B = 3,
  * C = 2, D = 1), which is how the Forge works out what an item dismantles for. Oryx gear (SS) is counted as tier 5.
@@ -53,7 +57,7 @@ final class Contest {
             // RealmEye Dismantling Values for UTs the game gives no tier (15/40 = 5, 30/40 = 4, 15/30 = 3, 15 = 1)
             + "; Overclocking Amulet=5; Kogbold Cower Shield=5; Laser Pointer=5; Scepter of Rust=5; Solar Flare Igniter=5; Steam Pipe=5; Beekeeper's Flamethrower=5; Swarmlord's Sigil=5; Crystalline Sigil=5; Crystallized Worm Spellblade=5; Sinister Syringes=5; Icebreaker Maul=5; Rusted Mechanism=5; Draconic Insignia=4; Adamantine Helm=4; Spirit's Bane=4; Morning Square=4; Sunken Fire Opal Ring=4; Sweetener Ring=4; Seismic Flail=4; Shard Launcher=4; Occult Bow=3; Silken Sigil=3; Spider Silk Bow=3; Sigil of the Rubber Duck=1";
 
-    /** An ST item's points: its fixed dismantling tier if it has one (at least the Shatters' 9 there), else a flat 7 (9 in the Shatters). */
+    /** An ST item's points: its fixed dismantling tier if it has one (at least the Shatters' 12 there), else a flat 7 (12 in the Shatters). */
     int stPoints(String name, boolean shatters) {
         return stPoints(-1, name, shatters);
     }
@@ -61,7 +65,7 @@ final class Contest {
     int stPoints(int id, String name, boolean shatters) {
         if (tierFixes.isEmpty()) loadTierFixes(p);
         Integer fix = fixFor(id, name);
-        int flat = shatters ? num("contest.points.stShatters", 9) : num("contest.points.st", 7);
+        int flat = shatters ? num("contest.points.stShatters", 12) : num("contest.points.st", 7);
         return fix == null ? flat : Math.max(tierPoints(fix), shatters ? flat : 0);
     }
 
@@ -93,6 +97,18 @@ final class Contest {
     }
 
     // ---------------------------------------------------------------- the points sheet
+
+    /** A white bag bonus dungeon's points (for the rules text), or the default. */
+    int placePoints(String place, int fallback) {
+        String[] pb = placeBonus(place);
+        return pb == null ? fallback : Integer.parseInt(pb[1]);
+    }
+
+    /** The current points, for the rules text: {stShatters, umi, neoReactor, neoRifle, neoGear, soulFire, plainForge}. */
+    int[] rulePoints() {
+        return new int[]{num("contest.points.stShatters", 12), num("contest.points.whiteFromUmi", 5), itemBonus("Neo Reality Reactor"),
+                itemBonus("Neo Laser Rifle"), num("contest.points.neoGear", 3), num("contest.points.soulFireCraft", 5), num("contest.points.forgeCraft", 0)};
+    }
 
     private int num(String key, int fallback) {
         try {
@@ -134,13 +150,13 @@ final class Contest {
     }
 
     /**
-     * White bag bonuses by dungeon: "Oryx's Sanctuary=1; Moonlight Village=1; The Shatters=2" by default
+     * White bag bonuses by dungeon: "Oryx's Sanctuary=3; Moonlight Village=3; The Shatters=5" by default
      * (contest.points.whiteFrom in the settings). Returns {dungeon, points} for this map, or null.
      */
     String[] placeBonus(String map) {
         String m = norm(map);
         if (m.isEmpty()) return null;
-        for (String part : p.getProperty("contest.points.whiteFrom", "Oryx's Sanctuary=1; Moonlight Village=1; The Shatters=2").split(";")) {
+        for (String part : p.getProperty("contest.points.whiteFrom", "Oryx's Sanctuary=3; Moonlight Village=3; The Shatters=5").split(";")) {
             String[] kv = part.split("=");
             if (kv.length != 2) continue;
             String place = kv[0].trim();
@@ -161,12 +177,30 @@ final class Contest {
     }
 
     /**
-     * Extra points for particular items, on top of everything else: "Neo Reality Reactor=2; Neo Laser Rifle=1" by default
-     * (contest.points.itemBonus, like "Neo Reality Reactor=2; Some Item=1"). Shiny versions count too.
+     * Extra points for particular items, on top of everything else: "Neo Reality Reactor=10; Neo Laser Rifle=5" by default
+     * (contest.points.itemBonus, like "Neo Reality Reactor=10; Some Item=1"), and every other Neo weapon and armor
+     * contest.points.neoGear (3). Shiny versions count too.
      */
+    int itemBonus(int id, String name) {
+        int named = itemBonus(name);
+        if (named > 0) return named;
+        if (name != null && name.toLowerCase(Locale.ROOT).startsWith("neo ") && !neoRingOrCore(id)) return num("contest.points.neoGear", 3);
+        return 0;
+    }
+
+    /** A Neo ring or core (the ring slot): these score nothing, only the Neo Reality Reactor counts. */
+    static boolean neoRingOrCore(int id) {
+        try {
+            ItemXml.Info x = ItemXml.of(id);
+            return x != null && x.slotType == 9;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     int itemBonus(String name) {
         String key = itemKey(name);
-        for (String part : p.getProperty("contest.points.itemBonus", "Neo Reality Reactor=2; Neo Laser Rifle=1").split(";")) {
+        for (String part : p.getProperty("contest.points.itemBonus", "Neo Reality Reactor=10; Neo Laser Rifle=5").split(";")) {
             String[] kv = part.split("=");
             if (kv.length != 2 || kv[0].trim().isEmpty()) continue;
             if (!itemKey(kv[0].trim()).equals(key)) continue;
@@ -179,7 +213,7 @@ final class Contest {
     }
 
     /**
-     * A Forge craft: worth contest.points.soulFireCraft (2) with Concentrated Soul Fire, or contest.points.forgeCraft (1)
+     * A Forge craft: worth contest.points.soulFireCraft (5) with Concentrated Soul Fire, or contest.points.forgeCraft (0)
      * without, if your class can wear the item. Once per item: a Soul Fire craft of something you'd forged plainly adds
      * the difference. Returns the line for the diary, with the points added to the total.
      */
@@ -201,7 +235,7 @@ final class Contest {
         boolean newItem = false;
         // the craft itself: once per item (a Soul Fire craft after a plain one adds the difference)
         String key = "forged:" + scoreKey(item);
-        int worth = soulFire ? num("contest.points.soulFireCraft", 2) : num("contest.points.forgeCraft", 1);
+        int worth = soulFire ? num("contest.points.soulFireCraft", 5) : num("contest.points.forgeCraft", 0);
         Have h = have().get(key);
         int had = h == null ? 0 : h.mod;
         if (worth > had) {
@@ -226,7 +260,7 @@ final class Contest {
             int tier = tier(item.id);
             if (old == null) {
                 int base = "ST".equals(item.rarity) ? stPoints(item.id, item.name, false) : utPoints(tier);
-                int extra = itemBonus(item.name);
+                int extra = itemBonus(item.id, item.name);
                 int got = base + extra + shinyPts + mod;
                 Have n = new Have();
                 n.shiny = shiny;
@@ -317,7 +351,7 @@ final class Contest {
             return out;
         }
         boolean st = "ST".equals(it.rarity);
-        int t = tier(it.id), base = st ? stPoints(it.id, it.name, false) : utPoints(t), extra = itemBonus(it.name), sh = shinyBonus();
+        int t = tier(it.id), base = st ? stPoints(it.id, it.name, false) : utPoints(t), extra = itemBonus(it.id, it.name), sh = shinyBonus();
         String what = st ? "ST (" + base + (stPoints(it.id, it.name, true) != base ? ", " + stPoints(it.id, it.name, true) + " from the Shatters" : "") + ")"
                 : tierText(t, base);
         Have h = have().get(scoreKey(it));
@@ -326,7 +360,8 @@ final class Contest {
             out.add("Not counted yet: " + what + (extra > 0 ? " + " + extra + " bonus" : "") + " = " + b + ", plus its rarity:");
             out.add("none " + b + "  ·  uncommon " + (b + bonus(Enchant.UNCOMMON)) + "  ·  rare " + (b + bonus(Enchant.RARE)) + "  ·  legendary "
                     + (b + bonus(Enchant.LEGENDARY)) + "  ·  divine " + (b + bonus(Enchant.DIVINE)) + "  ·  shiny +" + sh + " on top");
-            out.add("A white bag from Oryx's Sanctuary or Moonlight Village adds 1 (Umi 2), the Shatters 2.");
+            out.add("A white bag from Oryx's Sanctuary or Moonlight Village adds " + placePoints("Oryx's Sanctuary", 3) + " (Umi "
+                    + num("contest.points.whiteFromUmi", 5) + "), the Shatters " + placePoints("The Shatters", 5) + ".");
         } else {
             out.add("Already counted" + (h.why().isEmpty() ? "" : " (" + h.why() + ")") + ": a copy only adds what's better.");
             List<String> up = new ArrayList<>();
@@ -336,7 +371,7 @@ final class Contest {
             out.add(up.isEmpty() ? "Nothing more to get from this one." : "Better copies: " + String.join("  ·  ", up));
         }
         Have f = have().get("forged:" + scoreKey(it));
-        int plain = num("contest.points.forgeCraft", 1), soul = num("contest.points.soulFireCraft", 2), had = f == null ? 0 : f.mod;
+        int plain = num("contest.points.forgeCraft", 0), soul = num("contest.points.soulFireCraft", 5), had = f == null ? 0 : f.mod;
         out.add("Forging it: " + (plain > had ? "+" + (plain - had) : "0") + " (" + (soul > had ? "+" + (soul - had) : "0") + " with Concentrated Soul Fire)"
                 + (h == null ? ", plus its points above" : ""));
         return out;
@@ -475,7 +510,9 @@ final class Contest {
 
     /** True for UT and ST items, the only ones a UPE counts. */
     static boolean counts(ItemInfo it) {
-        return ("UT".equals(it.rarity) || "ST".equals(it.rarity)) && !tieredReskin(it);
+        return ("UT".equals(it.rarity) || "ST".equals(it.rarity)) && !tieredReskin(it)
+                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("neo ") && !itemKey(it.name).equals("neo reality reactor")
+                && neoRingOrCore(it.id)); // Neo rings and cores score nothing (only the Neo Reality Reactor counts)
     }
 
     /** One scored item. */
@@ -710,7 +747,7 @@ final class Contest {
                     groupKeys.computeIfAbsent(key, k -> new java.util.LinkedHashSet<>()).add(saved);
                     reskinRow.put(key, f);
                     Have fh = have.computeIfAbsent(key, k -> new Have());
-                    int w = f.length >= 12 ? Integer.parseInt(f[10]) : num("contest.points.soulFireCraft", 2); // older lines were all Soul Fire crafts
+                    int w = f.length >= 12 ? Integer.parseInt(f[10]) : 2; // older lines were all Soul Fire crafts, worth 2 back then
                     if (w > fh.mod) {
                         fh.mod = w;
                         fh.modName = why;
@@ -758,7 +795,7 @@ final class Contest {
                         missed.computeIfAbsent(key, k -> new int[2])[0] += utPoints(0); // from when those scored 0
                     else if (fixed != null && "-1".equals(f[3].trim())) { // an ST item scored at the flat 7 (9 in the Shatters)
                         boolean shatters = norm(f[6]).contains("shatters");
-                        int stWas = shatters ? num("contest.points.stShatters", 9) : num("contest.points.st", 7);
+                        int stWas = shatters ? 9 : 7; // what those lines were scored at back then
                         int now = Math.max(tierPoints(fixed), shatters ? stWas : 0);
                         if (now > stWas) missed.computeIfAbsent(key, k -> new int[2])[0] += now - stWas;
                     }
@@ -898,7 +935,7 @@ final class Contest {
                 // Moonlight Village: a white from Umi is worth more than one from the other bosses
                 if (norm(pb[0]).contains("moonlight") && isUmi(boss)) {
                     placeName = "Umi";
-                    placeBonus = num("contest.points.whiteFromUmi", 2);
+                    placeBonus = num("contest.points.whiteFromUmi", 5);
                 }
             }
             white = placeBonus > 0;
@@ -910,7 +947,7 @@ final class Contest {
                 continue;
             }
             int t = tier(it.id), base = utPoints(t);
-            // ST items: a flat 7 (9 in the Shatters, which already counts its white bag bonus)
+            // ST items: a flat 7 (12 in the Shatters, which already counts its white bag bonus)
             boolean st = "ST".equals(it.rarity), stShatters = st && norm(drop.mapName).contains("shatters");
             if (st) {
                 t = -1;
@@ -947,7 +984,7 @@ final class Contest {
                 sc.placeWhy = placeName;
                 sc.points += placeBonus;
             }
-            int extra = itemBonus(it.name);
+            int extra = itemBonus(it.id, it.name);
             if (kind == 0 && extra > 0) { // some items are worth extra (first copy only)
                 sc.extra = extra;
                 sc.points += extra;

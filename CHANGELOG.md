@@ -27,6 +27,12 @@ Download the latest from [Releases](../../releases/latest).
   - Dark mode, accent colours and background pictures all still work with the new look.
 - **Your guild rank on the UPE page.** With a Biscuit link, the UPE page shows where your contest character stands on
   the guild's UPE leaderboard (e.g. "#2 of 14 · 30 behind Moonpie"), straight from Biscuit, updated every two minutes.
+- **UPE points match Biscuit's.** The pup now scores with the same rules as the guild leaderboard: an ST from the
+  Shatters is 12 (was 9); a white bag from Oryx's Sanctuary or Moonlight Village +3 (was +1), Umi or the Shatters +5
+  (was +2); Neo Reality Reactor +10, Neo Laser Rifle +5 and every other Neo weapon and armor +3 (Neo rings and cores
+  don't count); a Forge craft is 5 with Concentrated Soul Fire and nothing without (was 2 and 1). The rules on the UPE
+  page say so, and always show the points as they're set. Items already scored keep the points they got; Biscuit's
+  leaderboard counts every item with the new rules.
 - **Characters, reworked.** Each character is a card with its picture, level, class and fame, how many stats are maxed,
   a stat grid (maxed stats in green), and its gear and inventory, two across on a wide window. The Graveyard matches.
 - **Vault, reworked, with Regular and Seasonal.** Seasonal characters have a vault of their own, so the pup now keeps
