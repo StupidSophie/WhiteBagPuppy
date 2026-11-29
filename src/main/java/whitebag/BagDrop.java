@@ -41,11 +41,27 @@ public class BagDrop {
     volatile java.util.List<String> newToCollection = java.util.Collections.emptyList();
 
     BagDrop(int objectId, BagType type, String mapName, String playerName) {
+        this(objectId, type, mapName, playerName, type.displayName, type.emoji);
+    }
+
+    /** "White bag", or just "Mission reward" for items that didn't come in a bag. */
+    String label() {
+        return objectId < 0 ? bagName : bagName + " bag";
+    }
+
+    /** Items that came some other way than a bag (a mission reward), scored and posted like a bag under {@code name}. */
+    static BagDrop reward(String name, String emoji, String mapName, String playerName, int[] items) {
+        BagDrop d = new BagDrop(-(int) (System.currentTimeMillis() / 1000 % 1_000_000_000), BagType.BLUE, mapName, playerName, name, emoji);
+        for (int i = 0; i < SLOTS && i < items.length; i++) d.slots[i] = items[i];
+        return d;
+    }
+
+    private BagDrop(int objectId, BagType type, String mapName, String playerName, String bagName, String emoji) {
         this.objectId = objectId;
         this.type = type;
-        this.bagName = type.displayName;
+        this.bagName = bagName;
         this.bagObjectType = type.spriteType();
-        this.emoji = type.emoji;
+        this.emoji = emoji;
         this.color = type.color;
         this.mapName = mapName;
         this.playerName = playerName;

@@ -159,6 +159,7 @@ final class Account {
     FameBonusPage fameBonusPage;
     HolidayPage holidayPage;
     final ChestLog chests;
+    final MissionRewards missions;
 
     Account(int index, Host host) {
         this.index = index;
@@ -240,6 +241,15 @@ final class Account {
             if (holidayPage != null) holidayPage.changed();
         });
         chests.register(bus);
+        // the season's Missions: their reward items count for the UPE contest like a bag (2.30.60)
+        missions = new MissionRewards(items -> {
+            BagDrop d = BagDrop.reward("Mission reward", "\uD83C\uDF81", "Missions", me.myName(), items);
+            d.charClass = me.myClassType();
+            d.charId = me.charId();
+            host.log(prefix() + "*tail wags* mission reward: " + String.join(", ", d.itemNames()) + "!");
+            host.contestBag(this, d);
+        }, host::log);
+        missions.register(bus);
         // each visit to a dungeon is a run, for drop rates
         // the game ticks several times a second while you're in: how the Discord status knows you're playing
         bus.register(packets.PacketType.NEWTICK, p -> lastTick = System.currentTimeMillis());

@@ -103,7 +103,7 @@ public class DiscordWebhook {
                 json = json.substring(0, json.length() - 2)
                         + ",{\"color\":" + drop.color + ",\"image\":{\"url\":\"attachment://game.jpg\"}}]}";
             }
-            post(url, json, files, drop.bagName + " bag");
+            post(url, json, files, drop.label());
         });
     }
 
@@ -179,10 +179,10 @@ public class DiscordWebhook {
         sb.append("\"embeds\":[{");
         if (hasSmallIcon) {
             // The real bag sprite as a little icon in front of the bag's name.
-            sb.append("\"author\":{\"name\":").append(str(drop.bagName + " bag!! " + PAW))
+            sb.append("\"author\":{\"name\":").append(str(drop.label() + "!! " + PAW))
                     .append(",\"icon_url\":\"attachment://bagicon.png\"},");
         } else {
-            sb.append("\"title\":").append(str(drop.emoji + " " + drop.bagName + " bag!! " + PAW)).append(",");
+            sb.append("\"title\":").append(str(drop.emoji + " " + drop.label() + "!! " + PAW)).append(",");
         }
         sb.append("\"description\":").append(str(desc.toString().trim())).append(",");
         sb.append("\"color\":").append(drop.color).append(",");

@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.30.60
+
+- **UPE: mission rewards count.** UT and ST items you claim from the season's Missions score points like a bag drop
+  (on your UPE character), show on the UPE log as "Mission reward", and go to the contest channel. If the game
+  doesn't show the pup what a claimed reward was, the diary says so. The first few claims are noted in
+  missions-debug.txt (just which game messages followed, never chat) in case the game sends rewards another way.
+
 ## 2.30.59
 
 - **Danger warnings are quiet unless you want the sound.** When something that killed you before shows up, the

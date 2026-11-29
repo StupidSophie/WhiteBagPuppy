@@ -173,7 +173,7 @@ public class WhiteBagNotifier {
             if (scores.isEmpty() && blueprints.isEmpty()) return; // no UT or ST, and no blueprint
             String items = String.join(", ", drop.itemNames());
             if (a.me.charId() != contest.charId()) {
-                log("*sniffs* " + drop.bagName + " bag with " + items + ", but you're not on your UPE character, so it doesn't count.");
+                log("*sniffs* " + drop.label() + " with " + items + ", but you're not on your UPE character, so it doesn't count.");
                 return;
             }
             if (contest.alreadyCounted(drop)) return;
