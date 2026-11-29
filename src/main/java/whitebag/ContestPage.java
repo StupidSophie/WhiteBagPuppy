@@ -75,7 +75,7 @@ final class ContestPage extends MoreTabs.Page {
         });
         top.add(row(only));
         top.add(Box.createVerticalStrut(8));
-        url = Pixel.field(ctl.settings().getProperty("contest.webhook", ""), 30, "Contest channel webhook URL");
+        url = Pixel.field(ctl.settings().getProperty("contest.webhook", ""), 30, "Empty: your UPE channel, through your Biscuit link");
         url.setToolTipText("The webhook for the contest channel. Your normal bag posts keep going to your usual webhook.");
         url.addActionListener(e -> saveUrl());
         url.addFocusListener(new java.awt.event.FocusAdapter() {
@@ -255,9 +255,13 @@ final class ContestPage extends MoreTabs.Page {
                 gap(4);
                 list.add(small("Contest only is on: your normal bag posts are paused until the contest character dies or you turn it off."));
             }
-            if (!DiscordWebhook.isDiscordWebhook(ctl.settings().getProperty("contest.webhook", ""))) {
+            if (WhiteBagNotifier.upeUrl(ctl.settings()).isEmpty()) {
                 gap(4);
-                list.add(small("No contest webhook yet, so drops are only scored here (and in the diary), not posted."));
+                list.add(small("No contest webhook or Biscuit link yet, so drops are only scored here (and in the diary), not posted. "
+                        + "Run /pup link in Discord and paste it into Settings > Bag posts."));
+            } else if (!DiscordWebhook.isDiscordWebhook(ctl.settings().getProperty("contest.webhook", ""))) {
+                gap(4);
+                list.add(note("UPE posts go to your own UPE channel through your Biscuit link."));
             }
         }
         List<String[]> best = c.best();

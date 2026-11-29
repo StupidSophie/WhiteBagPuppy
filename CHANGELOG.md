@@ -27,6 +27,9 @@ Download the latest from [Releases](../../releases/latest).
   - Dark mode, accent colours and background pictures all still work with the new look.
 - **Your guild rank on the UPE page.** With a Biscuit link, the UPE page shows where your contest character stands on
   the guild's UPE leaderboard (e.g. "#2 of 14 · 30 behind Moonpie"), straight from Biscuit, updated every two minutes.
+- **Your Biscuit link posts your UPE points too.** With no contest webhook on the UPE page, UPE posts (points,
+  forges, upgrades, totals and RIP) go through your Biscuit link, and Biscuit puts them in your own UPE channel, where
+  the leaderboard counts them. A contest webhook you've saved still wins.
 - **UPE points match Biscuit's.** The pup now scores with the same rules as the guild leaderboard: an ST from the
   Shatters is 12 (was 9); a white bag from Oryx's Sanctuary or Moonlight Village +3 (was +1), Umi or the Shatters +5
   (was +2); Neo Reality Reactor +10, Neo Laser Rifle +5 and every other Neo weapon and armor +3 (Neo rings and cores
