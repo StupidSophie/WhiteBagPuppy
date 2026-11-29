@@ -28,6 +28,20 @@ final class GroupPage extends JPanel {
     private final String key;
     private int shown = 0;
     private LogTabs.Segments segments;
+    /** The row with the switch; the window lifts it up into its top bar next to the page title. */
+    private JPanel top;
+    /** Told when any group changes page (the title and sidebar follow). */
+    static volatile Runnable onShow = () -> { };
+
+    /** The switch along the top (to move into the window's top bar). */
+    JPanel switcher() {
+        return top;
+    }
+
+    /** Which page names this group has. */
+    String[] names() {
+        return names.clone();
+    }
 
     /** Shows page i, with its switch lit up (for jumping here from elsewhere). */
     void jump(int i) {
@@ -48,7 +62,7 @@ final class GroupPage extends JPanel {
             if (prefs != null) start = Math.max(0, Math.min(pages.length - 1, Integer.parseInt(prefs.getProperty(key, "0"))));
         } catch (NumberFormatException ignored) {
         }
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        top = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         top.setOpaque(false);
         top.setBorder(new EmptyBorder(0, 0, 10, 0));
         top.add(segments = new LogTabs.Segments(names, start, i -> {
@@ -70,9 +84,15 @@ final class GroupPage extends JPanel {
         holder.revalidate();
         revalidate();
         repaint();
+        onShow.run();
     }
 
     int shown() {
         return shown;
+    }
+
+    /** The page on show. */
+    JComponent current() {
+        return pages[shown];
     }
 }

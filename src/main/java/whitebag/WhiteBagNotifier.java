@@ -105,6 +105,13 @@ public class WhiteBagNotifier {
     private volatile Account selected;
     private AccountRouter router;
     private Pixel.Tabs tabs;
+    private Sidebar sidebar;
+    private boolean setupShowing;
+    private Pixel.Check darkBox, heroDarkBox;
+    private GroupPage homeGroup, lastSwitchOwner;
+    private JLabel pageTitle;
+    private JPanel switchSlot;
+    private JTextField searchBox;
     private String[] tabNames;
     private CardLayout pages;
     private Pixel.Sheet sheet;
@@ -368,7 +375,7 @@ public class WhiteBagNotifier {
             if (pick == 2) {
                 settings.setProperty("biscuit.dontAsk", "true");
                 saveSettings();
-                log("*nods* I won't ask about the Biscuit link again. You can still paste one in Home > Settings > Webhook URL.");
+                log("*nods* I won't ask about the Biscuit link again. You can still paste one in Settings > Bag posts.");
             } else if (pick == 0) {
                 pasteBiscuitLink();
             }
@@ -1155,7 +1162,8 @@ public class WhiteBagNotifier {
             settings.setProperty("update.auto", String.valueOf(autoUpdate.isSelected()));
             saveSettings();
         });
-        section(home, autoUpdate, 2);
+        section(home, new Pixel.Heading("updates", 2), 26);
+        section(home, autoUpdate, 6);
         Pixel.Button checkNow = new Pixel.Button("Check for updates", false);
         checkNow.addActionListener(e -> {
             log("*sniffs around GitHub* checking for a new version...");
@@ -1171,7 +1179,9 @@ public class WhiteBagNotifier {
         checkRow.add(reread);
         section(home, checkRow, 6);
         Pixel.Check dark = new Pixel.Check("Dark mode (the pup wears pyjamas)", Theme.DARK);
+        darkBox = dark;
         dark.addActionListener(e -> {
+            if (heroDarkBox != null) heroDarkBox.setSelected(dark.isSelected());
             settings.setProperty("theme.dark", String.valueOf(dark.isSelected()));
             saveSettings();
             if (dark.isSelected() == Theme.DARK) return;
@@ -1180,7 +1190,6 @@ public class WhiteBagNotifier {
             if (ok == JOptionPane.YES_OPTION) restartPup();
             else log("*nods* " + (dark.isSelected() ? "dark" : "light") + " mode starts next time you open the pup.");
         });
-        section(home, dark, 2);
         // the mini overlay: a small always-on-top window over the game
         overlay = new MiniOverlay(() -> accounts, new MiniOverlay.Settings() {
             @Override public String get(String key, String fallback) { return settings.getProperty(key, fallback); }
@@ -1195,7 +1204,8 @@ public class WhiteBagNotifier {
             overlayBox.setSelected(false);
             log("*curls up* overlay hidden. Turn it back on under Home > Mini overlay.");
         });
-        section(home, overlayBox, 2);
+        section(home, new Pixel.Heading("overlay", 2), 26);
+        section(home, overlayBox, 6);
         Pixel.Check widgetsBox = new Pixel.Check("Widget bar under the header (gold, fame, rank, dust, forge; right-click it to choose)",
                 Boolean.parseBoolean(settings.getProperty("widgets.on", "true")));
         widgetsBox.addActionListener(e -> {
@@ -1237,6 +1247,8 @@ public class WhiteBagNotifier {
         section(home, shinyBox, 2);
         section(home, widgetsBox, 2);
         // accent colour (restarts, like dark mode)
+        section(home, new Pixel.Heading("look and sounds", 2), 26);
+        section(home, dark, 6);
         section(home, Pixel.label("Accent colour"), 12);
         JPanel accents = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         accents.setOpaque(false);
@@ -1384,7 +1396,7 @@ public class WhiteBagNotifier {
     private void shareCollection(byte[] png, String who) {
         String url = settings.getProperty("webhook.url", "");
         if (!DiscordWebhook.isValidUrl(url)) {
-            log("*tilts head* paste your webhook URL on Home > Settings first, then I can share your collection.");
+            log("*tilts head* paste your webhook URL on Settings first, then I can share your collection.");
             return;
         }
         String title = "\uD83D\uDCD6 " + (who.isEmpty() ? "My" : who + "'s") + " collection";
@@ -1654,7 +1666,7 @@ public class WhiteBagNotifier {
                     System.out.println("Update check: " + problem);
                     // say so in the diary, so a stuck update isn't a mystery
                     SwingUtilities.invokeLater(() -> log("*tilts head* couldn't check GitHub for updates: " + problem
-                            + (byHand ? "" : ". I'll try again later, or press Check for updates on Home > Settings.")));
+                            + (byHand ? "" : ". I'll try again later, or press Check for updates on Settings.")));
                 });
     }
 
@@ -1707,7 +1719,7 @@ public class WhiteBagNotifier {
                 if (news != null) log(news);
                 SwingUtilities.invokeLater(this::reportShinyMerges); // after the settings are loaded
             } catch (Throwable e) {
-                log("*whimper* couldn't read the new game files (" + e.getClass().getSimpleName() + ": " + e.getMessage() + "). Try Re-read game files on Home > Settings after closing the game.");
+                log("*whimper* couldn't read the new game files (" + e.getClass().getSimpleName() + ": " + e.getMessage() + "). Try Re-read game files on Settings after closing the game.");
             } finally {
                 rereading = false;
             }
@@ -1887,7 +1899,7 @@ public class WhiteBagNotifier {
         JPanel root = new FitPanel();
         root.setOpaque(false);
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
-        root.setBorder(new EmptyBorder(12, 20, 20, 20));
+        root.setBorder(new EmptyBorder(20, 26, 18, 26));
 
         // what the pup is wearing (Wardrobe page)
         Wardrobe.load(settings);
@@ -1909,8 +1921,28 @@ public class WhiteBagNotifier {
             if (a != null && (pets == 25 || pets == 500)) checkBadges(a); // only when a pet badge could unlock
         });
         header.setLastWhite(lastDrop("white"));
-        root.add(header);
-        root.add(Box.createVerticalStrut(6));
+        // the page's title, its switch (Watch / Settings...) and the search box along the top
+        JPanel topBar = new JPanel(new BorderLayout(14, 0)) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        topBar.setOpaque(false);
+        topBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        topBar.setBorder(new EmptyBorder(0, 0, 14, 0));
+        JPanel titleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        titleRow.setOpaque(false);
+        pageTitle = new JLabel("Home");
+        pageTitle.setFont(Cute.heavy(24));
+        pageTitle.setForeground(Pixel.INK);
+        pageTitle.setBorder(new EmptyBorder(0, 0, 0, 16));
+        titleRow.add(pageTitle);
+        switchSlot = new JPanel(new BorderLayout());
+        switchSlot.setOpaque(false);
+        titleRow.add(switchSlot);
+        topBar.add(titleRow, BorderLayout.CENTER);
+        root.add(topBar);
         widgetBar = new WidgetBar(() -> selected == null ? null : selected.me, () -> selected == null ? null : selected.mods, new WidgetBar.Settings() {
             @Override public String get(String key, String fallback) { return settings.getProperty(key, fallback); }
             @Override public void set(String key, String value) { settings.setProperty(key, value); saveSettings(); }
@@ -1926,13 +1958,16 @@ public class WhiteBagNotifier {
         chipRow.setOpaque(false);
         chipRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         chipRow.add(widgetBar, BorderLayout.CENTER);
-        JTextField find = Pixel.field("", 18, "Find an item, dungeon or player");
+        chipRow.setBorder(new EmptyBorder(0, 0, 10, 0));
+        JTextField find = Pixel.field("", 20, "Find an item, dungeon or player");
         find.setToolTipText("Press Enter: bags you've had with it, the collection, or the player");
         find.addActionListener(e -> findThing(find.getText()));
+        searchBox = find;
+        new SearchPopup(find, this::searchResults);
         JPanel findBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         findBox.setOpaque(false);
         findBox.add(find);
-        chipRow.add(findBox, BorderLayout.EAST);
+        topBar.add(findBox, BorderLayout.EAST);
         root.add(chipRow);
 
         // Folder tabs on top of one white sheet; each tab shows a page on the sheet.
@@ -1947,19 +1982,20 @@ public class WhiteBagNotifier {
         accountBar.setAlignmentX(Component.LEFT_ALIGNMENT);
         accountBar.setVisible(false);
         root.add(accountBar);
-        sheet.tabs = tabs;
+        // the tabs are picked from the sidebar now; the old folder tabs stay out of sight and keep count of what's new
         tabs.setAlignmentX(Component.LEFT_ALIGNMENT);
-        root.add(tabs);
         root.add(sheet);
 
         JPanel home = new JPanel();
         home.setLayout(new BoxLayout(home, BoxLayout.Y_AXIS));
         home.setOpaque(false);
+        home.putClientProperty("pixel.bare", true); // Home is laid out as its own cards
         // Settings: every Discord webhook (bag posts, recaps and badges), then backups, updates and how the pup looks
         JPanel hooks = new JPanel();
         hooks.setLayout(new BoxLayout(hooks, BoxLayout.Y_AXIS));
         hooks.setOpaque(false);
-        sheet.add(new GroupPage(new String[]{"Watch", "Settings"}, home, hooks), "home");
+        homeGroup = new GroupPage(new String[]{"Watch", "Settings"}, home, hooks);
+        sheet.add(homeGroup, "home");
         selected = addAccount(); // the first account's pages, ready before any game is seen
 
         // ---- update notice (hidden until GitHub has a newer release)
@@ -1978,10 +2014,6 @@ public class WhiteBagNotifier {
         });
         section(home, updateButton, 0);
 
-        // ---- pointer to the Webhooks tab
-        JLabel hookNote = Pixel.note("Discord webhooks (bag posts, recaps and badges), backups, the overlay and how the pup looks are on Settings, just above.");
-        hookNote.setForeground(Theme.BLACK);
-        section(home, hookNote, 0);
 
         // ---- Discord
         section(hooks, new Pixel.Heading("bag posts", 2), 0);
@@ -2034,9 +2066,12 @@ public class WhiteBagNotifier {
         buildRecaps(hooks);
         buildBadgeHook(hooks);
 
-        // ---- Bags to watch: an inventory grid of the real bag sprites
-        section(home, new Pixel.Heading("bags to watch", 2), 26);
-        JPanel grid = new JPanel(new GridLayout(2, 7, 8, 8));
+        // ---- Bags to watch: an inventory grid of the real bag sprites, on its own card
+        Pixel.Card bagsCard = Pixel.Card.column();
+        section(bagsCard, new Pixel.Heading("bags to watch", 2), 0);
+        watchingLabel = Pixel.note("Watching for White bags"); // real text comes from applyWatched below
+        section(bagsCard, watchingLabel, 4);
+        JPanel grid = new JPanel(new GridLayout(2, 7, 10, 10));
         grid.setOpaque(false);
         BagType[] order = {BagType.WHITE, BagType.RED, BagType.ORANGE, BagType.GOLD, BagType.EGG, BagType.CYAN, BagType.BLUE,
                 BagType.BOOSTED_WHITE, BagType.BOOSTED_RED, BagType.BOOSTED_ORANGE, BagType.BOOSTED_GOLD, BagType.BOOSTED_EGG, BagType.BOOSTED_CYAN, BagType.BOOSTED_BLUE};
@@ -2052,9 +2087,7 @@ public class WhiteBagNotifier {
             // a box under each bag to turn its built-in sound off
             boolean soundOn = Boolean.parseBoolean(settings.getProperty(type.soundKey(), "true"));
             if (!soundOn) Squeak.muted.add(type);
-            Pixel.Check sound = new Pixel.Check("Sound", soundOn);
-            sound.setFont(Cute.font(Font.PLAIN, 11));
-            sound.setBorder(new EmptyBorder(2, 28, 2, 2));
+            Pixel.SoundToggle sound = new Pixel.SoundToggle("Sound", soundOn);
             sound.setToolTipText("Play the pup's " + type.displayName + " bag sound (your own sound file still plays if it's off)");
             sound.addActionListener(e -> {
                 if (sound.isSelected()) Squeak.muted.remove(type); else Squeak.muted.add(type);
@@ -2074,15 +2107,11 @@ public class WhiteBagNotifier {
         JPanel gridWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         gridWrap.setOpaque(false);
         gridWrap.add(grid);
-        section(home, gridWrap, 12);
-        watchingLabel = Pixel.note("");
-        watchingLabel.setForeground(Theme.BLACK); // black so it stands out over the background picture
-        section(home, watchingLabel, 8);
+        section(bagsCard, gridWrap, 14);
         applyWatched();
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
-        rarityLabel.setForeground(Theme.BLACK);
-        section(home, rarityLabel, 12);
+        section(bagsCard, rarityLabel, 16);
         JPanel rarityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         rarityRow.setOpaque(false);
         int minR = minRarity();
@@ -2095,7 +2124,7 @@ public class WhiteBagNotifier {
                     : i == SHINY_ONLY ? "*sparkly eyes* only bags with a shiny item go to Discord now, from every bag colour (the rest still show here)."
                     : "*sniffs carefully* only bags with a " + Enchant.values()[i].label + " or better item go to Discord now (the rest still show here).");
         }));
-        section(home, rarityRow, 4);
+        section(bagsCard, rarityRow, 6);
 
         // ---- Start / stop
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -2151,7 +2180,7 @@ public class WhiteBagNotifier {
         options.add(soundBox);
         AccountRouter.singleAccount = "true".equals(settings.getProperty("accounts.single"));
         Pixel.Check single = new Pixel.Check("I only play one account", AccountRouter.singleAccount);
-        single.setToolTipText("Everything goes to one account and the account buttons above the tabs go away");
+        single.setToolTipText("Everything goes to one account and the account buttons above the page go away");
         single.addActionListener(e -> {
             AccountRouter.singleAccount = single.isSelected();
             settings.setProperty("accounts.single", String.valueOf(single.isSelected()));
@@ -2165,20 +2194,101 @@ public class WhiteBagNotifier {
         });
         single.setAlignmentX(Component.LEFT_ALIGNMENT);
         options.add(single);
+        // the same dark mode switch as on Settings
+        heroDarkBox = new Pixel.Check("Dark mode", Theme.DARK);
+        heroDarkBox.addActionListener(e -> {
+            if (darkBox != null && darkBox.isSelected() != heroDarkBox.isSelected()) darkBox.doClick();
+        });
+        heroDarkBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        options.add(heroDarkBox);
+        // ---- the pup's own card: the pup, Start / Stop and the everyday switches
+        Pixel.Card hero = Pixel.Card.column();
+        header.setHero(true);
+        header.setAlignmentX(Component.CENTER_ALIGNMENT);
+        hero.add(Box.createVerticalGlue());
+        hero.add(header);
+        hero.add(Box.createVerticalStrut(12));
+        controls.setLayout(new FlowLayout(FlowLayout.CENTER, 0, 0));
         controls.add(startButton);
-        controls.add(Box.createHorizontalStrut(18));
-        controls.add(status);
-        controls.add(Box.createHorizontalStrut(24));
-        controls.add(options);
-        section(home, controls, 26);
+        controls.setAlignmentX(Component.CENTER_ALIGNMENT);
+        controls.setMaximumSize(new Dimension(Integer.MAX_VALUE, controls.getPreferredSize().height));
+        hero.add(controls);
+        hero.add(Box.createVerticalStrut(12));
+        JPanel optionsWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        optionsWrap.setOpaque(false);
+        optionsWrap.add(options);
+        optionsWrap.setAlignmentX(Component.CENTER_ALIGNMENT);
+        optionsWrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, optionsWrap.getPreferredSize().height));
+        hero.add(optionsWrap);
+        hero.add(Box.createVerticalGlue());
+
+        // side by side when there's room, the pup's card under the bags when the window is narrow
+        JPanel topRow = new JPanel(new SideBySide(16, 1.35));
+        topRow.setOpaque(false);
+        topRow.add(bagsCard);
+        topRow.add(hero);
+        topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        topRow.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private int was = -1;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                int h = topRow.getPreferredSize().height;
+                if (h != was) { // it just stacked (or went back side by side): the page needs measuring again
+                    was = h;
+                    SwingUtilities.invokeLater(() -> {
+                        topRow.revalidate();
+                        sheet.revalidate();
+                    });
+                }
+            }
+        });
+        home.add(topRow);
 
         buildGuildDeathHook(hooks);
         buildDiscordStatus(hooks);
         buildBackups(hooks);
         buildAccountMerge(hooks);
+        cardify(hooks);
 
-        // ---- Diary
-        section(home, new Pixel.Heading("pup diary", 2), 26);
+        // ---- Diary, with a few of today's numbers above it
+        Pixel.Card diary = Pixel.Card.column();
+        JPanel stats = new JPanel(new GridLayout(1, 3, 10, 0));
+        stats.setOpaque(false);
+        JLabel[] statNums = new JLabel[3];
+        String[] statNames = {"bags found while watching", "UPE points", "guildmates here"};
+        for (int i = 0; i < 3; i++) {
+            final int si = i;
+            JPanel tile = new JPanel(new BorderLayout(0, 0)) {
+                @Override
+                protected void paintComponent(Graphics g0) {
+                    Graphics2D g = (Graphics2D) g0.create();
+                    Cute.smooth(g);
+                    g.setColor(Pixel.PAGE);
+                    g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 12));
+                    g.dispose();
+                }
+            };
+            tile.setOpaque(false);
+            tile.setBorder(new EmptyBorder(9, 13, 9, 13));
+            statNums[i] = new JLabel("0");
+            statNums[i].setFont(Cute.heavy(20));
+            statNums[i].setForeground(Pixel.INK);
+            JLabel name = Pixel.note(statNames[i]);
+            name.setFont(Cute.font(Font.BOLD, 11.5f));
+            tile.add(statNums[i], BorderLayout.CENTER);
+            tile.add(name, BorderLayout.SOUTH);
+            stats.add(tile);
+        }
+        Timer statTimer = new Timer(2000, e -> {
+            statNums[0].setText(String.valueOf(bagsToday));
+            statNums[1].setText(String.valueOf(contest.total()));
+            statNums[2].setText(String.valueOf(guildmatesHere()));
+        });
+        statTimer.setInitialDelay(0);
+        statTimer.start();
+        section(diary, stats, 0);
+        section(diary, new Pixel.Heading("pup diary", 2), 16);
         logArea = new JTextArea(7, 50);
         logArea.setEditable(false);
         logArea.setLineWrap(true);
@@ -2187,10 +2297,15 @@ public class WhiteBagNotifier {
         logArea.setForeground(Pixel.INK);
         logArea.setBackground(Pixel.SHEET);
         logArea.setBorder(new EmptyBorder(8, 10, 8, 10));
+        logArea.setBorder(new EmptyBorder(4, 0, 4, 4));
         JScrollPane scroll = Pixel.scroll(logArea);
+        scroll.setBorder(null);
         scroll.setAlignmentX(Component.LEFT_ALIGNMENT);
-        home.add(Box.createVerticalStrut(12));
-        home.add(scroll);
+        diary.add(Box.createVerticalStrut(6));
+        diary.add(scroll);
+        diary.setAlignmentX(Component.LEFT_ALIGNMENT);
+        home.add(Box.createVerticalStrut(16));
+        home.add(diary);
 
         // Scroll the whole window when it's smaller than its contents (small screens, display scaling).
         JScrollPane windowScroll = new JScrollPane(root);
@@ -2208,7 +2323,17 @@ public class WhiteBagNotifier {
         windowScroll.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
         windowScroll.getHorizontalScrollBar().setPreferredSize(new Dimension(0, 12));
         backdrop.add(windowScroll, BorderLayout.CENTER);
+        sidebar = new Sidebar(tabs, new String[]{"Home", "Loot", "Fights", "Me", "Chat", "UPE"}, header::currentFrame,
+                () -> status == null ? "" : status.text(),
+                this::sidebarDetail,
+                () -> processor != null,
+                () -> tabs.selected() == 0 && homeGroup.shown() == 1,
+                () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
+                () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
+        backdrop.add(sidebar, BorderLayout.WEST);
+        GroupPage.onShow = () -> SwingUtilities.invokeLater(this::refreshTopBar);
 
+        refreshTopBar();
         frame.setContentPane(backdrop);
         frame.pack();
         // Never open bigger than the screen; the contents scroll instead of getting squashed.
@@ -2224,6 +2349,8 @@ public class WhiteBagNotifier {
             tabs.select(lastTab);
             showPage();
         }
+        // a fresh install starts with the first-time setup
+        if (!"true".equals(settings.getProperty("setup.done")) && settings.getProperty("webhook.url", "").trim().isEmpty()) showSetup();
         frame.setVisible(true);
         if (overlay != null) overlay.start();
         root.requestFocusInWindow();
@@ -2235,7 +2362,7 @@ public class WhiteBagNotifier {
             log("*tilts head* no background.png in " + new File("").getAbsolutePath() + ", so using the plain colour.");
         }
         log("*wags tail* White Bag Puppy " + UpdateCheck.VERSION + " is awake!");
-        log("*wags tail* hi! paste your webhook URL on Home > Settings, send a test post, then press Start watching.");
+        log("*wags tail* hi! paste your Biscuit link or webhook on Settings (bottom left), send a test post, then press Start watching.");
         packets.packetcapture.PacketProcessor.onBadDeath = () -> log("*tilts head* a death message came in that I couldn't fully read (the game may have changed it). Checking it anyway...");
         int fix = contest.loadFix();
         if (fix > 0) {
@@ -2520,12 +2647,62 @@ public class WhiteBagNotifier {
             }
         }
         accounts.add(a);
-        if (a.index > 0) log("*ears perk up* another game account! You can switch between them above the tabs.");
+        if (a.index > 0) log("*ears perk up* another game account! You can switch between them above the page.");
         SwingUtilities.invokeLater(this::refreshAccountBar);
         return a;
     }
 
     /** The header search: bags you've had with it (Loot > Bags > All time), else the collection, else the player. */
+    /** What the search box's drop-down lists for what you've typed so far. */
+    private java.util.List<SearchPopup.Result> searchResults(String q) {
+        java.util.List<SearchPopup.Result> out = new java.util.ArrayList<>();
+        Account a = selected;
+        if (a == null) return out;
+        String lower = q.toLowerCase(java.util.Locale.ROOT);
+        int loot = java.util.Arrays.asList(tabNames).indexOf("loot");
+        for (ItemInfo it : Contest.find(q, 4)) {
+            final String name = it.name;
+            boolean had = a.lootHistoryPage.has(name);
+            java.awt.image.BufferedImage pic = null;
+            try {
+                pic = AboutMe.sprite(it.id, 32);
+            } catch (RuntimeException ignored) {
+            }
+            out.add(new SearchPopup.Result("Items", name, had ? "You've had this one" + (it.rarity.isEmpty() ? "" : " · " + it.rarity)
+                    : "In the collection" + (it.rarity.isEmpty() ? "" : " · " + it.rarity), had ? "Loot" : "Collection", pic, () -> {
+                tabs.select(loot);
+                if (had) {
+                    a.lootGroup.jump(0);
+                    a.bagsGroup.jump(1);
+                    a.lootHistoryPage.search(name);
+                } else {
+                    a.lootGroup.jump(2);
+                    a.collectionGroup.jump(0);
+                    a.bookPage.search(name);
+                }
+            }));
+        }
+        int n = 0;
+        for (PlayersTracker.Player p : a.players.players()) {
+            String name = p.name();
+            if (name.isEmpty() || !name.toLowerCase(java.util.Locale.ROOT).contains(lower) || n >= 4) continue;
+            n++;
+            String cls = AboutMe.objectName(p.thing.objectType, "");
+            java.awt.image.BufferedImage pic = null;
+            try {
+                pic = AboutMe.sprite(p.thing.objectType, 32);
+            } catch (RuntimeException ignored) {
+            }
+            out.add(new SearchPopup.Result("Players", name, "Near you now" + (cls.isEmpty() ? "" : " · " + cls), "Players", pic, () -> {
+                tabs.select(java.util.Arrays.asList(tabNames).indexOf("chat"));
+                a.chatGroup.jump(2);
+            }));
+        }
+        out.add(new SearchPopup.Result("Everything", "Search for \"" + q + "\"", "Your loot history, the collection and dungeons", "Loot", null,
+                () -> findThing(q)));
+        return out;
+    }
+
     private void findThing(String text) {
         String q = text == null ? "" : text.trim();
         if (q.isEmpty() || selected == null) return;
@@ -2560,10 +2737,191 @@ public class WhiteBagNotifier {
         }
     }
 
-    /** Shows the current tab for the selected account. */
+    /**
+     * Turns a long page of headed sections into a card per section, with a list of the sections down the left that
+     * jumps to each one (Settings).
+     */
+    private static void cardify(JPanel page) {
+        java.util.List<Pixel.Card> cards = new java.util.ArrayList<>();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        Pixel.Card cur = null;
+        Component[] kids = page.getComponents();
+        for (int i = 0; i < kids.length; i++) {
+            Component k = kids[i];
+            boolean nextIsHeading = i + 1 < kids.length && kids[i + 1] instanceof Pixel.Heading;
+            if (k instanceof Box.Filler && (nextIsHeading || cur == null)) continue; // the gap before a heading becomes the gap between cards
+            if (k instanceof Pixel.Heading || cur == null) {
+                cur = Pixel.Card.column();
+                cur.setAlignmentX(Component.LEFT_ALIGNMENT);
+                cards.add(cur);
+                names.add(k instanceof Pixel.Heading ? Pixel.titleCase(((Pixel.Heading) k).headingText()) : "General");
+            }
+            cur.add(k);
+        }
+        page.removeAll();
+        JPanel column = new JPanel();
+        column.setOpaque(false);
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        Pixel.Card nav = Pixel.Card.column();
+        nav.setBorder(new EmptyBorder(10, 8, 12, 8));
+        java.util.List<JComponent> links = new java.util.ArrayList<>();
+        for (int i = 0; i < cards.size(); i++) {
+            Pixel.Card c = cards.get(i);
+            if (i > 0) column.add(Box.createVerticalStrut(14));
+            column.add(c);
+            final String name = names.get(i);
+            JComponent link = new JComponent() {
+                boolean over;
+
+                {
+                    setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                    setAlignmentX(LEFT_ALIGNMENT);
+                    setToolTipText(null);
+                    addMouseListener(new java.awt.event.MouseAdapter() {
+                        @Override public void mouseEntered(java.awt.event.MouseEvent e) { over = true; repaint(); }
+                        @Override public void mouseExited(java.awt.event.MouseEvent e) { over = false; repaint(); }
+                        @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                            Squeak.boop();
+                            c.scrollRectToVisible(new Rectangle(0, -10, c.getWidth(), Math.min(c.getHeight() + 10, 600)));
+                        }
+                    });
+                }
+
+                @Override public Dimension getPreferredSize() { return new Dimension(170, 34); }
+                @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, 34); }
+
+                @Override
+                protected void paintComponent(Graphics g0) {
+                    Graphics2D g = (Graphics2D) g0.create();
+                    Cute.smooth(g);
+                    if (over) {
+                        g.setColor(Pixel.LAV_SOFT);
+                        g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 10));
+                    }
+                    g.setFont(Cute.font(Font.BOLD, 13));
+                    g.setColor(over ? Pixel.INK : Pixel.MUTED);
+                    FontMetrics fm = g.getFontMetrics();
+                    g.drawString(name, 12, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+                    g.dispose();
+                }
+            };
+            links.add(link);
+            nav.add(link);
+        }
+        page.setLayout(new BorderLayout(16, 0));
+        JPanel navWrap = new JPanel(new BorderLayout());
+        navWrap.setOpaque(false);
+        navWrap.add(nav, BorderLayout.NORTH);
+        page.add(navWrap, BorderLayout.WEST);
+        page.add(column, BorderLayout.CENTER);
+        page.putClientProperty("pixel.bare", true);
+    }
+
+    /** Players from your guild in view right now (for the number on Home). */
+    private int guildmatesHere() {
+        Account a = selected;
+        if (a == null || processor == null) return 0;
+        String guild = a.me.myGuild();
+        if (guild == null || guild.isEmpty()) return 0;
+        String me = a.me.myName();
+        int n = 0;
+        try {
+            for (PlayersTracker.Player p : a.players.players())
+                if (guild.equals(p.thing.s(packets.data.enums.StatType.GUILD_NAME_STAT).trim()) && !p.name().equals(me)) n++;
+        } catch (RuntimeException ignored) {
+        }
+        return n;
+    }
+
+    /** The line under "Watching" in the sidebar: who, which server and where. */
+    private String sidebarDetail() {
+        Account a = selected;
+        if (processor == null) return "Press Start watching";
+        java.util.List<String> bits = new java.util.ArrayList<>();
+        if (a != null) {
+            if (!a.label().startsWith("Account ")) bits.add(a.label());
+            if (a.server != null && !a.server.isEmpty()) bits.add(a.server);
+            String place = a.visitMap();
+            if (place != null && !place.isEmpty()) bits.add(place);
+        }
+        return bits.isEmpty() ? "Waiting for the game" : String.join(" · ", bits);
+    }
+
+    private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "UPE"};
+
+    /** The page title and its switch in the top bar, for the page on show. */
+    private void refreshTopBar() {
+        if (pageTitle == null || tabs == null) return;
+        int t = tabs.selected();
+        pageTitle.setText(setupShowing ? "Welcome!" : t == 0 && homeGroup != null && homeGroup.shown() == 1 ? "Settings" : t < TITLES.length ? TITLES[t] : tabNames[t]);
+        Component shown = null;
+        for (Component c : sheet.getComponents()) if (c.isVisible()) shown = c;
+        JPanel sw = shown instanceof GroupPage ? ((GroupPage) shown).switcher() : null;
+        if (switchSlot.getComponentCount() == 0 || switchSlot.getComponent(0) != sw) {
+            // put the last page's switch back where it came from, then bring this one up
+            if (switchSlot.getComponentCount() > 0) {
+                Component old = switchSlot.getComponent(0);
+                switchSlot.removeAll();
+                if (old instanceof JPanel && lastSwitchOwner != null) {
+                    lastSwitchOwner.add(old, BorderLayout.NORTH);
+                    lastSwitchOwner.revalidate();
+                }
+            }
+            lastSwitchOwner = null;
+            if (sw != null) {
+                for (Component k : sw.getComponents()) if (k instanceof LogTabs.Segments) ((LogTabs.Segments) k).setTrack(true);
+                sw.setBorder(null);
+                switchSlot.add(sw, BorderLayout.CENTER);
+                lastSwitchOwner = (GroupPage) shown;
+            }
+            switchSlot.revalidate();
+            switchSlot.repaint();
+        }
+        if (sidebar != null) sidebar.repaint();
+    }
+
+    /** Shows the first-time setup in place of the page (until it's finished, skipped or you pick a page). */
+    private void showSetup() {
+        SetupWizard w = new SetupWizard(new SetupWizard.Host() {
+            @Override public String link() { return urlField.getText(); }
+            @Override public void saveLink(String link) {
+                urlField.setText(link);
+                if (saveSettings()) log("*boop* saved your link! Send a test post from Settings any time.");
+            }
+            @Override public boolean bagOn(BagType t) { AbstractButton b = bagBoxes.get(t); return b != null && b.isSelected(); }
+            @Override public void setBag(BagType t, boolean on) {
+                for (BagType k : new BagType[]{t, BagType.valueOf("BOOSTED_" + t.name())}) {
+                    AbstractButton b = bagBoxes.get(k);
+                    if (b != null && b.isSelected() != on) {
+                        b.setSelected(on);
+                        applyWatched();
+                    }
+                }
+                saveSettings();
+            }
+            @Override public boolean autoStart() { return autoStartBox.isSelected(); }
+            @Override public void setAutoStart(boolean on) { autoStartBox.setSelected(on); saveSettings(); }
+            @Override public void startWatching() { if (processor == null) startSniffer(); }
+            @Override public void done() {
+                settings.setProperty("setup.done", "true");
+                saveSettings();
+                showPage();
+            }
+        });
+        sheet.add(w, "setup");
+        pages.show(sheet, "setup");
+        setupShowing = true;
+        refreshTopBar();
+    }
+
     private void showPage() {
+        if (setupShowing) {
+            setupShowing = false;
+            for (Component c : sheet.getComponents()) if (c instanceof SetupWizard) sheet.remove(c);
+        }
         String name = tabNames[tabs.selected()];
         pages.show(sheet, name.equals("home") ? name : name + "@" + selected.index);
+        refreshTopBar();
         if (!name.equals(settings.getProperty("ui.tab", "home"))) {
             settings.setProperty("ui.tab", name); // opens here next time
             saveSettings();

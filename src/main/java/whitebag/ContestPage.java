@@ -211,6 +211,19 @@ final class ContestPage extends MoreTabs.Page {
         Contest c = ctl.contest();
         if (on.isSelected() != c.on()) on.setSelected(c.on());
         if (mini != null && mini.isSelected() != ctl.mini().isOn()) mini.setSelected(ctl.mini().isOn());
+        // the score at a glance
+        List<String[]> top = c.on() ? c.best() : java.util.Collections.<String[]>emptyList();
+        JPanel tiles = new JPanel(new GridLayout(1, 3, 12, 0));
+        tiles.setOpaque(false);
+        boolean playing = c.on() && c.charId() >= 0;
+        tiles.add(Pixel.statTile("Your score", String.valueOf(c.on() ? c.total() : 0),
+                !c.on() ? "Contest mode is off" : playing ? c.who() : "No contest character yet", true));
+        tiles.add(Pixel.statTile("Items scored", String.valueOf(c.on() ? c.items() : 0), "UT and ST items this run", false));
+        tiles.add(Pixel.statTile("Best item", top.isEmpty() ? "-" : "+" + top.get(0)[1], top.isEmpty() ? "nothing scored yet" : top.get(0)[0], false));
+        tiles.setAlignmentX(LEFT_ALIGNMENT);
+        tiles.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
+        list.add(tiles);
+        gap(18);
         list.add(heading("UPE contest", c.on() && c.charId() >= 0 ? c.total() + " points" : null));
         gap(8);
         if (!c.on()) {
@@ -245,16 +258,65 @@ final class ContestPage extends MoreTabs.Page {
         gap(16);
         list.add(heading("this run's items", String.valueOf(best.size())));
         gap(6);
-        for (String[] b : best) {
-            JLabel l = new JLabel("<html><b>" + esc(b[0]) + "</b>  ·  " + b[1] + " pts" + (b[2].isEmpty() ? "" : "  <span style='color:"
-                    + Theme.hex(0x8A7F99) + "'>" + esc(b[2]) + "</span>") + "</html>");
-            l.setFont(Cute.font(Font.PLAIN, 13));
-            l.setForeground(Pixel.INK);
-            l.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
-            list.add(left(l));
-        }
+        for (int i = 0; i < best.size(); i++) list.add(scoreRow(best.get(i), i > 0));
         gap(10);
         list.add(small(String.format(Locale.ROOT, "Every scored drop is in upe-contest.txt next to the app.")));
+    }
+
+    /** One scored item: a pink dot, the item and why it scored, and its points on the right. */
+    private static JComponent scoreRow(String[] b, boolean line) {
+        JComponent r = new JComponent() {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(300, 38);
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, 38);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                int w = getWidth(), h = getHeight();
+                if (line) {
+                    g.setColor(Pixel.LINE);
+                    g.fillRect(0, 0, w, 1);
+                }
+                g.setColor(Pixel.PINK);
+                g.fill(new java.awt.geom.Ellipse2D.Double(2, h / 2.0 - 4, 8, 8));
+                String pts = "+" + b[1];
+                g.setFont(Cute.heavy(15));
+                FontMetrics pf = g.getFontMetrics();
+                int pw = pf.stringWidth(pts);
+                g.setColor(Pixel.PINK_INK);
+                g.drawString(pts, w - pw - 4, (h - pf.getHeight()) / 2 + pf.getAscent());
+                g.setFont(Cute.font(Font.BOLD, 13));
+                FontMetrics fm = g.getFontMetrics();
+                int base = (h - fm.getHeight()) / 2 + fm.getAscent();
+                String name = b[0];
+                int room = w - pw - 40;
+                while (name.length() > 2 && fm.stringWidth(name) > room) name = name.substring(0, name.length() - 2) + "…";
+                g.setColor(Pixel.INK);
+                g.drawString(name, 20, base);
+                if (!b[2].isEmpty()) {
+                    int x = 20 + fm.stringWidth(name) + 10;
+                    g.setFont(Cute.font(Font.PLAIN, 12));
+                    FontMetrics nf = g.getFontMetrics();
+                    String why = b[2];
+                    while (why.length() > 2 && x + nf.stringWidth(why) > w - pw - 20) why = why.substring(0, why.length() - 2) + "…";
+                    if (why.length() > 2) {
+                        g.setColor(Pixel.MUTED);
+                        g.drawString(why, x, base);
+                    }
+                }
+                g.dispose();
+            }
+        };
+        r.setAlignmentX(LEFT_ALIGNMENT);
+        return r;
     }
 
     private static String esc(String s) {

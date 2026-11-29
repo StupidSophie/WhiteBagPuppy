@@ -93,6 +93,43 @@ final class LogTabs {
             this(labels, 0, pick);
         }
 
+        private boolean track;
+
+        /**
+         * Drawn as one rounded track with the chosen part raised in white (the page switch in the top bar), instead
+         * of separate pills.
+         */
+        void setTrack(boolean on) {
+            track = on;
+            if (getLayout() instanceof FlowLayout) ((FlowLayout) getLayout()).setHgap(on ? 0 : 6);
+            setBorder(on ? new EmptyBorder(3, 3, 3, 3) : null);
+            revalidate();
+            repaint();
+        }
+
+        boolean track() {
+            return track;
+        }
+
+        /** No gap before the first segment (the layout's gap only goes between them). */
+        @Override
+        public Insets getInsets() {
+            Insets in = super.getInsets();
+            int gap = getLayout() instanceof FlowLayout ? ((FlowLayout) getLayout()).getHgap() : 0;
+            return new Insets(in.top, in.left - gap, in.bottom, in.right - gap);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            super.paintComponent(g0);
+            if (!track) return;
+            Graphics2D g = (Graphics2D) g0.create();
+            Cute.smooth(g);
+            g.setColor(Theme.c(0xE9E1F4));
+            g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 11));
+            g.dispose();
+        }
+
         /** Shows segment i as chosen (without calling back). */
         void choose(int i) {
             if (i >= 0 && i < getComponentCount() && getComponent(i) instanceof JToggleButton) ((JToggleButton) getComponent(i)).setSelected(true);
@@ -100,7 +137,7 @@ final class LogTabs {
 
         /** With {@code selected} picked to start with. */
         Segments(String[] labels, int selected, Pick pick) {
-            super(new FlowLayout(FlowLayout.LEFT, 4, 0));
+            super(new FlowLayout(FlowLayout.LEFT, 6, 0));
             setOpaque(false);
             ButtonGroup group = new ButtonGroup();
             for (int i = 0; i < labels.length; i++) {
@@ -109,16 +146,32 @@ final class LogTabs {
                     @Override
                     protected void paintComponent(Graphics g0) {
                         Graphics2D g = (Graphics2D) g0.create();
-                        boolean on = isSelected();
-                        Pixel.frame(g, 0, 0, getWidth(), getHeight(), on ? Pixel.CHOSEN : Pixel.SHEET, on ? Pixel.CHOSEN_EDGE : Pixel.LINE, 2);
+                        Cute.smooth(g);
+                        boolean on = isSelected(), hover = Boolean.TRUE.equals(getClientProperty("hover"));
+                        int w = getWidth(), h = getHeight();
+                        boolean tr = Segments.this.track;
+                        if (tr) {
+                            if (on) {
+                                g.setColor(new Color(120, 90, 170, 30));
+                                g.fill(Pixel.round(0, 1, w, h, 8));
+                                g.setColor(Pixel.SHEET);
+                                g.fill(Pixel.round(0, 0, w, h - 1, 8));
+                            } else if (hover) {
+                                g.setColor(Theme.c(0xF4EFFA));
+                                g.fill(Pixel.round(0, 0, w, h - 1, 8));
+                            }
+                        } else {
+                            g.setColor(on ? Pixel.CHOSEN : hover ? Theme.c(0xE9DFF7) : Pixel.LAV_SOFT);
+                            g.fill(Pixel.round(0, 0, w, h, h / 2.0));
+                        }
                         if (isFocusOwner()) {
                             g.setColor(Pixel.PINK);
-                            g.fillRect(6, getHeight() - 5, getWidth() - 12, 2);
+                            g.setStroke(new BasicStroke(1.5f));
+                            g.draw(Pixel.round(1, 1, w - 2, h - 2, h / 2.0 - 1));
                         }
-                        Cute.smooth(g);
                         g.setFont(getFont());
                         FontMetrics fm = g.getFontMetrics();
-                        g.setColor(on ? Pixel.CHOSEN_TEXT : Pixel.INK);
+                        g.setColor(tr ? (on ? Pixel.INK : Pixel.MUTED) : on ? Pixel.CHOSEN_TEXT : Pixel.MUTED);
                         g.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
                         g.dispose();
                     }
@@ -128,8 +181,12 @@ final class LogTabs {
                 b.setBorderPainted(false);
                 b.setFocusPainted(false);
                 b.setOpaque(false);
-                b.setBorder(new EmptyBorder(7, 11, 7, 11));
+                b.setBorder(new EmptyBorder(6, 13, 6, 13));
                 b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                b.addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.putClientProperty("hover", true); b.repaint(); }
+                    @Override public void mouseExited(java.awt.event.MouseEvent e) { b.putClientProperty("hover", false); b.repaint(); }
+                });
                 b.addActionListener(e -> { Squeak.boop(); pick.picked(idx); });
                 group.add(b);
                 add(b);
@@ -711,7 +768,11 @@ final class LogTabs {
         /** Item boxes under the names, for the tooltips: {x, y, w, h, item id (or -class), row, slot}. */
         private final List<int[]> boxes = new ArrayList<>();
 
+        /** Room at each side, so your highlighted row has rounded ends. */
+        private static final int SIDE = 10;
+
         private int[] boxAt(int x, int y) {
+            x -= SIDE;
             for (int[] bx : boxes) if (x >= bx[0] && x < bx[0] + bx[2] && y >= bx[1] && y < bx[1] + bx[3]) return bx;
             return null;
         }
@@ -747,7 +808,7 @@ final class LogTabs {
                         l.setFont(Cute.font(Font.PLAIN, 12));
                         l.setBorder(new EmptyBorder(6, 8, 6, 8));
                         pop.add(l);
-                        pop.show(BoardView.this, bx[0], bx[1] + bx[3] + 2);
+                        pop.show(BoardView.this, bx[0] + SIDE, bx[1] + bx[3] + 2);
                     }
                 });
                 setCursor(Cursor.getDefaultCursor());
@@ -800,16 +861,17 @@ final class LogTabs {
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
-            int w = getWidth();
+            g.translate(SIDE, 0);
+            int w = getWidth() - 2 * SIDE;
             boolean whole = b.maxHp == 0;
             int top = divider ? 14 : 0;
             if (divider) {
-                g.setColor(Pixel.TRACK);
-                g.fillRect(0, 0, w, 2);
+                g.setColor(Pixel.LINE);
+                g.fillRect(0, 0, w, 1);
             }
             Cute.smooth(g);
             g.setColor(Pixel.INK);
-            g.setFont(Cute.font(Font.BOLD, 15));
+            g.setFont(Cute.heavy(17));
             g.drawString(b.title, 0, top + 18);
             String meta;
             if (whole) meta = shortNum(b.total) + " damage over " + duration(b.seconds);
@@ -851,6 +913,10 @@ final class LogTabs {
             long topDmg = b.rows.isEmpty() ? 0 : b.rows.get(0).damage;
             for (DpsTracker.Row r : b.rows) {
                 Cute.smooth(g);
+                if (r.you && b.rows.size() > 1) { // your own row, softly highlighted
+                    g.setColor(Pixel.PINK_SOFT);
+                    g.fill(Pixel.round(-SIDE, y - 5, w + 2 * SIDE, ROW, 12));
+                }
                 g.setFont(Cute.font(Font.BOLD, 12));
                 fm = g.getFontMetrics();
                 g.setColor(r.you ? Pixel.PINK_INK : Pixel.MUTED);
@@ -900,12 +966,14 @@ final class LogTabs {
                     Cute.smooth(g);
                     g.setFont(Cute.font(Font.BOLD, 12));
                 }
-                // stepped bar on a track
-                Pixel.frame(g, barX, y + 2, barW, 14, Pixel.TRACK, null, 0);
+                // a rounded bar on a track
+                g.setColor(r.you ? Theme.WHITE : Pixel.LAV_SOFT);
+                g.fill(Pixel.round(barX, y + 3, barW, 11, 5.5));
                 double frac = topDmg == 0 ? 0 : (double) r.damage / topDmg;
-                int bw = (int) Math.max(9, Math.round(barW * frac / 3.0) * 3);
-                Color c = r.you ? Pixel.PINK : (DpsTracker.UNKNOWN.equals(r.name) ? Pixel.LINE : Pixel.OTHERS);
-                Pixel.frame(g, barX, y + 2, bw, 14, c, null, 0);
+                int bw = (int) Math.max(11, Math.round(barW * frac));
+                Color c = r.you ? Pixel.PINK : (DpsTracker.UNKNOWN.equals(r.name) ? Pixel.LINE : Pixel.LAV);
+                g.setColor(c);
+                g.fill(Pixel.round(barX, y + 3, bw, 11, 5.5));
                 Cute.smooth(g);
                 if (r.guardHits > 0) {
                     // guarded hits (Oryx 3), tagged at the end of the bar's track
