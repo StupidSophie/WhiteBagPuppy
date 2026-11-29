@@ -1029,6 +1029,79 @@ public class WhiteBagNotifier {
         row.setOpaque(false);
         row.add(find);
         section(page, row, 10);
+        // every account the pup has seen on this computer, each with a Forget button
+        section(page, Pixel.label("Accounts the pup has seen"), 18);
+        JLabel seenNote = Pixel.note("<html>Forget takes an account's name and its saved characters off the pup (Vault, Characters, recaps). "
+                + "Its old bags and runs stay. If that account plays here again, the pup notices it again.</html>");
+        section(page, seenNote, 4);
+        accountList = new JPanel();
+        accountList.setOpaque(false);
+        accountList.setLayout(new BoxLayout(accountList, BoxLayout.Y_AXIS));
+        accountList.setAlignmentX(Component.LEFT_ALIGNMENT);
+        page.add(Box.createVerticalStrut(8));
+        page.add(accountList);
+        fillAccountList();
+    }
+
+    private JPanel accountList;
+
+    /** The accounts on Settings > Accounts: name, how many characters are saved, and Forget. */
+    private void fillAccountList() {
+        if (accountList == null) return;
+        accountList.removeAll();
+        java.util.Map<String, String> names = History.allNames();
+        java.util.Map<String, Integer> chars = new java.util.LinkedHashMap<>();
+        for (CharacterBags.Char c : CharacterBags.all()) if (!c.account.isEmpty()) chars.merge(c.account, 1, Integer::sum);
+        java.util.Set<String> all = new java.util.LinkedHashSet<>(names.keySet());
+        all.addAll(chars.keySet());
+        java.util.Set<String> playing = new java.util.HashSet<>();
+        for (Account a : accounts) if (a.key() != null) playing.add(a.key());
+        if (all.isEmpty()) {
+            accountList.add(Pixel.note("None yet."));
+        }
+        for (String key : all) {
+            String name = names.getOrDefault(key, "");
+            int n = chars.getOrDefault(key, 0);
+            JPanel row = new JPanel(new BorderLayout(12, 0));
+            row.setOpaque(false);
+            row.setAlignmentX(Component.LEFT_ALIGNMENT);
+            row.setBorder(new EmptyBorder(4, 0, 4, 0));
+            JLabel who = new JLabel("<html><b>" + (name.isEmpty() ? "No name yet" : name.replace("<", "&lt;")) + "</b>"
+                    + (playing.contains(key) ? "  <span style='color:" + Theme.hex(0x2E9E68) + "'>playing now</span>" : "")
+                    + "<br><span style='color:" + Theme.hex(0x6E6283) + "'>" + (n == 0 ? "no characters saved" : n + (n == 1 ? " character" : " characters"))
+                    + "  ·  #" + Integer.toHexString(key.hashCode()) + "</span></html>");
+            who.setFont(Cute.font(Font.PLAIN, 13));
+            who.setForeground(Pixel.INK);
+            row.add(who, BorderLayout.CENTER);
+            Pixel.Button forget = new Pixel.Button("Forget", false);
+            forget.setEnabled(!playing.contains(key));
+            forget.setToolTipText(playing.contains(key) ? "You're playing on this account right now" : "Take this account off the pup");
+            forget.addActionListener(e -> forgetAccount(key, name, n));
+            JPanel b = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            b.setOpaque(false);
+            b.add(forget);
+            row.add(b, BorderLayout.EAST);
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+            accountList.add(row);
+        }
+        accountList.revalidate();
+        accountList.repaint();
+    }
+
+    private void forgetAccount(String key, String name, int chars) {
+        String who = name.isEmpty() ? "this account (#" + Integer.toHexString(key.hashCode()) + ")" : name;
+        int ok = JOptionPane.showConfirmDialog(frame, "Forget " + who + "?\n\nIts name" + (chars > 0 ? " and " + chars + (chars == 1 ? " saved character" : " saved characters") : "")
+                        + " come off the pup. Its old bags and runs stay.\nIf it plays on this computer again, the pup will notice it again.",
+                "Forget an account", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (ok != JOptionPane.OK_OPTION) return;
+        History.forgetName(key);
+        int gone = CharacterBags.forgetAccount(key);
+        log("*nods* forgot " + who + (gone > 0 ? " and " + gone + (gone == 1 ? " character" : " characters") : "") + ".");
+        fillAccountList();
+        for (Account a : accounts) {
+            if (a.charactersPage != null) a.charactersPage.changed();
+            if (a.treasuryPage != null) a.treasuryPage.changed();
+        }
     }
 
     private void mergeAccounts() {
@@ -3024,6 +3097,7 @@ public class WhiteBagNotifier {
             switchSlot.repaint();
         }
         fitTopBar();
+        if (t == 0 && homeGroup != null && homeGroup.shown() == 1 && !setupShowing) fillAccountList(); // who's "playing now" may have changed
         if (sidebar != null) sidebar.repaint();
     }
 

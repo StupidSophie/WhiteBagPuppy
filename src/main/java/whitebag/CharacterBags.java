@@ -132,6 +132,31 @@ final class CharacterBags {
         return chars().get(account + "|" + charId);
     }
 
+    /** Every saved character of every account (a copy), for Settings > Accounts. */
+    static synchronized List<Char> all() {
+        return new ArrayList<>(chars().values());
+    }
+
+    /** Takes every character of this account off the list; returns how many. */
+    static synchronized int forgetAccount(String account) {
+        if (account == null) return 0;
+        int n = 0;
+        for (java.util.Iterator<Char> it = chars().values().iterator(); it.hasNext(); ) {
+            if (account.equals(it.next().account)) {
+                it.remove();
+                n++;
+            }
+        }
+        if (n == 0) return 0;
+        List<String> lines = new ArrayList<>();
+        for (Char x : chars.values()) lines.add(x.line());
+        try {
+            Files.write(Paths.get(FILE), lines, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
+        return n;
+    }
+
     /** Takes a character off the list (it died, or was deleted). */
     static synchronized void forget(String account, int charId) {
         if (chars().remove(account + "|" + charId) == null) return;

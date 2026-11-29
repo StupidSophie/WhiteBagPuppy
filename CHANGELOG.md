@@ -40,6 +40,10 @@ Download the latest from [Releases](../../releases/latest).
   don't count); a Forge craft is 5 with Concentrated Soul Fire and nothing without (was 2 and 1). The rules on the UPE
   page say so, and always show the points as they're set. Items already scored keep the points they got; Biscuit's
   leaderboard counts every item with the new rules.
+- **Forget accounts and characters.** Settings > Accounts lists every game account the pup has seen on this computer,
+  with how many characters it has saved, and a Forget button that takes its name and characters off the pup (its old
+  bags and runs stay; the account you're playing on can't be forgotten). Characters on the Vault page have a Forget
+  button too, like the ones on Characters.
 - **Characters, reworked.** Each character is a card with its picture, level, class and fame, how many stats are maxed,
   a stat grid (maxed stats in green), and its gear and inventory, two across on a wide window. The Graveyard matches.
 - **Vault, reworked, with Regular and Seasonal.** Seasonal characters have a vault of their own, so the pup now keeps

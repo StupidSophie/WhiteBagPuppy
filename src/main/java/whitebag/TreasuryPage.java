@@ -100,6 +100,9 @@ final class TreasuryPage extends MoreTabs.Page {
         int[] slots;
         /** A character's class (its picture), or 0 for a storage place. */
         int classType;
+        /** A character's account and id (for Forget). */
+        String account;
+        int charId = -1;
 
         Place(String name, String sub) {
             this.name = name;
@@ -128,6 +131,8 @@ final class TreasuryPage extends MoreTabs.Page {
             String cls = AboutMe.objectName(c.classType, "Character");
             Place p = new Place((c.name.isEmpty() ? "" : c.name + "'s ") + cls, "#" + c.charId + "  ·  " + when(c.at));
             p.classType = c.classType;
+            p.account = c.account;
+            p.charId = c.charId;
             for (int id : c.gear) if (id > 0) p.items.add(id);
             for (int id : c.bags) if (id > 0) p.items.add(id);
             out.add(p);
@@ -353,6 +358,21 @@ final class TreasuryPage extends MoreTabs.Page {
         } else {
             int cols = p.classType != 0 && width() >= 760 ? 2 : 1;
             MeCards.items(b, p.items, MeCards.perRow((width() - (cols - 1) * 14) / cols));
+        }
+        if (p.account != null && p.charId >= 0) { // a character: Forget takes it off (one you don't play, or deleted)
+            b.add(Box.createVerticalStrut(10));
+            Pixel.Button forget = new Pixel.Button("Forget", false);
+            forget.setToolTipText("Take this character off the pup (if it isn't yours, or you deleted it)");
+            forget.addActionListener(e -> {
+                CharacterBags.forget(p.account, p.charId);
+                changed();
+            });
+            JPanel fr = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            fr.setOpaque(false);
+            fr.add(forget);
+            fr.setMaximumSize(new Dimension(Integer.MAX_VALUE, fr.getPreferredSize().height));
+            fr.setAlignmentX(LEFT_ALIGNMENT);
+            b.add(fr);
         }
         return b;
     }
