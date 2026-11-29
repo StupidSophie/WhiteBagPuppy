@@ -40,7 +40,7 @@ final class TreasuryPage extends MoreTabs.Page {
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         top.setOpaque(false);
         top.setBorder(new EmptyBorder(0, 0, 10, 0));
-        JPanel r1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel r1 = new JPanel(new WidgetBar.WrapLayout(8, 4)); // onto another line on a narrow window
         r1.setOpaque(false);
         LogTabs.Segments side = new LogTabs.Segments(new String[]{"Regular", "Seasonal"}, 0, i -> {
             seasonalSide = i == 1;
@@ -52,17 +52,31 @@ final class TreasuryPage extends MoreTabs.Page {
         r1.add(search);
         r1.add(fromDungeon);
         r1.setAlignmentX(LEFT_ALIGNMENT);
-        JPanel r2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel r2 = new JPanel(new BorderLayout());
         r2.setOpaque(false);
-        r2.add(new LogTabs.Segments(KINDS, 0, i -> {
+        LogTabs.Segments kinds = new LogTabs.Segments(KINDS, 0, i -> {
             kind = i;
             changed();
-        }));
+        });
+        kinds.setLayout(new WidgetBar.WrapLayout(6, 3));
+        r2.add(kinds, BorderLayout.CENTER);
         r2.setAlignmentX(LEFT_ALIGNMENT);
         top.add(r1);
         top.add(Box.createVerticalStrut(8));
         top.add(r2);
         add(top, BorderLayout.NORTH);
+        top.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                // the rows wrap by width: measure their height again once they have the new width
+                SwingUtilities.invokeLater(() -> {
+                    r1.invalidate();
+                    r2.invalidate();
+                    kinds.invalidate();
+                    top.revalidate();
+                });
+            }
+        });
         fromDungeon.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e) { changed(); }
             public void removeUpdate(DocumentEvent e) { changed(); }

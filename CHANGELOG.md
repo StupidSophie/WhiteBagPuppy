@@ -24,6 +24,10 @@ Download the latest from [Releases](../../releases/latest).
     it (Enter still searches everything).
   - **First-time setup:** a new install walks through Npcap, your Biscuit link, which bags to watch and starting. You
     can skip any step, and it doesn't show again once it's done or you already have a link saved.
+  - **Small windows work:** on a narrow window the sidebar becomes icons only (names show when you point at them),
+    on a short one it shrinks its buttons and drops the status card instead of overlapping, the search box shrinks or
+    steps aside so the page's switch always shows, the bags grid and chips wrap, and Settings' cards take the whole
+    width with their rows wrapping instead of being cut off.
   - Dark mode, accent colours and background pictures all still work with the new look.
 - **Your guild rank on the UPE page.** With a Biscuit link, the UPE page shows where your contest character stands on
   the guild's UPE leaderboard (e.g. "#2 of 14 · 30 behind Moonpie"), straight from Biscuit, updated every two minutes.

@@ -143,6 +143,28 @@ public class WhiteBagNotifier {
     private JLabel pageTitle;
     private JPanel switchSlot;
     private JTextField searchBox;
+    private JPanel topBar, titleRow, findBox;
+    private int searchWide = -1;
+
+    /** The search box takes what the title and its switch leave over (up to its usual width), or hides when that's too little. */
+    private void fitTopBar() {
+        if (topBar == null || searchBox == null) return;
+        int room = topBar.getWidth() - titleRow.getPreferredSize().width - 14 - 24; // some slack, so the switch never wraps out of sight
+        if (searchWide < 0) {
+            searchWide = searchBox.getPreferredSize().width;
+            searchBox.setColumns(0); // a box with columns ignores the width it's given
+            searchBox.setPreferredSize(new Dimension(searchWide, searchBox.getPreferredSize().height));
+        }
+        boolean show = room >= 150;
+        int w = Math.min(searchWide, Math.max(150, room));
+        if (findBox.isVisible() != show || searchBox.getPreferredSize().width != w) {
+            findBox.setVisible(show);
+            searchBox.setPreferredSize(new Dimension(w, searchBox.getPreferredSize().height));
+                searchBox.invalidate(); // its box measures it again too, not just the bar
+            findBox.invalidate();
+            topBar.revalidate();
+        }
+    }
     private String[] tabNames;
     private CardLayout pages;
     private Pixel.Sheet sheet;
@@ -1999,6 +2021,15 @@ public class WhiteBagNotifier {
         findBox.setOpaque(false);
         findBox.add(find);
         topBar.add(findBox, BorderLayout.EAST);
+        this.topBar = topBar;
+        this.titleRow = titleRow;
+        this.findBox = findBox;
+        topBar.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                fitTopBar();
+            }
+        });
         root.add(chipRow);
 
         // Folder tabs on top of one white sheet; each tab shows a page on the sheet.
@@ -2102,7 +2133,7 @@ public class WhiteBagNotifier {
         section(bagsCard, new Pixel.Heading("bags to watch", 2), 0);
         watchingLabel = Pixel.note("Watching for White bags"); // real text comes from applyWatched below
         section(bagsCard, watchingLabel, 4);
-        JPanel grid = new JPanel(new GridLayout(2, 7, 10, 10));
+        JPanel grid = new JPanel(new TileGrid(7, 10)); // 7 across, fewer on a narrow window
         grid.setOpaque(false);
         BagType[] order = {BagType.WHITE, BagType.RED, BagType.ORANGE, BagType.GOLD, BagType.EGG, BagType.CYAN, BagType.BLUE,
                 BagType.BOOSTED_WHITE, BagType.BOOSTED_RED, BagType.BOOSTED_ORANGE, BagType.BOOSTED_GOLD, BagType.BOOSTED_EGG, BagType.BOOSTED_CYAN, BagType.BOOSTED_BLUE};
@@ -2135,27 +2166,30 @@ public class WhiteBagNotifier {
             cell.add(sound, BorderLayout.SOUTH);
             grid.add(cell);
         }
-        JPanel gridWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        gridWrap.setOpaque(false);
-        gridWrap.add(grid);
-        section(bagsCard, gridWrap, 14);
+        grid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        bagsCard.add(Box.createVerticalStrut(14));
+        bagsCard.add(fitsWidth(grid));
         applyWatched();
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
         section(bagsCard, rarityLabel, 16);
-        JPanel rarityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel rarityRow = new JPanel(new BorderLayout());
         rarityRow.setOpaque(false);
         int minR = minRarity();
         BagTracker.shinyAnyBag = minR == SHINY_ONLY;
-        rarityRow.add(new LogTabs.Segments(new String[]{"Any", "Uncommon", "Rare", "Legendary", "Divine", "Shiny only"}, minR, i -> {
+        LogTabs.Segments rarityChips;
+        rarityRow.add(rarityChips = new LogTabs.Segments(new String[]{"Any", "Uncommon", "Rare", "Legendary", "Divine", "Shiny only"}, minR, i -> {
             settings.setProperty("discord.minRarity", String.valueOf(i));
             BagTracker.shinyAnyBag = i == SHINY_ONLY;
             saveSettings();
             log(i == 0 ? "*wags* every watched bag goes to Discord again."
                     : i == SHINY_ONLY ? "*sparkly eyes* only bags with a shiny item go to Discord now, from every bag colour (the rest still show here)."
                     : "*sniffs carefully* only bags with a " + Enchant.values()[i].label + " or better item go to Discord now (the rest still show here).");
-        }));
-        section(bagsCard, rarityRow, 6);
+        }), BorderLayout.CENTER);
+        rarityChips.setLayout(new WidgetBar.WrapLayout(6, 3)); // onto a second line on a narrow window
+        rarityRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        bagsCard.add(Box.createVerticalStrut(6));
+        bagsCard.add(fitsWidth(rarityRow));
 
         // ---- Start / stop
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -2365,6 +2399,14 @@ public class WhiteBagNotifier {
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
         backdrop.add(sidebar, BorderLayout.WEST);
+        // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
+        backdrop.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                sidebar.setCompact(backdrop.getWidth() < 940);
+                fitTopBar();
+            }
+        });
         GroupPage.onShow = () -> SwingUtilities.invokeLater(this::refreshTopBar);
 
         refreshTopBar();
@@ -2790,6 +2832,12 @@ public class WhiteBagNotifier {
                 cards.add(cur);
                 names.add(k instanceof Pixel.Heading ? Pixel.titleCase(((Pixel.Heading) k).headingText()) : "General");
             }
+            // a row of things side by side wraps onto another line on a narrow window, instead of being cut off
+            if (k instanceof JPanel && ((JPanel) k).getLayout() != null && ((JPanel) k).getLayout().getClass() == FlowLayout.class) {
+                FlowLayout fl = (FlowLayout) ((JPanel) k).getLayout();
+                ((JPanel) k).setLayout(new WidgetBar.WrapLayout(fl.getHgap(), Math.max(4, fl.getVgap())));
+                k.setMaximumSize(null);
+            }
             cur.add(k);
         }
         page.removeAll();
@@ -2849,6 +2897,70 @@ public class WhiteBagNotifier {
         page.add(navWrap, BorderLayout.WEST);
         page.add(column, BorderLayout.CENTER);
         page.putClientProperty("pixel.bare", true);
+        // on a narrow window the cards need the whole width: the list of sections steps aside
+        page.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                boolean show = page.getWidth() >= 860;
+                if (navWrap.isVisible() != show) navWrap.setVisible(show);
+                // wrapped rows measure their height from their new width: lay out again once they have it
+                SwingUtilities.invokeLater(() -> {
+                    invalidateAll(page);
+                    page.revalidate();
+                    SwingUtilities.invokeLater(() -> {
+                        invalidateAll(page);
+                        page.revalidate();
+                    });
+                });
+            }
+        });
+    }
+
+    /**
+     * Lets something that wraps (the bag grid, the rarity chips) take the width it's given and be as tall as that
+     * makes it, measuring again when the window is resized.
+     */
+    private JComponent fitsWidth(JComponent c) {
+        c.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private int was = -1;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                int h = c.getPreferredSize().height;
+                if (h != was) {
+                    was = h;
+                    SwingUtilities.invokeLater(() -> {
+                        for (Container p = c; p != null; p = p.getParent()) {
+                            p.invalidate();
+                            if (p == sheet) break;
+                        }
+                        sheet.revalidate();
+                        sheet.repaint();
+                    });
+                }
+            }
+        });
+        JPanel holder = new JPanel(new BorderLayout()) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                return new Dimension(0, getPreferredSize().height);
+            }
+        };
+        holder.setOpaque(false);
+        holder.add(c, BorderLayout.CENTER);
+        holder.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return holder;
+    }
+
+    /** Marks a whole tree of components as needing measuring again (revalidate only goes upwards). */
+    private static void invalidateAll(Component c) {
+        c.invalidate();
+        if (c instanceof Container) for (Component k : ((Container) c).getComponents()) invalidateAll(k);
     }
 
     /** Players from your guild in view right now (for the number on Home). */
@@ -2911,6 +3023,7 @@ public class WhiteBagNotifier {
             switchSlot.revalidate();
             switchSlot.repaint();
         }
+        fitTopBar();
         if (sidebar != null) sidebar.repaint();
     }
 
