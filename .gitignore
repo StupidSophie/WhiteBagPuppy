@@ -42,3 +42,4 @@ runtime/
 installed.txt
 # which game server address is which server (the pup learns it)
 server-ips.txt
+missions-pending.txt

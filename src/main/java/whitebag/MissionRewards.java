@@ -1,91 +1,135 @@
 package whitebag;
 
-import packets.Packet;
 import packets.PacketType;
-import packets.incoming.ChestRewardResultPacket;
-import packets.incoming.ClaimRewardsInfoPromptPacket;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * Rewards you claim from the season's Missions, for the UPE contest: when you claim one (CLAIM_MISSION), the items
- * the game sends back in the next few seconds are scored like a bag. The first few claims are also noted in
- * missions-debug.txt (only the names of the messages that follow and reward item numbers; never chat), in case the
- * game sends the reward some other way.
+ * Rewards you claim from the season's Missions, for the UPE contest. The game doesn't say what a claimed reward is: it
+ * goes to your gift chest (or seasonal spoils). So a claim (CLAIM_MISSION) is noted, and at your next vault visit the
+ * UT and ST items that are new in the gift chest and spoils since the visit before are scored like a bag, with their
+ * enchantments. Claims waiting for a vault visit are kept in missions-pending.txt, so a restart doesn't lose them.
  */
 final class MissionRewards {
-    private static final long WINDOW_MS = 20_000;
-    private static int debugClaimsLeft = 5;
+    private static final Path FILE = Paths.get("missions-pending.txt");
+    private static final long KEEP_S = 14 * 86400;   // a claim older than this without a vault visit is forgotten
 
-    private final Consumer<int[]> onReward;
+    private final Supplier<String> account;
+    private final BiConsumer<int[], Enchant[]> onReward;
     private final Consumer<String> log;
-    private volatile long claimAt;
-    private volatile boolean gotOne;
 
-    MissionRewards(Consumer<int[]> onReward, Consumer<String> log) {
+    MissionRewards(Supplier<String> account, BiConsumer<int[], Enchant[]> onReward, Consumer<String> log) {
+        this.account = account;
         this.onReward = onReward;
         this.log = log;
     }
 
     void register(Bus bus) {
         bus.register(PacketType.CLAIM_MISSION, p -> {
-            packets.outgoing.ClaimMissionPacket c = (packets.outgoing.ClaimMissionPacket) p;
-            claimAt = System.currentTimeMillis();
-            gotOne = false;
-            boolean debugging;
-            synchronized (MissionRewards.class) {
-                debugging = debugClaimsLeft-- > 0;
-            }
-            if (debugging) {
-                debug("claimed mission " + c.missionPositionalIdx + " (season " + c.seasonId + ")");
-                bus.spy = q -> {
-                    if (System.currentTimeMillis() - claimAt > WINDOW_MS) {
-                        bus.spy = null;
-                        return;
-                    }
-                    debug("  then " + q.getClass().getSimpleName() + rewardText(q));
-                };
-            }
-            // nothing came back that the pup could read: say so, so it doesn't look like it was missed silently
-            Thread t = new Thread(() -> {
-                try {
-                    Thread.sleep(WINDOW_MS);
-                } catch (InterruptedException ignored) {
-                }
-                if (!gotOne && log != null) log.accept("*sniffs* you claimed a mission reward, but the game didn't show me what it was "
-                        + "(it may have gone to your gift chest), so it isn't on the UPE log.");
-            }, "mission-reward");
-            t.setDaemon(true);
-            t.start();
+            String a = account.get();
+            if (a == null) return;
+            boolean first = pending(a) == 0;
+            note(a, System.currentTimeMillis() / 1000);
+            if (first && log != null) log.accept("*notes it down* mission reward claimed! It goes to your gift chest, so I'll count it for UPE "
+                    + "next time you visit your vault.");
         });
-        bus.register(PacketType.CLAIM_REWARDS_INFO_PROMPT, p -> take(((ClaimRewardsInfoPromptPacket) p).contents));
-        bus.register(PacketType.CHEST_REWARD_RESULT, p -> take(((ChestRewardResultPacket) p).contents));
     }
 
-    /** The items of the claim just made (once per claim). */
-    private void take(int[] contents) {
-        if (contents == null || gotOne || System.currentTimeMillis() - claimAt > WINDOW_MS) return;
+    /** A vault visit: the new UT/ST items in the gift chest and spoils are the claimed rewards. */
+    void onVisit(VaultStore.Visit v) {
+        String a = account.get();
+        if (a == null || pending(a) == 0) return;
+        clear(a);
+        if (!v.hadBefore) {
+            if (log != null) log.accept("*tilts head* I haven't seen your gift chest before, so I can't tell which items came from the mission "
+                    + "rewards you claimed: they aren't on the UPE log this time.");
+            return;
+        }
         List<Integer> ids = new ArrayList<>();
-        for (int id : contents) if (id > 0) ids.add(id);
-        if (ids.isEmpty()) return;
-        gotOne = true;
+        List<Enchant> enchants = new ArrayList<>();
+        added(v.giftsBefore, v.gifts, v.giftEnchants, ids, enchants);
+        added(v.spoilsBefore, v.spoils, v.spoilEnchants, ids, enchants);
+        for (int i = ids.size() - 1; i >= 0; i--) {
+            if (!Contest.counts(ItemInfo.of(ids.get(i)))) {
+                ids.remove(i);
+                enchants.remove(i);
+            }
+        }
+        if (ids.isEmpty()) {
+            if (log != null) log.accept("*sniffs* no new UT or ST items in your gift chest from the missions you claimed.");
+            return;
+        }
         int[] out = new int[ids.size()];
         for (int i = 0; i < out.length; i++) out[i] = ids.get(i);
-        onReward.accept(out);
+        onReward.accept(out, enchants.toArray(new Enchant[0]));
     }
 
-    private static String rewardText(Packet q) {
-        int[] c = q instanceof ClaimRewardsInfoPromptPacket ? ((ClaimRewardsInfoPromptPacket) q).contents
-                : q instanceof ChestRewardResultPacket ? ((ChestRewardResultPacket) q).contents : null;
-        return c == null ? "" : " " + java.util.Arrays.toString(c);
+    /** The items in {@code after} that weren't in {@code before} (counting copies), with their enchantments. */
+    static void added(int[] before, int[] after, String[] ench, List<Integer> ids, List<Enchant> enchants) {
+        Map<Integer, Integer> had = new HashMap<>();
+        for (int id : before) if (id > 0) had.merge(id, 1, Integer::sum);
+        for (int i = 0; i < after.length; i++) {
+            int id = after[i];
+            if (id <= 0) continue;
+            Integer n = had.get(id);
+            if (n != null && n > 0) {
+                had.put(id, n - 1);
+                continue;
+            }
+            ids.add(id);
+            enchants.add(ench != null && i < ench.length ? Enchant.of(ench[i]) : Enchant.NONE);
+        }
     }
 
-    private static synchronized void debug(String line) {
-        try (java.io.FileWriter w = new java.io.FileWriter("missions-debug.txt", true)) {
-            w.write(new java.text.SimpleDateFormat("d MMM HH:mm:ss").format(new java.util.Date()) + "  " + line + "\r\n");
+    // ---------------------------------------------------------------- claims waiting for a vault visit
+
+    private static synchronized List<String> lines() {
+        try {
+            return Files.exists(FILE) ? new ArrayList<>(Files.readAllLines(FILE, StandardCharsets.UTF_8)) : new ArrayList<>();
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
+
+    private static synchronized void write(List<String> lines) {
+        try {
+            Files.write(FILE, lines, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }
+    }
+
+    static synchronized int pending(String account) {
+        long cut = System.currentTimeMillis() / 1000 - KEEP_S;
+        int n = 0;
+        for (String l : lines()) {
+            String[] f = l.split("\\|", -1);
+            try {
+                if (f.length == 2 && f[0].equals(account) && Long.parseLong(f[1]) >= cut) n++;
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return n;
+    }
+
+    private static synchronized void note(String account, long at) {
+        List<String> l = lines();
+        l.add(account.replace('|', '/') + "|" + at);
+        write(l);
+    }
+
+    private static synchronized void clear(String account) {
+        List<String> keep = new ArrayList<>();
+        for (String l : lines()) if (!l.startsWith(account.replace('|', '/') + "|")) keep.add(l);
+        write(keep);
     }
 }

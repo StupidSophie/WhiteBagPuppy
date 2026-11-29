@@ -32,6 +32,21 @@ final class VaultStore {
     private long at = 0;
     /** vault-<account>.txt once the account is known (see useFile). */
     private volatile String file;
+    /** One vault visit read in full, with what the gift chest and seasonal spoils held at the visit before. */
+    static final class Visit {
+        int[] gifts, spoils, giftsBefore, spoilsBefore;
+        /** Each gift / spoils item's enchantment data, in the same order ("" if not known). */
+        String[] giftEnchants, spoilEnchants;
+        /** False when no earlier visit is known, so nothing can be compared. */
+        boolean hadBefore;
+    }
+
+    /** Called once each vault visit has been read in full (MissionRewards uses it). */
+    volatile java.util.function.Consumer<Visit> onVisit = v -> { };
+    private final List<String> inGiftEnch = new ArrayList<>(), inSpoilEnch = new ArrayList<>();
+    private int[] giftsBefore = new int[0], spoilsBefore = new int[0];
+    private boolean hadBefore;
+
     /** Called with {vault, gifts, seasonal spoils} once a whole vault has been read, and with what was saved when it loads (for the Collection). */
     volatile java.util.function.Consumer<int[][]> onRead = v -> { };
 
@@ -61,8 +76,15 @@ final class VaultStore {
                 inPotions.clear();
                 inGifts.clear();
                 inSpoils.clear();
+                inGiftEnch.clear();
+                inSpoilEnch.clear();
                 pieces = 0;
+                giftsBefore = gifts.clone();
+                spoilsBefore = spoils.clone();
+                hadBefore = at > 0;
             }
+            addEnchants(inGiftEnch, p.giftChestEnchants, p.giftContents);
+            addEnchants(inSpoilEnch, p.spoilsChestEnchants, p.seasonalSpoilContent);
             add(inVault, p.vaultContents);
             add(inPotions, p.potionContents);
             add(inGifts, p.giftContents);
@@ -86,6 +108,21 @@ final class VaultStore {
             } catch (Exception e) {
                 e.printStackTrace();
             }
+            Visit v = new Visit();
+            synchronized (this) {
+                v.gifts = gifts.clone();
+                v.spoils = spoils.clone();
+                v.giftsBefore = giftsBefore.clone();
+                v.spoilsBefore = spoilsBefore.clone();
+                v.giftEnchants = inGiftEnch.toArray(new String[0]);
+                v.spoilEnchants = inSpoilEnch.toArray(new String[0]);
+                v.hadBefore = hadBefore;
+            }
+            try {
+                onVisit.accept(v);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
         }
         if (log != null && done) {
             int v, g, sp;
@@ -102,6 +139,13 @@ final class VaultStore {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /** One enchantment entry per item of this piece (comma-separated, like a bag's), or blanks if they don't line up. */
+    private static void addEnchants(List<String> to, String data, int[] items) {
+        int n = items == null ? 0 : items.length;
+        String[] parts = data == null ? new String[0] : data.split(",", -1);
+        for (int i = 0; i < n; i++) to.add(parts.length == n ? parts[i] : "");
     }
 
     private static void add(List<Integer> to, int[] from) {

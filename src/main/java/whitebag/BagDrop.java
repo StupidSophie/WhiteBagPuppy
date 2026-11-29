@@ -50,9 +50,18 @@ public class BagDrop {
     }
 
     /** Items that came some other way than a bag (a mission reward), scored and posted like a bag under {@code name}. */
-    static BagDrop reward(String name, String emoji, String mapName, String playerName, int[] items) {
+    static BagDrop reward(String name, String emoji, String mapName, String playerName, int[] items, Enchant[] enchants) {
         BagDrop d = new BagDrop(-(int) (System.currentTimeMillis() / 1000 % 1_000_000_000), BagType.BLUE, mapName, playerName, name, emoji);
-        for (int i = 0; i < SLOTS && i < items.length; i++) d.slots[i] = items[i];
+        for (int i = 0; i < items.length; i++) {
+            Enchant e = enchants != null && i < enchants.length && enchants[i] != null ? enchants[i] : Enchant.NONE;
+            if (i < SLOTS) {
+                d.slots[i] = items[i];
+                d.enchants[i] = e;
+            } else {
+                d.extra.add(items[i]);
+                d.extraEnchants.add(e);
+            }
+        }
         return d;
     }
 

@@ -20,17 +20,7 @@ final class Bus {
         listeners.computeIfAbsent(type.getPacketClass(), k -> new ArrayList<>()).add(listener);
     }
 
-    /** Sees every packet first (for a short debug record, such as MissionRewards'), or null. */
-    volatile java.util.function.Consumer<Packet> spy;
-
     void emit(Packet packet) {
-        java.util.function.Consumer<Packet> s = spy;
-        if (s != null) {
-            try {
-                s.accept(packet);
-            } catch (Exception ignored) {
-            }
-        }
         List<IPacketListener<Packet>> list;
         synchronized (this) {
             List<IPacketListener<Packet>> l = listeners.get(packet.getClass());

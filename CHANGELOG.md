@@ -5,10 +5,10 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.30.60
 
-- **UPE: mission rewards count.** UT and ST items you claim from the season's Missions score points like a bag drop
-  (on your UPE character), show on the UPE log as "Mission reward", and go to the contest channel. If the game
-  doesn't show the pup what a claimed reward was, the diary says so. The first few claims are noted in
-  missions-debug.txt (just which game messages followed, never chat) in case the game sends rewards another way.
+- **UPE: mission rewards count.** UT and ST items you claim from the season's Missions score points like a bag drop,
+  with their enchantments, and show on the UPE log as "Mission reward". The game sends claimed rewards to your gift
+  chest without saying what they are, so the pup notes each claim and counts the new UT/ST items in your gift chest
+  (and seasonal spoils) at your next vault visit. Claims waiting for that visit are kept in missions-pending.txt.
 
 ## 2.30.59
 

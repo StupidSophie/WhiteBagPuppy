@@ -242,14 +242,15 @@ final class Account {
         });
         chests.register(bus);
         // the season's Missions: their reward items count for the UPE contest like a bag (2.30.60)
-        missions = new MissionRewards(items -> {
-            BagDrop d = BagDrop.reward("Mission reward", "\uD83C\uDF81", "Missions", me.myName(), items);
+        missions = new MissionRewards(() -> key, (items, enchants) -> {
+            BagDrop d = BagDrop.reward("Mission reward", "\uD83C\uDF81", "Missions", me.myName(), items, enchants);
             d.charClass = me.myClassType();
             d.charId = me.charId();
             host.log(prefix() + "*tail wags* mission reward: " + String.join(", ", d.itemNames()) + "!");
             host.contestBag(this, d);
         }, host::log);
         missions.register(bus);
+        vault.onVisit = missions::onVisit;
         // each visit to a dungeon is a run, for drop rates
         // the game ticks several times a second while you're in: how the Discord status knows you're playing
         bus.register(packets.PacketType.NEWTICK, p -> lastTick = System.currentTimeMillis());
