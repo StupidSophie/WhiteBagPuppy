@@ -32,6 +32,8 @@ final class CharacterBags {
         /** Level, current fame, and the 8 base stats (life, mana, att, def, spd, dex, vit, wis) without gear. Empty when unknown. */
         int level = -1, fame = -1;
         int[] stats = new int[0];
+        /** The skin the character is wearing (an object type with its own picture), or -1 for the class's own look. */
+        int skin = -1;
 
         Char(String account, int charId, int classType, String name, boolean seasonal, long at, int[] gear, int[] bags) {
             this.account = account;
@@ -46,7 +48,7 @@ final class CharacterBags {
 
         String line() {
             return account.replace('|', '/') + "|" + charId + "|" + classType + "|" + name.replace('|', '/') + "|" + (seasonal ? 1 : 0)
-                    + "|" + at + "|" + join(gear) + "|" + join(bags) + "|" + level + "|" + fame + "|" + join(stats);
+                    + "|" + at + "|" + join(gear) + "|" + join(bags) + "|" + level + "|" + fame + "|" + join(stats) + "|" + skin;
         }
     }
 
@@ -67,6 +69,7 @@ final class CharacterBags {
                         c.fame = Integer.parseInt(f[9]);
                         c.stats = split(f[10]);
                     }
+                    if (f.length >= 12 && !f[11].isEmpty()) c.skin = Integer.parseInt(f[11]);
                     chars.put(c.account + "|" + c.charId, c);
                 } catch (NumberFormatException ignored) {
                 }
@@ -110,13 +113,16 @@ final class CharacterBags {
             int total = c.i(STATS[k][0], -1);
             stats[k] = total < 0 ? -1 : total - c.i(STATS[k][1], 0);
         }
+        int skin = c.i(StatType.SKIN_ID, -1);
+        if (skin == c.objectType) skin = -1;
         Char old = chars().get(key);
-        if (old != null && old.classType == c.objectType && java.util.Arrays.equals(old.gear, gear) && java.util.Arrays.equals(old.bags, bags)
+        if (old != null && old.skin == skin && old.classType == c.objectType && java.util.Arrays.equals(old.gear, gear) && java.util.Arrays.equals(old.bags, bags)
                 && old.level == level && old.fame == fame && java.util.Arrays.equals(old.stats, stats)) return false;
         Char fresh = new Char(account, charId, c.objectType, name, Owned.seasonal(c), System.currentTimeMillis() / 1000, gear, bags);
         fresh.level = level;
         fresh.fame = fame;
         fresh.stats = stats;
+        fresh.skin = skin;
         chars.put(key, fresh);
         List<String> lines = new ArrayList<>();
         for (Char x : chars.values()) lines.add(x.line());
@@ -127,9 +133,40 @@ final class CharacterBags {
         return true;
     }
 
+    /** The character's picture: the skin they're wearing when the game files have it, else the class. */
+    static java.awt.image.BufferedImage picture(Char c, int box) {
+        java.awt.image.BufferedImage img = c.skin > 0 ? AboutMe.sprite(c.skin, box) : null;
+        return img != null ? img : AboutMe.sprite(c.classType, box);
+    }
+
     /** What the puppy last saw on this character, or null. */
     static synchronized Char get(String account, int charId) {
         return chars().get(account + "|" + charId);
+    }
+
+    /** Every saved character of every account (a copy), for Settings > Accounts. */
+    static synchronized List<Char> all() {
+        return new ArrayList<>(chars().values());
+    }
+
+    /** Takes every character of this account off the list; returns how many. */
+    static synchronized int forgetAccount(String account) {
+        if (account == null) return 0;
+        int n = 0;
+        for (java.util.Iterator<Char> it = chars().values().iterator(); it.hasNext(); ) {
+            if (account.equals(it.next().account)) {
+                it.remove();
+                n++;
+            }
+        }
+        if (n == 0) return 0;
+        List<String> lines = new ArrayList<>();
+        for (Char x : chars.values()) lines.add(x.line());
+        try {
+            Files.write(Paths.get(FILE), lines, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
+        return n;
     }
 
     /** Takes a character off the list (it died, or was deleted). */

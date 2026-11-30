@@ -58,6 +58,7 @@ public class WhiteBagNotifier {
         public Properties settings() { return settings; }
         public void save() { saveSettings(); }
         public boolean pick(Account a) {
+            askUpeRankSoon();
             int charId = a.me.charId();
             MeTracker.Thing ch = a.me.character();
             if (a.key() == null || charId < 0 || ch == null) return false;
@@ -71,9 +72,10 @@ public class WhiteBagNotifier {
         }
         public void postTotal() { postContestTotal(false); }
         public UpeMini mini() { return upeMini; }
+        public boolean hasBiscuit() { return biscuitLink() != null; }
         public void test(String url) {
             if (!DiscordWebhook.isDiscordWebhook(url)) {
-                JOptionPane.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\nIn Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.",
+                CuteDialog.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\nIn Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.",
                         "Contest webhook", JOptionPane.WARNING_MESSAGE);
                 return;
             }
@@ -82,14 +84,43 @@ public class WhiteBagNotifier {
         }
     };
 
+    /**
+     * Where UPE posts go: the contest webhook if one is saved, else (2.31 and newer) the Biscuit link with kind=upe, which
+     * Biscuit posts in the link owner's own UPE channel; "" if neither.
+     */
+    static String upeUrl(java.util.Properties s) {
+        String c = s.getProperty("contest.webhook", "").trim();
+        if (DiscordWebhook.isDiscordWebhook(c)) return c;
+        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url"}) {
+            String u = s.getProperty(k, "").trim();
+            if (DiscordWebhook.isBiscuitLink(u)) return u.replaceAll("&kind=\\w+", "") + "&kind=upe";
+        }
+        return "";
+    }
+
+    /** Asks Biscuit for the contest character's place on the UPE leaderboard (off the Swing thread). */
+    private void askUpeRankSoon() {
+        String link = biscuitLink();
+        if (link == null || !contest.on()) return;
+        Thread t = new Thread(() -> {
+            try {
+                Thread.sleep(1500); // after pick() has saved the new character
+            } catch (InterruptedException ignored) {
+            }
+            if (UpeRank.refresh(link, contest.charName())) refreshContest();
+        }, "upe-rank");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private void refreshContest() {
         SwingUtilities.invokeLater(() -> { for (Account a : accounts) if (a.contestPage != null) a.contestPage.changed(); });
     }
 
     private void postContestTotal(boolean died) {
         log((died ? "Final UPE total: " : "UPE total: ") + contest.total() + " points.");
-        String url = settings.getProperty("contest.webhook", "");
-        if (!DiscordWebhook.isDiscordWebhook(url)) return;
+        String url = upeUrl(settings);
+        if (url.isEmpty()) return;
         // RIP: a picture of the game at that moment
         byte[] shot = died && !"false".equals(settings.getProperty("contest.ripShot")) ? GameShot.capture() : null;
         if (died && shot == null && GameShot.lastProblem != null) log("*tilts head* no RIP picture: " + GameShot.lastProblem + ".");
@@ -109,9 +140,31 @@ public class WhiteBagNotifier {
     private boolean setupShowing;
     private Pixel.Check darkBox, heroDarkBox;
     private GroupPage homeGroup, lastSwitchOwner;
-    private JLabel pageTitle;
+    private JLabel pageTitle, greeting;
     private JPanel switchSlot;
     private JTextField searchBox;
+    private JPanel topBar, titleRow, findBox;
+    private int searchWide = -1;
+
+    /** The search box takes what the title and its switch leave over (up to its usual width), or hides when that's too little. */
+    private void fitTopBar() {
+        if (topBar == null || searchBox == null) return;
+        int room = topBar.getWidth() - titleRow.getPreferredSize().width - 14 - 24; // some slack, so the switch never wraps out of sight
+        if (searchWide < 0) {
+            searchWide = searchBox.getPreferredSize().width;
+            searchBox.setColumns(0); // a box with columns ignores the width it's given
+            searchBox.setPreferredSize(new Dimension(searchWide, searchBox.getPreferredSize().height));
+        }
+        boolean show = room >= 150;
+        int w = Math.min(searchWide, Math.max(150, room));
+        if (findBox.isVisible() != show || searchBox.getPreferredSize().width != w) {
+            findBox.setVisible(show);
+            searchBox.setPreferredSize(new Dimension(w, searchBox.getPreferredSize().height));
+                searchBox.invalidate(); // its box measures it again too, not just the bar
+            findBox.invalidate();
+            topBar.revalidate();
+        }
+    }
     private String[] tabNames;
     private CardLayout pages;
     private Pixel.Sheet sheet;
@@ -197,8 +250,8 @@ public class WhiteBagNotifier {
             String why = Contest.lines(scores);
             if (!blueprints.isEmpty()) why = why.isEmpty() ? Contest.blueprintLines(blueprints) : why + "\n" + Contest.blueprintLines(blueprints);
             if (sum > 0) log("*BARK!* UPE +" + sum + " points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
-            String url = settings.getProperty("contest.webhook", "");
-            if (!DiscordWebhook.isDiscordWebhook(url)) return;
+            String url = upeUrl(settings);
+            if (url.isEmpty()) return;
             // its own post for the contest channel (the normal bag post, if any, goes to your usual webhook)
             BagDrop post = drop.copy();
             post.note = contest.bagNote(sum);
@@ -217,8 +270,8 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             log((got > 0 ? "*BARK!* UPE +" + got + " points: " : "*sniffs* UPE, no points: ") + line + ". Total: " + contest.total() + ".");
-            String url = settings.getProperty("contest.webhook", "");
-            if (got > 0 && DiscordWebhook.isDiscordWebhook(url)) {
+            String url = upeUrl(settings);
+            if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(soulFire ? "Forged with Concentrated Soul Fire" : "Forged at the Forge")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xE8742E + "}]}";
                 webhook.sendJson(url, json, java.util.Collections.emptyMap(), "forge post");
@@ -234,8 +287,8 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             log("*BARK!* UPE +" + got + " points: " + line + ". Total: " + contest.total() + ".");
-            String url = settings.getProperty("contest.webhook", "");
-            if (got > 0 && DiscordWebhook.isDiscordWebhook(url)) {
+            String url = upeUrl(settings);
+            if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str("Upgraded an item")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xB98CFF + "}]}";
                 webhook.sendJson(url, json, java.util.Collections.emptyMap(), "upgrade post");
@@ -344,7 +397,7 @@ public class WhiteBagNotifier {
                 app.saveSettings();
                 Badges.reload();
                 app.log("*happy wiggle* moved " + n + " saved lines into this account: your badges are back! Close and reopen the pup so your bags and stats catch up too.");
-                JOptionPane.showMessageDialog(app.frame, "Done! Your badges are back.\nClose and reopen the pup so the bags and stats catch up too.", "Badges", JOptionPane.INFORMATION_MESSAGE);
+                CuteDialog.showMessageDialog(app.frame, "Done! Your badges are back.\nClose and reopen the pup so the bags and stats catch up too.", "Badges", JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception ex) {
                 app.log("*whimper* couldn't move the account data: " + ex.getMessage() + ". Nothing is lost: there's a backup in the backups folder.");
             }
@@ -370,7 +423,7 @@ public class WhiteBagNotifier {
                     + "3. Press <b>Paste my link</b> here<br><br>"
                     + "No webhooks needed: Biscuit posts in the right channels with your Discord name and picture.</body></html>";
             Object[] options = {"Paste my link", "Later", "Don't ask again"};
-            int pick = JOptionPane.showOptionDialog(frame, msg, "White Bag Puppy", JOptionPane.DEFAULT_OPTION,
+            int pick = CuteDialog.showOptionDialog(frame, msg, "White Bag Puppy", JOptionPane.DEFAULT_OPTION,
                     JOptionPane.INFORMATION_MESSAGE, null, options, options[0]);
             if (pick == 2) {
                 settings.setProperty("biscuit.dontAsk", "true");
@@ -393,7 +446,7 @@ public class WhiteBagNotifier {
         } catch (Exception ignored) {
         }
         while (true) {
-            Object got = JOptionPane.showInputDialog(frame, "Paste the link from /pup link:", "Biscuit link", JOptionPane.PLAIN_MESSAGE, null, null, clip);
+            Object got = CuteDialog.showInputDialog(frame, "Paste the link from /pup link:", "Biscuit link", JOptionPane.PLAIN_MESSAGE, null, null, clip);
             if (got == null) return;
             String u = got.toString().trim();
             if (DiscordWebhook.isBiscuitLink(u)) {
@@ -406,7 +459,7 @@ public class WhiteBagNotifier {
                 webhook.sendTest(u, settings.getProperty("ping.userId", ""));
                 return;
             }
-            JOptionPane.showMessageDialog(frame, "That isn't a Biscuit link. It looks like https://.../pup/post?code=WBP-...\n\n"
+            CuteDialog.showMessageDialog(frame, "That isn't a Biscuit link. It looks like https://.../pup/post?code=WBP-...\n\n"
                     + "Type /pup link in the Femcore Discord and copy the whole link.", "Biscuit link", JOptionPane.WARNING_MESSAGE);
             clip = u;
         }
@@ -976,6 +1029,79 @@ public class WhiteBagNotifier {
         row.setOpaque(false);
         row.add(find);
         section(page, row, 10);
+        // every account the pup has seen on this computer, each with a Forget button
+        section(page, Pixel.label("Accounts the pup has seen"), 18);
+        JLabel seenNote = Pixel.note("<html>Forget takes an account's name and its saved characters off the pup (Vault, Characters, recaps). "
+                + "Its old bags and runs stay. If that account plays here again, the pup notices it again.</html>");
+        section(page, seenNote, 4);
+        accountList = new JPanel();
+        accountList.setOpaque(false);
+        accountList.setLayout(new BoxLayout(accountList, BoxLayout.Y_AXIS));
+        accountList.setAlignmentX(Component.LEFT_ALIGNMENT);
+        page.add(Box.createVerticalStrut(8));
+        page.add(accountList);
+        fillAccountList();
+    }
+
+    private JPanel accountList;
+
+    /** The accounts on Settings > Accounts: name, how many characters are saved, and Forget. */
+    private void fillAccountList() {
+        if (accountList == null) return;
+        accountList.removeAll();
+        java.util.Map<String, String> names = History.allNames();
+        java.util.Map<String, Integer> chars = new java.util.LinkedHashMap<>();
+        for (CharacterBags.Char c : CharacterBags.all()) if (!c.account.isEmpty()) chars.merge(c.account, 1, Integer::sum);
+        java.util.Set<String> all = new java.util.LinkedHashSet<>(names.keySet());
+        all.addAll(chars.keySet());
+        java.util.Set<String> playing = new java.util.HashSet<>();
+        for (Account a : accounts) if (a.key() != null) playing.add(a.key());
+        if (all.isEmpty()) {
+            accountList.add(Pixel.note("None yet."));
+        }
+        for (String key : all) {
+            String name = names.getOrDefault(key, "");
+            int n = chars.getOrDefault(key, 0);
+            JPanel row = new JPanel(new BorderLayout(12, 0));
+            row.setOpaque(false);
+            row.setAlignmentX(Component.LEFT_ALIGNMENT);
+            row.setBorder(new EmptyBorder(4, 0, 4, 0));
+            JLabel who = new JLabel("<html><b>" + (name.isEmpty() ? "No name yet" : name.replace("<", "&lt;")) + "</b>"
+                    + (playing.contains(key) ? "  <span style='color:" + Theme.hex(0x2E9E68) + "'>playing now</span>" : "")
+                    + "<br><span style='color:" + Theme.hex(0x6E6283) + "'>" + (n == 0 ? "no characters saved" : n + (n == 1 ? " character" : " characters"))
+                    + "  ·  #" + Integer.toHexString(key.hashCode()) + "</span></html>");
+            who.setFont(Cute.font(Font.PLAIN, 13));
+            who.setForeground(Pixel.INK);
+            row.add(who, BorderLayout.CENTER);
+            Pixel.Button forget = new Pixel.Button("Forget", false);
+            forget.setEnabled(!playing.contains(key));
+            forget.setToolTipText(playing.contains(key) ? "You're playing on this account right now" : "Take this account off the pup");
+            forget.addActionListener(e -> forgetAccount(key, name, n));
+            JPanel b = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            b.setOpaque(false);
+            b.add(forget);
+            row.add(b, BorderLayout.EAST);
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+            accountList.add(row);
+        }
+        accountList.revalidate();
+        accountList.repaint();
+    }
+
+    private void forgetAccount(String key, String name, int chars) {
+        String who = name.isEmpty() ? "this account (#" + Integer.toHexString(key.hashCode()) + ")" : name;
+        int ok = CuteDialog.showConfirmDialog(frame, "Forget " + who + "?\n\nIts name" + (chars > 0 ? " and " + chars + (chars == 1 ? " saved character" : " saved characters") : "")
+                        + " come off the pup. Its old bags and runs stay.\nIf it plays on this computer again, the pup will notice it again.",
+                "Forget an account", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (ok != JOptionPane.OK_OPTION) return;
+        History.forgetName(key);
+        int gone = CharacterBags.forgetAccount(key);
+        log("*nods* forgot " + who + (gone > 0 ? " and " + gone + (gone == 1 ? " character" : " characters") : "") + ".");
+        fillAccountList();
+        for (Account a : accounts) {
+            if (a.charactersPage != null) a.charactersPage.changed();
+            if (a.treasuryPage != null) a.treasuryPage.changed();
+        }
     }
 
     private void mergeAccounts() {
@@ -993,7 +1119,7 @@ public class WhiteBagNotifier {
             }
         }
         if (all.size() < 2) {
-            JOptionPane.showMessageDialog(frame, all.isEmpty() ? "The pup hasn't saved any account data yet."
+            CuteDialog.showMessageDialog(frame, all.isEmpty() ? "The pup hasn't saved any account data yet."
                             : "There's only one account in the saved data:\n" + all.get(0).label()
                             + "\n\nIf the badges are under a new ID, play for a minute with the pup watching (so it sees the new one), then try again.",
                     "Accounts", JOptionPane.INFORMATION_MESSAGE);
@@ -1021,18 +1147,18 @@ public class WhiteBagNotifier {
         box.add(intoBox);
         box.add(new JLabel("<html><div style='width:460px'>Only do this if both are really yours (the same game account). "
                 + "A backup is made first. Afterwards close and reopen the pup.</div></html>"));
-        int ok = JOptionPane.showConfirmDialog(frame, box, "Move account data", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        int ok = CuteDialog.showConfirmDialog(frame, box, "Move account data", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
         AccountMerge.Found f = all.get(fromBox.getSelectedIndex()), to = all.get(intoBox.getSelectedIndex());
         if (f == to) {
-            JOptionPane.showMessageDialog(frame, "Pick two different accounts.", "Accounts", JOptionPane.WARNING_MESSAGE);
+            CuteDialog.showMessageDialog(frame, "Pick two different accounts.", "Accounts", JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {
             int n = AccountMerge.move(f.key, to.key, settings);
             saveSettings();
             log("*happy wiggle* moved " + n + " saved lines (" + f.label() + ") into " + to.label() + ". Close and reopen the pup to see them.");
-            JOptionPane.showMessageDialog(frame, "Done! Moved " + n + " saved lines.\nClose and reopen the pup to see the badges and stats.", "Accounts", JOptionPane.INFORMATION_MESSAGE);
+            CuteDialog.showMessageDialog(frame, "Done! Moved " + n + " saved lines.\nClose and reopen the pup to see the badges and stats.", "Accounts", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception ex) {
             log("*whimper* couldn't move the account data: " + ex.getMessage() + ". Nothing is lost: there's a backup in the backups folder.");
         }
@@ -1185,7 +1311,7 @@ public class WhiteBagNotifier {
             settings.setProperty("theme.dark", String.valueOf(dark.isSelected()));
             saveSettings();
             if (dark.isSelected() == Theme.DARK) return;
-            int ok = JOptionPane.showConfirmDialog(frame, "The pup needs to restart to switch to " + (dark.isSelected() ? "dark" : "light")
+            int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to " + (dark.isSelected() ? "dark" : "light")
                     + " mode.\nRestart now?", "Dark mode", JOptionPane.YES_NO_OPTION);
             if (ok == JOptionPane.YES_OPTION) restartPup();
             else log("*nods* " + (dark.isSelected() ? "dark" : "light") + " mode starts next time you open the pup.");
@@ -1287,7 +1413,7 @@ public class WhiteBagNotifier {
                     settings.setProperty("theme.accent", ac.name());
                     saveSettings();
                     if (ac == Theme.ACCENT) return;
-                    int ok = JOptionPane.showConfirmDialog(frame, "The pup needs to restart to turn " + ac.label.toLowerCase(java.util.Locale.ROOT)
+                    int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to turn " + ac.label.toLowerCase(java.util.Locale.ROOT)
                             + ".\nRestart now?", "Accent colour", JOptionPane.YES_NO_OPTION);
                     if (ok == JOptionPane.YES_OPTION) restartPup();
                     else log("*nods* the pup turns " + ac.label.toLowerCase(java.util.Locale.ROOT) + " next time you open it.");
@@ -1376,7 +1502,7 @@ public class WhiteBagNotifier {
         pick.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("White Bag Puppy backups (.zip)", "zip"));
         if (pick.showOpenDialog(frame) != JFileChooser.APPROVE_OPTION) return;
         java.io.File zip = pick.getSelectedFile();
-        int ok = JOptionPane.showConfirmDialog(frame,
+        int ok = CuteDialog.showConfirmDialog(frame,
                 "Restore " + zip.getName() + "?\n\nWhat's there now is backed up first, so you can go back.\n"
                         + "The pup closes afterwards: open it again to load the restored files.",
                 "Restore backup", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -1384,7 +1510,7 @@ public class WhiteBagNotifier {
         stopSniffer();
         try {
             int n = Backup.restore(zip);
-            JOptionPane.showMessageDialog(frame, "Restored " + n + " files. The pup will close now: open it again.",
+            CuteDialog.showMessageDialog(frame, "Restored " + n + " files. The pup will close now: open it again.",
                     "Restore backup", JOptionPane.INFORMATION_MESSAGE);
             Runtime.getRuntime().halt(0); // skip the save-on-exit, so the restored logs stay as they were
         } catch (Exception ex) {
@@ -1582,7 +1708,7 @@ public class WhiteBagNotifier {
             }
             return;
         }
-        int ok = JOptionPane.showConfirmDialog(frame,
+        int ok = CuteDialog.showConfirmDialog(frame,
                 "Update to White Bag Puppy " + updateTag + "?\n\nThe pup backs up your files, downloads the update from GitHub,\n"
                         + "then closes and opens again on the new version (your old one is kept as " + jar.getName() + ".old).",
                 "Update", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -1937,7 +2063,17 @@ public class WhiteBagNotifier {
         pageTitle.setFont(Cute.heavy(24));
         pageTitle.setForeground(Pixel.INK);
         pageTitle.setBorder(new EmptyBorder(0, 0, 0, 16));
-        titleRow.add(pageTitle);
+        // Home says hello: "Good afternoon, Sophie" over "Who's a good pup?"
+        greeting = new JLabel(" ");
+        greeting.setFont(Cute.font(Font.BOLD, 12.5f));
+        greeting.setForeground(Pixel.MUTED);
+        greeting.setVisible(false);
+        JPanel titleStack = new JPanel();
+        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
+        titleStack.setOpaque(false);
+        titleStack.add(greeting);
+        titleStack.add(pageTitle);
+        titleRow.add(titleStack);
         switchSlot = new JPanel(new BorderLayout());
         switchSlot.setOpaque(false);
         titleRow.add(switchSlot);
@@ -1968,6 +2104,15 @@ public class WhiteBagNotifier {
         findBox.setOpaque(false);
         findBox.add(find);
         topBar.add(findBox, BorderLayout.EAST);
+        this.topBar = topBar;
+        this.titleRow = titleRow;
+        this.findBox = findBox;
+        topBar.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                fitTopBar();
+            }
+        });
         root.add(chipRow);
 
         // Folder tabs on top of one white sheet; each tab shows a page on the sheet.
@@ -2067,11 +2212,11 @@ public class WhiteBagNotifier {
         buildBadgeHook(hooks);
 
         // ---- Bags to watch: an inventory grid of the real bag sprites, on its own card
-        Pixel.Card bagsCard = Pixel.Card.column();
-        section(bagsCard, new Pixel.Heading("bags to watch", 2), 0);
+        Pixel.Card bagsCard = Pixel.Card.column().withEars();
+        section(bagsCard, new Pixel.Heading("bags to sniff for", 2), 0);
         watchingLabel = Pixel.note("Watching for White bags"); // real text comes from applyWatched below
         section(bagsCard, watchingLabel, 4);
-        JPanel grid = new JPanel(new GridLayout(2, 7, 10, 10));
+        JPanel grid = new JPanel(new TileGrid(7, 10)); // 7 across, fewer on a narrow window
         grid.setOpaque(false);
         BagType[] order = {BagType.WHITE, BagType.RED, BagType.ORANGE, BagType.GOLD, BagType.EGG, BagType.CYAN, BagType.BLUE,
                 BagType.BOOSTED_WHITE, BagType.BOOSTED_RED, BagType.BOOSTED_ORANGE, BagType.BOOSTED_GOLD, BagType.BOOSTED_EGG, BagType.BOOSTED_CYAN, BagType.BOOSTED_BLUE};
@@ -2104,27 +2249,30 @@ public class WhiteBagNotifier {
             cell.add(sound, BorderLayout.SOUTH);
             grid.add(cell);
         }
-        JPanel gridWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        gridWrap.setOpaque(false);
-        gridWrap.add(grid);
-        section(bagsCard, gridWrap, 14);
+        grid.setAlignmentX(Component.LEFT_ALIGNMENT);
+        bagsCard.add(Box.createVerticalStrut(14));
+        bagsCard.add(fitsWidth(grid));
         applyWatched();
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
         section(bagsCard, rarityLabel, 16);
-        JPanel rarityRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel rarityRow = new JPanel(new BorderLayout());
         rarityRow.setOpaque(false);
         int minR = minRarity();
         BagTracker.shinyAnyBag = minR == SHINY_ONLY;
-        rarityRow.add(new LogTabs.Segments(new String[]{"Any", "Uncommon", "Rare", "Legendary", "Divine", "Shiny only"}, minR, i -> {
+        LogTabs.Segments rarityChips;
+        rarityRow.add(rarityChips = new LogTabs.Segments(new String[]{"Any", "Uncommon", "Rare", "Legendary", "Divine", "Shiny only"}, minR, i -> {
             settings.setProperty("discord.minRarity", String.valueOf(i));
             BagTracker.shinyAnyBag = i == SHINY_ONLY;
             saveSettings();
             log(i == 0 ? "*wags* every watched bag goes to Discord again."
                     : i == SHINY_ONLY ? "*sparkly eyes* only bags with a shiny item go to Discord now, from every bag colour (the rest still show here)."
                     : "*sniffs carefully* only bags with a " + Enchant.values()[i].label + " or better item go to Discord now (the rest still show here).");
-        }));
-        section(bagsCard, rarityRow, 6);
+        }), BorderLayout.CENTER);
+        rarityChips.setLayout(new WidgetBar.WrapLayout(6, 3)); // onto a second line on a narrow window
+        rarityRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        bagsCard.add(Box.createVerticalStrut(6));
+        bagsCard.add(fitsWidth(rarityRow));
 
         // ---- Start / stop
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -2202,7 +2350,7 @@ public class WhiteBagNotifier {
         heroDarkBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         options.add(heroDarkBox);
         // ---- the pup's own card: the pup, Start / Stop and the everyday switches
-        Pixel.Card hero = Pixel.Card.column();
+        Pixel.Card hero = Pixel.Card.column().withEars();
         header.setHero(true);
         header.setAlignmentX(Component.CENTER_ALIGNMENT);
         hero.add(Box.createVerticalGlue());
@@ -2256,26 +2404,34 @@ public class WhiteBagNotifier {
         JPanel stats = new JPanel(new GridLayout(1, 3, 10, 0));
         stats.setOpaque(false);
         JLabel[] statNums = new JLabel[3];
-        String[] statNames = {"bags found while watching", "UPE points", "guildmates here"};
+        String[] statNames = {"white bags found", "UPE points", "guildmates here"};
         for (int i = 0; i < 3; i++) {
             final int si = i;
+            // big pastel tiles (pink, peach, mint) with a little icon in a white circle
+            final Color tileBg = i == 0 ? Pixel.PINK_SOFT : i == 1 ? Pixel.PEACH_SOFT : Pixel.MINT_SOFT;
+            final Color tileInk = i == 0 ? Pixel.PINK_INK : i == 1 ? Pixel.PEACH_INK : Pixel.MINT_INK;
+            final String tileIcon = i == 0 ? "bone" : i == 1 ? "upe" : "heart";
             JPanel tile = new JPanel(new BorderLayout(0, 0)) {
                 @Override
                 protected void paintComponent(Graphics g0) {
                     Graphics2D g = (Graphics2D) g0.create();
                     Cute.smooth(g);
-                    g.setColor(Pixel.PAGE);
-                    g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 12));
+                    g.setColor(tileBg);
+                    g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 24));
+                    g.setColor(Pixel.SHEET);
+                    g.fill(new java.awt.geom.Ellipse2D.Double(14, (getHeight() - 40) / 2.0, 40, 40));
+                    Sidebar.icon(g, tileIcon, 24, (getHeight() - 20) / 2, tileInk, 20);
                     g.dispose();
                 }
             };
             tile.setOpaque(false);
-            tile.setBorder(new EmptyBorder(9, 13, 9, 13));
+            tile.setBorder(new EmptyBorder(12, 66, 12, 13));
             statNums[i] = new JLabel("0");
-            statNums[i].setFont(Cute.heavy(20));
-            statNums[i].setForeground(Pixel.INK);
+            statNums[i].setFont(Cute.heavy(26));
+            statNums[i].setForeground(tileInk);
             JLabel name = Pixel.note(statNames[i]);
             name.setFont(Cute.font(Font.BOLD, 11.5f));
+            name.setForeground(tileInk);
             tile.add(statNums[i], BorderLayout.CENTER);
             tile.add(name, BorderLayout.SOUTH);
             stats.add(tile);
@@ -2287,6 +2443,9 @@ public class WhiteBagNotifier {
         });
         statTimer.setInitialDelay(0);
         statTimer.start();
+        Timer upeRankTimer = new Timer(120_000, e -> askUpeRankSoon()); // the UPE page's guild rank, from Biscuit
+        upeRankTimer.setInitialDelay(8000);
+        upeRankTimer.start();
         section(diary, stats, 0);
         section(diary, new Pixel.Heading("pup diary", 2), 16);
         logArea = new JTextArea(7, 50);
@@ -2331,6 +2490,14 @@ public class WhiteBagNotifier {
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
         backdrop.add(sidebar, BorderLayout.WEST);
+        // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
+        backdrop.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                sidebar.setCompact(backdrop.getWidth() < 940);
+                fitTopBar();
+            }
+        });
         GroupPage.onShow = () -> SwingUtilities.invokeLater(this::refreshTopBar);
 
         refreshTopBar();
@@ -2468,7 +2635,7 @@ public class WhiteBagNotifier {
 
     private boolean checkUrl(String url) {
         if (DiscordWebhook.isValidUrl(url)) return true;
-        JOptionPane.showMessageDialog(frame,
+        CuteDialog.showMessageDialog(frame,
                 "That doesn't look like a Discord webhook URL.\n\n"
                         + "In Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.\n"
                         + "It should start with https://discord.com/api/webhooks/\n\n"
@@ -2756,6 +2923,12 @@ public class WhiteBagNotifier {
                 cards.add(cur);
                 names.add(k instanceof Pixel.Heading ? Pixel.titleCase(((Pixel.Heading) k).headingText()) : "General");
             }
+            // a row of things side by side wraps onto another line on a narrow window, instead of being cut off
+            if (k instanceof JPanel && ((JPanel) k).getLayout() != null && ((JPanel) k).getLayout().getClass() == FlowLayout.class) {
+                FlowLayout fl = (FlowLayout) ((JPanel) k).getLayout();
+                ((JPanel) k).setLayout(new WidgetBar.WrapLayout(fl.getHgap(), Math.max(4, fl.getVgap())));
+                k.setMaximumSize(null);
+            }
             cur.add(k);
         }
         page.removeAll();
@@ -2815,6 +2988,70 @@ public class WhiteBagNotifier {
         page.add(navWrap, BorderLayout.WEST);
         page.add(column, BorderLayout.CENTER);
         page.putClientProperty("pixel.bare", true);
+        // on a narrow window the cards need the whole width: the list of sections steps aside
+        page.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                boolean show = page.getWidth() >= 860;
+                if (navWrap.isVisible() != show) navWrap.setVisible(show);
+                // wrapped rows measure their height from their new width: lay out again once they have it
+                SwingUtilities.invokeLater(() -> {
+                    invalidateAll(page);
+                    page.revalidate();
+                    SwingUtilities.invokeLater(() -> {
+                        invalidateAll(page);
+                        page.revalidate();
+                    });
+                });
+            }
+        });
+    }
+
+    /**
+     * Lets something that wraps (the bag grid, the rarity chips) take the width it's given and be as tall as that
+     * makes it, measuring again when the window is resized.
+     */
+    private JComponent fitsWidth(JComponent c) {
+        c.addComponentListener(new java.awt.event.ComponentAdapter() {
+            private int was = -1;
+
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                int h = c.getPreferredSize().height;
+                if (h != was) {
+                    was = h;
+                    SwingUtilities.invokeLater(() -> {
+                        for (Container p = c; p != null; p = p.getParent()) {
+                            p.invalidate();
+                            if (p == sheet) break;
+                        }
+                        sheet.revalidate();
+                        sheet.repaint();
+                    });
+                }
+            }
+        });
+        JPanel holder = new JPanel(new BorderLayout()) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                return new Dimension(0, getPreferredSize().height);
+            }
+        };
+        holder.setOpaque(false);
+        holder.add(c, BorderLayout.CENTER);
+        holder.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return holder;
+    }
+
+    /** Marks a whole tree of components as needing measuring again (revalidate only goes upwards). */
+    private static void invalidateAll(Component c) {
+        c.invalidate();
+        if (c instanceof Container) for (Component k : ((Container) c).getComponents()) invalidateAll(k);
     }
 
     /** Players from your guild in view right now (for the number on Home). */
@@ -2853,7 +3090,16 @@ public class WhiteBagNotifier {
     private void refreshTopBar() {
         if (pageTitle == null || tabs == null) return;
         int t = tabs.selected();
-        pageTitle.setText(setupShowing ? "Welcome!" : t == 0 && homeGroup != null && homeGroup.shown() == 1 ? "Settings" : t < TITLES.length ? TITLES[t] : tabNames[t]);
+        boolean homeWatch = !setupShowing && t == 0 && (homeGroup == null || homeGroup.shown() == 0);
+        if (homeWatch) {
+            String pup = Integer.toHexString(Pixel.PRIMARY.getRGB() & 0xFFFFFF);
+            while (pup.length() < 6) pup = "0" + pup;
+            pageTitle.setText("<html>Who's a good <font color='#" + pup + "'>pup</font>?</html>");
+            greeting.setText(greetingText());
+        } else {
+            pageTitle.setText(setupShowing ? "Welcome!" : t == 0 && homeGroup != null && homeGroup.shown() == 1 ? "Settings" : t < TITLES.length ? TITLES[t] : tabNames[t]);
+        }
+        greeting.setVisible(homeWatch);
         Component shown = null;
         for (Component c : sheet.getComponents()) if (c.isVisible()) shown = c;
         JPanel sw = shown instanceof GroupPage ? ((GroupPage) shown).switcher() : null;
@@ -2877,7 +3123,21 @@ public class WhiteBagNotifier {
             switchSlot.revalidate();
             switchSlot.repaint();
         }
+        fitTopBar();
+        if (t == 0 && homeGroup != null && homeGroup.shown() == 1 && !setupShowing) fillAccountList(); // who's "playing now" may have changed
         if (sidebar != null) sidebar.repaint();
+    }
+
+    /** "Good morning, Sophie" (the name of the character you're on, if there is one). */
+    private String greetingText() {
+        int h = java.time.LocalTime.now().getHour();
+        String hi = h < 5 ? "Hi, night owl" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+        String name = null;
+        try {
+            if (selected != null) name = selected.me.myName();
+        } catch (RuntimeException ignored) {
+        }
+        return name == null || name.trim().isEmpty() ? hi + "!" : hi + ", " + name.trim();
     }
 
     /** Shows the first-time setup in place of the page (until it's finished, skipped or you pick a page). */

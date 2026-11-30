@@ -240,14 +240,21 @@ final class History {
         return n == null ? "" : DpsTracker.cleanName(n); // older names.txt lines can have the game's ",a19d,fe3" on the end
     }
 
-    static synchronized void rememberName(String account, String name) {
-        if (account == null || account.isEmpty() || name == null || name.trim().isEmpty()) return;
-        String codes = Titles.codes(name).replace('|', '/');
-        Titles.noteWorn(account, codes);
-        name = clean(DpsTracker.cleanName(name)); // the game sends "Name,a19d,fe3": the name, then the title codes
-        if (name.equals(names().get(account)) && codes.equals(titles.getOrDefault(account, ""))) return;
-        names.put(account, name);
-        titles.put(account, codes);
+    /** Every account the pup knows a name for: account -> in-game name (a copy, in the order they were first seen). */
+    static synchronized java.util.Map<String, String> allNames() {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        for (java.util.Map.Entry<String, String> e : names().entrySet()) out.put(e.getKey(), DpsTracker.cleanName(e.getValue()));
+        return out;
+    }
+
+    /** Takes an account's name off names.txt (Settings > Accounts > Forget). It comes back if that account logs in again. */
+    static synchronized void forgetName(String account) {
+        if (account == null || names().remove(account) == null) return;
+        titles.remove(account);
+        writeNames();
+    }
+
+    private static void writeNames() {
         List<String> lines = new ArrayList<>();
         for (java.util.Map.Entry<String, String> e : names.entrySet()) {
             String t = titles.getOrDefault(e.getKey(), "");
@@ -257,6 +264,17 @@ final class History {
             Files.write(Paths.get(NAMES_FILE), lines, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }
+    }
+
+    static synchronized void rememberName(String account, String name) {
+        if (account == null || account.isEmpty() || name == null || name.trim().isEmpty()) return;
+        String codes = Titles.codes(name).replace('|', '/');
+        Titles.noteWorn(account, codes);
+        name = clean(DpsTracker.cleanName(name)); // the game sends "Name,a19d,fe3": the name, then the title codes
+        if (name.equals(names().get(account)) && codes.equals(titles.getOrDefault(account, ""))) return;
+        names.put(account, name);
+        titles.put(account, codes);
+        writeNames();
     }
 
     // ---------------------------------------------------------------- dps

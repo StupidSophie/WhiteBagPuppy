@@ -37,6 +37,11 @@ final class ContestPage extends MoreTabs.Page {
         /** A line in the diary. */
         default void log(String line) {
         }
+
+        /** True if a Biscuit link is saved (the guild rank comes from Biscuit). */
+        default boolean hasBiscuit() {
+            return false;
+        }
     }
 
     private final Account account;
@@ -70,7 +75,7 @@ final class ContestPage extends MoreTabs.Page {
         });
         top.add(row(only));
         top.add(Box.createVerticalStrut(8));
-        url = Pixel.field(ctl.settings().getProperty("contest.webhook", ""), 30, "Contest channel webhook URL");
+        url = Pixel.field(ctl.settings().getProperty("contest.webhook", ""), 30, "Empty: your UPE channel, through your Biscuit link");
         url.setToolTipText("The webhook for the contest channel. Your normal bag posts keep going to your usual webhook.");
         url.addActionListener(e -> saveUrl());
         url.addFocusListener(new java.awt.event.FocusAdapter() {
@@ -90,12 +95,12 @@ final class ContestPage extends MoreTabs.Page {
         pick.addActionListener(e -> {
             Contest c = ctl.contest();
             if (c.charId() >= 0 && c.charId() != account.me.charId() && c.total() > 0) {
-                int ok = JOptionPane.showConfirmDialog(this, "Start a new contest run on this character?\nYour current " + c.who() + " has "
+                int ok = CuteDialog.showConfirmDialog(this, "Start a new contest run on this character?\nYour current " + c.who() + " has "
                         + c.total() + " points, which will be reset to 0.", "New contest character", JOptionPane.OK_CANCEL_OPTION);
                 if (ok != JOptionPane.OK_OPTION) return;
             }
             if (!ctl.pick(account)) {
-                JOptionPane.showMessageDialog(this, "Load in on your UPE character while the puppy is watching\n(change area once if you're already in game), then press this again.",
+                CuteDialog.showMessageDialog(this, "Load in on your UPE character while the puppy is watching\n(change area once if you're already in game), then press this again.",
                         "Contest character", JOptionPane.INFORMATION_MESSAGE);
             }
             on.setSelected(ctl.contest().on());
@@ -111,14 +116,14 @@ final class ContestPage extends MoreTabs.Page {
             undo.setToolTipText("Picked a new UPE character by mistake? This puts your last run back, with its points and items "
                     + "(drops since then join it, without counting what it already had twice).");
             undo.addActionListener(e -> {
-                int ok = JOptionPane.showConfirmDialog(this, "Go back to your " + back[0] + " run, with its " + back[1] + " points?",
+                int ok = CuteDialog.showConfirmDialog(this, "Go back to your " + back[0] + " run, with its " + back[1] + " points?",
                         "Undo new contest character", JOptionPane.OK_CANCEL_OPTION);
                 if (ok != JOptionPane.OK_OPTION) return;
                 if (ctl.contest().undoNewRun()) {
                     ctl.save();
                     ctl.log("*happy wiggle* UPE: back to " + ctl.contest().who() + " with " + ctl.contest().total() + " points.");
                 } else {
-                    JOptionPane.showMessageDialog(this, "I couldn't put the last run back.", "Undo", JOptionPane.WARNING_MESSAGE);
+                    CuteDialog.showMessageDialog(this, "I couldn't put the last run back.", "Undo", JOptionPane.WARNING_MESSAGE);
                 }
                 on.setSelected(ctl.contest().on());
                 changed();
@@ -217,9 +222,14 @@ final class ContestPage extends MoreTabs.Page {
         tiles.setOpaque(false);
         boolean playing = c.on() && c.charId() >= 0;
         tiles.add(Pixel.statTile("Your score", String.valueOf(c.on() ? c.total() : 0),
-                !c.on() ? "Contest mode is off" : playing ? c.who() : "No contest character yet", true));
-        tiles.add(Pixel.statTile("Items scored", String.valueOf(c.on() ? c.items() : 0), "UT and ST items this run", false));
-        tiles.add(Pixel.statTile("Best item", top.isEmpty() ? "-" : "+" + top.get(0)[1], top.isEmpty() ? "nothing scored yet" : top.get(0)[0], false));
+                !c.on() ? "Contest mode is off" : playing ? c.charName() + " · " + c.items() + (c.items() == 1 ? " item" : " items") : "No contest character yet", true));
+        // the guild rank comes from Biscuit's leaderboard
+        UpeRank.Info rank = playing ? UpeRank.latest(c.charName()) : null;
+        String rankBig = rank != null && rank.rank > 0 ? "#" + rank.rank + (rank.of > 0 ? " of " + rank.of : "") : "-";
+        String rankUnder = !playing ? "Set a contest character" : !ctl.hasBiscuit() ? "Needs your Biscuit link (/pup link)"
+                : rank == null ? "Asking Biscuit..." : rank.line();
+        tiles.add(Pixel.statTile("Guild rank", rankBig, rankUnder, Pixel.TONE_PEACH));
+        tiles.add(Pixel.statTile("Best item", top.isEmpty() ? "-" : "+" + top.get(0)[1], top.isEmpty() ? "nothing scored yet" : top.get(0)[0], Pixel.TONE_MINT));
         tiles.setAlignmentX(LEFT_ALIGNMENT);
         tiles.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
         list.add(tiles);
@@ -227,10 +237,7 @@ final class ContestPage extends MoreTabs.Page {
         list.add(heading("UPE contest", c.on() && c.charId() >= 0 ? c.total() + " points" : null));
         gap(8);
         if (!c.on()) {
-            list.add(note("Tick Contest mode to score a UPE: one character until it dies, UT and ST items only. Each item counts "
-                    + "once: its dismantling tier (5 = 15, 4 = 10, 3 = 7, 2 = 5, 1 = 1, no tier = 0) plus its "
-                    + "modification (uncommon +1, rare +2, legendary +3, divine +5). A shiny adds +4 on top (a shiny divine is 5 + 4 = 9). ST items are 7 (9 from the Shatters) instead of their tier. Only items your class can equip count. Neo Reality Reactor is +2 extra and Neo Laser Rifle +1, and each wearable item you forge is worth 1 (2 with Concentrated Soul Fire), once per item, and a forged UT/ST also scores its tier like a drop. Plus a bonus for a white bag from Oryx's Sanctuary (+1), "
-                    + "Moonlight Village (+1, or +2 from Umi) or the Shatters (+2). A better modification later adds the difference, and your first shiny copy adds +4."));
+            list.add(note(rules(c)));
             return;
         }
         if (c.charId() < 0) {
@@ -248,9 +255,13 @@ final class ContestPage extends MoreTabs.Page {
                 gap(4);
                 list.add(small("Contest only is on: your normal bag posts are paused until the contest character dies or you turn it off."));
             }
-            if (!DiscordWebhook.isDiscordWebhook(ctl.settings().getProperty("contest.webhook", ""))) {
+            if (WhiteBagNotifier.upeUrl(ctl.settings()).isEmpty()) {
                 gap(4);
-                list.add(small("No contest webhook yet, so drops are only scored here (and in the diary), not posted."));
+                list.add(small("No contest webhook or Biscuit link yet, so drops are only scored here (and in the diary), not posted. "
+                        + "Run /pup link in Discord and paste it into Settings > Bag posts."));
+            } else if (!DiscordWebhook.isDiscordWebhook(ctl.settings().getProperty("contest.webhook", ""))) {
+                gap(4);
+                list.add(note("UPE posts go to your own UPE channel through your Biscuit link."));
             }
         }
         List<String[]> best = c.best();
@@ -261,6 +272,25 @@ final class ContestPage extends MoreTabs.Page {
         for (int i = 0; i < best.size(); i++) list.add(scoreRow(best.get(i), i > 0));
         gap(10);
         list.add(small(String.format(Locale.ROOT, "Every scored drop is in upe-contest.txt next to the app.")));
+    }
+
+    /** The contest rules, with the points as they're set now (the same as Biscuit's leaderboard counts them). */
+    static String rules(Contest c) {
+        int[] r = c.rulePoints();
+        int oryx = c.placePoints("Oryx's Sanctuary", 3), moon = c.placePoints("Moonlight Village", 3), shat = c.placePoints("The Shatters", 5);
+        return "Tick Contest mode to score a UPE: one character until it dies, UT and ST items only, and only items your class can equip. "
+                + "Each item counts once: its dismantling tier (5 = " + c.tierPoints(5) + ", 4 = " + c.tierPoints(4) + ", 3 = " + c.tierPoints(3)
+                + ", 2 = " + c.tierPoints(2) + ", 1 = " + c.tierPoints(1) + ", a UT with no tier = " + c.utPoints(0) + ") plus its modification (uncommon +"
+                + c.bonus(Enchant.UNCOMMON) + ", rare +" + c.bonus(Enchant.RARE) + ", legendary +" + c.bonus(Enchant.LEGENDARY) + ", divine +"
+                + c.bonus(Enchant.DIVINE) + "). A shiny adds +" + c.shinyBonus() + " on top. ST items are " + c.stPoints("", false) + " instead of their tier ("
+                + r[0] + " from the Shatters). "
+                + "A white bag from Oryx's Sanctuary adds +" + oryx + ", Moonlight Village +" + moon + " (+" + r[1] + " from Umi) and the Shatters +" + shat
+                + " (an ST from the Shatters already has it in its " + r[0] + "). "
+                + "Neo Reality Reactor is +" + r[2] + " extra, Neo Laser Rifle +" + r[3] + ", and every other Neo weapon and armor +" + r[4]
+                + "; Neo rings and cores don't count. "
+                + "Forging a wearable item with Concentrated Soul Fire is worth " + r[5] + (r[6] > 0 ? " (" + r[6] + " without)" : " (nothing without it)")
+                + ", once per item, and a forged UT or ST also scores its own points like a drop. "
+                + "A better modification later adds the difference, and your first shiny copy adds +" + c.shinyBonus() + ".";
     }
 
     /** One scored item: a pink dot, the item and why it scored, and its points on the right. */

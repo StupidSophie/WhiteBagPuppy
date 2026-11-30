@@ -609,12 +609,12 @@ public final class LootPuppy {
     private void pickCharacter() {
         Session s = lastSession;
         if (s == null || s.charId < 0) {
-            JOptionPane.showMessageDialog(frame, "Press Start watching, then load in on your UPE character\n(change area once if you're already in game), and press this again.",
+            CuteDialog.showMessageDialog(frame, "Press Start watching, then load in on your UPE character\n(change area once if you're already in game), and press this again.",
                     "Contest character", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         if (contest.charId() >= 0 && contest.charId() != s.charId && contest.total() > 0) {
-            int ok = JOptionPane.showConfirmDialog(frame, "Start a new contest run on this character?\nYour current " + contest.who() + " has "
+            int ok = CuteDialog.showConfirmDialog(frame, "Start a new contest run on this character?\nYour current " + contest.who() + " has "
                     + contest.total() + " points, which will be reset to 0.", "New contest character", JOptionPane.OK_CANCEL_OPTION);
             if (ok != JOptionPane.OK_OPTION) return;
         }
@@ -768,7 +768,7 @@ public final class LootPuppy {
     private void sendTest() {
         String url = urlField.getText().trim();
         if (!DiscordWebhook.isValidUrl(url)) {
-            JOptionPane.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\n"
+            CuteDialog.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\n"
                             + "In Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.\n"
                             + "It should start with https://discord.com/api/webhooks/\n\n"
                         + "Or type /pup link in Discord and paste the Biscuit link it gives you.",

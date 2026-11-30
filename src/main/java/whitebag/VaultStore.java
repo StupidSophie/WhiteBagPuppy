@@ -3,7 +3,6 @@ package whitebag;
 import packets.Packet;
 import packets.PacketType;
 import packets.incoming.VaultContentPacket;
-import packets.packetcapture.register.Register;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,12 +12,31 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * What's in your vault, potion storage and gift chest. The game sends this when you enter your vault;
- * the last copy is kept in vault.txt next to the jar so the tab still shows it later.
+ * What's in your vault, potion storage and gift chest. The game sends this when you enter your vault; the last copy
+ * is kept in vault-account.txt next to the jar so the Vault page still shows it later. Seasonal characters have a vault
+ * of their own, so there are two copies: regular and seasonal (2.31 and newer; an older file's copy counts as regular).
  */
 final class VaultStore {
     interface Listener {
         void changed();
+    }
+
+    /** One vault as last seen. */
+    static final class Copy {
+        int[] vault = new int[0], potions = new int[0], gifts = new int[0], spoils = new int[0];
+        int potionMax = -1;
+        long at = 0;
+
+        Copy snapshot() {
+            Copy c = new Copy();
+            c.vault = vault.clone();
+            c.potions = potions.clone();
+            c.gifts = gifts.clone();
+            c.spoils = spoils.clone();
+            c.potionMax = potionMax;
+            c.at = at;
+            return c;
+        }
     }
 
     private final Listener listener;
@@ -26,14 +44,14 @@ final class VaultStore {
     /** The game sends the vault in several pieces; these collect them until the last one arrives (like Puppy). */
     private final List<Integer> inVault = new ArrayList<>(), inPotions = new ArrayList<>(), inGifts = new ArrayList<>(), inSpoils = new ArrayList<>();
     private boolean collecting = false;
-    private int pieces = 0;
-    private int[] vault = new int[0], potions = new int[0], gifts = new int[0], spoils = new int[0];
-    private int potionMax = -1;
-    private long at = 0;
+    private int pieces = 0, collectingMax = -1;
+    private Copy regular = new Copy(), seasonal = new Copy();
     /** vault-<account>.txt once the account is known (see useFile). */
     private volatile String file;
     /** Called with {vault, gifts, seasonal spoils} once a whole vault has been read, and with what was saved when it loads (for the Collection). */
     volatile java.util.function.Consumer<int[][]> onRead = v -> { };
+    /** True while you're on a seasonal character (whose vault this is, then). */
+    volatile java.util.function.BooleanSupplier seasonalNow = () -> false;
 
     VaultStore(Listener listener, java.util.function.Consumer<String> log) {
         this.listener = listener;
@@ -44,17 +62,25 @@ final class VaultStore {
         bus.register(PacketType.VAULT_UPDATE, this::onVault);
     }
 
-    synchronized int[] vault() { return vault.clone(); }
-    synchronized int[] potions() { return potions.clone(); }
-    synchronized int[] gifts() { return gifts.clone(); }
-    synchronized int[] spoils() { return spoils.clone(); }
-    synchronized int potionMax() { return potionMax; }
-    synchronized long updatedAt() { return at; }
+    /** The regular or the seasonal vault as last seen (a copy). */
+    synchronized Copy copy(boolean seasonalVault) {
+        return (seasonalVault ? seasonal : regular).snapshot();
+    }
+
+    // the regular vault (what older code and the DPS calculator use)
+    synchronized int[] vault() { return regular.vault.clone(); }
+    synchronized int[] potions() { return regular.potions.clone(); }
+    synchronized int[] gifts() { return regular.gifts.clone(); }
+    synchronized int[] spoils() { return regular.spoils.clone(); }
+    synchronized int potionMax() { return regular.potionMax; }
+
+    /** When either vault was last seen (0 if never). */
+    synchronized long updatedAt() { return Math.max(regular.at, seasonal.at); }
 
     private void onVault(Packet packet) {
         VaultContentPacket p = (VaultContentPacket) packet;
-        boolean done;
-        int items;
+        boolean done, wasSeasonal = false;
+        Copy into = null;
         synchronized (this) {
             if (!collecting) { // first piece of a new vault visit
                 inVault.clear();
@@ -62,40 +88,47 @@ final class VaultStore {
                 inGifts.clear();
                 inSpoils.clear();
                 pieces = 0;
+                collectingMax = -1;
             }
             add(inVault, p.vaultContents);
             add(inPotions, p.potionContents);
             add(inGifts, p.giftContents);
             add(inSpoils, p.seasonalSpoilContent);
             pieces++;
-            if (p.currentPotionMax > 0) potionMax = p.currentPotionMax;
+            if (p.currentPotionMax > 0) collectingMax = p.currentPotionMax;
             collecting = !p.lastVaultPacket;
-            // show what we have so far, and keep it once the last piece is in
-            vault = toArray(inVault);
-            potions = toArray(inPotions);
-            gifts = toArray(inGifts);
-            spoils = toArray(inSpoils);
-            at = System.currentTimeMillis();
             done = p.lastVaultPacket;
-            items = count(vault) + count(potions) + count(gifts) + count(spoils);
-            if (done) save();
-        }
-        if (done) {
-            try {
-                onRead.accept(new int[][]{vault(), gifts(), spoils()});
-            } catch (Exception e) {
-                e.printStackTrace();
+            if (done) {
+                boolean s;
+                try {
+                    s = seasonalNow.getAsBoolean();
+                } catch (RuntimeException e) {
+                    s = false;
+                }
+                into = new Copy();
+                into.vault = toArray(inVault);
+                into.potions = toArray(inPotions);
+                into.gifts = toArray(inGifts);
+                into.spoils = toArray(inSpoils);
+                into.potionMax = collectingMax > 0 ? collectingMax : (s ? seasonal : regular).potionMax;
+                into.at = System.currentTimeMillis();
+                if (s) seasonal = into;
+                else regular = into;
+                wasSeasonal = s;
+                save();
             }
         }
-        if (log != null && done) {
-            int v, g, sp;
-            synchronized (this) {
-                v = count(vault);
-                g = count(gifts);
-                sp = count(spoils);
-            }
-            log.accept("*sniff sniff* read your vault: " + v + " in the vault, " + g + " in the gift chest, " + sp + " in the seasonal spoils"
-                    + " (" + items + " items in all). It's in the Vault tab!");
+        if (!done) return;
+        try {
+            onRead.accept(new int[][]{into.vault.clone(), into.gifts.clone(), into.spoils.clone()});
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        if (log != null) {
+            int items = count(into.vault) + count(into.potions) + count(into.gifts) + count(into.spoils);
+            log.accept("*sniff sniff* read your " + (wasSeasonal ? "seasonal " : "") + "vault: " + count(into.vault) + " in the vault, "
+                    + count(into.gifts) + " in the gift chest, " + count(into.spoils) + " in the seasonal spoils"
+                    + " (" + items + " items in all). It's on Me > Vault!");
         }
         try {
             listener.changed();
@@ -115,7 +148,7 @@ final class VaultStore {
         return a;
     }
 
-    private static int count(int[] a) {
+    static int count(int[] a) {
         int n = 0;
         for (int v : a) if (v > 0) n++;
         return n;
@@ -123,12 +156,17 @@ final class VaultStore {
 
     private void save() {
         List<String> lines = new ArrayList<>();
-        lines.add("at|" + at);
-        lines.add("potionMax|" + potionMax);
-        lines.add("vault|" + join(vault));
-        lines.add("potions|" + join(potions));
-        lines.add("gifts|" + join(gifts));
-        lines.add("spoils|" + join(spoils));
+        for (int k = 0; k < 2; k++) {
+            Copy c = k == 0 ? regular : seasonal;
+            String pre = k == 0 ? "" : "seasonal.";
+            if (k == 1 && c.at == 0) break;
+            lines.add(pre + "at|" + c.at);
+            lines.add(pre + "potionMax|" + c.potionMax);
+            lines.add(pre + "vault|" + join(c.vault));
+            lines.add(pre + "potions|" + join(c.potions));
+            lines.add(pre + "gifts|" + join(c.gifts));
+            lines.add(pre + "spoils|" + join(c.spoils));
+        }
         try {
             if (file != null) Files.write(Paths.get(file), lines, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
@@ -139,9 +177,9 @@ final class VaultStore {
     synchronized void useFile(String path) {
         file = path;
         load();
-        if (at > 0) { // the last vault seen before this version counts for the Collection too
+        if (regular.at > 0) { // the last vault seen before this version counts for the Collection too
             try {
-                onRead.accept(new int[][]{vault.clone(), gifts.clone(), spoils.clone(), null});
+                onRead.accept(new int[][]{regular.vault.clone(), regular.gifts.clone(), regular.spoils.clone(), null});
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -157,13 +195,14 @@ final class VaultStore {
             for (String l : Files.readAllLines(Paths.get(file), StandardCharsets.UTF_8)) {
                 String[] f = l.split("\\|", 2);
                 if (f.length < 2) continue;
-                switch (f[0]) {
-                    case "at": at = Long.parseLong(f[1]); break;
-                    case "potionMax": potionMax = Integer.parseInt(f[1]); break;
-                    case "vault": vault = split(f[1]); break;
-                    case "potions": potions = split(f[1]); break;
-                    case "gifts": gifts = split(f[1]); break;
-                    case "spoils": spoils = split(f[1]); break;
+                Copy c = f[0].startsWith("seasonal.") ? seasonal : regular;
+                switch (f[0].replaceFirst("^seasonal\\.", "")) {
+                    case "at": c.at = Long.parseLong(f[1]); break;
+                    case "potionMax": c.potionMax = Integer.parseInt(f[1]); break;
+                    case "vault": c.vault = split(f[1]); break;
+                    case "potions": c.potions = split(f[1]); break;
+                    case "gifts": c.gifts = split(f[1]); break;
+                    case "spoils": c.spoils = split(f[1]); break;
                     default:
                 }
             }

@@ -184,6 +184,7 @@ final class Account {
             if (vaultPage != null) vaultPage.changed();
             if (treasuryPage != null) treasuryPage.changed();
         }, t -> host.log(prefix() + t));
+        vault.seasonalNow = () -> Owned.seasonal(me.character()); // a seasonal character has a vault of its own
         // everything in the vault, gift chest and seasonal spoils counts for the Collection; a seasonal character has its
         // own vault. A 4th (null) entry means it's the saved copy from last time, so it isn't known if it was seasonal.
         vault.onRead = v -> {

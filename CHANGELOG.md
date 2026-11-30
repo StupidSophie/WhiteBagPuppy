@@ -3,6 +3,23 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.0
+
+- **Plushie look.** The pup went soft and squishy: lavender, mint and peach on a lilac page, with round Fredoka
+  headings.
+  - **A slim pillow sidebar** with icons above their names (a gift for Loot, a puppy for Me, a bone for Settings), a
+    lavender button for the page you're on, and an **Awake / Asleep collar** at the bottom (point at it for the server
+    and character). On a narrow window it goes icons only.
+  - **Home says hello:** "Good morning, Sophie" (your character's name) over **Who's a good pup?**. The bags and the pup's cards have
+    floppy ears, the bag tiles sit like food bowls with a peach "+" for boosted bags, and each bag's sound toggle says
+    **Woof** or **Shh**. Today's numbers are big pastel tiles (pink, peach, mint).
+  - **Squishy buttons** on a darker ledge that press down, **mint switches** with a tiny paw, round chips, and the page
+    switch along the top as separate pills. Section headings have little coloured icons, and the number tiles on UPE
+    and Vault are pastel too.
+  - Dark mode, pop-up boxes and the accent colour on Settings follow the new look.
+- **Your character's skin.** Me > Characters shows each character in the skin they're wearing (when the game files have
+  its picture), not just their class. It's picked up the next time you play that character.
+
 ## 2.31.0
 
 - **A fresh new look.** The pup has had a makeover: softer and cleaner, still cute.
@@ -24,7 +41,35 @@ Download the latest from [Releases](../../releases/latest).
     it (Enter still searches everything).
   - **First-time setup:** a new install walks through Npcap, your Biscuit link, which bags to watch and starting. You
     can skip any step, and it doesn't show again once it's done or you already have a link saved.
+  - **Small windows work:** on a narrow window the sidebar becomes icons only (names show when you point at them),
+    on a short one it shrinks its buttons and drops the status card instead of overlapping, the search box shrinks or
+    steps aside so the page's switch always shows, the bags grid and chips wrap, and Settings' cards take the whole
+    width with their rows wrapping instead of being cut off.
+  - **Cuter pop-up boxes:** questions and warnings are rounded cards with the pup (happy, curious, or sad for a
+    warning), a bold title and pill buttons, the main one pink. Enter picks it, Esc cancels, and you can drag the box.
   - Dark mode, accent colours and background pictures all still work with the new look.
+- **Your guild rank on the UPE page.** With a Biscuit link, the UPE page shows where your contest character stands on
+  the guild's UPE leaderboard (e.g. "#2 of 14 · 30 behind Moonpie"), straight from Biscuit, updated every two minutes.
+- **Your Biscuit link posts your UPE points too.** With no contest webhook on the UPE page, UPE posts (points,
+  forges, upgrades, totals and RIP) go through your Biscuit link, and Biscuit puts them in your own UPE channel, where
+  the leaderboard counts them. A contest webhook you've saved still wins.
+- **UPE points match Biscuit's.** The pup now scores with the same rules as the guild leaderboard: an ST from the
+  Shatters is 12 (was 9); a white bag from Oryx's Sanctuary or Moonlight Village +3 (was +1), Umi or the Shatters +5
+  (was +2); Neo Reality Reactor +10, Neo Laser Rifle +5 and every other Neo weapon and armor +3 (Neo rings and cores
+  don't count); a Forge craft is 5 with Concentrated Soul Fire and nothing without (was 2 and 1). The rules on the UPE
+  page say so, and always show the points as they're set. Items already scored keep the points they got; Biscuit's
+  leaderboard counts every item with the new rules.
+- **Forget accounts and characters.** Settings > Accounts lists every game account the pup has seen on this computer,
+  with how many characters it has saved, and a Forget button that takes its name and characters off the pup (its old
+  bags and runs stay; the account you're playing on can't be forgotten). Characters on the Vault page have a Forget
+  button too, like the ones on Characters.
+- **Characters, reworked.** Each character is a card with its picture, level, class and fame, how many stats are maxed,
+  a stat grid (maxed stats in green), and its gear and inventory, two across on a wide window. The Graveyard matches.
+- **Vault, reworked, with Regular and Seasonal.** Seasonal characters have a vault of their own, so the pup now keeps
+  both (whichever you walk into) instead of the last one you saw. A switch at the top picks Regular or Seasonal; each
+  shows its vault, potion storage, gift chest and characters, with number tiles and the stat potions at a glance.
+  Search and the item-type filters stay on the side you picked. (The vault you saw before updating counts as regular
+  until you visit again.)
 
 ## 2.30.59
 

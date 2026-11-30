@@ -82,8 +82,29 @@ final class Cute {
         return new Font(FONT, style, Math.round(size));
     }
 
-    /** The extra bold font, for headings and page titles. */
+    /** Fredoka (round and bubbly) for headings, titles and big numbers: semibold, and bold from 26 px. */
+    private static final Font[] ROUND = loadRound();
+
+    private static Font[] loadRound() {
+        Font[] out = new Font[2];
+        String[] files = {"Fredoka_600SemiBold.ttf", "Fredoka_700Bold.ttf"};
+        try {
+            for (int i = 0; i < 2; i++) {
+                try (java.io.InputStream in = Cute.class.getResourceAsStream("fonts/" + files[i])) {
+                    if (in == null) return null;
+                    out[i] = Font.createFont(Font.TRUETYPE_FONT, in);
+                    GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(out[i]);
+                }
+            }
+            return out;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The heading font: round Fredoka, or Nunito's extra bold if that couldn't load. */
     static Font heavy(float size) {
+        if (ROUND != null) return ROUND[size >= 26 ? 1 : 0].deriveFont(Font.PLAIN, (float) Math.round(size));
         if (BUNDLED != null) return BUNDLED[2].deriveFont(Font.PLAIN, (float) Math.round(size));
         return font(Font.BOLD, size);
     }
