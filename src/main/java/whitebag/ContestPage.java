@@ -228,8 +228,8 @@ final class ContestPage extends MoreTabs.Page {
         String rankBig = rank != null && rank.rank > 0 ? "#" + rank.rank + (rank.of > 0 ? " of " + rank.of : "") : "-";
         String rankUnder = !playing ? "Set a contest character" : !ctl.hasBiscuit() ? "Needs your Biscuit link (/pup link)"
                 : rank == null ? "Asking Biscuit..." : rank.line();
-        tiles.add(Pixel.statTile("Guild rank", rankBig, rankUnder, false));
-        tiles.add(Pixel.statTile("Best item", top.isEmpty() ? "-" : "+" + top.get(0)[1], top.isEmpty() ? "nothing scored yet" : top.get(0)[0], false));
+        tiles.add(Pixel.statTile("Guild rank", rankBig, rankUnder, Pixel.TONE_PEACH));
+        tiles.add(Pixel.statTile("Best item", top.isEmpty() ? "-" : "+" + top.get(0)[1], top.isEmpty() ? "nothing scored yet" : top.get(0)[0], Pixel.TONE_MINT));
         tiles.setAlignmentX(LEFT_ALIGNMENT);
         tiles.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
         list.add(tiles);

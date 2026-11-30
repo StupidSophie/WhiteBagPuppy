@@ -128,7 +128,7 @@ final class CuteDialog {
             protected void paintComponent(Graphics g0) {
                 Graphics2D g = (Graphics2D) g0.create();
                 Cute.smooth(g);
-                Color soft = type == JOptionPane.WARNING_MESSAGE || type == JOptionPane.ERROR_MESSAGE ? Theme.c(0xFFE8EC) : Pixel.PINK_SOFT;
+                Color soft = type == JOptionPane.WARNING_MESSAGE || type == JOptionPane.ERROR_MESSAGE ? Theme.c(0xFFE8EC) : Pixel.PRIMARY_SOFT;
                 g.setColor(soft);
                 g.fill(new RoundRectangle2D.Double(0, 0, 78, 78, 24, 24));
                 if (pup != null) {

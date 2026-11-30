@@ -16,8 +16,8 @@ import java.util.function.Supplier;
  * It drives the same {@link Pixel.Tabs} the pages listen to, so picking here is just picking a tab.
  */
 final class Sidebar extends JComponent {
-    static final int W = 212;
-    private static final int PAD = 14, ITEM_H = 40, ITEM_GAP = 4, BRAND_H = 74;
+    static final int W = 112;
+    private static final int ITEM_GAP = 6;
 
     private final Pixel.Tabs tabs;
     private final String[] labels;
@@ -91,7 +91,7 @@ final class Sidebar extends JComponent {
 
     /** Icons only (on a narrow window); the names show when you point at them. */
     private boolean compact;
-    static final int W_COMPACT = 72;
+    static final int W_COMPACT = 78;
 
     void setCompact(boolean on) {
         if (on == compact) return;
@@ -110,52 +110,51 @@ final class Sidebar extends JComponent {
         return new Dimension(compact ? W_COMPACT : W, 0);
     }
 
-    private static final int CARD_H = 60, BOTTOM = 18;
+    // the Plushie sidebar: a slim white pillow floating on the page, icons above their names
+    private static final int M = 12, BOTTOM = 12;
 
-    /** Where everything goes for the height there is: {top of the nav, item height, show the status card}. */
+    /** The white panel everything sits on. */
+    private Rectangle panel() {
+        return new Rectangle(M, M, (compact ? W_COMPACT : W) - M - 4, getHeight() - 2 * M);
+    }
+
+    /** {top of the nav, item height, collar height}. */
     private int[] plan() {
-        int h = getHeight(), n = labels.length;
-        int top = (h < 470 ? 16 + 50 : 22 + BRAND_H);
-        boolean card = !compact;
-        int reserve = BOTTOM + 10 + (card ? CARD_H + 10 : 44 + 8);
-        int itemH = ITEM_H;
-        if (top + (n + 1) * (ITEM_H + ITEM_GAP) + reserve > h) {
-            if (card) { // the status card goes first
-                card = false;
-                reserve = BOTTOM + 10;
-            }
-            itemH = Math.max(28, Math.min(ITEM_H, (h - top - reserve) / (n + 1) - ITEM_GAP));
-        }
-        return new int[]{top, itemH, card ? 1 : 0};
+        Rectangle p = panel();
+        int n = labels.length + 1; // the tabs and Settings
+        boolean small = getHeight() < 520;
+        int tile = small ? 44 : compact ? 50 : 64;
+        int top = p.y + 12 + tile + (small ? 12 : 22);
+        int collar = compact || small ? 40 : 58;
+        int room = p.y + p.height - 10 - collar - 10 - top;
+        int itemH = Math.max(30, Math.min(compact ? 52 : 68, room / n - ITEM_GAP));
+        return new int[]{top, itemH, collar, tile};
     }
 
     private Rectangle item(int i) {
         int[] p = plan();
-        int x = compact ? 12 : PAD, w = compact ? W_COMPACT - 24 : W - 2 * PAD;
-        return new Rectangle(x, p[0] + i * (p[1] + ITEM_GAP), w, p[1]);
+        Rectangle pn = panel();
+        return new Rectangle(pn.x + 10, p[0] + i * (p[1] + ITEM_GAP), pn.width - 20, p[1]);
     }
 
     private Rectangle settingsItem() {
-        int[] p = plan();
         Rectangle last = item(labels.length - 1);
-        int below = BOTTOM + (p[2] == 1 ? CARD_H + 10 : compact && getHeight() >= p[0] + (labels.length + 1) * (p[1] + ITEM_GAP) + BOTTOM + 52 ? 52 : 0);
-        int y = Math.max(last.y + last.height + 8, getHeight() - below - p[1]);
-        return new Rectangle(last.x, y, last.width, p[1]);
+        Rectangle c = collar();
+        int y = Math.max(last.y + last.height + ITEM_GAP, c.y - 10 - last.height);
+        return new Rectangle(last.x, y, last.width, last.height);
     }
 
-    /** The small status light under Settings on the icons-only strip (null if there's no room). */
-    private Rectangle compactStatus() {
-        if (!compact) return null;
-        Rectangle s = settingsItem();
-        int y = getHeight() - BOTTOM - 44;
-        return y >= s.y + s.height + 8 ? new Rectangle(12, y, W_COMPACT - 24, 44) : null;
+    /** The "Awake" collar at the bottom: a mint tile with the light. */
+    private Rectangle collar() {
+        Rectangle pn = panel();
+        int ch = plan()[2];
+        return new Rectangle(pn.x + 10, pn.y + pn.height - 10 - ch, pn.width - 20, ch);
     }
 
     private int hit(Point p) {
         for (int i = 0; i < labels.length; i++) if (item(i).contains(p)) return i;
         if (settingsItem().contains(p)) return -1;
-        Rectangle st = compactStatus();
-        if (st != null && st.contains(p)) return -3;
+        if (collar().contains(p)) return -3;
         return -2;
     }
 
@@ -163,7 +162,7 @@ final class Sidebar extends JComponent {
     public String getToolTipText(MouseEvent e) {
         int h = hit(e.getPoint());
         if (h == -3) return statusTitle.get() + ": " + statusDetail.get();
-        if (!compact) return null;
+        if (!compact && plan()[1] >= 48) return null;
         return h >= 0 ? labels[h] : h == -1 ? "Settings" : null;
     }
 
@@ -171,21 +170,24 @@ final class Sidebar extends JComponent {
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();
         Cute.smooth(g);
-        g.setColor(getBackground());
-        g.fillRect(0, 0, getWidth(), getHeight());
-        g.setColor(Pixel.LINE);
-        g.fillRect(getWidth() - 1, 0, 1, getHeight());
+        if (!Pixel.glass()) {
+            g.setColor(Pixel.PAGE);
+            g.fillRect(0, 0, getWidth(), getHeight());
+        }
         int[] plan = plan();
-        boolean small = getHeight() < 470;
-
-        // brand: the pup in a white tile, the name and the version
-        int tile = small ? 40 : 48;
-        int bx = compact ? (W_COMPACT - tile) / 2 : PAD + 8, by = small ? 14 : 22;
+        Rectangle pn = panel();
+        Pixel.shadow(g, pn.x, pn.y, pn.width, pn.height, 30);
         g.setColor(Pixel.SHEET);
-        g.fill(Pixel.round(bx, by, tile, tile, 12));
+        g.fill(Pixel.round(pn.x, pn.y, pn.width, pn.height, 30));
+
+        // the pup in a lilac pillow at the top
+        int tile = plan[3];
+        int bx = pn.x + (pn.width - tile) / 2, by = pn.y + 12;
+        g.setColor(Pixel.PRIMARY_SOFT);
+        g.fill(Pixel.round(bx, by, tile, tile, tile * 0.36));
         BufferedImage pic = pup.get();
         if (pic != null) {
-            double s = (tile - 6.0) / Math.max(pic.getWidth(), pic.getHeight());
+            double s = (tile - 10.0) / Math.max(pic.getWidth(), pic.getHeight());
             if (s >= 2) s = Math.floor(s); // whole pixels when there's room
             int pw = (int) Math.round(pic.getWidth() * s), ph = (int) Math.round(pic.getHeight() * s);
             Graphics2D p = (Graphics2D) g.create();
@@ -193,60 +195,36 @@ final class Sidebar extends JComponent {
             p.drawImage(pic, bx + (tile - pw) / 2, by + (tile - ph) / 2 + 1, pw, ph, null);
             p.dispose();
         }
-        if (!compact) {
-            g.setColor(Pixel.INK);
-            g.setFont(Cute.heavy(15));
-            if (small) {
-                g.drawString("White Bag Puppy", bx + tile + 10, by + tile / 2 + 5);
-            } else {
-                g.drawString("White Bag", bx + 60, by + 17);
-                g.drawString("Puppy", bx + 60, by + 35);
-                g.setFont(Cute.font(Font.PLAIN, 11));
-                g.setColor(Pixel.MUTED);
-                g.drawString("v" + UpdateCheck.VERSION, bx + 60, by + 50);
-            }
-        }
 
         int[] unread = tabs.unread();
         boolean settingsOn = onSettings.getAsBoolean();
         for (int i = 0; i < labels.length; i++) {
             boolean on = i == tabs.selected() && !(i == 0 && settingsOn);
-            drawItem(g, item(i), labels[i], i, on, hover == i, i < unread.length ? unread[i] : 0);
+            drawItem(g, item(i), labels[i], i, on, hover == i, i < unread.length ? unread[i] : 0, plan[1]);
         }
-        drawItem(g, settingsItem(), "Settings", -1, settingsOn, hover == -1, 0);
+        drawItem(g, settingsItem(), "Settings", -1, settingsOn, hover == -1, 0, plan[1]);
 
+        // the collar: mint and "Awake" while watching
         boolean on = active.getAsBoolean();
+        Rectangle c = collar();
+        g.setColor(on ? Pixel.MINT_SOFT : Pixel.LAV_SOFT);
+        g.fill(Pixel.round(c.x, c.y, c.width, c.height, 18));
         Color dot = on ? Pixel.GREEN : Theme.c(0xCFC4DD);
-        Rectangle cs = compactStatus();
-        if (cs != null) { // icons only: just the light, in a little white tile
-            g.setColor(Pixel.SHEET);
-            g.fill(Pixel.round(cs.x, cs.y, cs.width, cs.height, 12));
-            double cx = cs.x + cs.width / 2.0, cy = cs.y + cs.height / 2.0;
-            if (on) {
-                g.setColor(new Color(dot.getRed(), dot.getGreen(), dot.getBlue(), 50));
-                g.fill(new Ellipse2D.Double(cx - 8, cy - 8, 16, 16));
-            }
-            g.setColor(dot);
-            g.fill(new Ellipse2D.Double(cx - 4, cy - 4, 8, 8));
+        boolean words = c.height >= 50;
+        double cx = c.x + c.width / 2.0, cy = words ? c.y + 20 : c.y + c.height / 2.0;
+        g.setColor(Pixel.SHEET);
+        g.fill(new Ellipse2D.Double(cx - 10, cy - 10, 20, 20));
+        if (on) {
+            g.setColor(new Color(dot.getRed(), dot.getGreen(), dot.getBlue(), 90));
+            g.fill(new Ellipse2D.Double(cx - 8, cy - 8, 16, 16));
         }
-        if (plan[2] == 1) {
-            // what the pup is doing
-            int cy = getHeight() - BOTTOM - CARD_H, cw = W - 2 * PAD;
-            Pixel.shadow(g, PAD, cy, cw, CARD_H, 14);
-            g.setColor(Pixel.SHEET);
-            g.fill(Pixel.round(PAD, cy, cw, CARD_H, 14));
-            if (on) {
-                g.setColor(new Color(dot.getRed(), dot.getGreen(), dot.getBlue(), 50));
-                g.fill(new Ellipse2D.Double(PAD + 10, cy + 13, 16, 16));
-            }
-            g.setColor(dot);
-            g.fill(new Ellipse2D.Double(PAD + 14, cy + 17, 8, 8));
-            g.setColor(Pixel.INK);
-            g.setFont(Cute.font(Font.BOLD, 13));
-            g.drawString(fit(g, statusTitle.get(), cw - 44), PAD + 32, cy + 26);
-            g.setColor(Pixel.MUTED);
-            g.setFont(Cute.font(Font.PLAIN, 11.5f));
-            g.drawString(fit(g, statusDetail.get(), cw - 24), PAD + 12, cy + 46);
+        g.setColor(dot);
+        g.fill(new Ellipse2D.Double(cx - 5, cy - 5, 10, 10));
+        if (words) {
+            g.setFont(Cute.heavy(12));
+            g.setColor(on ? Pixel.MINT_INK : Pixel.MUTED);
+            String t = fit(g, on ? "Awake" : "Asleep", c.width - 8);
+            g.drawString(t, (int) (cx - g.getFontMetrics().stringWidth(t) / 2.0), c.y + c.height - 9);
         }
         g.dispose();
     }
@@ -259,43 +237,55 @@ final class Sidebar extends JComponent {
         return s + "…";
     }
 
-    private void drawItem(Graphics2D g, Rectangle r, String label, int index, boolean on, boolean over, int unread) {
-        if (on || over) {
-            if (on) Pixel.shadow(g, r.x, r.y, r.width, r.height, 12);
-            g.setColor(on ? Pixel.SHEET : Theme.c(0xE9DFF7));
-            g.fill(Pixel.round(r.x, r.y, r.width, r.height, 12));
+    private void drawItem(Graphics2D g, Rectangle r, String label, int index, boolean on, boolean over, int unread, int itemH) {
+        double rad = Math.min(22, r.height / 2.0);
+        if (on) { // a lavender pillow on a darker ledge
+            g.setColor(Pixel.PRIMARY_DEEP);
+            g.fill(Pixel.round(r.x, r.y + 4, r.width, r.height - 4, rad));
+            g.setPaint(new GradientPaint(0, r.y, Pixel.PRIMARY_LIGHT, 0, r.y + r.height, Pixel.PRIMARY));
+            g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
+        } else if (over) {
+            g.setColor(Pixel.PRIMARY_SOFT);
+            g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
         }
-        Color ic = on ? Pixel.PINK : Pixel.MUTED;
+        Color ic = on ? Color.WHITE : Pixel.MUTED;
         String name = index == -1 ? "settings" : label.toLowerCase(java.util.Locale.ROOT);
-        if (compact) {
-            icon(g, name, r.x + (r.width - 16) / 2, r.y + r.height / 2 - 8, ic);
-            if (unread > 0) { // a small pink count in the corner
-                String n = unread >= 99 ? "99" : String.valueOf(unread);
-                g.setFont(Cute.font(Font.BOLD, 9.5f));
-                FontMetrics f2 = g.getFontMetrics();
-                int bw = Math.max(15, f2.stringWidth(n) + 8), bh = 15, bx = r.x + r.width - bw + 3, byy = r.y - 3;
-                g.setColor(Pixel.PINK);
-                g.fill(Pixel.round(bx, byy, bw, bh, bh / 2.0));
-                g.setColor(Color.WHITE);
-                g.drawString(n, bx + (bw - f2.stringWidth(n)) / 2, byy + (bh - f2.getHeight()) / 2 + f2.getAscent());
-            }
-            return;
+        boolean words = !compact && itemH >= 48;
+        int is = 20, ih = r.height - 4;
+        if (words) {
+            g.setFont(Cute.heavy(12.5f));
+            FontMetrics fm = g.getFontMetrics();
+            int total = is + 5 + fm.getAscent();
+            int top = r.y + (ih - total) / 2;
+            icon(g, name, r.x + (r.width - is) / 2, top, ic, is);
+            g.setColor(on ? Color.WHITE : Pixel.MUTED);
+            String t = fit(g, label, r.width - 6);
+            g.drawString(t, r.x + (r.width - fm.stringWidth(t)) / 2, top + is + 5 + fm.getAscent() - 2);
+        } else {
+            icon(g, name, r.x + (r.width - is) / 2, r.y + (ih - is) / 2, ic, is);
         }
-        icon(g, name, r.x + 14, r.y + r.height / 2 - 8, ic);
-        g.setColor(on ? Pixel.INK : Pixel.MUTED);
-        g.setFont(Cute.font(Font.BOLD, 14));
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString(label, r.x + 44, r.y + (r.height - fm.getHeight()) / 2 + fm.getAscent());
-        if (unread > 0) {
+        if (unread > 0) { // a pink count on the corner
             String n = unread >= 99 ? "99" : String.valueOf(unread);
-            g.setFont(Cute.font(Font.BOLD, 11));
+            g.setFont(Cute.font(Font.BOLD, 10.5f));
             FontMetrics f2 = g.getFontMetrics();
-            int bw = Math.max(20, f2.stringWidth(n) + 12), bh = 18, bx = r.x + r.width - bw - 10, byy = r.y + (r.height - bh) / 2;
+            int bw = Math.max(18, f2.stringWidth(n) + 9), bh = 18;
+            int bx = r.x + r.width / 2 + 4, byy = r.y + (words ? 2 : -2);
+            g.setColor(Pixel.SHEET);
+            g.fill(Pixel.round(bx - 2, byy - 2, bw + 4, bh + 4, (bh + 4) / 2.0));
             g.setColor(Pixel.PINK);
             g.fill(Pixel.round(bx, byy, bw, bh, bh / 2.0));
             g.setColor(Color.WHITE);
             g.drawString(n, bx + (bw - f2.stringWidth(n)) / 2, byy + (bh - f2.getHeight()) / 2 + f2.getAscent());
         }
+    }
+
+    /** An icon at any size (drawn on the 16 by 16 grid and scaled). */
+    static void icon(Graphics2D g0, String name, int x, int y, Color c, int size) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.translate(x, y);
+        g.scale(size / 16.0, size / 16.0);
+        icon(g, name, 0, 0, c);
+        g.dispose();
     }
 
     /** Little line icons, 16 by 16, drawn so they look the same everywhere (no emoji fonts needed). */
@@ -318,7 +308,18 @@ final class Sidebar extends JComponent {
                 g.draw(p);
                 g.draw(Pixel.round(6.5, 10, 3, 4.5, 1));
                 break;
-            case "loot": // a sparkle
+            case "loot":
+            case "gift": // a little present
+                g.draw(Pixel.round(2, 6.5, 12, 8, 2));
+                g.fill(Pixel.round(1.2, 4, 13.6, 3.6, 1.5));
+                g.draw(new java.awt.geom.Line2D.Double(8, 4, 8, 14.5));
+                p.moveTo(8, 4);
+                p.curveTo(6, 0.5, 2.5, 2, 5, 4);
+                p.moveTo(8, 4);
+                p.curveTo(10, 0.5, 13.5, 2, 11, 4);
+                g.draw(p);
+                break;
+            case "spark": // a sparkle
                 p.moveTo(8, 1);
                 p.quadTo(8.6, 7.4, 15, 8);
                 p.quadTo(8.6, 8.6, 8, 15);
@@ -337,7 +338,20 @@ final class Sidebar extends JComponent {
                 p.lineTo(6, 14);
                 g.draw(p);
                 break;
-            case "me": // a smiley
+            case "me":
+            case "dog": { // a puppy face with floppy ears
+                g.fill(new Ellipse2D.Double(3, 3, 10, 10.5));
+                g.fill(Pixel.round(0.5, 2.5, 4.5, 8, 2.2));
+                g.fill(Pixel.round(11, 2.5, 4.5, 8, 2.2));
+                Color hole = Pixel.SHEET;
+                if (c.equals(Color.WHITE)) hole = Pixel.PRIMARY;
+                g.setColor(hole);
+                g.fill(new Ellipse2D.Double(5.4, 6.5, 1.8, 1.8));
+                g.fill(new Ellipse2D.Double(8.8, 6.5, 1.8, 1.8));
+                g.fill(new Ellipse2D.Double(6.8, 9.4, 2.4, 1.7));
+                break;
+            }
+            case "smile": // a smiley
                 g.draw(new Ellipse2D.Double(1.5, 1.5, 13, 13));
                 g.fill(new Ellipse2D.Double(5, 5.5, 2, 2));
                 g.fill(new Ellipse2D.Double(9, 5.5, 2, 2));
@@ -370,7 +384,35 @@ final class Sidebar extends JComponent {
                 p.closePath();
                 g.fill(p);
                 break;
-            case "settings": // a cog
+            case "settings":
+            case "bone": // a dog bone
+                g.fill(Pixel.round(4, 6, 8, 4, 1));
+                g.fill(new Ellipse2D.Double(1, 3.4, 4.6, 4.6));
+                g.fill(new Ellipse2D.Double(1, 8, 4.6, 4.6));
+                g.fill(new Ellipse2D.Double(10.4, 3.4, 4.6, 4.6));
+                g.fill(new Ellipse2D.Double(10.4, 8, 4.6, 4.6));
+                break;
+            case "paw":
+                Pixel.paw(g, 8, 9.5, 15);
+                break;
+            case "heart":
+                p.moveTo(8, 14);
+                p.curveTo(1, 9, 0.5, 4.5, 3.5, 2.8);
+                p.curveTo(5.5, 1.8, 7.3, 3, 8, 4.6);
+                p.curveTo(8.7, 3, 10.5, 1.8, 12.5, 2.8);
+                p.curveTo(15.5, 4.5, 15, 9, 8, 14);
+                g.fill(p);
+                break;
+            case "sword":
+                p.moveTo(13.5, 2.5);
+                p.lineTo(5.5, 10.5);
+                p.moveTo(3.5, 8.5);
+                p.lineTo(7.5, 12.5);
+                p.moveTo(2, 14);
+                p.lineTo(4.5, 11.5);
+                g.draw(p);
+                break;
+            case "cog": // a cog
                 g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 for (int i = 0; i < 8; i++) {
                     double a = i * Math.PI / 4;

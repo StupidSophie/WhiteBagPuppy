@@ -3,6 +3,23 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.0
+
+- **Plushie look.** The pup went soft and squishy: lavender, mint and peach on a lilac page, with round Fredoka
+  headings.
+  - **A slim pillow sidebar** with icons above their names (a gift for Loot, a puppy for Me, a bone for Settings), a
+    lavender button for the page you're on, and an **Awake / Asleep collar** at the bottom (point at it for the server
+    and character). On a narrow window it goes icons only.
+  - **Home says hello:** "Good morning, Sophie" (your character's name) over **Who's a good pup?**. The bags and the pup's cards have
+    floppy ears, the bag tiles sit like food bowls with a peach "+" for boosted bags, and each bag's sound toggle says
+    **Woof** or **Shh**. Today's numbers are big pastel tiles (pink, peach, mint).
+  - **Squishy buttons** on a darker ledge that press down, **mint switches** with a tiny paw, round chips, and the page
+    switch along the top as separate pills. Section headings have little coloured icons, and the number tiles on UPE
+    and Vault are pastel too.
+  - Dark mode, pop-up boxes and the accent colour on Settings follow the new look.
+- **Your character's skin.** Me > Characters shows each character in the skin they're wearing (when the game files have
+  its picture), not just their class. It's picked up the next time you play that character.
+
 ## 2.31.0
 
 - **A fresh new look.** The pup has had a makeover: softer and cleaner, still cute.

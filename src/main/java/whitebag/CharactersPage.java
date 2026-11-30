@@ -97,7 +97,7 @@ final class CharactersPage extends MoreTabs.Page {
         if (known && max != null) for (int k = 0; k < 8; k++) if (max[k] > 0 && c.stats[k] >= max[k]) maxed++;
         String line = (c.level > 0 ? "Level " + c.level + " " : "") + cls + "  ·  #" + c.charId;
         String seen = "seen " + new SimpleDateFormat("d MMM", Locale.ROOT).format(new Date(c.at * 1000L));
-        b.add(MeCards.header(AboutMe.sprite(c.classType, 48), c.name.isEmpty() ? cls : c.name, c.seasonal ? "Seasonal" : null, line,
+        b.add(MeCards.header(CharacterBags.picture(c, 48), c.name.isEmpty() ? cls : c.name, c.seasonal ? "Seasonal" : null, line,
                 c.fame >= 0 ? String.format(Locale.ROOT, "%,d", c.fame) : "", c.fame >= 0 ? "fame  ·  " + seen : seen));
         if (known) {
             b.add(Box.createVerticalStrut(12));

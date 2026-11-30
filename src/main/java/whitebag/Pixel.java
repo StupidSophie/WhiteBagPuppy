@@ -27,27 +27,38 @@ final class Pixel {
 
     // ------------------------------------------------------------------ palette
 
-    static final Color PAGE = Theme.c(0xF6F2FB);
-    /** The sidebar down the left. */
-    static final Color SIDE = Theme.c(0xEFE8F7);
+    // the Plushie look (2.32): lavender, mint and peach on a soft lilac page
+    static final Color PAGE = Theme.c(0xF3EFFF);
+    /** The sidebar down the left (a white rounded panel floating on the page). */
+    static final Color SIDE = Theme.WHITE;
     static final Color SHEET = Theme.WHITE;
-    static final Color INK = Theme.c(0x2F2540);
-    static final Color MUTED = Theme.c(0x6E6283); // soft plum: quiet, but still reads over a background picture
-    static final Color LINE = Theme.c(0xE6DDF1);
-    /** Soft lavender fill for empty tiles, switches that are off and quiet chips. */
-    static final Color LAV_SOFT = Theme.c(0xF1EBFB);
-    static final Color LAV = Theme.c(0xB79CE6);
-    static final Color GREEN = Theme.c(0x3FBF7F);
+    static final Color INK = Theme.c(0x33294A);
+    static final Color MUTED = Theme.c(0x7C7196); // soft plum: quiet, but still reads over a background picture
+    static final Color LINE = Theme.c(0xEEE8FB);
+    /** Soft lilac fill for tiles, quiet chips and boxes you type in. */
+    static final Color LAV_SOFT = Theme.c(0xF7F4FF);
+    /** Floppy ears, other players' bars. */
+    static final Color LAV = Theme.c(0xD9CCFF);
+    /** Mint: switches that are on, the "watching" light. */
+    static final Color GREEN = Theme.c(0x7AD9B4);
+    static final Color MINT_SOFT = Theme.c(0xDCF6EA);
+    static final Color MINT_INK = Theme.c(0x2A8F66);
+    static final Color PEACH = Theme.c(0xFFB49A);
+    static final Color PEACH_SOFT = Theme.c(0xFFE8DF);
+    static final Color PEACH_INK = Theme.c(0xC46A46);
     static final Color TAB_OFF = Theme.c(0xDCD2EA);
-    static final Color PINK = Theme.c(0xFF6FA8);
-    static final Color PINK_SOFT = Theme.c(0xFFE2EE);
-    static final Color PINK_INK = Theme.c(0xD63F7E);
+    static final Color PINK = Theme.c(0xFF8CBF);
+    static final Color PINK_SOFT = Theme.c(0xFFE4F0);
+    static final Color PINK_INK = Theme.c(0xC2487E);
+    /** The main colour (lavender, or the accent picked on Settings) and its tints. */
+    static final Color PRIMARY = Theme.primary(0), PRIMARY_DEEP = Theme.primary(1), PRIMARY_LIGHT = Theme.primary(2),
+            PRIMARY_SOFT = Theme.primary(3);
     static final Color TEAL = Theme.c(0x2FA88F);
-    static final Color TRACK = Theme.c(0xF1ECF7);
-    static final Color OTHERS = Theme.c(0xBBA8F0);
-    /** The picked option in a row of choices: plum with white text by day, soft pink at night. */
-    static final Color CHOSEN = Theme.DARK ? Theme.accent(new Color(0xFF6FA8)) : INK;
-    static final Color CHOSEN_EDGE = Theme.DARK ? PINK : CHOSEN;
+    static final Color TRACK = Theme.c(0xF7F4FF);
+    static final Color OTHERS = Theme.c(0xD9CCFF);
+    /** The picked option in a row of choices. */
+    static final Color CHOSEN = PRIMARY;
+    static final Color CHOSEN_EDGE = PRIMARY_DEEP;
     static final Color CHOSEN_TEXT = Color.WHITE;
 
     /**
@@ -129,17 +140,39 @@ final class Pixel {
         if (glass()) return;
         Graphics2D g = (Graphics2D) g0.create();
         Cute.smooth(g);
-        Color base = Theme.DARK ? new Color(0, 0, 0) : new Color(120, 90, 170);
-        for (int i = 6; i >= 1; i--) {
-            g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), Theme.DARK ? 10 : 5));
-            g.fill(round(x - i + 2, y - i + 4, w + 2 * i - 4, h + 2 * i - 4, r + i));
+        Color base = Theme.DARK ? new Color(0, 0, 0) : new Color(127, 99, 217);
+        for (int i = 10; i >= 1; i--) { // a wide, soft lavender glow under the card
+            g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), Theme.DARK ? 9 : 4));
+            g.fill(round(x - i + 3, y - i + 7, w + 2 * i - 6, h + 2 * i - 6, r + i));
         }
         g.dispose();
     }
 
+    /** A little lighter (toward white). */
+    static Color brighter(Color c) {
+        return new Color((c.getRed() * 2 + 255) / 3, (c.getGreen() * 2 + 255) / 3, (c.getBlue() * 2 + 255) / 3);
+    }
+
+    /** Two floppy ears peeking out from behind a card's top corners (drawn before the card). */
+    static void ears(Graphics2D g0, int x, int y, int w) {
+        Graphics2D g = (Graphics2D) g0.create();
+        Cute.smooth(g);
+        g.setColor(glass() ? new Color(LAV.getRed(), LAV.getGreen(), LAV.getBlue(), 200) : LAV);
+        for (int side = 0; side < 2; side++) {
+            double cx = side == 0 ? x + 24 : x + w - 24, cy = y - 1;
+            java.awt.geom.AffineTransform t = java.awt.geom.AffineTransform.getRotateInstance(Math.toRadians(side == 0 ? -32 : 32), cx, cy);
+            // a soft floppy ear: a long oval leaning out over the corner
+            g.fill(t.createTransformedShape(new java.awt.geom.Ellipse2D.Double(cx - 14, cy - 24, 28, 46)));
+        }
+        g.dispose();
+    }
+
+    /** Room a card with ears needs around it (the ears poke out this far). */
+    static final int EAR = 25;
+
     /** A white card with rounded corners, a hairline edge and a soft shadow. */
     static void card(Graphics2D g, int x, int y, int w, int h) {
-        double r = Math.min(18, Math.max(8, Math.min(w, h) * 0.2));
+        double r = Math.min(26, Math.max(10, Math.min(w, h) * 0.22));
         shadow(g, x, y, w, h, r);
         Graphics2D c = (Graphics2D) g.create();
         Cute.smooth(c);
@@ -260,7 +293,7 @@ final class Pixel {
     private static final java.awt.image.BufferedImage MEASURE = new java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
 
     static Font headingFont(int scale) {
-        return Cute.heavy(scale * 8f);
+        return Cute.heavy(scale * 9f);
     }
 
     static String titleCase(String s) {
@@ -327,11 +360,40 @@ final class Pixel {
         private final String text;
         private final int scale;
         private String right;
+        /** A little icon in a pastel badge before the words (Plushie), or null. */
+        private String icon;
+        private int tone = TONE_LAV;
+        private static final int BADGE = 32;
 
         Heading(String text, int scale) {
             this.text = text;
             this.scale = scale;
             setAlignmentX(LEFT_ALIGNMENT);
+            String[] pick = badgeFor(text);
+            if (pick != null && scale >= 2) {
+                icon = pick[0];
+                tone = Integer.parseInt(pick[1]);
+            }
+        }
+
+        /** Which icon and tone a heading gets. */
+        private static String[] badgeFor(String t) {
+            switch (t.toLowerCase(java.util.Locale.ROOT)) {
+                case "bags to watch":
+                case "bags to sniff for": return new String[]{"gift", "4"};
+                case "pup diary": return new String[]{"paw", "2"};
+                case "recaps": return new String[]{"upe", "2"};
+                case "badges": return new String[]{"heart", "1"};
+                case "guild deaths": return new String[]{"sword", "1"};
+                case "accounts": return new String[]{"dog", "4"};
+                case "discord status": return new String[]{"chat", "4"};
+                case "bag posts": return new String[]{"chat", "4"};
+                case "backups": return new String[]{"bone", "3"};
+                case "updates": return new String[]{"spark", "3"};
+                case "overlay": return new String[]{"paw", "2"};
+                case "look and sounds": return new String[]{"heart", "1"};
+                default: return null;
+            }
         }
 
         String headingText() {
@@ -344,9 +406,13 @@ final class Pixel {
             repaint();
         }
 
+        private int lead() {
+            return icon == null ? 0 : BADGE + 12;
+        }
+
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(textWidth(text, scale) + 4, 9 * scale + 2);
+            return new Dimension(lead() + textWidth(text, scale) + 4, Math.max(9 * scale + 2, icon == null ? 0 : BADGE));
         }
 
         @Override
@@ -357,13 +423,23 @@ final class Pixel {
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
-            text(g, text, 0, 1, scale, INK);
+            int top = (getHeight() - (9 * scale + 2)) / 2 + 1;
+            if (icon != null) {
+                Cute.smooth(g);
+                Color bg = tone == TONE_PINK ? PINK_SOFT : tone == TONE_PEACH ? PEACH_SOFT : tone == TONE_MINT ? MINT_SOFT : PRIMARY_SOFT;
+                Color ink = tone == TONE_PINK ? PINK_INK : tone == TONE_PEACH ? PEACH_INK : tone == TONE_MINT ? MINT_INK : PRIMARY;
+                int by = (getHeight() - BADGE) / 2;
+                g.setColor(bg);
+                g.fill(round(0, by, BADGE, BADGE, 12));
+                Sidebar.icon(g, icon, (BADGE - 16) / 2, by + (BADGE - 16) / 2, ink, 16);
+            }
+            text(g, text, lead(), top, scale, INK);
             if (right != null) {
                 Cute.smooth(g);
                 g.setFont(Cute.font(Font.PLAIN, 12));
                 g.setColor(MUTED);
                 FontMetrics fm = g.getFontMetrics();
-                g.drawString(right, getWidth() - fm.stringWidth(right), 1 + capHeight(scale));
+                g.drawString(right, getWidth() - fm.stringWidth(right), top + capHeight(scale));
             }
             g.dispose();
         }
@@ -385,13 +461,13 @@ final class Pixel {
         Button(String text, boolean primary) {
             super(text);
             this.primary = primary;
-            setFont(Cute.font(Font.BOLD, 13));
+            setFont(Cute.heavy(13));
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setBorder(new EmptyBorder(8, 16, 11, 16));
+            setBorder(new EmptyBorder(9, 18, 13, 18));
             addActionListener(e -> Squeak.boop());
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent e) { over = true; repaint(); }
@@ -409,22 +485,26 @@ final class Pixel {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             Cute.smooth(g);
-            int w = getWidth(), h = getHeight() - 3;
+            int w = getWidth(), h = getHeight() - 4;
             boolean on = isEnabled();
             boolean pressed = down && on;
-            int dy = pressed ? 1 : 0;
-            double r = Math.min(14, h / 2.0);
-            Color fill = !on ? LAV_SOFT : primary ? (over ? Theme.c(0xFF85B6) : PINK) : (over ? Theme.c(0xE9DFF7) : LAV_SOFT);
-            if (on && primary && !pressed && !glass()) { // soft pink glow under the main button
-                for (int i = 4; i >= 1; i--) {
-                    g.setColor(new Color(PINK.getRed(), PINK.getGreen(), PINK.getBlue(), 18));
-                    g.fill(round(-i + 3, dy + 2 + i, w + 2 * i - 6, h, r + i));
+            int dy = pressed ? 3 : 0;
+            double r = Math.min(16, h / 2.0);
+            if (on && primary && !pressed && !glass()) { // soft lavender glow under the main button
+                for (int i = 5; i >= 1; i--) {
+                    g.setColor(new Color(PRIMARY_DEEP.getRed(), PRIMARY_DEEP.getGreen(), PRIMARY_DEEP.getBlue(), 12));
+                    g.fill(round(-i + 4, 6 + i, w + 2 * i - 8, h, r + i));
                 }
             }
-            g.setColor(fill);
+            // the ledge: a darker copy just below that the button squishes down onto
+            g.setColor(!on ? LINE : primary ? PRIMARY_DEEP : Theme.c(0xDDD3FB));
+            g.fill(round(0, 3, w, h, r));
+            if (!on) g.setColor(LAV_SOFT);
+            else if (primary) g.setPaint(new java.awt.GradientPaint(0, dy, over ? PRIMARY_LIGHT : brighter(PRIMARY_LIGHT), 0, dy + h, PRIMARY));
+            else g.setColor(over ? Theme.c(0xEBE4FF) : PAGE);
             g.fill(round(0, dy, w, h, r));
             if (isFocusOwner()) {
-                g.setColor(primary ? Theme.WHITE : PINK);
+                g.setColor(primary ? Theme.WHITE : PRIMARY);
                 g.setStroke(new BasicStroke(1.5f));
                 g.draw(round(2.5, dy + 2.5, w - 5, h - 5, r - 2));
             }
@@ -432,13 +512,14 @@ final class Pixel {
             FontMetrics fm = g.getFontMetrics();
             g.setColor(!on ? MUTED : primary ? Color.WHITE : INK);
             g.drawString(getText(), (w - fm.stringWidth(getText())) / 2, dy + (h - fm.getHeight()) / 2 + fm.getAscent());
+            if (on && primary) g.setColor(Theme.WHITE);
             g.dispose();
         }
     }
 
     /** An on/off switch with its label to the right (pink when on). */
     static class Check extends JToggleButton {
-        static final int SW = 32, SH = 18, TEXT_X = 42;
+        static final int SW = 44, SH = 26, TEXT_X = 54;
 
         Check(String text, boolean on) {
             super(text, on);
@@ -470,15 +551,21 @@ final class Pixel {
             Cute.smooth(g);
             int h = getHeight(), y = (h - SH) / 2;
             boolean on = isSelected();
-            g.setColor(!isEnabled() ? LAV_SOFT : on ? PINK : Theme.c(0xDDD3EA));
+            g.setColor(!isEnabled() ? LAV_SOFT : on ? GREEN : Theme.c(0xE7E0FB));
             g.fill(round(0, y, SW, SH, SH / 2.0));
-            int k = SH - 4, kx = on ? SW - k - 2 : 2;
-            g.setColor(new Color(0, 0, 0, 30));
-            g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 3, k, k));
+            int k = SH - 6, kx = on ? SW - k - 3 : 3;
+            g.setColor(new Color(51, 41, 74, 40));
+            g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 4, k, k));
             g.setColor(Color.WHITE);
-            g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 2, k, k));
+            g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 3, k, k));
+            if (on) { // a tiny paw print on the knob
+                g.setColor(MINT_SOFT);
+                double px = kx + k / 2.0, py = y + 3 + k / 2.0 + 1;
+                g.fill(new java.awt.geom.Ellipse2D.Double(px - 3, py - 1, 6, 5));
+                for (int t = -1; t <= 1; t++) g.fill(new java.awt.geom.Ellipse2D.Double(px + t * 3.2 - 1.3, py - 5 + Math.abs(t), 2.6, 2.6));
+            }
             if (isFocusOwner()) {
-                g.setColor(PINK_INK);
+                g.setColor(PRIMARY_DEEP);
                 g.setStroke(new BasicStroke(1.5f));
                 g.draw(round(-1.5, y - 1.5, SW + 3, SH + 3, SH / 2.0 + 1.5));
             }
@@ -516,7 +603,7 @@ final class Pixel {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(getFontMetrics(getFont()).stringWidth(text) + 22, 30);
+            return new Dimension(getFontMetrics(getFont()).stringWidth(text) + 34, 30);
         }
 
         @Override
@@ -524,16 +611,19 @@ final class Pixel {
             Graphics2D g = (Graphics2D) g0.create();
             int h = getHeight();
             Cute.smooth(g);
+            int w = getWidth(), ch = 26, cy = (h - ch) / 2;
+            g.setColor(active ? MINT_SOFT : LAV_SOFT);
+            g.fill(round(0, cy, w, ch, ch / 2.0));
             if (active) {
-                g.setColor(new Color(GREEN.getRed(), GREEN.getGreen(), GREEN.getBlue(), 50));
-                g.fill(new java.awt.geom.Ellipse2D.Double(-1, h / 2.0 - 7, 14, 14));
+                g.setColor(new Color(GREEN.getRed(), GREEN.getGreen(), GREEN.getBlue(), 70));
+                g.fill(new java.awt.geom.Ellipse2D.Double(7, h / 2.0 - 7, 14, 14));
             }
             g.setColor(active ? GREEN : Theme.c(0xCFC4DD));
-            g.fill(new java.awt.geom.Ellipse2D.Double(2, h / 2.0 - 4, 8, 8));
+            g.fill(new java.awt.geom.Ellipse2D.Double(10, h / 2.0 - 4, 8, 8));
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
-            g.setColor(active ? Theme.c(0x1F7A67) : MUTED);
-            g.drawString(text, 18, (h - fm.getHeight()) / 2 + fm.getAscent());
+            g.setColor(active ? MINT_INK : MUTED);
+            g.drawString(text, 24, (h - fm.getHeight()) / 2 + fm.getAscent());
             g.dispose();
         }
     }
@@ -626,12 +716,15 @@ final class Pixel {
             Cute.smooth(g);
             boolean on = isSelected();
             int s = SIZE;
-            g.setColor(on ? PINK_SOFT : over ? Theme.c(0xE9DFF7) : LAV_SOFT);
-            g.fill(round(0, 0, s, s, 14));
+            // a food bowl: a soft shadow under a round tile
+            g.setColor(on ? new Color(PRIMARY_DEEP.getRed(), PRIMARY_DEEP.getGreen(), PRIMARY_DEEP.getBlue(), 60) : LINE);
+            g.fill(new java.awt.geom.Ellipse2D.Double(5, s - 7, s - 10, 9));
+            g.setColor(on ? PRIMARY_SOFT : over ? Theme.c(0xEBE4FF) : LAV_SOFT);
+            g.fill(round(0, 0, s, s - 2, 20));
             if (on) {
-                g.setColor(PINK);
-                g.setStroke(new BasicStroke(2f));
-                g.draw(round(1, 1, s - 2, s - 2, 13));
+                g.setColor(PRIMARY);
+                g.setStroke(new BasicStroke(2.5f));
+                g.draw(round(1.25, 1.25, s - 2.5, s - 4.5, 19));
             }
             if (sprite == null) {
                 BufferedImage raw = LootImage.sprites.sprite(type.spriteType());
@@ -650,13 +743,14 @@ final class Pixel {
             }
             if (type.name().startsWith("BOOSTED")) {
                 // small "+" badge in the corner marks a boosted bag
-                g.setColor(on ? PINK : LAV);
-                g.fill(round(s - 18, 4, 14, 13, 5));
+                g.setColor(on ? PEACH : LAV);
+                g.fill(new java.awt.geom.Ellipse2D.Double(s - 19, 3, 15, 15));
                 g.setColor(Color.WHITE);
                 g.fillRect(s - 12, 7, 2, 7);
                 g.fillRect(s - 14, 9, 6, 2);
-            }            if (isFocusOwner()) {
-                g.setColor(PINK_INK);
+            }
+            if (isFocusOwner()) {
+                g.setColor(PRIMARY_DEEP);
                 g.fillRect(14, s - 6, s - 28, 2);
             }
             g.dispose();
@@ -887,10 +981,22 @@ final class Pixel {
 
     /** A white rounded card that holds a group of things (the fresh look's main building block). */
     static class Card extends JPanel {
+        private boolean ears;
+
         Card(LayoutManager l) {
             super(l);
             setOpaque(false);
-            setBorder(new EmptyBorder(18, 20, 22, 20));
+            setBorder(new EmptyBorder(20, 22, 24, 22));
+        }
+
+        /** Floppy ears peeking over the top corners (the card moves down a little to make room). */
+        Card withEars() {
+            if (!ears) {
+                ears = true;
+                java.awt.Insets in = getInsets();
+                setBorder(new EmptyBorder(in.top + EAR, in.left, in.bottom, in.right));
+            }
+            return this;
         }
 
         /** Stacked from the top. */
@@ -903,25 +1009,34 @@ final class Pixel {
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
-            card(g, 0, 0, getWidth(), getHeight() - 4);
+            int top = ears ? EAR : 0;
+            if (ears) ears(g, 6, top, getWidth() - 12);
+            card(g, 0, top, getWidth(), getHeight() - 6 - top);
             g.dispose();
         }
     }
 
-    /**
-     * A number tile: a small caps label, a big number and a line under it. The pink one (the main number) has a
-     * pink-to-lavender fill with white text.
-     */
+    /** Pastel tones for number tiles. */
+    static final int TONE_PINK = 1, TONE_PEACH = 2, TONE_MINT = 3, TONE_LAV = 4;
+
+    /** A number tile: pink when it's the main number, soft lilac otherwise. */
     static JComponent statTile(String label, String big, String under, boolean pink) {
+        return statTile(label, big, under, pink ? TONE_PINK : TONE_LAV);
+    }
+
+    /** A big pastel number tile: a small label, a big round number and a line under it, with a paw in the corner. */
+    static JComponent statTile(String label, String big, String under, int tone) {
+        Color bg = tone == TONE_PINK ? PINK_SOFT : tone == TONE_PEACH ? PEACH_SOFT : tone == TONE_MINT ? MINT_SOFT : LAV_SOFT;
+        Color ink = tone == TONE_PINK ? PINK_INK : tone == TONE_PEACH ? PEACH_INK : tone == TONE_MINT ? MINT_INK : PRIMARY_DEEP;
         return new JComponent() {
             @Override
             public Dimension getPreferredSize() {
-                return new Dimension(200, 104);
+                return new Dimension(200, 108);
             }
 
             @Override
             public Dimension getMaximumSize() {
-                return new Dimension(Integer.MAX_VALUE, 104);
+                return new Dimension(Integer.MAX_VALUE, 108);
             }
 
             @Override
@@ -929,33 +1044,42 @@ final class Pixel {
                 Graphics2D g = (Graphics2D) g0.create();
                 Cute.smooth(g);
                 int w = getWidth(), h = getHeight() - 4;
-                if (pink) {
-                    shadow(g, 0, 0, w, h, 16);
-                    g.setPaint(new GradientPaint(0, 0, Theme.c(0xF78CC0), w, h, Theme.c(0xB79CE6)));
-                    g.fill(round(0, 0, w, h, 16));
-                } else {
-                    g.setColor(PAGE);
-                    g.fill(round(0, 0, w, h, 16));
-                }
-                Color text = pink ? Color.WHITE : INK, quiet = pink ? new Color(255, 255, 255, 220) : MUTED;
-                g.setFont(Cute.font(Font.BOLD, 11));
-                g.setColor(quiet);
-                g.drawString(label.toUpperCase(java.util.Locale.ROOT), 16, 24);
+                g.setColor(bg);
+                g.fill(round(0, 0, w, h, 24));
+                // a big faint paw tucked into the corner
+                Graphics2D gp = (Graphics2D) g.create();
+                gp.clip(round(0, 0, w, h, 24));
+                gp.setColor(new Color(ink.getRed(), ink.getGreen(), ink.getBlue(), Theme.DARK ? 34 : 22));
+                paw(gp, w - 30, h - 22, 30);
+                gp.dispose();
+                g.setFont(Cute.font(Font.BOLD, 12));
+                g.setColor(ink);
+                g.drawString(label, 18, 26);
                 g.setFont(Cute.heavy(32));
-                g.setColor(text);
+                g.setColor(INK);
                 FontMetrics fm = g.getFontMetrics();
                 String b = big;
-                while (b.length() > 2 && fm.stringWidth(b) > w - 28) b = b.substring(0, b.length() - 2) + "…";
-                g.drawString(b, 15, 62);
+                while (b.length() > 2 && fm.stringWidth(b) > w - 30) b = b.substring(0, b.length() - 2) + "…";
+                g.drawString(b, 17, 64);
                 g.setFont(Cute.font(Font.BOLD, 12));
-                g.setColor(quiet);
+                g.setColor(MUTED);
                 fm = g.getFontMetrics();
                 String u = under == null ? "" : under;
-                while (u.length() > 2 && fm.stringWidth(u) > w - 28) u = u.substring(0, u.length() - 2) + "…";
-                g.drawString(u, 16, 84);
+                while (u.length() > 2 && fm.stringWidth(u) > w - 30) u = u.substring(0, u.length() - 2) + "…";
+                g.drawString(u, 18, 87);
                 g.dispose();
             }
         };
+    }
+
+    /** A paw print centred on (cx, cy), about size wide. */
+    static void paw(Graphics2D g, double cx, double cy, double size) {
+        double u = size / 10.0;
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx - 3 * u, cy - 1 * u, 6 * u, 5 * u));
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx - 5 * u, cy - 4 * u, 2.4 * u, 3 * u));
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx - 2.6 * u, cy - 6 * u, 2.4 * u, 3 * u));
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx + 0.2 * u, cy - 6 * u, 2.4 * u, 3 * u));
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx + 2.6 * u, cy - 4 * u, 2.4 * u, 3 * u));
     }
 
     /** A little "Sound" toggle with a bell, pink when on (under each bag). */
@@ -970,6 +1094,10 @@ final class Pixel {
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setBorder(new EmptyBorder(2, 16, 2, 2));
             addActionListener(e -> Squeak.boop());
+            // "Woof" when the sound is on, "Shh" when it's quiet
+            getAccessibleContext().setAccessibleName(text);
+            setText(on ? "Woof" : "Shh");
+            addItemListener(e -> setText(isSelected() ? "Woof" : "Shh"));
         }
 
         @Override
@@ -980,7 +1108,7 @@ final class Pixel {
             g.setFont(getFont());
             FontMetrics fm = g.getFontMetrics();
             int tw = fm.stringWidth(getText()), total = 14 + tw, x = (getWidth() - total) / 2, h = getHeight();
-            Color c = on ? PINK_INK : Theme.c(0xA69BB6);
+            Color c = on ? MINT_INK : Theme.c(0xA69BB6);
             g.setColor(c);
             // a tiny bell
             int by = (h - 11) / 2;

@@ -39,9 +39,9 @@ final class Theme {
 
         static Accent of(String name) {
             try {
-                return valueOf(name == null ? "PINK" : name.trim());
+                return valueOf(name == null ? "LAVENDER" : name.trim()); // lavender is the Plushie look's own colour (2.32)
             } catch (IllegalArgumentException e) {
-                return PINK;
+                return LAVENDER;
             }
         }
     }
@@ -61,7 +61,7 @@ final class Theme {
     private static final Map<Integer, Integer> NIGHT = new HashMap<>();
 
     static {
-        NIGHT.put(0xFFFFFF, 0x241D2E); // white: cards and sheets
+        NIGHT.put(0xFFFFFF, 0x262036); // white: cards and sheets
         NIGHT.put(0x000000, 0xEEE7F7); // black text
         NIGHT.put(0xE9E2F3, 0x16121D); // page
         NIGHT.put(0xFFF4F7, 0x1A1521); // cute background
@@ -104,6 +104,22 @@ final class Theme {
         NIGHT.put(0xF4EFFA, 0x31293F); // ...a part of it under the mouse
         NIGHT.put(0xE3F6EC, 0x1E3A2E); // a maxed stat
         NIGHT.put(0xFFE8EC, 0x3D2330); // the sad pup's tile in a warning box
+        // the Plushie look (2.32)
+        NIGHT.put(0xF3EFFF, 0x1B1726); // page
+        NIGHT.put(0x33294A, 0xF1ECFF); // ink
+        NIGHT.put(0x7C7196, 0xA79CC0); // quiet text
+        NIGHT.put(0xEEE8FB, 0x332B47); // lines and dots
+        NIGHT.put(0xF7F4FF, 0x2D2640); // soft tiles
+        NIGHT.put(0xD9CCFF, 0x5B4A8F); // ears, others' bars
+        NIGHT.put(0xDCF6EA, 0x1F3A32); // mint tile
+        NIGHT.put(0x2A8F66, 0x6FD9A3); // mint text
+        NIGHT.put(0xFFE8DF, 0x3A2A26); // peach tile
+        NIGHT.put(0xC46A46, 0xFFB49A); // peach text
+        NIGHT.put(0xFFE4F0, 0x3B2333); // pink tile
+        NIGHT.put(0xC2487E, 0xFF9FCB); // pink text
+        NIGHT.put(0xDDD3FB, 0x3A3150); // the ledge under a quiet button
+        NIGHT.put(0xE7E0FB, 0x433A59); // a switch that's off, food bowls
+        NIGHT.put(0xFAF8FF, 0x2A2339); // an empty slot
         NIGHT.put(0x1F8A5C, 0x6FD9A3); // ...its text
     }
 
@@ -122,8 +138,34 @@ final class Theme {
         return accent(night(col));
     }
 
-    /** Swaps the app's pinks for the accent colour (other colours stay as they are). */
+    /**
+     * The main colour in its four tints, from the accent picked on Settings (lavender unless you chose another):
+     * 0 = main (buttons, the chosen chip), 1 = deep (the ledge under a button, text on soft), 2 = light (top of a
+     * button's gradient), 3 = soft (behind a chosen tile).
+     */
+    static Color primary(int which) {
+        int[][] t = {
+                {0xA58CF0, 0x7F63D9, 0xB9A4F6, 0xEBE4FF}, // lavender
+                {0xFF8CBF, 0xD9608F, 0xFFA7CC, 0xFFE4F0}, // pink
+                {0x5CCFA2, 0x2E9E73, 0x7ADDB5, 0xDCF6EA}, // mint
+                {0xFFA27F, 0xD9714D, 0xFFB49A, 0xFFE8DF}, // peach
+                {0x6FB6F2, 0x3F86C9, 0x8CC6F6, 0xE0EFFD}}; // sky
+        int row = ACCENT == Accent.PINK ? 1 : ACCENT == Accent.MINT ? 2 : ACCENT == Accent.PEACH ? 3 : ACCENT == Accent.SKY ? 4 : 0;
+        if (DARK && which == 3) { // the soft tint at night: a little of the colour on the dark card
+            Color m = new Color(t[row][0]), card = new Color(0x262036);
+            return new Color((m.getRed() * 22 + card.getRed() * 78) / 100, (m.getGreen() * 22 + card.getGreen() * 78) / 100,
+                    (m.getBlue() * 22 + card.getBlue() * 78) / 100);
+        }
+        return new Color(t[row][which]);
+    }
+
+    /** Colours stay as they are (since 2.32 the accent picks the main colour instead, see primary). */
     static Color accent(Color col) {
+        return col;
+    }
+
+    /** How the accent re-tinted pinks before 2.32 (kept for the overlay). */
+    static Color accentOld(Color col) {
         if (col == null || ACCENT == Accent.PINK) return col;
         float[] hsl = hsl(col);
         float deg = hsl[0] * 360;

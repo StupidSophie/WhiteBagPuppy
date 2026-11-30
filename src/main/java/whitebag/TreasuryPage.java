@@ -312,8 +312,8 @@ final class TreasuryPage extends MoreTabs.Page {
         list.add(MeCards.tiles(
                 Pixel.statTile(seasonalSide ? "Seasonal vault" : "Vault", cp.at > 0 ? String.format(Locale.ROOT, "%,d", VaultStore.count(cp.vault)) : "-",
                         cp.at > 0 ? (empty > 0 ? empty + " empty slots" : "Full!") : "Not seen yet", true),
-                Pixel.statTile("Stat potions", String.valueOf(pots + greats), greats > 0 ? greats + " greater" : "In the vault and gift chest", false),
-                Pixel.statTile("On characters", String.format(Locale.ROOT, "%,d", charItems), chars + (chars == 1 ? " character" : " characters"), false)));
+                Pixel.statTile("Stat potions", String.valueOf(pots + greats), greats > 0 ? greats + " greater" : "In the vault and gift chest", Pixel.TONE_PEACH),
+                Pixel.statTile("On characters", String.format(Locale.ROOT, "%,d", charItems), chars + (chars == 1 ? " character" : " characters"), Pixel.TONE_MINT)));
         gap(14);
         if (cp.at > 0 && pots + greats > 0) list.add(potionGrid(stats, normal, greater));
         if (cp.at > 0 && pots + greats > 0) gap(14);

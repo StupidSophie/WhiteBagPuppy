@@ -125,9 +125,7 @@ final class LogTabs {
             if (!track) return;
             Graphics2D g = (Graphics2D) g0.create();
             Cute.smooth(g);
-            g.setColor(Theme.c(0xE9E1F4));
-            g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 11));
-            g.dispose();
+            g.dispose(); // Plushie: the pills stand on their own, no track behind them
         }
 
         /** Shows segment i as chosen (without calling back). */
@@ -150,29 +148,31 @@ final class LogTabs {
                         boolean on = isSelected(), hover = Boolean.TRUE.equals(getClientProperty("hover"));
                         int w = getWidth(), h = getHeight();
                         boolean tr = Segments.this.track;
-                        if (tr) {
-                            if (on) {
-                                g.setColor(new Color(120, 90, 170, 30));
-                                g.fill(Pixel.round(0, 1, w, h, 8));
-                                g.setColor(Pixel.SHEET);
-                                g.fill(Pixel.round(0, 0, w, h - 1, 8));
-                            } else if (hover) {
-                                g.setColor(Theme.c(0xF4EFFA));
-                                g.fill(Pixel.round(0, 0, w, h - 1, 8));
+                        if (tr) { // separate white pills; the chosen one is dark ink
+                            g.setColor(on ? Pixel.INK : hover ? Pixel.PRIMARY_SOFT : Pixel.SHEET);
+                            g.fill(Pixel.round(0, 0, w, h - 1, (h - 1) / 2.0));
+                            if (!on) {
+                                g.setColor(Pixel.LINE);
+                                g.setStroke(new BasicStroke(1.2f));
+                                g.draw(Pixel.round(0.6, 0.6, w - 1.2, h - 2.2, (h - 2) / 2.0));
                             }
-                        } else {
-                            g.setColor(on ? Pixel.CHOSEN : hover ? Theme.c(0xE9DFF7) : Pixel.LAV_SOFT);
-                            g.fill(Pixel.round(0, 0, w, h, h / 2.0));
+                        } else { // round chips; the chosen one sits on a darker ledge
+                            if (on) {
+                                g.setColor(Pixel.PRIMARY_DEEP);
+                                g.fill(Pixel.round(0, 2, w, h - 2, 14));
+                            }
+                            g.setColor(on ? Pixel.CHOSEN : hover ? Pixel.PRIMARY_SOFT : Pixel.LAV_SOFT);
+                            g.fill(Pixel.round(0, 0, w, h - 2, 14));
                         }
                         if (isFocusOwner()) {
-                            g.setColor(Pixel.PINK);
+                            g.setColor(Pixel.PRIMARY_DEEP);
                             g.setStroke(new BasicStroke(1.5f));
-                            g.draw(Pixel.round(1, 1, w - 2, h - 2, h / 2.0 - 1));
+                            g.draw(Pixel.round(1, 1, w - 2, h - 3, Math.min(14, h / 2.0 - 1)));
                         }
                         g.setFont(getFont());
                         FontMetrics fm = g.getFontMetrics();
-                        g.setColor(tr ? (on ? Pixel.INK : Pixel.MUTED) : on ? Pixel.CHOSEN_TEXT : Pixel.MUTED);
-                        g.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+                        g.setColor(on ? (tr ? Pixel.SHEET : Pixel.CHOSEN_TEXT) : Pixel.MUTED);
+                        g.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2, (getHeight() - 1 - fm.getHeight()) / 2 + fm.getAscent());
                         g.dispose();
                     }
                 };
@@ -181,7 +181,7 @@ final class LogTabs {
                 b.setBorderPainted(false);
                 b.setFocusPainted(false);
                 b.setOpaque(false);
-                b.setBorder(new EmptyBorder(6, 13, 6, 13));
+                b.setBorder(new EmptyBorder(7, 15, 8, 15));
                 b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 b.addMouseListener(new java.awt.event.MouseAdapter() {
                     @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.putClientProperty("hover", true); b.repaint(); }

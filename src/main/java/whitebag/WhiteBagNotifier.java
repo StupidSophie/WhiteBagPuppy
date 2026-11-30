@@ -140,7 +140,7 @@ public class WhiteBagNotifier {
     private boolean setupShowing;
     private Pixel.Check darkBox, heroDarkBox;
     private GroupPage homeGroup, lastSwitchOwner;
-    private JLabel pageTitle;
+    private JLabel pageTitle, greeting;
     private JPanel switchSlot;
     private JTextField searchBox;
     private JPanel topBar, titleRow, findBox;
@@ -2063,7 +2063,17 @@ public class WhiteBagNotifier {
         pageTitle.setFont(Cute.heavy(24));
         pageTitle.setForeground(Pixel.INK);
         pageTitle.setBorder(new EmptyBorder(0, 0, 0, 16));
-        titleRow.add(pageTitle);
+        // Home says hello: "Good afternoon, Sophie" over "Who's a good pup?"
+        greeting = new JLabel(" ");
+        greeting.setFont(Cute.font(Font.BOLD, 12.5f));
+        greeting.setForeground(Pixel.MUTED);
+        greeting.setVisible(false);
+        JPanel titleStack = new JPanel();
+        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
+        titleStack.setOpaque(false);
+        titleStack.add(greeting);
+        titleStack.add(pageTitle);
+        titleRow.add(titleStack);
         switchSlot = new JPanel(new BorderLayout());
         switchSlot.setOpaque(false);
         titleRow.add(switchSlot);
@@ -2202,8 +2212,8 @@ public class WhiteBagNotifier {
         buildBadgeHook(hooks);
 
         // ---- Bags to watch: an inventory grid of the real bag sprites, on its own card
-        Pixel.Card bagsCard = Pixel.Card.column();
-        section(bagsCard, new Pixel.Heading("bags to watch", 2), 0);
+        Pixel.Card bagsCard = Pixel.Card.column().withEars();
+        section(bagsCard, new Pixel.Heading("bags to sniff for", 2), 0);
         watchingLabel = Pixel.note("Watching for White bags"); // real text comes from applyWatched below
         section(bagsCard, watchingLabel, 4);
         JPanel grid = new JPanel(new TileGrid(7, 10)); // 7 across, fewer on a narrow window
@@ -2340,7 +2350,7 @@ public class WhiteBagNotifier {
         heroDarkBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         options.add(heroDarkBox);
         // ---- the pup's own card: the pup, Start / Stop and the everyday switches
-        Pixel.Card hero = Pixel.Card.column();
+        Pixel.Card hero = Pixel.Card.column().withEars();
         header.setHero(true);
         header.setAlignmentX(Component.CENTER_ALIGNMENT);
         hero.add(Box.createVerticalGlue());
@@ -2394,26 +2404,34 @@ public class WhiteBagNotifier {
         JPanel stats = new JPanel(new GridLayout(1, 3, 10, 0));
         stats.setOpaque(false);
         JLabel[] statNums = new JLabel[3];
-        String[] statNames = {"bags found while watching", "UPE points", "guildmates here"};
+        String[] statNames = {"white bags found", "UPE points", "guildmates here"};
         for (int i = 0; i < 3; i++) {
             final int si = i;
+            // big pastel tiles (pink, peach, mint) with a little icon in a white circle
+            final Color tileBg = i == 0 ? Pixel.PINK_SOFT : i == 1 ? Pixel.PEACH_SOFT : Pixel.MINT_SOFT;
+            final Color tileInk = i == 0 ? Pixel.PINK_INK : i == 1 ? Pixel.PEACH_INK : Pixel.MINT_INK;
+            final String tileIcon = i == 0 ? "bone" : i == 1 ? "upe" : "heart";
             JPanel tile = new JPanel(new BorderLayout(0, 0)) {
                 @Override
                 protected void paintComponent(Graphics g0) {
                     Graphics2D g = (Graphics2D) g0.create();
                     Cute.smooth(g);
-                    g.setColor(Pixel.PAGE);
-                    g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 12));
+                    g.setColor(tileBg);
+                    g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 24));
+                    g.setColor(Pixel.SHEET);
+                    g.fill(new java.awt.geom.Ellipse2D.Double(14, (getHeight() - 40) / 2.0, 40, 40));
+                    Sidebar.icon(g, tileIcon, 24, (getHeight() - 20) / 2, tileInk, 20);
                     g.dispose();
                 }
             };
             tile.setOpaque(false);
-            tile.setBorder(new EmptyBorder(9, 13, 9, 13));
+            tile.setBorder(new EmptyBorder(12, 66, 12, 13));
             statNums[i] = new JLabel("0");
-            statNums[i].setFont(Cute.heavy(20));
-            statNums[i].setForeground(Pixel.INK);
+            statNums[i].setFont(Cute.heavy(26));
+            statNums[i].setForeground(tileInk);
             JLabel name = Pixel.note(statNames[i]);
             name.setFont(Cute.font(Font.BOLD, 11.5f));
+            name.setForeground(tileInk);
             tile.add(statNums[i], BorderLayout.CENTER);
             tile.add(name, BorderLayout.SOUTH);
             stats.add(tile);
@@ -3072,7 +3090,16 @@ public class WhiteBagNotifier {
     private void refreshTopBar() {
         if (pageTitle == null || tabs == null) return;
         int t = tabs.selected();
-        pageTitle.setText(setupShowing ? "Welcome!" : t == 0 && homeGroup != null && homeGroup.shown() == 1 ? "Settings" : t < TITLES.length ? TITLES[t] : tabNames[t]);
+        boolean homeWatch = !setupShowing && t == 0 && (homeGroup == null || homeGroup.shown() == 0);
+        if (homeWatch) {
+            String pup = Integer.toHexString(Pixel.PRIMARY.getRGB() & 0xFFFFFF);
+            while (pup.length() < 6) pup = "0" + pup;
+            pageTitle.setText("<html>Who's a good <font color='#" + pup + "'>pup</font>?</html>");
+            greeting.setText(greetingText());
+        } else {
+            pageTitle.setText(setupShowing ? "Welcome!" : t == 0 && homeGroup != null && homeGroup.shown() == 1 ? "Settings" : t < TITLES.length ? TITLES[t] : tabNames[t]);
+        }
+        greeting.setVisible(homeWatch);
         Component shown = null;
         for (Component c : sheet.getComponents()) if (c.isVisible()) shown = c;
         JPanel sw = shown instanceof GroupPage ? ((GroupPage) shown).switcher() : null;
@@ -3099,6 +3126,18 @@ public class WhiteBagNotifier {
         fitTopBar();
         if (t == 0 && homeGroup != null && homeGroup.shown() == 1 && !setupShowing) fillAccountList(); // who's "playing now" may have changed
         if (sidebar != null) sidebar.repaint();
+    }
+
+    /** "Good morning, Sophie" (the name of the character you're on, if there is one). */
+    private String greetingText() {
+        int h = java.time.LocalTime.now().getHour();
+        String hi = h < 5 ? "Hi, night owl" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+        String name = null;
+        try {
+            if (selected != null) name = selected.me.myName();
+        } catch (RuntimeException ignored) {
+        }
+        return name == null || name.trim().isEmpty() ? hi + "!" : hi + ", " + name.trim();
     }
 
     /** Shows the first-time setup in place of the page (until it's finished, skipped or you pick a page). */
