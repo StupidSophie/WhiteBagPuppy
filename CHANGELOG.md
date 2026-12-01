@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.8
+
+- **More dungeons without a dry streak:** the Forest Maze, Spider Den, Forbidden Jungle and The Hive don't drop white
+  bags either, so like the Pirate Cave they no longer get a dry streak or count toward your overall one.
+
 ## 2.32.7
 
 - **No dry streak for the Pirate Cave.** It never drops a white bag, so it no longer shows a "runs without a white"
