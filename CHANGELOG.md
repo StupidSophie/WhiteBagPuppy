@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.1
+
+- **Fixed:** with a background picture, bits of the last page you looked at stayed stuck around the sidebar.
+- **Fixed:** some pop-up boxes (like the Biscuit link one) showed their formatting as raw text.
+
 ## 2.32.0
 
 - **Plushie look.** The pup went soft and squishy: lavender, mint and peach on a lilac page, with round Fredoka

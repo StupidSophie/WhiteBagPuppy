@@ -166,6 +166,15 @@ final class Sidebar extends JComponent {
         return h >= 0 ? labels[h] : h == -1 ? "Settings" : null;
     }
 
+    /**
+     * Over a background picture the strip around the white panel is see-through, so Swing must paint what's behind
+     * it first (otherwise bits of the last page stay stuck there).
+     */
+    @Override
+    public boolean isOpaque() {
+        return !Pixel.glass();
+    }
+
     @Override
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();

@@ -223,6 +223,12 @@ final class CuteDialog {
 
     /** The message as wrapped text (line breaks kept). */
     private static JComponent text(String s) {
+        if (s.regionMatches(true, 0, "<html>", 0, 6)) { // already HTML (JOptionPane showed these as formatted text too)
+            JLabel l = new JLabel(s);
+            l.setFont(Cute.font(Font.PLAIN, 13.5f));
+            l.setForeground(Pixel.MUTED);
+            return l;
+        }
         String html = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
         JLabel l = new JLabel("<html><div style='width:" + (s.length() > 60 ? 360 : 0) + "px'>" + html + "</div></html>");
         if (s.length() <= 60) l.setText("<html>" + html + "</html>");
