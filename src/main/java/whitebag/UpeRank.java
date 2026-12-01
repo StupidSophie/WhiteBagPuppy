@@ -47,6 +47,11 @@ final class UpeRank {
         }
     }
 
+    /** The UPE season Biscuit is running (start is Unix seconds, 0 = none known). Filled in with each answer. */
+    static volatile String seasonName = "";
+    static volatile long seasonStart;
+    static volatile boolean seasonOpen = true, seasonKnown;
+
     private static volatile Info latest;
     private static volatile String latestFor = "";
 
@@ -74,7 +79,23 @@ final class UpeRank {
                     for (int n; (n = in.read(buf)) > 0 && out.size() < 65536; ) out.write(buf, 0, n);
                     body = new String(out.toByteArray(), StandardCharsets.UTF_8);
                 }
-                Info fresh = new Info(JsonParser.parseString(body).getAsJsonObject());
+                JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+                JsonObject se = obj(root, "season");
+                if (se != null) {
+                    seasonName = str(se, "name");
+                    try {
+                        seasonStart = se.get("start").getAsLong();
+                    } catch (Exception ex) {
+                        seasonStart = 0;
+                    }
+                    try {
+                        seasonOpen = se.get("open").getAsBoolean();
+                    } catch (Exception ex) {
+                        seasonOpen = true;
+                    }
+                    seasonKnown = true;
+                }
+                Info fresh = new Info(root);
                 Info old = latest(name);
                 latest = fresh;
                 latestFor = name;

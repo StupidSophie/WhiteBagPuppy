@@ -1024,6 +1024,15 @@ final class Contest {
         return num("contest.total", 0);
     }
 
+    /** When this contest character was picked (Unix seconds, 0 if unknown). */
+    long startedAt() {
+        try {
+            return Long.parseLong(p.getProperty("contest.started", "0").trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     int items() {
         return num("contest.items", 0);
     }
