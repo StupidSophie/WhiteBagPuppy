@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.4
+
+- **Your /pup link comes first.** If a /pup link is saved anywhere (bags, deaths, badges or UPE), bag posts, guild
+  deaths, badges, UPE posts and shared collections all go through it, so they show your Discord name and picture, even
+  if an old webhook is still saved in another box. Plain webhooks are only used when there's no /pup link.
+- Anyone who said "Don't ask again" about the /pup link before (and still only has a webhook) is asked one more time.
+
 ## 2.32.3
 
 - **Fixed:** the UPE tab's contest webhook box now takes your **/pup link** too (it used to say "That doesn't look like a
