@@ -93,13 +93,12 @@ public class WhiteBagNotifier {
      */
     static String upeUrl(java.util.Properties s) {
         String c = s.getProperty("contest.webhook", "").trim();
-        if (DiscordWebhook.isDiscordWebhook(c)) return c;
         if (DiscordWebhook.isBiscuitLink(c)) return DiscordWebhook.forKind(c, "upe"); // a /pup link pasted here works too
-        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url"}) {
-            String u = s.getProperty(k, "").trim();
-            if (DiscordWebhook.isBiscuitLink(u)) return u.replaceAll("&kind=\\w+", "") + "&kind=upe";
-        }
-        return "";
+        String biscuit = biscuitLinkIn(s);
+        // the /pup link wins over a plain webhook (2.32.4), unless someone asked for their webhooks
+        if (biscuit != null && !"true".equals(s.getProperty("biscuit.preferWebhooks"))) return DiscordWebhook.forKind(biscuit, "upe");
+        if (DiscordWebhook.isDiscordWebhook(c)) return c;
+        return biscuit == null ? "" : DiscordWebhook.forKind(biscuit, "upe");
     }
 
     /** Asks Biscuit for the contest character's place on the UPE leaderboard (off the Swing thread). */
@@ -418,7 +417,25 @@ public class WhiteBagNotifier {
     /** Once at start: asks anyone without a Biscuit link to get one with /pup link (unless they said not to). */
     private void askForBiscuitLink() {
         if (Boolean.getBoolean("puppy.noAsk")) return;
-        if (DiscordWebhook.isBiscuitLink(settings.getProperty("webhook.url", "")) || "true".equals(settings.getProperty("biscuit.dontAsk"))) return;
+        if (biscuitLink() != null) {
+            boolean oldHook = false;
+            for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
+                if (DiscordWebhook.isDiscordWebhook(settings.getProperty(k, ""))) oldHook = true;
+            }
+            if (oldHook && !"true".equals(settings.getProperty("biscuit.preferWebhooks"))) {
+                log("*wags* your posts go through your /pup link now, so they show your Discord name and picture. "
+                        + "(The old webhook in Settings isn't used while there's a /pup link.)");
+            }
+            return;
+        }
+        // "Don't ask again" from before 2.32.4 is asked once more: the /pup link now takes over from old webhooks
+        boolean askedAgain = "true".equals(settings.getProperty("biscuit.askedAgain"));
+        if ("true".equals(settings.getProperty("biscuit.dontAsk")) && askedAgain) return;
+        if (!askedAgain) {
+            settings.setProperty("biscuit.askedAgain", "true");
+            settings.setProperty("biscuit.dontAsk", "false");
+            saveSettings();
+        }
         Timer later = new Timer(2000, e -> {
             String msg = "<html><body style='width:340px'>"
                     + "<b>Femcore member? Let Biscuit post your bags and badges for you!</b><br><br>"
@@ -790,8 +807,7 @@ public class WhiteBagNotifier {
 
     /** Where guild deaths go: their own webhook, or the bag one. */
     private String deathUrl() {
-        String u = settings.getProperty("deaths.url", "").trim();
-        return DiscordWebhook.forKind(DiscordWebhook.isValidUrl(u) ? u : settings.getProperty("webhook.url", ""), "deaths");
+        return postUrl(settings.getProperty("deaths.url", ""), "deaths");
     }
 
     /** A guildmate died near you: the diary, and a live post. */
@@ -946,8 +962,7 @@ public class WhiteBagNotifier {
 
     /** Where badges go: their own webhook, or the bag one. */
     private String badgeUrl() {
-        String u = settings.getProperty("badges.url", "").trim();
-        return DiscordWebhook.forKind(DiscordWebhook.isValidUrl(u) ? u : settings.getProperty("webhook.url", ""), "badges");
+        return postUrl(settings.getProperty("badges.url", ""), "badges");
     }
 
     private void postBadge(String url, Badges.Badge b, String who, boolean test) {
@@ -1524,7 +1539,7 @@ public class WhiteBagNotifier {
 
     /** Posts the Collection tab's picture to the bag webhook. */
     private void shareCollection(byte[] png, String who) {
-        String url = settings.getProperty("webhook.url", "");
+        String url = postUrl("", null);
         if (!DiscordWebhook.isValidUrl(url)) {
             log("*tilts head* paste your webhook URL on Settings first, then I can share your collection.");
             return;
@@ -1541,11 +1556,31 @@ public class WhiteBagNotifier {
 
     /** The first Biscuit link (from /pup link) in the settings, or null. */
     private String biscuitLink() {
-        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url"}) {
-            String u = settings.getProperty(k, "");
+        return biscuitLinkIn(settings);
+    }
+
+    /** The /pup link saved in any box (bags, deaths, badges, UPE), or null. */
+    static String biscuitLinkIn(java.util.Properties s) {
+        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
+            String u = s.getProperty(k, "");
             if (DiscordWebhook.isBiscuitLink(u)) return u.trim();
         }
         return null;
+    }
+
+    /**
+     * Where a kind of post goes (2.32.4): the /pup link whenever there is one, so posts come from Biscuit with the
+     * player's name and picture even if an old webhook is still saved. A plain webhook is only used without a /pup link
+     * (or with biscuit.preferWebhooks=true). own is that kind's own box (empty: the bag box).
+     */
+    private String postUrl(String own, String kind) {
+        String biscuit = biscuitLink();
+        String mine = own == null ? "" : own.trim();
+        if (!DiscordWebhook.isValidUrl(mine)) mine = settings.getProperty("webhook.url", "").trim();
+        boolean webhooksFirst = "true".equals(settings.getProperty("biscuit.preferWebhooks"));
+        String u = DiscordWebhook.isBiscuitLink(mine) || biscuit == null || webhooksFirst ? mine : biscuit;
+        if (kind == null) return DiscordWebhook.isBiscuitLink(u) ? u.replaceFirst("&kind=\\w+$", "") : u;
+        return DiscordWebhook.forKind(u, kind);
     }
 
     /** Where recaps go: the recap link if one is saved, else (since 2.30.58) Biscuit through the Biscuit link, else "". */
@@ -2714,7 +2749,7 @@ public class WhiteBagNotifier {
                 bumpTab(account, java.util.Arrays.asList(tabNames).indexOf("loot"));
             }
         });
-        String url = settings.getProperty("webhook.url", "");
+        String url = postUrl("", null);
         // UPE "Contest only": while the contest runs, the normal bag posts take a break (the contest posts carry on)
         if (contest.on() && contest.charId() >= 0 && "true".equals(settings.getProperty("contest.only"))) url = "";
         int min = minRarity();
