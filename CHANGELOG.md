@@ -5,6 +5,8 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.32.1
 
+- **Fixed:** with a background picture, bits of the last page you looked at stayed stuck around the sidebar.
+- **Fixed:** some pop-up boxes (like the Biscuit link one) showed their formatting as raw text.
 - **UPE: more reskins score 0.** The Oryxmas Ice Weapon subtypes (Frostbite Blades, Longbow of the Great Glacier,
   Snowblind Spellblade, The North Star, Lament of the Frozen Prisoner, Aurora Tachi) and the Sigil of the Reindeer are
   reskins of tiered gear, so they don't count (the six untiered Oryxmas weapons still do).
