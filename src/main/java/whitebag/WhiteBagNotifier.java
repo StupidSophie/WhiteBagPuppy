@@ -74,13 +74,16 @@ public class WhiteBagNotifier {
         public UpeMini mini() { return upeMini; }
         public boolean hasBiscuit() { return biscuitLink() != null; }
         public void test(String url) {
-            if (!DiscordWebhook.isDiscordWebhook(url)) {
-                CuteDialog.showMessageDialog(frame, "That doesn't look like a Discord webhook URL.\n\nIn Discord: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.",
+            if (url == null || url.trim().isEmpty()) url = upeUrl(settings); // empty: the Biscuit link from Bag posts
+            if (!DiscordWebhook.isValidUrl(url)) {
+                CuteDialog.showMessageDialog(frame, "That doesn't look like a Discord webhook URL or a Biscuit link.\n\n"
+                                + "Easiest: type /pup link in Discord and paste the link it gives you (here, or in Settings > Bag posts).\n\n"
+                                + "Or a webhook: Server Settings > Integrations > Webhooks > New Webhook > Copy Webhook URL.",
                         "Contest webhook", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             log("*runs off to the contest channel with a test post*");
-            webhook.sendTest(url, settings.getProperty("ping.userId", ""));
+            webhook.sendTest(DiscordWebhook.forKind(url, "upe"), settings.getProperty("ping.userId", ""));
         }
     };
 
@@ -91,6 +94,7 @@ public class WhiteBagNotifier {
     static String upeUrl(java.util.Properties s) {
         String c = s.getProperty("contest.webhook", "").trim();
         if (DiscordWebhook.isDiscordWebhook(c)) return c;
+        if (DiscordWebhook.isBiscuitLink(c)) return DiscordWebhook.forKind(c, "upe"); // a /pup link pasted here works too
         for (String k : new String[]{"webhook.url", "deaths.url", "badges.url"}) {
             String u = s.getProperty(k, "").trim();
             if (DiscordWebhook.isBiscuitLink(u)) return u.replaceAll("&kind=\\w+", "") + "&kind=upe";

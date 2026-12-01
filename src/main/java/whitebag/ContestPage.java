@@ -75,7 +75,7 @@ final class ContestPage extends MoreTabs.Page {
         });
         top.add(row(only));
         top.add(Box.createVerticalStrut(8));
-        url = Pixel.field(ctl.settings().getProperty("contest.webhook", ""), 30, "Empty: your UPE channel, through your Biscuit link");
+        url = Pixel.field(ctl.settings().getProperty("contest.webhook", ""), 30, "Your /pup link, or empty to use the one in Bag posts");
         url.setToolTipText("The webhook for the contest channel. Your normal bag posts keep going to your usual webhook.");
         url.addActionListener(e -> saveUrl());
         url.addFocusListener(new java.awt.event.FocusAdapter() {
