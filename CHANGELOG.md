@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.1
+
+- **UPE: more reskins score 0.** The Oryxmas Ice Weapon subtypes (Frostbite Blades, Longbow of the Great Glacier,
+  Snowblind Spellblade, The North Star, Lament of the Frozen Prisoner, Aurora Tachi) and the Sigil of the Reindeer are
+  reskins of tiered gear, so they don't count (the six untiered Oryxmas weapons still do).
+
 ## 2.32.0
 
 - **Plushie look.** The pup went soft and squishy: lavender, mint and peach on a lilac page, with round Fredoka
