@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.6
+
+- **Forged rarities, properly this time:** the pup now finds the forged item where it actually landed (the slot that
+  holds the new copy) instead of trusting the slot number in the game's Forge result, which could point somewhere else.
+  A legendary Predator Bow forged at the Forge now scores its legendary points.
+
 ## 2.32.5
 
 - **Forged rarities:** after a Forge craft, the pup now keeps checking for the new item's modification for up to about
