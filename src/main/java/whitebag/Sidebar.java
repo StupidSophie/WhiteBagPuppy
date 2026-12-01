@@ -49,7 +49,9 @@ final class Sidebar extends JComponent {
         this.onSettings = onSettings;
         this.openSettings = openSettings;
         this.openHome = openHome;
-        setOpaque(true);
+        // not opaque: on the see-through (glass) look it paints nothing behind its panel, and claiming to be opaque
+        // left old pixels behind (the ghost second panel and the collar showing through the page)
+        setOpaque(false);
         setBackground(Pixel.SIDE);
         tabs.changed = this::repaint;
         new Timer(350, e -> repaint()).start(); // the pup blinks and the status keeps up
@@ -170,6 +172,7 @@ final class Sidebar extends JComponent {
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();
         Cute.smooth(g);
+        g.setClip(0, 0, getWidth(), getHeight());
         if (!Pixel.glass()) {
             g.setColor(Pixel.PAGE);
             g.fillRect(0, 0, getWidth(), getHeight());
