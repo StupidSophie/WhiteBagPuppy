@@ -341,12 +341,17 @@ final class Account {
             int slot = Contest.forgedSlot(item, r.results);
             // give the game a moment to send the new item's details (its modification), then score it
             Thread t = new Thread(() -> {
-                try {
-                    Thread.sleep(1500);
-                } catch (InterruptedException ignored) {
+                // the modification can arrive a few seconds after the item: keep looking for up to ~8 s (an item with
+                // no modification just waits the whole time)
+                Enchant en = Enchant.NONE;
+                for (int tries = 0; tries < 8 && en == Enchant.NONE; tries++) {
+                    try {
+                        Thread.sleep(tries == 0 ? 1500 : 1000);
+                    } catch (InterruptedException ignored) {
+                    }
+                    MeTracker.Thing ch = me.character();
+                    en = Contest.enchantIn(ch == null ? null : ch.s(packets.data.enums.StatType.UNIQUE_DATA_STRING), slot);
                 }
-                MeTracker.Thing ch = me.character();
-                Enchant en = Contest.enchantIn(ch == null ? null : ch.s(packets.data.enums.StatType.UNIQUE_DATA_STRING), slot);
                 host.contestCraft(this, item, soulFire, en);
             }, "forge score");
             t.setDaemon(true);
