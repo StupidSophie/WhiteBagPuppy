@@ -250,3 +250,10 @@ Winter's Breath Wand|T12|Wand of Recompense
 Witch's Brooch|ST|Ring of the Covetous Heart
 Withered Poncho|ST|Golem Garments
 Yuki|T12|Masamune
+Aurora Tachi|T12|Skyslash Tachi
+Frostbite Blades|T12|Bloodshed Blades
+Lament of the Frozen Prisoner|T12|Celebrant Flail
+Longbow of the Great Glacier|T12|Longbow of the Endless Sky
+Sigil of the Reindeer|T6|Sigil of the Horse
+Snowblind Spellblade|T12|Spellblade of the Sun
+The North Star|T12|Morning Star of Repentance
