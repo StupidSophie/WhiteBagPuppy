@@ -37,13 +37,35 @@ final class DryStreak {
         }
     }
 
+    /** Dungeons that never drop a white bag: they don't get a dry streak, and their runs don't count toward the overall one. */
+    private static final java.util.Set<String> NO_WHITES = new java.util.HashSet<>(java.util.Arrays.asList("pirate cave"));
+    /** More of them, from the settings file (dryStreak.skip=Dungeon one, Dungeon two). */
+    static volatile java.util.Set<String> extraSkip = java.util.Collections.emptySet();
+
+    /** True for a dungeon with no white bags, so it has no dry streak. */
+    static boolean noWhites(String map) {
+        if (map == null) return false;
+        String k = map.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst("^the ", "");
+        return NO_WHITES.contains(k) || extraSkip.contains(k);
+    }
+
+    /** Reads dryStreak.skip from the settings (a comma-separated list of dungeon names). */
+    static void skipFrom(java.util.Properties p) {
+        java.util.Set<String> set = new java.util.HashSet<>();
+        for (String n : p.getProperty("dryStreak.skip", "").split(",")) {
+            String k = n.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst("^the ", "");
+            if (!k.isEmpty()) set.add(k);
+        }
+        extraSkip = set;
+    }
+
     /** Leeway for a white bag logged just after you left (the bag list arrives a moment later). */
     private static final long LATE_SECONDS = 10;
 
     /** Per dungeon, plus "" for all runs together. Runs and bags should already be one account's (or everyone's). */
     static Map<String, Streak> compute(List<RunLog.Run> runs, List<LootStats.Entry> bags) {
         List<RunLog.Run> rs = new ArrayList<>();
-        for (RunLog.Run r : runs) if (RunLog.isDungeon(r.map)) rs.add(r);
+        for (RunLog.Run r : runs) if (RunLog.isDungeon(r.map) && !noWhites(r.map)) rs.add(r);
         rs.sort((a, b) -> Long.compare(a.at, b.at));
         List<long[]> whites = new ArrayList<>(); // {at, index of map in names}
         List<String> whiteMaps = new ArrayList<>();

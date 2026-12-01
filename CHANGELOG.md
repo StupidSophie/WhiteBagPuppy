@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.7
+
+- **No dry streak for the Pirate Cave.** It never drops a white bag, so it no longer shows a "runs without a white"
+  streak, and its runs don't count toward your overall one. To leave out other dungeons too, add
+  `dryStreak.skip=Dungeon one, Dungeon two` to `whitebag-notifier.properties`.
+
 ## 2.32.6
 
 - **Forged rarities, properly this time:** the pup now finds the forged item where it actually landed (the slot that
