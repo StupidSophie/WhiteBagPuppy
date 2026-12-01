@@ -246,6 +246,19 @@ final class ContestPage extends MoreTabs.Page {
                     ? "Your last contest character died" + (died.isEmpty() ? "" : " to " + died) + " with " + c.total() + " points. Load in on a new one and press Use the character I'm on now."
                     : "No contest character yet: load in on your UPE character while the puppy is watching, then press Use the character I'm on now."));
         } else {
+            if (UpeRank.seasonKnown) {
+                String sn = UpeRank.seasonName.isEmpty() ? "UPE season" : UpeRank.seasonName;
+                if (!UpeRank.seasonOpen) {
+                    list.add(note("No UPE season is running right now, so new posts don't count. Biscuit will say when " + "the next one starts."));
+                    gap(8);
+                } else if (UpeRank.seasonStart > 0 && c.startedAt() < UpeRank.seasonStart) {
+                    String when = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ROOT)
+                            .format(java.time.Instant.ofEpochSecond(UpeRank.seasonStart).atZone(java.time.ZoneId.systemDefault()));
+                    list.add(note(sn + " started on " + when + ", but this character was picked before that, so its posts won't count. "
+                            + "Load in on your new UPE character and press Use the character I'm on now."));
+                    gap(8);
+                }
+            }
             JLabel l = new JLabel("<html>Contest character: <b>" + esc(c.who()) + "</b>  ·  <b>" + c.total() + " points</b> from "
                     + c.items() + (c.items() == 1 ? " item" : " items") + "</html>");
             l.setFont(Cute.font(Font.PLAIN, 13));
