@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.3
+
+- **Fixed:** the UPE tab's contest webhook box now takes your **/pup link** too (it used to say "That doesn't look like a
+  Discord webhook URL"). Your UPE posts go to your own UPE channel through Biscuit. Leaving the box empty still uses the
+  link from Settings > Bag posts, and **Test** works either way.
+
 ## 2.32.2
 
 - **New:** the UPE tab now tells you when Biscuit has started a new UPE season and your contest character was picked before it (so its posts wouldn't count), or when no season is running. Needs your Biscuit link and the newest Biscuit.
