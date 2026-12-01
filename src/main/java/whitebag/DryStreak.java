@@ -38,7 +38,8 @@ final class DryStreak {
     }
 
     /** Dungeons that never drop a white bag: they don't get a dry streak, and their runs don't count toward the overall one. */
-    private static final java.util.Set<String> NO_WHITES = new java.util.HashSet<>(java.util.Arrays.asList("pirate cave"));
+    private static final java.util.Set<String> NO_WHITES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "pirate cave", "forest maze", "spider den", "forbidden jungle", "hive"));
     /** More of them, from the settings file (dryStreak.skip=Dungeon one, Dungeon two). */
     static volatile java.util.Set<String> extraSkip = java.util.Collections.emptySet();
 
