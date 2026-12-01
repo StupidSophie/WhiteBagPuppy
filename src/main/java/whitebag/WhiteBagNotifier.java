@@ -3319,6 +3319,7 @@ public class WhiteBagNotifier {
             log("*whimper* couldn't read " + SETTINGS_FILE + ": " + e);
         }
         moveBiscuitLinks();
+        DryStreak.skipFrom(settings);
         Recap.linkOf = p -> recapLink(); // an empty recap link means "through the Biscuit link"
     }
 
