@@ -417,6 +417,59 @@ final class Contest {
         return -1;
     }
 
+    /** Your slots in the order the character's unique data lists them: equipment and inventory (0-11), then backpack. */
+    private static final packets.data.enums.StatType[] SLOT_STATS;
+
+    static {
+        java.util.List<packets.data.enums.StatType> l = new ArrayList<>();
+        for (int i = 0; i < 12; i++) l.add(packets.data.enums.StatType.valueOf("INVENTORY_" + i + "_STAT"));
+        for (int i = 0; i < 32; i++) {
+            try {
+                l.add(packets.data.enums.StatType.valueOf("BACKPACK_" + i + "_STAT"));
+            } catch (IllegalArgumentException e) {
+                break;
+            }
+        }
+        SLOT_STATS = l.toArray(new packets.data.enums.StatType[0]);
+    }
+
+    /** The item in each of your slots (-1 when empty or unknown), or null without a character. */
+    static int[] slotItems(MeTracker.Thing ch) {
+        if (ch == null) return null;
+        int[] out = new int[SLOT_STATS.length];
+        for (int i = 0; i < out.length; i++) out[i] = ch.i(SLOT_STATS[i], -1);
+        return out;
+    }
+
+    /**
+     * The modification of the item you just forged. It looks in the slots that now hold that item but didn't before you
+     * pressed Forge (the new copy), then the slot the game named, then any slot holding that item, and takes the best.
+     */
+    static Enchant forgedEnchant(int item, int[] before, MeTracker.Thing ch, int hintSlot) {
+        if (ch == null) return Enchant.NONE;
+        String unique = ch.s(packets.data.enums.StatType.UNIQUE_DATA_STRING);
+        int[] now = slotItems(ch);
+        Enchant best = Enchant.NONE;
+        boolean foundNew = false;
+        for (int i = 0; i < now.length; i++) {
+            if (now[i] != item || (before != null && i < before.length && before[i] == item)) continue;
+            foundNew = true;
+            Enchant e = enchantIn(unique, i);
+            if (e.ordinal() > best.ordinal()) best = e;
+        }
+        if (foundNew && best != Enchant.NONE) return best;
+        Enchant hinted = enchantIn(unique, hintSlot);
+        if (hinted != Enchant.NONE && hintSlot >= 0 && hintSlot < now.length && now[hintSlot] == item) return hinted;
+        if (!foundNew) { // couldn't tell which copy is new: any copy you hold
+            for (int i = 0; i < now.length; i++) {
+                if (now[i] != item) continue;
+                Enchant e = enchantIn(unique, i);
+                if (e.ordinal() > best.ordinal()) best = e;
+            }
+        }
+        return best;
+    }
+
     /** The modification of the item in this slot, from a character's unique data (one entry per slot, like a bag's). */
     static Enchant enchantIn(String uniqueData, int slot) {
         if (uniqueData == null || slot < 0) return Enchant.NONE;

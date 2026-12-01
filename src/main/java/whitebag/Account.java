@@ -122,6 +122,8 @@ final class Account {
     /** The last Forge request: did it use Concentrated Soul Fire, and what was it making. */
     private volatile boolean forgeWithSoulFire;
     private volatile int forgeWants;
+    /** What was in each of your slots when you pressed Forge, so the new item can be found afterwards. */
+    private volatile int[] forgeBefore;
     private final java.util.Set<String> warned = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     /** Wormhole generators seen in this realm (object id -> kind), and the kinds already reported. */
     private final java.util.Map<Integer, String> wormholeSeen = new java.util.HashMap<>();
@@ -330,6 +332,7 @@ final class Account {
             packets.outgoing.ForgeRequestPacket fr = (packets.outgoing.ForgeRequestPacket) p;
             forgeWithSoulFire = Contest.usesSoulFire(fr);
             forgeWants = fr.resultItemType;
+            forgeBefore = Contest.slotItems(me.character());
         });
         bus.register(packets.PacketType.FORGE_RESULT, p -> {
             packets.incoming.ForgeResultPacket r = (packets.incoming.ForgeResultPacket) p;
@@ -339,6 +342,8 @@ final class Account {
             forgeWants = 0;
             if (!r.success || item <= 0) return; // failed, or dismantling
             int slot = Contest.forgedSlot(item, r.results);
+            int[] before = forgeBefore;
+            forgeBefore = null;
             // give the game a moment to send the new item's details (its modification), then score it
             Thread t = new Thread(() -> {
                 // the modification can arrive a few seconds after the item: keep looking for up to ~8 s (an item with
@@ -349,8 +354,8 @@ final class Account {
                         Thread.sleep(tries == 0 ? 1500 : 1000);
                     } catch (InterruptedException ignored) {
                     }
-                    MeTracker.Thing ch = me.character();
-                    en = Contest.enchantIn(ch == null ? null : ch.s(packets.data.enums.StatType.UNIQUE_DATA_STRING), slot);
+                    // look where the new copy actually is (the game's slot number in the result doesn't always match)
+                    en = Contest.forgedEnchant(item, before, me.character(), slot);
                 }
                 host.contestCraft(this, item, soulFire, en);
             }, "forge score");
