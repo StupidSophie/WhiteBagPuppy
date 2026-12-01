@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.5
+
+- **Forged rarities:** after a Forge craft, the pup now keeps checking for the new item's modification for up to about
+  8 seconds (it used to look once, after 1.5 s). A forged UT/ST that rolls uncommon, rare, legendary or divine gets
+  those UPE points in the same post instead of being counted with no modification.
+
 ## 2.32.4
 
 - **Your /pup link comes first.** If a /pup link is saved anywhere (bags, deaths, badges or UPE), bag posts, guild
