@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.9
+
+- **ST shards for the UPE:** every time an ST set shard drops that your UPE character can use (a "Killbilly Warrior Set
+  Shard" on a Warrior, say), it's logged like a blueprint: a line on the UPE post and in the diary, 0 points. Biscuit
+  lists them on your UPE card under "ST shards". Shards for another class are left out; a shard that doesn't name a
+  class is always logged.
+
 ## 2.32.8
 
 - **More dungeons without a dry streak:** the Forest Maze, Spider Den, Forbidden Jungle and The Hive don't drop white

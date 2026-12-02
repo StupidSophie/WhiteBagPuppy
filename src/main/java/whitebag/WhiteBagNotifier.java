@@ -233,7 +233,8 @@ public class WhiteBagNotifier {
             MeTracker.Thing ch = a.me.character();
             java.util.List<Contest.Score> scores = contest.score(drop, a.dps.lastKill(20_000), ch == null ? -1 : ch.objectType);
             java.util.List<String> blueprints = Contest.blueprints(drop);
-            if (scores.isEmpty() && blueprints.isEmpty()) return; // no UT or ST, and no blueprint
+            java.util.List<String> shards = Contest.shards(drop, ch == null ? -1 : ch.objectType);
+            if (scores.isEmpty() && blueprints.isEmpty() && shards.isEmpty()) return; // no UT or ST, blueprint or usable shard
             String items = String.join(", ", drop.itemNames());
             if (a.me.charId() != contest.charId()) {
                 log("*sniffs* " + drop.bagName + " bag with " + items + ", but you're not on your UPE character, so it doesn't count.");
@@ -246,12 +247,14 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             if (!blueprints.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", blueprints) + " (blueprints are 0 points).");
-            if (sum == 0 && blueprints.isEmpty()) {
+            if (!shards.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", shards) + " (ST shards are 0 points).");
+            if (sum == 0 && blueprints.isEmpty() && shards.isEmpty()) {
                 log("*sniffs* UPE, no points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
                 return;
             }
             String why = Contest.lines(scores);
             if (!blueprints.isEmpty()) why = why.isEmpty() ? Contest.blueprintLines(blueprints) : why + "\n" + Contest.blueprintLines(blueprints);
+            if (!shards.isEmpty()) why = why.isEmpty() ? Contest.shardLines(shards) : why + "\n" + Contest.shardLines(shards);
             if (sum > 0) log("*BARK!* UPE +" + sum + " points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
             String url = upeUrl(settings);
             if (url.isEmpty()) return;
