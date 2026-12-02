@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.10
+
+- **Fixed:** the UPE tab's **"Undo: go back to …"** button only appeared after restarting the pup. It now shows up as
+  soon as you press "Use the character I'm on now" (and goes away once you've gone back).
+
 ## 2.32.9
 
 - **ST shards for the UPE:** every time an ST set shard drops that your UPE character can use (a "Killbilly Warrior Set
