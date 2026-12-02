@@ -1437,6 +1437,52 @@ final class Contest {
         return out;
     }
 
+    /** Class names, for telling whose set a shard is ("Killbilly Warrior Set Shard" is a Warrior's). */
+    private static final String[] CLASS_NAMES = {"Rogue", "Archer", "Wizard", "Priest", "Warrior", "Knight", "Paladin",
+            "Assassin", "Necromancer", "Huntress", "Mystic", "Trickster", "Sorcerer", "Ninja", "Samurai", "Bard",
+            "Summoner", "Kensei", "Druid"};
+
+    /**
+     * The ST set shards in a bag that the character can use ("Killbilly Warrior Set Shard" only for a Warrior). A shard
+     * whose name names no class is kept (it can't be told). Logged for the UPE, 0 points.
+     */
+    static List<String> shards(BagDrop drop, int classType) {
+        String mine = "";
+        try {
+            mine = classType > 0 ? AboutMe.objectName(classType, "") : "";
+        } catch (Throwable ignored) {
+        }
+        List<String> out = new ArrayList<>();
+        for (ItemInfo it : drop.items()) {
+            String shown = it.name;
+            try {
+                ItemXml.Info x = ItemXml.of(it.id);
+                if (x != null && x.display != null && !x.display.isEmpty()) shown = x.display;
+            } catch (Throwable ignored) {
+            }
+            if (shown == null || !shown.toLowerCase(Locale.ROOT).endsWith("set shard")) continue;
+            if (!shardFits(shown, mine)) continue;
+            out.add(shown);
+        }
+        return out;
+    }
+
+    /** True if a shard is for this class (by the class named in it), or names no class at all. */
+    static boolean shardFits(String shard, String myClass) {
+        List<String> named = new ArrayList<>();
+        for (String c : CLASS_NAMES) if (java.util.regex.Pattern.compile("\\b" + c + "\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(shard).find()) named.add(c);
+        if (named.isEmpty() || myClass == null || myClass.isEmpty()) return true;
+        for (String c : named) if (c.equalsIgnoreCase(myClass.trim())) return true;
+        return false;
+    }
+
+    /** The lines a bag post gets for its ST shards. */
+    static String shardLines(List<String> shards) {
+        StringBuilder sb = new StringBuilder();
+        for (String b : shards) sb.append(sb.length() > 0 ? "\n" : "").append("\uD83D\uDD37 **").append(b).append("**: ST shard, logged (0 points)");
+        return sb.toString();
+    }
+
     /** The lines a bag post gets for its blueprints. */
     static String blueprintLines(List<String> bps) {
         StringBuilder sb = new StringBuilder();
