@@ -37,12 +37,19 @@ final class NetCheck {
         // the game's process (or processes)
         Set<String> pids = new LinkedHashSet<>();
         Set<String> tunnels = new LinkedHashSet<>();
+        Set<String> tunnelExes = new LinkedHashSet<>();
         for (String l : lines("tasklist", "/FO", "CSV", "/NH")) {
             String[] f = l.split("\",\"");
             if (f.length < 2) continue;
             String exe = f[0].replace("\"", "").toLowerCase(Locale.ROOT);
             if (exe.startsWith("rotmg exalt") || exe.startsWith("rotmgexalt")) pids.add(f[1].replace("\"", "").trim());
-            for (String[] t : TUNNELS) if (exe.contains(t[0])) tunnels.add(t[1]);
+            // only a program whose name starts with the VPN's (a word inside another program's name isn't a VPN)
+            for (String[] t : TUNNELS) {
+                if (exe.startsWith(t[0])) {
+                    tunnels.add(t[1]);
+                    tunnelExes.add(f[0].replace("\"", ""));
+                }
+            }
         }
         if (pids.isEmpty()) {
             out.add("I can't find the game running (RotMG Exalt). Start the game and log in, then try again.");
@@ -75,8 +82,10 @@ final class NetCheck {
                 out.add("Try: reinstall Npcap from npcap.com with \"WinPcap API-compatible mode\" ticked, restart your PC, then press Start watching again.");
         }
         if (!tunnels.isEmpty())
-            out.add(String.join(", ", tunnels) + (tunnels.size() == 1 ? " is" : " are") + " running: it sends the game's traffic through its own tunnel, "
-                    + "where the pup can't see it. Turn it off (or exclude RotMG from it), restart the game, then press Start watching again.");
+            out.add("I can see " + String.join(", ", tunnels) + " running (" + String.join(", ", tunnelExes) + " in Task Manager). "
+                    + "If it's connected, it sends the game's traffic through its own tunnel, where the pup can't see it: disconnect it "
+                    + "(or exclude RotMG from it), restart the game, then press Start watching again. If it isn't connected (or you don't use it), "
+                    + "ignore this line.");
         return out;
     }
 
