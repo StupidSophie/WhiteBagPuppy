@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.17
+
+- **Friends leaderboard and /online are on for everyone.** This update ticks "Join the friends leaderboard" and "Tell my
+  guild's Biscuit when I'm online" once, so everyone shows up on femcore.gay and in `/online`. If yours was off, the
+  diary says it was turned on; you can untick either on Settings and it stays off.
+
 ## 2.32.16
 
 - **Fewer false VPN warnings.** The "I can't see the game" check only names a VPN or booster when a program's name
