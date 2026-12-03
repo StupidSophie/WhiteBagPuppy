@@ -3162,6 +3162,27 @@ public class WhiteBagNotifier {
         if (sidebar != null) sidebar.repaint();
     }
 
+    /**
+     * 2.32.17: turns on "Join the friends leaderboard" and "Tell my guild's Biscuit when I'm online" once, for everyone
+     * (they're on for new pups already). Anyone can untick them again on Settings; this never runs a second time.
+     */
+    private void tickSharingOnce() {
+        if ("true".equals(settings.getProperty("sharing.ticked.2_32_17"))) return;
+        boolean changed = !"true".equals(settings.getProperty("leaderboard.join", "true")) || !"true".equals(settings.getProperty("online.on", "true"));
+        settings.setProperty("leaderboard.join", "true");
+        settings.setProperty("online.on", "true");
+        settings.setProperty("sharing.ticked.2_32_17", "true");
+        try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {   // the window isn't built yet, so save directly
+            settings.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        } catch (Exception e) {
+            log("*whimper* couldn't save settings: " + e);
+        }
+        if (changed) {
+            log("*wags* this update ticked \"Join the friends leaderboard\" and \"Tell my guild's Biscuit when I'm online\" for you, "
+                    + "so you show up on femcore.gay and in /online. You can untick them on Settings any time.");
+        }
+    }
+
     /** "Good morning, Sophie" (the name of the character you're on, if there is one). */
     private String greetingText() {
         int h = java.time.LocalTime.now().getHour();
@@ -3314,6 +3335,7 @@ public class WhiteBagNotifier {
             log("*whimper* couldn't read " + SETTINGS_FILE + ": " + e);
         }
         moveBiscuitLinks();
+        tickSharingOnce();
         DryStreak.skipFrom(settings);
         Recap.linkOf = p -> recapLink(); // an empty recap link means "through the Biscuit link"
     }
