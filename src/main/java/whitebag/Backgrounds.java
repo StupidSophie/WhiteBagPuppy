@@ -20,7 +20,7 @@ final class Backgrounds {
 
     enum Preset {
         PLAIN("Plain"), PICTURE("Your picture"), PAWS("Paw prints"), HEARTS("Hearts"), STARS("Stars"), CLOUDS("Clouds"),
-        GINGHAM("Gingham"), CONFETTI("Confetti"), SUNSET("Sunset");
+        GINGHAM("Gingham"), CONFETTI("Confetti"), SUNSET("Sunset"), GLOW("Glow");
         final String label;
 
         Preset(String label) {
@@ -32,7 +32,7 @@ final class Backgrounds {
                 if (name != null && !name.trim().isEmpty()) return valueOf(name.trim());
             } catch (IllegalArgumentException ignored) {
             }
-            return havePicture ? PICTURE : PLAIN;
+            return havePicture ? PICTURE : Theme.GLASS ? GLOW : PLAIN;
         }
     }
 
@@ -135,6 +135,15 @@ final class Backgrounds {
     /** Paints the background into a w x h area (not used for Plain or Your picture). */
     static void paint(Graphics2D g, Preset p, int w, int h) {
         if (p == Preset.PLAIN || p == Preset.PICTURE) return;
+        if (p == Preset.GLOW) { // soft pink, lilac and peach light behind frosted cards (the Glass look)
+            g.setColor(Pixel.PAGE);
+            g.fillRect(0, 0, w, h);
+            int a = Theme.DARK ? 70 : 255;
+            glow(g, -0.12 * w, -0.35 * h, 0.62 * Math.max(w, h), new Color(Theme.DARK ? 0xFF6FAE : 0xFFB6D5), a);
+            glow(g, 0.88 * w, -0.15 * h, 0.64 * Math.max(w, h), new Color(Theme.DARK ? 0xA57BFF : 0xD7C4FF), a);
+            glow(g, 0.45 * w, 1.15 * h, 0.58 * Math.max(w, h), new Color(Theme.DARK ? 0xFF8FC0 : 0xFFD9C2), a);
+            return;
+        }
         if (p == Preset.SUNSET) {
             Color top = tint(Pixel.PAGE, Theme.c(0xFFC3A0), Theme.DARK ? 0.25 : 0.55);
             Color mid = tint(Pixel.PAGE, Pixel.PINK, Theme.DARK ? 0.18 : 0.3);
@@ -145,6 +154,12 @@ final class Backgrounds {
         BufferedImage t = tile(p);
         g.setPaint(new TexturePaint(t, new Rectangle(0, 0, t.getWidth(), t.getHeight())));
         g.fillRect(0, 0, w, h);
+    }
+
+    private static void glow(Graphics2D g, double cx, double cy, double r, Color c, int alpha) {
+        Color in = new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha), out = new Color(c.getRed(), c.getGreen(), c.getBlue(), 0);
+        g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Double(cx, cy), (float) Math.max(1, r), new float[]{0f, 1f}, new Color[]{in, out}));
+        g.fill(new java.awt.geom.Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
     }
 
     /** A row of the presets to click (Your picture only if there is a background.png). */

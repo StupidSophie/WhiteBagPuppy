@@ -137,10 +137,10 @@ final class Pixel {
 
     /** A soft drop shadow under a card (drawn before the card). */
     static void shadow(Graphics2D g0, int x, int y, int w, int h, double r) {
-        if (glass()) return;
+        if (glass() && !Theme.GLASS) return;
         Graphics2D g = (Graphics2D) g0.create();
         Cute.smooth(g);
-        Color base = Theme.DARK ? new Color(0, 0, 0) : new Color(127, 99, 217);
+        Color base = Theme.DARK ? new Color(0, 0, 0) : Theme.GLASS ? new Color(180, 90, 150) : new Color(127, 99, 217);
         for (int i = 10; i >= 1; i--) { // a wide, soft lavender glow under the card
             g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), Theme.DARK ? 9 : 4));
             g.fill(round(x - i + 3, y - i + 7, w + 2 * i - 6, h + 2 * i - 6, r + i));
@@ -155,6 +155,7 @@ final class Pixel {
 
     /** Two floppy ears peeking out from behind a card's top corners (drawn before the card). */
     static void ears(Graphics2D g0, int x, int y, int w) {
+        if (Theme.GLASS) return; // the Glass look is sleek: no ears
         Graphics2D g = (Graphics2D) g0.create();
         Cute.smooth(g);
         g.setColor(glass() ? new Color(LAV.getRed(), LAV.getGreen(), LAV.getBlue(), 200) : LAV);
@@ -168,7 +169,7 @@ final class Pixel {
     }
 
     /** Room a card with ears needs around it (the ears poke out this far). */
-    static final int EAR = 25;
+    static final int EAR = Theme.GLASS ? 0 : 25;
 
     /** A white card with rounded corners, a hairline edge and a soft shadow. */
     static void card(Graphics2D g, int x, int y, int w, int h) {
@@ -178,7 +179,7 @@ final class Pixel {
         Cute.smooth(c);
         c.setColor(sheetFill);
         c.fill(round(x, y, w, h, r));
-        c.setColor(glass() ? new Color(255, 255, 255, 90) : Theme.c(0xF1EBF8));
+        c.setColor(Theme.GLASS ? new Color(255, 255, 255, Theme.DARK ? 30 : 215) : glass() ? new Color(255, 255, 255, 90) : Theme.c(0xF1EBF8));
         c.setStroke(new BasicStroke(1f));
         c.draw(round(x + 0.5, y + 0.5, w - 1, h - 1, r));
         c.dispose();
@@ -497,11 +498,18 @@ final class Pixel {
                 }
             }
             // the ledge: a darker copy just below that the button squishes down onto
+            if (Theme.GLASS) { // flat and glossy: no ledge, a pink-to-lilac gradient, presses down a little
+                dy = pressed ? 2 : 0;
+                if (!on) g.setColor(LAV_SOFT);
+                else if (primary) g.setPaint(new java.awt.GradientPaint(0, 0, over ? PRIMARY_LIGHT : PRIMARY, w, 0, Theme.GLASS_END));
+                else g.setColor(Theme.DARK ? new Color(255, 255, 255, over ? 40 : 24) : new Color(255, 255, 255, over ? 245 : 205));
+            } else {
             g.setColor(!on ? LINE : primary ? PRIMARY_DEEP : Theme.c(0xDDD3FB));
             g.fill(round(0, 3, w, h, r));
             if (!on) g.setColor(LAV_SOFT);
             else if (primary) g.setPaint(new java.awt.GradientPaint(0, dy, over ? PRIMARY_LIGHT : brighter(PRIMARY_LIGHT), 0, dy + h, PRIMARY));
             else g.setColor(over ? Theme.c(0xEBE4FF) : PAGE);
+            }
             g.fill(round(0, dy, w, h, r));
             if (isFocusOwner()) {
                 g.setColor(primary ? Theme.WHITE : PRIMARY);
@@ -551,14 +559,15 @@ final class Pixel {
             Cute.smooth(g);
             int h = getHeight(), y = (h - SH) / 2;
             boolean on = isSelected();
-            g.setColor(!isEnabled() ? LAV_SOFT : on ? GREEN : Theme.c(0xE7E0FB));
+            if (Theme.GLASS && isEnabled() && on) g.setPaint(new java.awt.GradientPaint(0, 0, PRIMARY_LIGHT, SW, 0, Theme.GLASS_END));
+            else g.setColor(!isEnabled() ? LAV_SOFT : on ? GREEN : Theme.c(0xE7E0FB));
             g.fill(round(0, y, SW, SH, SH / 2.0));
             int k = SH - 6, kx = on ? SW - k - 3 : 3;
             g.setColor(new Color(51, 41, 74, 40));
             g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 4, k, k));
             g.setColor(Color.WHITE);
             g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 3, k, k));
-            if (on) { // a tiny paw print on the knob
+            if (on && !Theme.GLASS) { // a tiny paw print on the knob
                 g.setColor(MINT_SOFT);
                 double px = kx + k / 2.0, py = y + 3 + k / 2.0 + 1;
                 g.fill(new java.awt.geom.Ellipse2D.Double(px - 3, py - 1, 6, 5));

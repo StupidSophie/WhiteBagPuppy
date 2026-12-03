@@ -3,6 +3,14 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.33.0
+
+- **New: the Glass look** (Settings > Look and sounds > "Glass look"). Frosted see-through cards over a soft pink,
+  lilac and peach glow, the modern Outfit font, pink-to-lilac buttons and switches, and a floating sidebar where the
+  page you're on lifts off as a white tile. Works in light and dark mode; switching restarts the pup, and the Plushie
+  look stays the default. In the Glass look the colour is always rose pink (the accent colour applies to Plushie).
+  The Outfit font is bundled under the SIL Open Font License (fonts/Outfit-OFL.txt).
+
 ## 2.32.17
 
 - **Friends leaderboard and /online are on for everyone.** This update ticks "Join the friends leaderboard" and "Tell my

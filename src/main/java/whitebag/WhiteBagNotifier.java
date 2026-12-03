@@ -149,6 +149,8 @@ public class WhiteBagNotifier {
     private Pixel.Check darkBox, heroDarkBox;
     private GroupPage homeGroup, lastSwitchOwner;
     private JLabel pageTitle, greeting;
+    /** Settings > the Glass look switch (2.33). */
+    private Pixel.Check glassLookBox;
     private JPanel switchSlot;
     private JTextField searchBox;
     private JPanel topBar, titleRow, findBox;
@@ -1327,6 +1329,19 @@ public class WhiteBagNotifier {
             if (ok == JOptionPane.YES_OPTION) restartPup();
             else log("*nods* " + (dark.isSelected() ? "dark" : "light") + " mode starts next time you open the pup.");
         });
+        // 2.33: the Glass look (frosted cards over a soft glow, the Outfit font); like dark mode it needs a restart
+        Pixel.Check glassLook = new Pixel.Check("Glass look (new: frosted cards, a soft pink glow and a modern font)", Theme.GLASS);
+        glassLook.addActionListener(e -> {
+            settings.setProperty("theme.look", glassLook.isSelected() ? "glass" : "plushie");
+            if (!glassLook.isSelected() && "GLOW".equals(settings.getProperty("background.preset"))) settings.remove("background.preset");
+            saveSettings();
+            if (glassLook.isSelected() == Theme.GLASS) return;
+            int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to the " + (glassLook.isSelected() ? "Glass" : "Plushie")
+                    + " look.\nRestart now?", "Glass look", JOptionPane.YES_NO_OPTION);
+            if (ok == JOptionPane.YES_OPTION) restartPup();
+            else log("*nods* the " + (glassLook.isSelected() ? "Glass" : "Plushie") + " look starts next time you open the pup.");
+        });
+        glassLookBox = glassLook;
         // the mini overlay: a small always-on-top window over the game
         overlay = new MiniOverlay(() -> accounts, new MiniOverlay.Settings() {
             @Override public String get(String key, String fallback) { return settings.getProperty(key, fallback); }
@@ -1386,6 +1401,7 @@ public class WhiteBagNotifier {
         // accent colour (restarts, like dark mode)
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         section(home, dark, 6);
+        section(home, glassLookBox, 4);
         section(home, Pixel.label("Accent colour"), 12);
         JPanel accents = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         accents.setOpaque(false);
@@ -2005,6 +2021,8 @@ public class WhiteBagNotifier {
             }
             settings.setProperty("card.opacity", String.valueOf(opacity));
             Pixel.setCardOpacity(opacity);
+        } else if (Theme.GLASS) { // the Glass look: frosted cards over the glow
+            Pixel.setCardOpacity(Theme.DARK ? 88 : 62);
         }
         // How the picture fits the window (whitebag-notifier.properties):
         //   background.fit      = fill (cover the window, trim the overflow) | fit (show the whole picture) | stretch

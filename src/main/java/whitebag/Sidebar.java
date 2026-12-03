@@ -186,8 +186,13 @@ final class Sidebar extends JComponent {
         int[] plan = plan();
         Rectangle pn = panel();
         Pixel.shadow(g, pn.x, pn.y, pn.width, pn.height, 30);
-        g.setColor(Pixel.SHEET);
+        g.setColor(Theme.GLASS ? Pixel.sheetFill : Pixel.SHEET);
         g.fill(Pixel.round(pn.x, pn.y, pn.width, pn.height, 30));
+        if (Theme.GLASS) { // frosted edge
+            g.setColor(new Color(255, 255, 255, Theme.DARK ? 30 : 215));
+            g.setStroke(new BasicStroke(1f));
+            g.draw(Pixel.round(pn.x + 0.5, pn.y + 0.5, pn.width - 1, pn.height - 1, 30));
+        }
 
         // the pup in a lilac pillow at the top
         int tile = plan[3];
@@ -248,7 +253,11 @@ final class Sidebar extends JComponent {
 
     private void drawItem(Graphics2D g, Rectangle r, String label, int index, boolean on, boolean over, int unread, int itemH) {
         double rad = Math.min(22, r.height / 2.0);
-        if (on) { // a lavender pillow on a darker ledge
+        if (on && Theme.GLASS) { // the Glass look: a white tile that lifts off, with the icon in pink
+            Pixel.shadow(g, r.x, r.y, r.width, r.height - 4, rad);
+            g.setColor(Theme.DARK ? new Color(255, 255, 255, 34) : Color.WHITE);
+            g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
+        } else if (on) { // a lavender pillow on a darker ledge
             g.setColor(Pixel.PRIMARY_DEEP);
             g.fill(Pixel.round(r.x, r.y + 4, r.width, r.height - 4, rad));
             g.setPaint(new GradientPaint(0, r.y, Pixel.PRIMARY_LIGHT, 0, r.y + r.height, Pixel.PRIMARY));
@@ -257,7 +266,7 @@ final class Sidebar extends JComponent {
             g.setColor(Pixel.PRIMARY_SOFT);
             g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
         }
-        Color ic = on ? Color.WHITE : Pixel.MUTED;
+        Color ic = on ? (Theme.GLASS ? Pixel.PRIMARY : Color.WHITE) : Pixel.MUTED;
         String name = index == -1 ? "settings" : label.toLowerCase(java.util.Locale.ROOT);
         boolean words = !compact && itemH >= 48;
         int is = 20, ih = r.height - 4;
@@ -267,7 +276,7 @@ final class Sidebar extends JComponent {
             int total = is + 5 + fm.getAscent();
             int top = r.y + (ih - total) / 2;
             icon(g, name, r.x + (r.width - is) / 2, top, ic, is);
-            g.setColor(on ? Color.WHITE : Pixel.MUTED);
+            g.setColor(on ? (Theme.GLASS ? Pixel.PRIMARY : Color.WHITE) : Pixel.MUTED);
             String t = fit(g, label, r.width - 6);
             g.drawString(t, r.x + (r.width - fm.stringWidth(t)) / 2, top + is + 5 + fm.getAscent() - 2);
         } else {

@@ -67,7 +67,31 @@ final class Cute {
         }
     }
 
+    /** Outfit (modern and round) for the Glass look: {medium, semibold, bold}, or null. */
+    private static final Font[] OUTFIT = Theme.GLASS ? loadOutfit() : null;
+
+    private static Font[] loadOutfit() {
+        String[] files = {"Outfit-Medium.ttf", "Outfit-SemiBold.ttf", "Outfit-Bold.ttf"};
+        Font[] out = new Font[3];
+        try {
+            for (int i = 0; i < 3; i++) {
+                try (java.io.InputStream in = Cute.class.getResourceAsStream("fonts/" + files[i])) {
+                    if (in == null) return null;
+                    out[i] = Font.createFont(Font.TRUETYPE_FONT, in);
+                    GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(out[i]);
+                }
+            }
+            return out;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     static Font font(int style, float size) {
+        if (OUTFIT != null) { // a touch bigger: Outfit is smaller than Nunito at the same size
+            Font f = style == Font.PLAIN ? OUTFIT[0] : size >= 18 ? OUTFIT[2] : OUTFIT[1];
+            return f.deriveFont(Font.PLAIN, (float) Math.round(size * 1.05f));
+        }
         if (BUNDLED != null) {
             // plain text is semibold, bold is bold (headings and titles use the extra bold at bigger sizes)
             Font f = style == Font.PLAIN ? BUNDLED[0] : size >= 18 ? BUNDLED[2] : BUNDLED[1];
@@ -104,6 +128,7 @@ final class Cute {
 
     /** The heading font: round Fredoka, or Nunito's extra bold if that couldn't load. */
     static Font heavy(float size) {
+        if (OUTFIT != null) return OUTFIT[size >= 22 ? 2 : 1].deriveFont(Font.PLAIN, (float) Math.round(size * 1.05f));
         if (ROUND != null) return ROUND[size >= 26 ? 1 : 0].deriveFont(Font.PLAIN, (float) Math.round(size));
         if (BUNDLED != null) return BUNDLED[2].deriveFont(Font.PLAIN, (float) Math.round(size));
         return font(Font.BOLD, size);
