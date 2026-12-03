@@ -103,11 +103,16 @@ public class WhiteBagNotifier {
 
     /** Asks Biscuit for the contest character's place on the UPE leaderboard (off the Swing thread). */
     private void askUpeRankSoon() {
+        askUpeRankLater(1500); // after pick() has saved the new character
+    }
+
+    /** Asks Biscuit for the contest character's place and score after a moment (off the Swing thread). */
+    private void askUpeRankLater(long ms) {
         String link = biscuitLink();
         if (link == null || !contest.on()) return;
         Thread t = new Thread(() -> {
             try {
-                Thread.sleep(1500); // after pick() has saved the new character
+                Thread.sleep(ms);
             } catch (InterruptedException ignored) {
             }
             if (UpeRank.refresh(link, contest.charName())) refreshContest();
@@ -121,7 +126,7 @@ public class WhiteBagNotifier {
     }
 
     private void postContestTotal(boolean died) {
-        log((died ? "Final UPE total: " : "UPE total: ") + contest.total() + " points.");
+        log((died ? "Final UPE total: " : "UPE total: ") + contest.shownTotal() + " points" + (contest.biscuit() != null && contest.shownTotal() != contest.total() ? " (Biscuit's count; your pup counted " + contest.total() + ")" : "") + ".");
         String url = upeUrl(settings);
         if (url.isEmpty()) return;
         // RIP: a picture of the game at that moment
@@ -264,6 +269,7 @@ public class WhiteBagNotifier {
             post.detail = why;
             if (shotBox != null && shotBox.isSelected()) post.gameShot = drop.gameShot != null ? drop.gameShot : GameShot.capture();
             webhook.sendBag(url, "", post);
+            askUpeRankLater(10_000); // Biscuit's count, once it has read the post
         }
         @Override public void contestCraft(Account a, int itemId, boolean soulFire, Enchant enchant) {
             if (!contest.on() || contest.charId() < 0) return;

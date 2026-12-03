@@ -241,12 +241,17 @@ final class ContestPage extends MoreTabs.Page {
         if (on.isSelected() != c.on()) on.setSelected(c.on());
         if (mini != null && mini.isSelected() != ctl.mini().isOn()) mini.setSelected(ctl.mini().isOn());
         // the score at a glance
-        List<String[]> top = c.on() ? c.best() : java.util.Collections.<String[]>emptyList();
+        // Biscuit's scoring wins when it has this run (it's what the guild scoreboard counts, hand-added items too)
+        UpeRank.Info fromBiscuit = c.biscuit();
+        List<String[]> top = c.on() ? c.shownBest() : java.util.Collections.<String[]>emptyList();
         JPanel tiles = new JPanel(new GridLayout(1, 3, 12, 0));
         tiles.setOpaque(false);
         boolean playing = c.on() && c.charId() >= 0;
-        tiles.add(Pixel.statTile("Your score", String.valueOf(c.on() ? c.total() : 0),
-                !c.on() ? "Contest mode is off" : playing ? c.charName() + " · " + c.items() + (c.items() == 1 ? " item" : " items") : "No contest character yet", true));
+        String scoreUnder = !c.on() ? "Contest mode is off" : !playing ? "No contest character yet"
+                : fromBiscuit != null ? "Biscuit's count · " + top.size() + (top.size() == 1 ? " item" : " items")
+                + (fromBiscuit.total != c.total() ? " (your pup: " + c.total() + ")" : "")
+                : c.charName() + " · " + c.items() + (c.items() == 1 ? " item" : " items");
+        tiles.add(Pixel.statTile("Your score", String.valueOf(c.on() ? c.shownTotal() : 0), scoreUnder, true));
         // the guild rank comes from Biscuit's leaderboard
         UpeRank.Info rank = playing ? UpeRank.latest(c.charName()) : null;
         String rankBig = rank != null && rank.rank > 0 ? "#" + rank.rank + (rank.of > 0 ? " of " + rank.of : "") : "-";
@@ -258,7 +263,7 @@ final class ContestPage extends MoreTabs.Page {
         tiles.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
         list.add(tiles);
         gap(18);
-        list.add(heading("UPE contest", c.on() && c.charId() >= 0 ? c.total() + " points" : null));
+        list.add(heading("UPE contest", c.on() && c.charId() >= 0 ? c.shownTotal() + " points" : null));
         gap(8);
         if (!c.on()) {
             list.add(note(rules(c)));
@@ -283,8 +288,9 @@ final class ContestPage extends MoreTabs.Page {
                     gap(8);
                 }
             }
-            JLabel l = new JLabel("<html>Contest character: <b>" + esc(c.who()) + "</b>  ·  <b>" + c.total() + " points</b> from "
-                    + c.items() + (c.items() == 1 ? " item" : " items") + "</html>");
+            int shownItems = fromBiscuit != null ? top.size() : c.items();
+            JLabel l = new JLabel("<html>Contest character: <b>" + esc(c.who()) + "</b>  ·  <b>" + c.shownTotal() + " points</b> from "
+                    + shownItems + (shownItems == 1 ? " item" : " items") + (fromBiscuit != null ? " (Biscuit's scoreboard)" : "") + "</html>");
             l.setFont(Cute.font(Font.PLAIN, 13));
             l.setForeground(Pixel.INK);
             list.add(left(l));
@@ -301,14 +307,16 @@ final class ContestPage extends MoreTabs.Page {
                 list.add(note("UPE posts go to your own UPE channel through your Biscuit link."));
             }
         }
-        List<String[]> best = c.best();
+        List<String[]> best = c.shownBest();
         if (best.isEmpty()) return;
         gap(16);
         list.add(heading("this run's items", String.valueOf(best.size())));
         gap(6);
         for (int i = 0; i < best.size(); i++) list.add(scoreRow(best.get(i), i > 0));
         gap(10);
-        list.add(small(String.format(Locale.ROOT, "Every scored drop is in upe-contest.txt next to the app.")));
+        list.add(small(fromBiscuit != null
+                ? "Scored by Biscuit, the same as the guild's UPE scoreboard (items added by hand included). Your pup's own list of drops is in upe-contest.txt next to the app."
+                : "Every scored drop is in upe-contest.txt next to the app."));
     }
 
     /** The contest rules, with the points as they're set now (the same as Biscuit's leaderboard counts them). */

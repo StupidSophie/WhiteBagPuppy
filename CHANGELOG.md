@@ -3,6 +3,14 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.14
+
+- **The UPE tab shows Biscuit's score.** Your score, the item list, the best item and "Post my contest total" now use
+  Biscuit's count for your run (the same as the guild's UPE scoreboard, items added by hand and bonuses included)
+  as soon as Biscuit has it. If your pup counted something different, the score tile says so. Without a Biscuit link,
+  or before Biscuit has your run, it shows the pup's own count like before. It checks again about 10 seconds after
+  each UPE post.
+
 ## 2.32.13
 
 - **Recaps just use your Biscuit link.** The separate "Recap webhook URL" box is gone: recaps and the friends

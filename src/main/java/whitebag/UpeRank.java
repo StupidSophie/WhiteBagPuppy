@@ -25,6 +25,9 @@ final class UpeRank {
         final String title, aheadName, behindName;
         final int aheadTotal, behindTotal;
         final long at = System.currentTimeMillis();
+        /** The run Biscuit scored (character number), its items as {name, points, why} best first, or null from an older Biscuit. */
+        final int charId;
+        final java.util.List<String[]> items;
 
         Info(JsonObject o) {
             rank = num(o, "rank");
@@ -36,6 +39,21 @@ final class UpeRank {
             aheadTotal = a == null ? 0 : num(a, "total");
             behindName = b == null ? "" : str(b, "name");
             behindTotal = b == null ? 0 : num(b, "total");
+            charId = o.has("char") && !o.get("char").isJsonNull() ? num(o, "char") : -1;
+            java.util.List<String[]> list = null;
+            JsonElement it = o.get("items");
+            if (it != null && it.isJsonArray()) {
+                list = new java.util.ArrayList<>();
+                for (JsonElement e : it.getAsJsonArray()) {
+                    if (!e.isJsonObject()) continue;
+                    JsonObject x = e.getAsJsonObject();
+                    String why = str(x, "how");
+                    boolean hand = x.has("hand") && x.get("hand").getAsBoolean();
+                    if (hand) why = why.isEmpty() ? "added by hand" : why + ", added by hand";
+                    list.add(new String[]{str(x, "name"), String.valueOf(num(x, "pts")), why});
+                }
+            }
+            items = list;
         }
 
         /** "2nd place · 30 behind Moonpie", "UPE leader · 12 ahead of Sophie", "Not on the board yet". */
@@ -99,7 +117,8 @@ final class UpeRank {
                 Info old = latest(name);
                 latest = fresh;
                 latestFor = name;
-                return old == null || old.rank != fresh.rank || old.of != fresh.of || old.total != fresh.total || !old.line().equals(fresh.line());
+                return old == null || old.rank != fresh.rank || old.of != fresh.of || old.total != fresh.total || !old.line().equals(fresh.line())
+                        || (old.items == null ? -1 : old.items.size()) != (fresh.items == null ? -1 : fresh.items.size());
             } finally {
                 con.disconnect();
             }
