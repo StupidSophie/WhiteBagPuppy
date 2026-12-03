@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.33.2
+
+- Fixed: the Collection could show an item with its golden shiny picture (Damnation did). Shinies use the same name
+  as the normal item in the game files, so the pup now checks the item's own labels and in-game name to tell them
+  apart, and prefers the item whose game name matches exactly.
+
 ## 2.33.1
 
 - **New: Settings > Something not working?** with two buttons:

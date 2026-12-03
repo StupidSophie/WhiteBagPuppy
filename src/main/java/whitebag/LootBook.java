@@ -127,7 +127,10 @@ final class LootBook {
         Boolean b = shinyCache.get(id);
         if (b != null) return b;
         boolean yes = false;
-        try {
+        // the item's own labels in the game files first: the quick list can hold another object under the same number
+        ItemXml.Info xml = ItemXml.of(id);
+        if (xml != null) for (String raw : xml.labels.toUpperCase(Locale.ROOT).split("[,;\\s]+")) if (raw.trim().equals("SHINY")) yes = true;
+        if (!yes) try {
             String labels = assets.IdToAsset.getIdLabel(id);
             if (labels != null) for (String raw : labels.toUpperCase(Locale.ROOT).split("[,;\\s]+")) if (raw.trim().equals("SHINY")) yes = true;
         } catch (Throwable ignored) {
@@ -135,6 +138,11 @@ final class LootBook {
         if (!yes) {
             String n = ItemInfo.of(id).name;
             yes = n != null && n.endsWith(" Shiny");
+        }
+        if (!yes) try {
+            String inner = assets.IdToAsset.getObjectIdName(id); // "Damnation Shiny" (its display name is just "Damnation")
+            yes = inner != null && inner.endsWith(" Shiny");
+        } catch (Throwable ignored) {
         }
         shinyCache.put(id, yes);
         return yes;
@@ -238,6 +246,15 @@ final class LootBook {
         shinyCache.clear();
     }
 
+    private static String innerName(int id) {
+        try {
+            String s = assets.IdToAsset.getObjectIdName(id);
+            return s == null ? "" : s;
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
     /** Finds each item's game id by name, once the game files are read. */
     private static void matchIds() {
         if (idsMatched || !LootImage.gameSpritesReady) return;
@@ -245,7 +262,12 @@ final class LootBook {
         for (int id : ItemXml.ids()) {
             if (isShiny(id)) continue; // a shiny version can share its item's name: it's not the item itself
             String n = ItemInfo.of(id).name;
-            if (n != null && !n.isEmpty()) byName.putIfAbsent(norm(n), id);
+            if (n != null && !n.isEmpty()) {
+                Integer had = byName.putIfAbsent(norm(n), id);
+                // two items showing the same name: keep the one whose own game name is that name too
+                // (the shiny Damnation shows as "Damnation"; the real one is called that inside the game files)
+                if (had != null && !norm(n).equals(norm(innerName(had))) && norm(n).equals(norm(innerName(id)))) byName.put(norm(n), id);
+            }
             try {
                 // the game's internal name too (some items show a different name in game than on the wiki)
                 String inner = assets.IdToAsset.getObjectIdName(id);
