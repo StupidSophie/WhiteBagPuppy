@@ -391,6 +391,7 @@ final class Pixel {
                 case "bag posts": return new String[]{"chat", "4"};
                 case "backups": return new String[]{"bone", "3"};
                 case "updates": return new String[]{"spark", "3"};
+                case "something not working?": return new String[]{"dog", "1"};
                 case "overlay": return new String[]{"paw", "2"};
                 case "look and sounds": return new String[]{"heart", "1"};
                 default: return null;
