@@ -314,7 +314,7 @@ public class DiscordWebhook {
             return "Discord may be having trouble; it'll try again next time.";
         }
         switch (code) {
-            case 401: return "The key in the recap link doesn't match the bot's RECAP_KEY.";
+            case 401: return "Biscuit didn't accept the link. Type /pup link in Discord for a fresh one.";
             case 403: return "The &channel= in the link isn't in the bot's RECAP_CHANNEL_ID.";
             case 404: return "That address isn't the recap inbox: check the link ends in /recap?key=..., and that the bot was redeployed with the new code and has RECAP_KEY set.";
             case 413: return "The pictures were too big for the bot (" + size + ").";

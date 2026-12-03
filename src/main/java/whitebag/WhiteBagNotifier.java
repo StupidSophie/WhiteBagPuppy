@@ -501,27 +501,10 @@ public class WhiteBagNotifier {
         intro.setForeground(Theme.BLACK);
         section(home, intro, 6);
 
-        JPanel urlRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        urlRow.setOpaque(false);
-        JLabel ul = Pixel.label("Recap webhook URL  ");
-        JTextField recapUrl = Pixel.field(settings.getProperty("recap.url", ""), 22, "empty: through your Biscuit link");
-        Pixel.Button saveUrl = new Pixel.Button("Save", false);
-        saveUrl.addActionListener(e -> {
-            String u = recapUrl.getText().trim();
-            if (!u.isEmpty() && !Recap.isValidUrl(u)) {
-                log("*tilts head* that doesn't look like a Discord webhook URL (https://discord.com/api/webhooks/...) or a bot recap link (https://.../recap?key=...).");
-                return;
-            }
-            settings.setProperty("recap.url", u);
-            saveSettings();
-            log(u.isEmpty() ? (Recap.fromBiscuitLink(biscuitLink()) != null ? "*boop* recap webhook cleared: recaps go through your Biscuit link."
-                    : "*boop* recap webhook cleared.") : Recap.isBotUrl(u) ? "*boop* bot recap link saved! Recaps get arrow buttons." : "*boop* recap webhook saved!");
-        });
-        urlRow.add(ul);
-        urlRow.add(recapUrl);
-        urlRow.add(Box.createHorizontalStrut(8));
-        urlRow.add(saveUrl);
-        section(home, urlRow, 10);
+        // recaps go through the Biscuit link from Bag posts (2.32.13: the separate recap link box is gone)
+        JLabel via = Pixel.note("Recaps go through your Biscuit link (Settings > Bag posts). No link yet? Type /pup link in Discord.");
+        via.setForeground(Theme.BLACK);
+        section(home, via, 8);
 
         String[] modes = {"off", "daily", "weekly", "both"};
         int sel = Math.max(0, java.util.Arrays.asList(modes).indexOf(Recap.mode(settings)));
@@ -590,7 +573,7 @@ public class WhiteBagNotifier {
             b.addActionListener(e -> {
                 String u = recapLink();
                 if (!Recap.isValidUrl(u)) {
-                    log("*tilts head* paste a recap webhook URL (or a Biscuit link from /pup link) and press Save first.");
+                    log("*tilts head* recaps need your Biscuit link: type /pup link in Discord and paste it in Settings > Bag posts.");
                     return;
                 }
                 for (Account a : accounts) a.me.checkpointPlay();
@@ -608,10 +591,10 @@ public class WhiteBagNotifier {
         join.addActionListener(e -> {
             String u = botLink();
             if (join.isSelected() && !Recap.isBotUrl(u)) {
-                // stays ticked: it starts sending once there's a bot recap link or a Biscuit link
+                // stays ticked: it starts sending once there's a Biscuit link
                 settings.setProperty("leaderboard.join", "true");
                 saveSettings();
-                log("*tilts head* the friends leaderboard will start once there's a Biscuit link (/pup link) or a bot recap link (https://.../recap?key=...).");
+                log("*tilts head* the friends leaderboard will start once there's a Biscuit link: type /pup link in Discord and paste it in Settings > Bag posts.");
                 return;
             }
             settings.setProperty("leaderboard.join", String.valueOf(join.isSelected()));
@@ -624,7 +607,7 @@ public class WhiteBagNotifier {
             }
         });
         section(home, join, 12);
-        JLabel joinNote = Pixel.note("Needs a bot recap link. Shares your in-game name and totals with the bot.");
+        JLabel joinNote = Pixel.note("Uses your Biscuit link. Shares your in-game name and totals with Biscuit.");
         joinNote.setForeground(Theme.BLACK);
         section(home, joinNote, 2);
     }
@@ -1586,20 +1569,23 @@ public class WhiteBagNotifier {
         return DiscordWebhook.forKind(u, kind);
     }
 
-    /** Where recaps go: the recap link if one is saved, else (since 2.30.58) Biscuit through the Biscuit link, else "". */
+    /**
+     * Where recaps go: Biscuit through the Biscuit link (2.32.13: it wins over an old saved recap link, which there's no
+     * box for any more), else a recap link saved in the settings file, else "".
+     */
     private String recapLink() {
-        String u = settings.getProperty("recap.url", "").trim();
-        if (Recap.isValidUrl(u)) return u;
         String b = Recap.fromBiscuitLink(biscuitLink());
-        return b == null ? "" : b;
+        if (b != null) return b;
+        String u = settings.getProperty("recap.url", "").trim();
+        return Recap.isValidUrl(u) ? u : "";
     }
 
-    /** The bot for the friends leaderboard: a bot recap link if one is saved, else one made from the Biscuit link, else "". */
+    /** The bot for the friends leaderboard: made from the Biscuit link, else a bot recap link saved in the settings file, else "". */
     private String botLink() {
-        String u = settings.getProperty("recap.url", "").trim();
-        if (Recap.isBotUrl(u)) return u;
         String b = Recap.fromBiscuitLink(biscuitLink());
-        return b == null ? "" : b;
+        if (b != null) return b;
+        String u = settings.getProperty("recap.url", "").trim();
+        return Recap.isBotUrl(u) ? u : "";
     }
 
     /** Sends each account's totals to the bot for the friends leaderboard (when joined and there's a bot to send to). */

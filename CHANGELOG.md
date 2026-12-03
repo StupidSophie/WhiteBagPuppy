@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.13
+
+- **Recaps just use your Biscuit link.** The separate "Recap webhook URL" box is gone: recaps and the friends
+  leaderboard go through the /pup link in Settings > Bag posts, and an old recap link left in the settings file no longer
+  gets in its way.
+
 ## 2.32.12
 
 - **Fixed:** a /pup link pasted without its `https://` (like `femcore.gay/pup/post?code=...`, which Discord sometimes
