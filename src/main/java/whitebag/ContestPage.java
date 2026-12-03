@@ -331,10 +331,9 @@ final class ContestPage extends MoreTabs.Page {
                 + r[0] + " from the Shatters). "
                 + "A white bag from Oryx's Sanctuary adds +" + oryx + ", Moonlight Village +" + moon + " (+" + r[1] + " from Umi) and the Shatters +" + shat
                 + " (an ST from the Shatters already has it in its " + r[0] + "). "
-                + "The Neo reactors are worth their whole forging chain: Neo Entropy Reactor " + r[2] + ", Neo Reality Reactor " + r[3]
-                + " (only the difference if its Neo Entropy Reactor already counted), while Alien Cores, Neo Alien Cores, Locked Reactor, Loaded Core, "
-                + "Entropy Reactor and Neo Loaded Core score nothing. Neo Laser Rifle is +" + r[4] + " extra and every other Neo weapon and armor +" + r[5] + ". "
-                + "Forging a wearable item with Concentrated Soul Fire is worth " + r[6] + (r[7] > 0 ? " (" + r[7] + " without)" : " (nothing without it)")
+                + "Neo Reality Reactor is +" + r[2] + " extra, Neo Laser Rifle +" + r[3] + ", and every other Neo weapon and armor +" + r[4]
+                + "; Neo rings and cores don't count. "
+                + "Forging a wearable item with Concentrated Soul Fire is worth " + r[5] + (r[6] > 0 ? " (" + r[6] + " without)" : " (nothing without it)")
                 + ", once per item, and a forged UT or ST also scores its own points like a drop. "
                 + "A better modification later adds the difference, and your first shiny copy adds +" + c.shinyBonus() + ".";
     }

@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.33.4
+
+- **UPE: undid 2.33.3's Neo reactor points.** Back to how it was before: Neo Reality Reactor is +10 extra (25 with
+  its tier), Neo Entropy Reactor and the other Neo rings and cores score nothing, and Locked Reactor, Loaded Core and
+  Entropy Reactor count by their tier again. Alien Cores still score nothing. The same as Biscuit (2026.12.04-2).
+
 ## 2.33.3
 
 - **UPE: the Neo reactors are worth their whole forging chain**, each item in it at its own points, so you don't have to
