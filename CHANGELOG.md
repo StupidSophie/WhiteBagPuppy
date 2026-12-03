@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.15
+
+- **Fixed:** reading new game files (after a game update, or with **Re-read game files**) failed with
+  "couldn't read the new game files (NullPointerException … AssetExtractor.pane is null)". The reader tried to update a
+  progress window that the pup doesn't open. New items, names and pictures load again.
+
 ## 2.32.14
 
 - **The UPE tab shows Biscuit's score.** Your score, the item list, the best item and "Post my contest total" now use

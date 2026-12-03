@@ -314,7 +314,11 @@ public class AssetExtractor {
     }
 
     public static void setDisplay(String s) {
-        pane.setMessage("<html>Extracting. Please wait.<br/>" + s + "</html>");
+        // White Bag Puppy re-reads the game files quietly (updateQuietly), with no progress window to write to
+        JOptionPane p = pane;
+        if (p == null) return;
+        if (SwingUtilities.isEventDispatchThread()) p.setMessage("<html>Extracting. Please wait.<br/>" + s + "</html>");
+        else SwingUtilities.invokeLater(() -> p.setMessage("<html>Extracting. Please wait.<br/>" + s + "</html>"));
     }
 
     /**
