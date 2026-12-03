@@ -3,6 +3,18 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.33.3
+
+- **UPE: the Neo reactors are worth their whole forging chain**, each item in it at its own points, so you don't have to
+  farm alien gear separately for them:
+  - Neo Entropy Reactor **130** (itself 15 + Neo Loaded Core 15 + 4 Neo Alien Cores 60 + the 4 Alien Cores in them 40).
+  - Neo Reality Reactor **235** (itself 15 + the Neo Entropy Reactor's other 115 + Entropy Reactor 15 + Loaded Core 15
+    + 4 Alien Cores 40 + Locked Reactor 10 + 10 for the final craft). If its Neo Entropy Reactor already counted on the
+    run, it adds the difference (105), so the run still ends on 235.
+  - Everything in between scores nothing: Alien Cores, Neo Alien Cores, Locked Reactor, Loaded Core, Entropy Reactor and
+    Neo Loaded Core.
+  - The same as Biscuit (2026.12.04-1).
+
 ## 2.33.2
 
 - Fixed: the Collection could show an item with its golden shiny picture (Damnation did). Shinies use the same name

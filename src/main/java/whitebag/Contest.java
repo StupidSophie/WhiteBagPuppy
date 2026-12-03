@@ -18,8 +18,10 @@ import java.util.Properties;
  * <p>Default points (the contest sheet, the same as Biscuit's upe_contest.py): dismantling tier 5 = 15, 4 = 10, 3 = 7,
  * 2 = 5, 1 = 1, a UT with no tier 7; then uncommon +1, rare +2, legendary +3, divine +5, shiny +4. ST items are a flat 7
  * instead of their tier (12 from the Shatters). A white bag from Oryx's Sanctuary or Moonlight Village +3, Umi or the
- * Shatters +5. Neo Reality Reactor +10, Neo Laser Rifle +5, other Neo weapons and armor +3; Neo rings and cores don't
- * count. A Forge craft is 5 with Concentrated Soul Fire, 0 without (plus the item's own points the first time).
+ * Shatters +5. The two Neo reactors are worth their whole forging chain (2.33.3): Neo Entropy Reactor 130, Neo Reality
+ * Reactor 235 (only the difference if its Neo Entropy Reactor already counted); the crafts in between (Alien Cores, Neo
+ * Alien Cores, Locked Reactor, Loaded Core, Entropy Reactor, Neo Loaded Core) score nothing. Neo Laser Rifle +5, other
+ * Neo weapons and armor +3. A Forge craft is 5 with Concentrated Soul Fire, 0 without (plus the item's own points the first time).
  * All of them can be changed in the settings (contest.points.*).
  *
  * <p>The dismantling tier comes from the item's power tier in the game files (POWERTIER_S = tier 5, A = 4, B = 3,
@@ -106,7 +108,7 @@ final class Contest {
 
     /** The current points, for the rules text: {stShatters, umi, neoReactor, neoRifle, neoGear, soulFire, plainForge}. */
     int[] rulePoints() {
-        return new int[]{num("contest.points.stShatters", 12), num("contest.points.whiteFromUmi", 5), itemBonus("Neo Reality Reactor"),
+        return new int[]{num("contest.points.stShatters", 12), num("contest.points.whiteFromUmi", 5), itemBonus("Neo Entropy Reactor") + 15, itemBonus("Neo Reality Reactor") + 15,
                 itemBonus("Neo Laser Rifle"), num("contest.points.neoGear", 3), num("contest.points.soulFireCraft", 5), num("contest.points.forgeCraft", 0)};
     }
 
@@ -177,7 +179,7 @@ final class Contest {
     }
 
     /**
-     * Extra points for particular items, on top of everything else: "Neo Reality Reactor=10; Neo Laser Rifle=5" by default
+     * Extra points for particular items, on top of everything else: "Neo Entropy Reactor=115; Neo Reality Reactor=220; Neo Laser Rifle=5" by default
      * (contest.points.itemBonus, like "Neo Reality Reactor=10; Some Item=1"), and every other Neo weapon and armor
      * contest.points.neoGear (3). Shiny versions count too.
      */
@@ -188,7 +190,7 @@ final class Contest {
         return 0;
     }
 
-    /** A Neo ring or core (the ring slot): these score nothing, only the Neo Reality Reactor counts. */
+    /** A Neo ring or core (the ring slot): these score nothing, only the two Neo reactors count. */
     static boolean neoRingOrCore(int id) {
         try {
             ItemXml.Info x = ItemXml.of(id);
@@ -198,9 +200,41 @@ final class Contest {
         }
     }
 
+    /**
+     * The Neo reactors are worth everything forged into them, each item at its own points (2.33.3, Sophie's rule):
+     * Neo Entropy Reactor 130 = itself 15 + Neo Loaded Core 15 + 4 Neo Alien Cores 60 + the 4 Alien Cores in them 40;
+     * Neo Reality Reactor 235 = itself 15 + the Neo Entropy Reactor's other 115 + Entropy Reactor 15 + Loaded Core 15
+     * + 4 Alien Cores 40 + Locked Reactor 10 + 10 for the final craft. Same as Biscuit's upe_contest.py.
+     */
+    static final String DEFAULT_ITEM_BONUS = "Neo Entropy Reactor=115; Neo Reality Reactor=220; Neo Laser Rifle=5";
+
+    /** Forging the first uses up the second, so a run that already counted the second only gets the difference. */
+    private static final String[][] FORGED_FROM = {{"neo reality reactor", "neo entropy reactor"}};
+
+    /**
+     * Item points already counted for what this item was forged from (or what it went into), to take off a new copy:
+     * a Neo Reality Reactor after its Neo Entropy Reactor adds 235 - 130. Modifications aren't taken off.
+     */
+    int chainCredit(String key, Map<String, Have> seen) {
+        int credit = 0;
+        for (String[] f : FORGED_FROM) {
+            String other = key.equals(f[0]) ? f[1] : key.equals(f[1]) ? f[0] : null;
+            if (other == null || !seen.containsKey(other)) continue;
+            credit += Math.min(chainValue(other), chainValue(key));
+        }
+        return credit;
+    }
+
+    /** A Neo reactor's item points (tier 5 plus its bonus), by key. */
+    private int chainValue(String key) {
+        return utPoints(5) + itemBonus(key);
+    }
+
     int itemBonus(String name) {
         String key = itemKey(name);
-        for (String part : p.getProperty("contest.points.itemBonus", "Neo Reality Reactor=10; Neo Laser Rifle=5").split(";")) {
+        String saved = p.getProperty("contest.points.itemBonus", DEFAULT_ITEM_BONUS);
+        if (saved.replace(" ", "").equalsIgnoreCase("NeoRealityReactor=10;NeoLaserRifle=5")) saved = DEFAULT_ITEM_BONUS; // the old default
+        for (String part : saved.split(";")) {
             String[] kv = part.split("=");
             if (kv.length != 2 || kv[0].trim().isEmpty()) continue;
             if (!itemKey(kv[0].trim()).equals(key)) continue;
@@ -261,7 +295,8 @@ final class Contest {
             if (old == null) {
                 int base = "ST".equals(item.rarity) ? stPoints(item.id, item.name, false) : utPoints(tier);
                 int extra = itemBonus(item.id, item.name);
-                int got = base + extra + shinyPts + mod;
+                int credit = chainCredit(ik, have());
+                int got = Math.max(0, base + extra + shinyPts + mod - credit);
                 Have n = new Have();
                 n.shiny = shiny;
                 n.mod = mod;
@@ -272,7 +307,8 @@ final class Contest {
                     pts += got;
                     parts.add(("ST".equals(item.rarity) ? "ST (" + base + ")" : tierText(tier, base))
                             + (mod > 0 ? " + " + modName + " (" + mod + ")" : "") + (shiny ? " + shiny (" + shinyPts + ")" : "")
-                            + (extra > 0 ? " + " + extra + " bonus" : ""));
+                            + (extra > 0 ? " + " + extra + " bonus" : "")
+                            + (credit > 0 ? " - " + credit + " already counted in what it was forged from" : ""));
                 }
                 rows.add(at + "|" + item.id + "|" + item.name.replace('|', '/') + "|" + tier + "|" + (shinyPts + mod) + "|" + got
                         + "|The Forge|forge#" + item.id + "#" + at + "|" + ik + "|" + n.why() + "|" + mod + "|" + (shiny ? 1 : 0));
@@ -561,12 +597,17 @@ final class Contest {
         return false;
     }
 
+    private static final java.util.Set<String> NEO_REACTORS = new java.util.HashSet<>(java.util.Arrays.asList("neo entropy reactor", "neo reality reactor"));
+    /** Forged into the Neo reactors, whose points include them, so they score nothing themselves. */
+    private static final java.util.Set<String> CHAIN = new java.util.HashSet<>(java.util.Arrays.asList("locked reactor", "loaded core", "entropy reactor"));
+
     /** True for UT and ST items, the only ones a UPE counts. */
     static boolean counts(ItemInfo it) {
         return ("UT".equals(it.rarity) || "ST".equals(it.rarity)) && !tieredReskin(it)
-                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("neo ") && !itemKey(it.name).equals("neo reality reactor")
-                && neoRingOrCore(it.id)) // Neo rings and cores score nothing (only the Neo Reality Reactor counts)
-                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("alien core")); // nor do Alien Cores (2.32.11)
+                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("neo ") && !NEO_REACTORS.contains(itemKey(it.name))
+                && neoRingOrCore(it.id)) // Neo rings and cores score nothing (only the two Neo reactors count)
+                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("alien core")) // nor do Alien Cores (2.32.11)
+                && !(it.name != null && CHAIN.contains(itemKey(it.name))); // nor the rest of the reactor chain (2.33.3)
     }
 
     /** One scored item. */
@@ -590,8 +631,10 @@ final class Contest {
         /** Extra points for a white bag from certain dungeons (Oryx's Sanctuary +1...), and where. */
         int place;
         String placeWhy = "";
-        /** Extra points for this particular item (Neo Reality Reactor +2...). */
+        /** Extra points for this particular item (Neo Reality Reactor +220...). */
         int extra;
+        /** Points taken off because they already counted in the Neo reactor this was forged from (2.33.3). */
+        int credit;
 
         Score(ItemInfo item, int tier, int base, int bonus, String bonusWhy, int kind, int oldBonus, String oldWhy) {
             this.item = item;
@@ -613,7 +656,8 @@ final class Contest {
             return item.name + ": " + (tier == -1 ? "ST (" + base + ")" : tier > 0 ? "tier " + tier + " (" + base + ")" : "no tier (" + base + ")")
                     + (bonus > 0 ? " + " + bonusWhy + " (" + bonus + ")" : "")
                     + (place > 0 ? " + white from " + placeWhy + " (" + place + ")" : "")
-                    + (extra > 0 ? " + item bonus (" + extra + ")" : "") + " = " + points;
+                    + (extra > 0 ? " + item bonus (" + extra + ")" : "")
+                    + (credit > 0 ? " - already counted (" + credit + ")" : "") + " = " + points;
         }
     }
 
@@ -1042,6 +1086,10 @@ final class Contest {
             if (kind == 0 && extra > 0) { // some items are worth extra (first copy only)
                 sc.extra = extra;
                 sc.points += extra;
+            }
+            if (kind == 0) { // a Neo reactor whose other half already counted: only the difference
+                sc.credit = Math.min(sc.points, chainCredit(key, seen));
+                sc.points -= sc.credit;
             }
             out.add(sc);
             if (kind != 2) seen.put(key, now);
