@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.12
+
+- **Fixed:** a /pup link pasted without its `https://` (like `femcore.gay/pup/post?code=...`, which Discord sometimes
+  copies) wasn't recognised, so UPE posts and the guild rank ("Asking Biscuit..." forever) didn't reach Biscuit. The
+  pup now adds the `https://` itself, and fixes links already saved that way when it starts.
+
 ## 2.32.11
 
 - **Alien Cores don't count for the UPE.** Alien Core: Power, Warp, Corrosion and Dark Matter from Neo Forax score 0,

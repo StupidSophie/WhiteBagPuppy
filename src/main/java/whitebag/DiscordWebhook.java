@@ -61,6 +61,15 @@ public class DiscordWebhook {
         return url != null && WEBHOOK_URL.matcher(url.trim()).matches();
     }
 
+    /** A Biscuit link or Discord webhook pasted without its "https://" (femcore.gay/pup/post?code=...) gets it back. */
+    static String withScheme(String url) {
+        if (url == null) return null;
+        String t = url.trim();
+        if (t.isEmpty() || t.matches("(?i)^[a-z][a-z0-9+.-]*://.*")) return url;
+        String fixed = "https://" + t.replaceFirst("^/+", "");
+        return BISCUIT_LINK.matcher(fixed).matches() || WEBHOOK_URL.matcher(fixed).matches() ? fixed : url;
+    }
+
     static boolean isBiscuitLink(String url) {
         return url != null && BISCUIT_LINK.matcher(url.trim()).matches();
     }

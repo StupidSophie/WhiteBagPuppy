@@ -3334,7 +3334,7 @@ public class WhiteBagNotifier {
     /** A link at Biscuit's current address (anything else comes back unchanged). Also used for posts held in the outbox. */
     static String movedBiscuit(String value) {
         if (value == null) return null;
-        String updated = value;
+        String updated = DiscordWebhook.withScheme(value);
         for (String[] m : BISCUIT_MOVED) {
             updated = updated.replaceAll("(?i)(https?://)" + java.util.regex.Pattern.quote(m[0]) + "(?=[/?#]|$)", "https://" + m[1]);
         }
@@ -3358,7 +3358,7 @@ public class WhiteBagNotifier {
         } catch (Exception e) {
             log("*whimper* couldn't save the new Biscuit address: " + e);
         }
-        log("*wags tail* Biscuit moved to femcore.gay, so i updated your " + moved + " Biscuit link" + (moved == 1 ? "" : "s") + " to match.");
+        log("*wags tail* fixed up your " + moved + " Biscuit link" + (moved == 1 ? "" : "s") + " (new address, or a missing https://), so posts reach Biscuit.");
     }
 
     private synchronized boolean saveSettings() {
@@ -3369,6 +3369,11 @@ public class WhiteBagNotifier {
         }
         settings.setProperty("webhook.url", url);
         settings.setProperty("ping.userId", ping);
+        // a link pasted without its https:// (Discord sometimes copies it that way) still works
+        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook", "recap.url"}) {
+            String v = settings.getProperty(k);
+            if (v != null && !v.equals(DiscordWebhook.withScheme(v))) settings.setProperty(k, DiscordWebhook.withScheme(v));
+        }
         settings.setProperty("autostart", String.valueOf(autoStartBox != null && autoStartBox.isSelected()));
         if (soundBox != null) settings.setProperty("sounds", String.valueOf(soundBox.isSelected()));
         if (shotBox != null) settings.setProperty("screenshot", String.valueOf(shotBox.isSelected()));
