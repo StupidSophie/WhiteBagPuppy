@@ -3,6 +3,26 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.14
+
+- **The UPE tab shows Biscuit's score.** Your score, the item list, the best item and "Post my contest total" now use
+  Biscuit's count for your run (the same as the guild's UPE scoreboard, items added by hand and bonuses included)
+  as soon as Biscuit has it. If your pup counted something different, the score tile says so. Without a Biscuit link,
+  or before Biscuit has your run, it shows the pup's own count like before. It checks again about 10 seconds after
+  each UPE post.
+
+## 2.32.13
+
+- **Recaps just use your Biscuit link.** The separate "Recap webhook URL" box is gone: recaps and the friends
+  leaderboard go through the /pup link in Settings > Bag posts, and an old recap link left in the settings file no longer
+  gets in its way.
+
+## 2.32.12
+
+- **Fixed:** a /pup link pasted without its `https://` (like `femcore.gay/pup/post?code=...`, which Discord sometimes
+  copies) wasn't recognised, so UPE posts and the guild rank ("Asking Biscuit..." forever) didn't reach Biscuit. The
+  pup now adds the `https://` itself, and fixes links already saved that way when it starts.
+
 ## 2.32.11
 
 - **Alien Cores don't count for the UPE.** Alien Core: Power, Warp, Corrosion and Dark Matter from Neo Forax score 0,

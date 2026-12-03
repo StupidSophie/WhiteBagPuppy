@@ -1391,14 +1391,37 @@ final class Contest {
     }
 
     /** The "Contest total" / "RIP" post: total, items and best drops. */
+    /**
+     * Biscuit's own scoring of this run (2.32.14): what the guild's scoreboard counts, items added by hand included. Null
+     * until Biscuit has answered for this character, or from an older Biscuit.
+     */
+    UpeRank.Info biscuit() {
+        if (!on() || charId() < 0) return null;
+        UpeRank.Info r = UpeRank.latest(charName());
+        return r != null && r.items != null && r.rank > 0 && r.charId == charId() ? r : null;
+    }
+
+    /** The score to show: Biscuit's when it has one for this run, else the pup's own. */
+    int shownTotal() {
+        UpeRank.Info r = biscuit();
+        return r != null ? r.total : total();
+    }
+
+    /** The items to show, best first ({name, points, why}): Biscuit's when it has them, else the pup's own. */
+    List<String[]> shownBest() {
+        UpeRank.Info r = biscuit();
+        return r != null ? r.items : best();
+    }
+
     String summaryText(boolean died) {
-        List<String[]> best = best();
+        List<String[]> best = shownBest();
+        int shownTotal = shownTotal(), shownItems = biscuit() != null ? best.size() : items();
         StringBuilder sb = new StringBuilder();
         String who = (p.getProperty("contest.class", "") + " " + p.getProperty("contest.name", "")).trim();
         String to = p.getProperty("contest.diedTo", "");
         sb.append(died ? "💀 **RIP " + who + "**" + (to.isEmpty() ? "" : " (killed by " + to + ")") + "\n"
                 : "🏆 **" + who + "'s UPE so far**\n");
-        sb.append("**Total: ").append(total()).append(" points** from ").append(items()).append(items() == 1 ? " item" : " items").append("\n");
+        sb.append("**Total: ").append(shownTotal).append(" points** from ").append(shownItems).append(shownItems == 1 ? " item" : " items").append("\n");
         if (!best.isEmpty()) {
             sb.append("\n**Best drops**\n");
             for (int i = 0; i < Math.min(10, best.size()); i++)

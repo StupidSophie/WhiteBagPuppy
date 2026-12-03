@@ -206,7 +206,7 @@ final class Leaderboard {
      */
     static synchronized String send(String recapUrl, String account, Predicate<String> mine, boolean force) {
         String url = statsUrl(recapUrl);
-        if (url == null) return "the recap link isn't a bot link";
+        if (url == null) return "there's no Biscuit link yet (type /pup link in Discord)";
         String body = payload(account, mine);
         if (body == null) return null;
         long now = System.currentTimeMillis();
