@@ -200,6 +200,13 @@ final class Leaderboard {
     private static final Map<String, String> lastSent = new java.util.HashMap<>();
     private static final Map<String, Long> lastAt = new java.util.HashMap<>();
 
+    /** When totals last got through (any account), or 0. For the Connection check. */
+    static synchronized long lastSentAt() {
+        long t = 0;
+        for (long v : lastAt.values()) t = Math.max(t, v);
+        return t;
+    }
+
     /**
      * Sends this account's numbers if they changed (or an hour has passed). Returns a short problem description, or
      * null if all went well (or nothing needed sending).

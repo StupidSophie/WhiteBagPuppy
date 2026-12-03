@@ -3,6 +3,18 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.33.1
+
+- **New: Settings > Something not working?** with two buttons:
+  - **Connection check** tests, without posting anything: whether Biscuit answers and still knows your /pup link
+    (and whose it is, and which channels your bags, guild deaths and UPE posts go to), the friends leaderboard,
+    your online status, posts stuck waiting, Npcap and whether the pup can see the game (with the usual "why not"
+    checks if it can't), updates, and whether the pup can save in its folder. Each line says what to do about it.
+  - **Copy debug info** copies a summary to paste to Sophie (also saved as debug-info.txt): version, Windows and
+    Java, Npcap, what's connected, the last connection check, your settings, the end of any crash report and the
+    last 80 log lines. Links, link codes, keys, Discord ids, email addresses and your Windows user name are hidden.
+- Needs Biscuit 2026.12.03-5 or newer for the full Biscuit line (older Biscuits just say they're answering).
+
 ## 2.33.0
 
 - **New: the Glass look** (Settings > Look and sounds > "Glass look"). Frosted see-through cards over a soft pink,

@@ -774,6 +774,10 @@ public class WhiteBagNotifier {
     /** Names this pup said were online (account -> name), so it can say when they stop. */
     private final java.util.Map<Account, String> onlineSaid = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** The last online report's HTTP status (0: none yet, -1: couldn't reach Biscuit) and when, for the Connection check. */
+    private volatile int onlineLast;
+    private volatile long onlineLastAt;
+
     /** About once a minute: tells Biscuit who's playing on each account, and who's stopped. */
     private void sendOnline() {
         if (!Boolean.parseBoolean(settings.getProperty("online.on", "true"))) return;
@@ -783,7 +787,10 @@ public class WhiteBagNotifier {
             String report = GuildOnline.report(a);
             String said = onlineSaid.get(a);
             if (report != null) {
-                if (GuildOnline.send(url, report) / 100 == 2) onlineSaid.put(a, a.me.myName());
+                int answer = GuildOnline.send(url, report);
+                onlineLast = answer;
+                onlineLastAt = System.currentTimeMillis();
+                if (answer / 100 == 2) onlineSaid.put(a, a.me.myName());
                 if (said != null && !said.equalsIgnoreCase(a.me.myName())) GuildOnline.send(url, GuildOnline.offline(said));
             } else if (said != null) {
                 GuildOnline.send(url, GuildOnline.offline(said));
@@ -1255,6 +1262,101 @@ public class WhiteBagNotifier {
         }, (k, f) -> settings.getProperty(k, f));
     }
 
+    /** 2.33.1: "Something not working?": the Connection check and Copy debug info (Doctor). */
+    private void buildHelp(JPanel home) {
+        section(home, new Pixel.Heading("something not working?", 2), 26);
+        JLabel intro = Pixel.note("Check Biscuit, the leaderboard and the game (nothing gets posted), or copy a summary to send Sophie.");
+        intro.setForeground(Theme.BLACK);
+        section(home, intro, 6);
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        row.setOpaque(false);
+        Pixel.Button check = new Pixel.Button("Connection check", false);
+        check.addActionListener(e -> connectionCheck(check));
+        Pixel.Button copy = new Pixel.Button("Copy debug info", false);
+        copy.addActionListener(e -> copyDebugInfo());
+        row.add(check);
+        row.add(Box.createHorizontalStrut(8));
+        row.add(copy);
+        section(home, row, 10);
+    }
+
+    /** What Doctor needs to know about this pup. */
+    private final Doctor.Host doctorHost = new Doctor.Host() {
+        @Override public String biscuitLink() { return WhiteBagNotifier.this.biscuitLink(); }
+
+        @Override public String plainWebhook() {
+            String u = settings.getProperty("webhook.url", "").trim();
+            return DiscordWebhook.isValidUrl(u) && !DiscordWebhook.isBiscuitLink(u) ? u : null;
+        }
+
+        @Override public boolean watching() { return processor != null; }
+
+        @Override public boolean leaderboardJoined() { return Boolean.parseBoolean(settings.getProperty("leaderboard.join", "true")); }
+
+        @Override public String leaderboardProblem() { return leaderboardProblem; }
+
+        @Override public boolean onlineOn() { return Boolean.parseBoolean(settings.getProperty("online.on", "true")); }
+
+        @Override public int onlineLast() { return onlineLast; }
+
+        @Override public long onlineLastAt() { return onlineLastAt; }
+
+        @Override public String updateRepo() { return UpdateCheck.repo(settings.getProperty("update.repo")); }
+    };
+
+    /** Runs the Connection check in the background and shows what it found. */
+    private void connectionCheck(Pixel.Button button) {
+        saveSettings();
+        button.setEnabled(false);
+        button.setText("Checking...");
+        log("*sniff sniff* running the connection check...");
+        Thread t = new Thread(() -> {
+            java.util.List<Doctor.Line> found;
+            try {
+                found = Doctor.run(doctorHost);
+            } catch (Throwable ex) {
+                found = java.util.Collections.singletonList(new Doctor.Line(Doctor.Mark.BAD, "The check itself tripped over", String.valueOf(ex)));
+            }
+            final java.util.List<Doctor.Line> lines = found;
+            SwingUtilities.invokeLater(() -> {
+                button.setEnabled(true);
+                button.setText("Connection check");
+                String sum = Doctor.summary(lines);
+                log((sum.startsWith("everything") ? "*wags* connection check: " : "*tilts head* connection check: ") + sum);
+                for (Doctor.Line l : lines) if (l.mark == Doctor.Mark.BAD || l.mark == Doctor.Mark.WARN) log("    " + l);
+                boolean bad = false;
+                for (Doctor.Line l : lines) bad |= l.mark == Doctor.Mark.BAD;
+                int pick = CuteDialog.showOptionDialog(frame, Doctor.html(lines), "Connection check", JOptionPane.DEFAULT_OPTION,
+                        bad ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE, null, new Object[]{"Close", "Copy debug info"}, "Close");
+                if (pick == 1) copyDebugInfo();
+            });
+        }, "connection check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Copies a summary for Sophie (links, codes and ids hidden) and saves it as debug-info.txt too. */
+    private void copyDebugInfo() {
+        saveSettings();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (Account a : accounts) {
+            String n = a.me.myName();
+            if (n != null && !n.isEmpty()) names.add(n);
+        }
+        String text = Doctor.debugInfo(doctorHost, settings, logArea == null ? earlyLog.toString() : logArea.getText(), names);
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(text), null);
+        } catch (Exception ex) {
+            log("*whimper* couldn't copy to the clipboard: " + ex.getMessage());
+        }
+        try {
+            java.nio.file.Files.write(java.nio.file.Paths.get("debug-info.txt"), text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Exception ignored) {
+        }
+        log("*wags* debug info copied! Paste it to Sophie in Discord (it's also saved as debug-info.txt in the pup's folder). "
+                + "Your links, codes and Discord ids are hidden" + (Doctor.last == null ? "; run the Connection check first to include its results too." : "."));
+    }
+
     /** The Backups section on Home: back up now, restore, open the folder, and the weekly backup switch. */
     private void buildBackups(JPanel home) {
         section(home, new Pixel.Heading("backups", 2), 26);
@@ -1317,6 +1419,7 @@ public class WhiteBagNotifier {
         reread.addActionListener(e -> rereadGameFiles(true, ""));
         checkRow.add(reread);
         section(home, checkRow, 6);
+        buildHelp(home);
         Pixel.Check dark = new Pixel.Check("Dark mode (the pup wears pyjamas)", Theme.DARK);
         darkBox = dark;
         dark.addActionListener(e -> {
