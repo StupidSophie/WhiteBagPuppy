@@ -19,6 +19,28 @@ final class Theme {
 
     private static final Properties SAVED = readSettings();
     static final boolean DARK = "true".equalsIgnoreCase(SAVED.getProperty("theme.dark", "false").trim());
+    /**
+     * The Glass look (2.33, picked on Settings): frosted see-through cards over a soft pink, lilac and peach glow, the
+     * modern Outfit font and pink-to-lilac buttons. "theme.look=glass"; anything else is the Plushie look.
+     */
+    static final boolean GLASS = "glass".equalsIgnoreCase(SAVED.getProperty("theme.look", "plushie").trim());
+    /** Where the Glass look's gradients end (lilac). */
+    static final Color GLASS_END = new Color(DARK ? 0xA57BFF : 0xB58CFF);
+
+    /** The Glass look's colours for the main surfaces and text (light mode; dark mode keeps its night colours). */
+    private static final Map<Integer, Integer> GLASS_MAP = new HashMap<>();
+
+    static {
+        GLASS_MAP.put(0xF3EFFF, 0xFBE9F3); // the page
+        GLASS_MAP.put(0x33294A, 0x2A1F33); // ink
+        GLASS_MAP.put(0x7C7196, 0x8A7690); // muted text
+        GLASS_MAP.put(0xEEE8FB, 0xF1DDEA); // lines
+        GLASS_MAP.put(0xF7F4FF, 0xFFF3F8); // soft tiles and boxes you type in
+        GLASS_MAP.put(0xD9CCFF, 0xF6C9DD); // ears, other players' bars
+        GLASS_MAP.put(0xE7E0FB, 0xF0DCE7); // a switch that's off
+        GLASS_MAP.put(0xDDD3FB, 0xEFD3E1); // the ledge under a quiet button
+        GLASS_MAP.put(0xFAF8FF, 0xFFF6FA); // an empty slot
+    }
 
     /** The accent colour: the app is pink, and the others replace its pinks. */
     enum Accent {
@@ -135,6 +157,10 @@ final class Theme {
 
     /** This colour as it should look in the current mode and accent colour. */
     static Color c(Color col) {
+        if (GLASS && !DARK && col != null) {
+            Integer g = GLASS_MAP.get(col.getRGB() & 0xFFFFFF);
+            if (g != null) col = new Color((col.getAlpha() << 24) | g, true);
+        }
         return accent(night(col));
     }
 
@@ -150,6 +176,10 @@ final class Theme {
                 {0x5CCFA2, 0x2E9E73, 0x7ADDB5, 0xDCF6EA}, // mint
                 {0xFFA27F, 0xD9714D, 0xFFB49A, 0xFFE8DF}, // peach
                 {0x6FB6F2, 0x3F86C9, 0x8CC6F6, 0xE0EFFD}}; // sky
+        if (GLASS) { // the Glass look is always rose pink (its gradients end in lilac)
+            int[] rose = DARK ? new int[]{0xFF6FAE, 0xE0569A, 0xFF8FC0, 0x3B2333} : new int[]{0xE0569A, 0xC23B7E, 0xF06AAA, 0xFFE3EF};
+            return new Color(rose[which]);
+        }
         int row = ACCENT == Accent.PINK ? 1 : ACCENT == Accent.MINT ? 2 : ACCENT == Accent.PEACH ? 3 : ACCENT == Accent.SKY ? 4 : 0;
         if (DARK && which == 3) { // the soft tint at night: a little of the colour on the dark card
             Color m = new Color(t[row][0]), card = new Color(0x262036);
