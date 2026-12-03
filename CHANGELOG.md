@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.32.16
+
+- **Fewer false VPN warnings.** The "I can't see the game" check only names a VPN or booster when a program's name
+  starts with it (a word inside some other program's name no longer counts), says which program it saw so you can find
+  it in Task Manager, and says to ignore it if that VPN isn't connected (a VPN's background service often runs even
+  when it's off).
+
 ## 2.32.15
 
 - **Fixed:** reading new game files (after a game update, or with **Re-read game files**) failed with
