@@ -561,12 +561,16 @@ final class Contest {
         return false;
     }
 
+    /** Locked Reactor, Loaded Core and Entropy Reactor score nothing, like the Alien Cores (2.33.4). */
+    private static final java.util.Set<String> REACTOR_PARTS = new java.util.HashSet<>(java.util.Arrays.asList("locked reactor", "loaded core", "entropy reactor"));
+
     /** True for UT and ST items, the only ones a UPE counts. */
     static boolean counts(ItemInfo it) {
         return ("UT".equals(it.rarity) || "ST".equals(it.rarity)) && !tieredReskin(it)
                 && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("neo ") && !itemKey(it.name).equals("neo reality reactor")
                 && neoRingOrCore(it.id)) // Neo rings and cores score nothing (only the Neo Reality Reactor counts)
-                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("alien core")); // nor do Alien Cores (2.32.11)
+                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("alien core")) // nor do Alien Cores (2.32.11)
+                && !(it.name != null && REACTOR_PARTS.contains(itemKey(it.name))); // nor the reactor parts (2.33.4)
     }
 
     /** One scored item. */
