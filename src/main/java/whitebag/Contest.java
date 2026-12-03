@@ -565,7 +565,8 @@ final class Contest {
     static boolean counts(ItemInfo it) {
         return ("UT".equals(it.rarity) || "ST".equals(it.rarity)) && !tieredReskin(it)
                 && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("neo ") && !itemKey(it.name).equals("neo reality reactor")
-                && neoRingOrCore(it.id)); // Neo rings and cores score nothing (only the Neo Reality Reactor counts)
+                && neoRingOrCore(it.id)) // Neo rings and cores score nothing (only the Neo Reality Reactor counts)
+                && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("alien core")); // nor do Alien Cores (2.32.11)
     }
 
     /** One scored item. */

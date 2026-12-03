@@ -49,6 +49,46 @@ final class ContestPage extends MoreTabs.Page {
     private final Pixel.Check on;
     private final JTextField url;
     private Pixel.Check mini;
+    /** Holds the "Undo: go back to …" button while there's a run to go back to. */
+    private final JPanel undoRow = new JPanel();
+    private String undoShown;
+
+    /** Shows (or hides) the button that puts the last UPE run back. */
+    private void refreshUndo() {
+        String[] back = ctl.contest().previousRun();
+        String sig = back == null ? "" : back[0] + "|" + back[1];
+        if (sig.equals(undoShown)) return;
+        undoShown = sig;
+        undoRow.removeAll();
+        if (back != null) {
+            Pixel.Button undo = new Pixel.Button("Undo: go back to " + back[0] + " (" + back[1] + " points)", false);
+            undo.setToolTipText("Picked a new UPE character by mistake? This puts your last run back, with its points and items "
+                    + "(drops since then join it, without counting what it already had twice).");
+            undo.addActionListener(e -> {
+                int ok = CuteDialog.showConfirmDialog(this, "Go back to your " + back[0] + " run, with its " + back[1] + " points?",
+                        "Undo new contest character", JOptionPane.OK_CANCEL_OPTION);
+                if (ok != JOptionPane.OK_OPTION) return;
+                if (ctl.contest().undoNewRun()) {
+                    ctl.save();
+                    ctl.log("*happy wiggle* UPE: back to " + ctl.contest().who() + " with " + ctl.contest().total() + " points.");
+                } else {
+                    CuteDialog.showMessageDialog(this, "I couldn't put the last run back.", "Undo", JOptionPane.WARNING_MESSAGE);
+                }
+                on.setSelected(ctl.contest().on());
+                changed();
+            });
+            undoRow.add(Box.createVerticalStrut(6));
+            undoRow.add(row(undo));
+        }
+        undoRow.revalidate();
+        undoRow.repaint();
+    }
+
+    @Override
+    void changed() {
+        SwingUtilities.invokeLater(this::refreshUndo);
+        super.changed();
+    }
 
     ContestPage(Account account, Ctl ctl) {
         this.account = account;
@@ -109,28 +149,12 @@ final class ContestPage extends MoreTabs.Page {
         Pixel.Button total = new Pixel.Button("Post my contest total", false);
         total.addActionListener(e -> ctl.postTotal());
         top.add(row(pick, total));
-        String[] back = ctl.contest().previousRun();
-        if (back != null) {
-            // picked a new character by mistake? go back to the run before (only while the new one has nothing scored)
-            Pixel.Button undo = new Pixel.Button("Undo: go back to " + back[0] + " (" + back[1] + " points)", false);
-            undo.setToolTipText("Picked a new UPE character by mistake? This puts your last run back, with its points and items "
-                    + "(drops since then join it, without counting what it already had twice).");
-            undo.addActionListener(e -> {
-                int ok = CuteDialog.showConfirmDialog(this, "Go back to your " + back[0] + " run, with its " + back[1] + " points?",
-                        "Undo new contest character", JOptionPane.OK_CANCEL_OPTION);
-                if (ok != JOptionPane.OK_OPTION) return;
-                if (ctl.contest().undoNewRun()) {
-                    ctl.save();
-                    ctl.log("*happy wiggle* UPE: back to " + ctl.contest().who() + " with " + ctl.contest().total() + " points.");
-                } else {
-                    CuteDialog.showMessageDialog(this, "I couldn't put the last run back.", "Undo", JOptionPane.WARNING_MESSAGE);
-                }
-                on.setSelected(ctl.contest().on());
-                changed();
-            });
-            top.add(Box.createVerticalStrut(6));
-            top.add(row(undo));
-        }
+        // picked a new character by mistake? the way back appears here right away (it used to need a restart)
+        undoRow.setOpaque(false);
+        undoRow.setLayout(new BoxLayout(undoRow, BoxLayout.Y_AXIS));
+        undoRow.setAlignmentX(LEFT_ALIGNMENT);
+        top.add(undoRow);
+        refreshUndo();
         top.add(Box.createVerticalStrut(8));
         mini = new Pixel.Check("Mini UPE window (on top of the game)", ctl.mini().isOn());
         mini.setToolTipText("A small always-on-top box with your contest total and the last item that scored. Drag it anywhere.");
