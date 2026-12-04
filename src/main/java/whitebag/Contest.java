@@ -1465,6 +1465,31 @@ final class Contest {
         return out;
     }
 
+    /**
+     * The quest chests in a bag ("Moonlit Epic Quest Chest": the Generous modifier's boss drops one). Logged for the UPE,
+     * 0 points, like blueprints (2.34.5).
+     */
+    static List<String> chests(BagDrop drop) {
+        List<String> out = new ArrayList<>();
+        for (ItemInfo it : drop.items()) {
+            String shown = it.name;
+            try {
+                ItemXml.Info x = ItemXml.of(it.id);
+                if (x != null && x.display != null && !x.display.isEmpty()) shown = x.display;
+            } catch (Throwable ignored) {
+            }
+            if (shown != null && shown.toLowerCase(Locale.ROOT).endsWith("quest chest")) out.add(shown);
+        }
+        return out;
+    }
+
+    /** The lines a bag post gets for its quest chests (Biscuit reads the gift box). */
+    static String chestLines(List<String> chests) {
+        StringBuilder sb = new StringBuilder();
+        for (String b : chests) sb.append(sb.length() > 0 ? "\n" : "").append("\uD83C\uDF81 **").append(b).append("**: quest chest, logged (0 points)");
+        return sb.toString();
+    }
+
     /** Class names, for telling whose set a shard is ("Killbilly Warrior Set Shard" is a Warrior's). */
     private static final String[] CLASS_NAMES = {"Rogue", "Archer", "Wizard", "Priest", "Warrior", "Knight", "Paladin",
             "Assassin", "Necromancer", "Huntress", "Mystic", "Trickster", "Sorcerer", "Ninja", "Samurai", "Bard",

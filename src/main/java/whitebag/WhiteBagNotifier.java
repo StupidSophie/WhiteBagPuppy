@@ -241,7 +241,8 @@ public class WhiteBagNotifier {
             java.util.List<Contest.Score> scores = contest.score(drop, a.dps.lastKill(20_000), ch == null ? -1 : ch.objectType);
             java.util.List<String> blueprints = Contest.blueprints(drop);
             java.util.List<String> shards = Contest.shards(drop, ch == null ? -1 : ch.objectType);
-            if (scores.isEmpty() && blueprints.isEmpty() && shards.isEmpty()) return; // no UT or ST, blueprint or usable shard
+            java.util.List<String> chests = Contest.chests(drop);
+            if (scores.isEmpty() && blueprints.isEmpty() && shards.isEmpty() && chests.isEmpty()) return; // nothing for the UPE
             String items = String.join(", ", drop.itemNames());
             if (a.me.charId() != contest.charId()) {
                 log("*sniffs* " + drop.bagName + " bag with " + items + ", but you're not on your UPE character, so it doesn't count.");
@@ -255,13 +256,15 @@ public class WhiteBagNotifier {
             refreshContest();
             if (!blueprints.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", blueprints) + " (blueprints are 0 points).");
             if (!shards.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", shards) + " (ST shards are 0 points).");
-            if (sum == 0 && blueprints.isEmpty() && shards.isEmpty()) {
+            if (!chests.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", chests) + " (quest chests are 0 points).");
+            if (sum == 0 && blueprints.isEmpty() && shards.isEmpty() && chests.isEmpty()) {
                 log("*sniffs* UPE, no points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
                 return;
             }
             String why = Contest.lines(scores);
             if (!blueprints.isEmpty()) why = why.isEmpty() ? Contest.blueprintLines(blueprints) : why + "\n" + Contest.blueprintLines(blueprints);
             if (!shards.isEmpty()) why = why.isEmpty() ? Contest.shardLines(shards) : why + "\n" + Contest.shardLines(shards);
+            if (!chests.isEmpty()) why = why.isEmpty() ? Contest.chestLines(chests) : why + "\n" + Contest.chestLines(chests);
             if (sum > 0) log("*BARK!* UPE +" + sum + " points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
             String url = upeUrl(settings);
             if (url.isEmpty()) return;
@@ -385,6 +388,12 @@ public class WhiteBagNotifier {
 
     private static void launch(String[] args) {
         System.out.println("Java " + System.getProperty("java.version") + " (" + System.getProperty("sun.arch.data.model") + "-bit)");
+        // already running? bring that pup to the front (2.34.3); started by Windows at sign-in, just leave it be
+        if (!SingleInstance.claim(java.util.Arrays.asList(args).contains("--startup"))) {
+            System.out.println("White Bag Puppy is already running: asked it to come to the front.");
+            System.exit(0);
+            return;
+        }
         Util.setSaveLogs(false);
         Updater.launchArgs = args.clone();
         for (int i = 0; i < args.length - 1; i++) {
@@ -1308,6 +1317,9 @@ public class WhiteBagNotifier {
         frame.setVisible(true);
         if ((frame.getExtendedState() & Frame.ICONIFIED) != 0) frame.setExtendedState(frame.getExtendedState() & ~Frame.ICONIFIED);
         frame.toFront();
+        // Windows only flashes the taskbar for a window that asks to come forward by itself: on top for a moment
+        frame.setAlwaysOnTop(true);
+        frame.setAlwaysOnTop(false);
         frame.requestFocus();
     }
 
@@ -1320,7 +1332,7 @@ public class WhiteBagNotifier {
             msg.setLayout(new BoxLayout(msg, BoxLayout.Y_AXIS));
             msg.setOpaque(false);
             JLabel words = new JLabel("<html><div style='width:330px'>I can keep watching for bags from the system tray, by the clock, "
-                    + "with a pop-up when a white bag drops. Or I can close all the way.</div></html>");
+                    + "and come back when you double-click my icon. Or I can close all the way.</div></html>");
             words.setFont(Cute.font(Font.PLAIN, 13.5f));
             words.setForeground(Pixel.MUTED);
             words.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1372,7 +1384,7 @@ public class WhiteBagNotifier {
     /** While the window is in the tray: a Windows pop-up for white bags. */
     private void trayBag(BagDrop drop) {
         Tray.refresh();
-        if (!Tray.showing() || frame.isVisible() || !"true".equals(settings.getProperty("tray.notify", "true"))) return;
+        if (!Tray.showing() || frame.isVisible() || !"true".equals(settings.getProperty("tray.notify", "false"))) return; // off unless ticked
         if (drop.type != BagType.WHITE && drop.type != BagType.BOOSTED_WHITE) return;
         String items = String.join(", ", drop.itemNames());
         Tray.notify("White bag!" + (items.isEmpty() ? "" : " " + items),
@@ -1438,7 +1450,7 @@ public class WhiteBagNotifier {
             });
             section(home, withWindows, 2);
         }
-        Pixel.Check pop = new Pixel.Check("Pop-up for white bags while I'm in the tray", !"false".equals(settings.getProperty("tray.notify")));
+        Pixel.Check pop = new Pixel.Check("Pop-up for white bags while I'm in the tray", "true".equals(settings.getProperty("tray.notify")));
         pop.addActionListener(e -> {
             settings.setProperty("tray.notify", String.valueOf(pop.isSelected()));
             saveSettings();
@@ -2869,6 +2881,7 @@ public class WhiteBagNotifier {
         boolean fromStartup = java.util.Arrays.asList(Updater.launchArgs == null ? new String[0] : Updater.launchArgs).contains("--startup");
         startedInTray = !firstRun && (fromStartup || "true".equals(settings.getProperty("tray.start"))) && Tray.show(trayHost, trayImage());
         if (!startedInTray) frame.setVisible(true);
+        SingleInstance.ready(this::showWindow); // opening the pup again brings this one to the front
         if (overlay != null) overlay.start();
         root.requestFocusInWindow();
 

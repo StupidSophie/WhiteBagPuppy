@@ -3,6 +3,31 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.5
+
+- **UPE: quest chests are logged, for 0 points.** The Quest Chest a boss drops with the Generous modifier (and any
+  other "... Quest Chest") goes in your UPE post as a 🎁 line, like blueprints and ST shards. Biscuit keeps them on
+  your run under "Quest chests" in /upe player; they never add points. Needs Biscuit 2026.12.05-1.
+- 2.34.2 to 2.34.4 (below) are in this release too: the tray pop-up off by default, one pup at a time, and the Item
+  finder's search box keeping your typing.
+
+## 2.34.4
+
+- Fixed: typing in the Item finder's search box could lose letters while the items loaded (each letter rebuilt the
+  whole page, box and all). Now only the items refresh, a moment after you stop typing.
+
+## 2.34.3
+
+- **Only one pup at a time.** Opening White Bag Puppy while it's already running (in the tray, minimised or behind
+  other windows) brings that pup to the front instead of starting a second copy. A copy started by Windows at
+  sign-in just closes if one is already running. (The pups find each other on a local port, this computer only.)
+
+## 2.34.2
+
+- The white bag pop-up from the tray is now off unless you tick it (Settings > When I close the window).
+- The Item finder fits more on screen: its filters share one row when there's room, and the tiles are a little
+  smaller, so short lists (like the 7 ST bows) show whole without scrolling in a smaller window.
+
 ## 2.34.1
 
 - Fixed: the Item finder's grid could cut off its last row (the grid's height was worked out before it knew how much
