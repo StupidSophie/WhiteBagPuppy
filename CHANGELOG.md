@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.3
+
+- **Only one pup at a time.** Opening White Bag Puppy while it's already running (in the tray, minimised or behind
+  other windows) brings that pup to the front instead of starting a second copy. A copy started by Windows at
+  sign-in just closes if one is already running. (The pups find each other on a local port, this computer only.)
+
 ## 2.34.2
 
 - The white bag pop-up from the tray is now off unless you tick it (Settings > When I close the window).

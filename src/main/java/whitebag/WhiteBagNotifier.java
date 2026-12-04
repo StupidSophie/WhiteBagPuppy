@@ -385,6 +385,12 @@ public class WhiteBagNotifier {
 
     private static void launch(String[] args) {
         System.out.println("Java " + System.getProperty("java.version") + " (" + System.getProperty("sun.arch.data.model") + "-bit)");
+        // already running? bring that pup to the front (2.34.3); started by Windows at sign-in, just leave it be
+        if (!SingleInstance.claim(java.util.Arrays.asList(args).contains("--startup"))) {
+            System.out.println("White Bag Puppy is already running: asked it to come to the front.");
+            System.exit(0);
+            return;
+        }
         Util.setSaveLogs(false);
         Updater.launchArgs = args.clone();
         for (int i = 0; i < args.length - 1; i++) {
@@ -1308,6 +1314,9 @@ public class WhiteBagNotifier {
         frame.setVisible(true);
         if ((frame.getExtendedState() & Frame.ICONIFIED) != 0) frame.setExtendedState(frame.getExtendedState() & ~Frame.ICONIFIED);
         frame.toFront();
+        // Windows only flashes the taskbar for a window that asks to come forward by itself: on top for a moment
+        frame.setAlwaysOnTop(true);
+        frame.setAlwaysOnTop(false);
         frame.requestFocus();
     }
 
@@ -2869,6 +2878,7 @@ public class WhiteBagNotifier {
         boolean fromStartup = java.util.Arrays.asList(Updater.launchArgs == null ? new String[0] : Updater.launchArgs).contains("--startup");
         startedInTray = !firstRun && (fromStartup || "true".equals(settings.getProperty("tray.start"))) && Tray.show(trayHost, trayImage());
         if (!startedInTray) frame.setVisible(true);
+        SingleInstance.ready(this::showWindow); // opening the pup again brings this one to the front
         if (overlay != null) overlay.start();
         root.requestFocusInWindow();
 
