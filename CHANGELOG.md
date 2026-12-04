@@ -3,6 +3,26 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.1
+
+- Fixed: the Item finder's grid could cut off its last row (the grid's height was worked out before it knew how much
+  room it really had). Also, in a narrow window, an item's name could disappear from its details.
+
+## 2.34.0
+
+- **New: Loot > Item finder.** Every UT and ST item by what it is. Category is a nested menu: Weapon, Ability and
+  Armor each open their kinds (Bow, Dagger, Staff, Katana..., Tome, Quiver, Helm..., Robe, Leather armor, Heavy armor),
+  and Ring is one list, each with how many items it has. Next to it are UT/ST, a Class picker and a search box (items
+  or dungeons). Click an item for its picture, who can wear it, every dungeon it drops in (with your runs and dry
+  streak there), your own finds, and buttons to open it on RealmEye or in the Collection. Where items drop comes from
+  the Collection's list; what each item is comes from the game files.
+- **New: the system tray.** Closing the window can keep the pup watching from the tray by the clock. The first time,
+  it asks (and can remember); Settings > When I close the window picks Keep it in the tray, Quit the pup, or Ask me.
+  Double-click the tray icon to open the pup; right-click it for Open, Pause or Start watching, Mute barks, Show the
+  overlay and Quit. While it's in the tray, white bags pop up as a Windows notification (can be turned off).
+  Also new: Start in the tray, and Start with Windows (a shortcut in your Startup folder that opens the pup in the
+  tray, watching).
+
 ## 2.33.4
 
 - **UPE: undid 2.33.3's Neo reactor points.** Back to how it was before: Neo Reality Reactor is +10 extra (25 with

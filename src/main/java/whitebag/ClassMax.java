@@ -33,6 +33,16 @@ final class ClassMax {
         }
     }
 
+    /** Every class the game files list (with its slots), in game order. */
+    static java.util.List<Integer> classTypes() {
+        if (table == null) load();
+        synchronized (slotTable) {
+            java.util.List<Integer> out = new java.util.ArrayList<>(slotTable.keySet());
+            java.util.Collections.sort(out);
+            return out;
+        }
+    }
+
     /** True if this class can wear an item of this slot type (true when either isn't known). */
     static boolean canEquip(int classType, int itemSlotType) {
         int[] s = slots(classType);

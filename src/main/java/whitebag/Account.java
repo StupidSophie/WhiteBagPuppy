@@ -143,6 +143,8 @@ final class Account {
     MoreTabs.VaultPage vaultPage;
     MoreTabs.LootPage lootPage;
     BookPage bookPage;
+    /** Loot > Item finder (2.34.0). */
+    ItemFinderPage finderPage;
     DungeonPage dungeonPage;
     KillsPage killsPage;
     FightHistoryPage fightHistoryPage;
@@ -521,6 +523,7 @@ final class Account {
                 r -> isMine(r.account));
         bookPage.who = () -> key == null ? "" : History.nameOf(key);
         bookPage.account = () -> key;
+        finderPage = new ItemFinderPage();
         dungeonPage = new DungeonPage(e -> isMine(e.account));
         lootPage = new MoreTabs.LootPage(e -> isMine(e.account),
                 r -> isMine(r.account));
