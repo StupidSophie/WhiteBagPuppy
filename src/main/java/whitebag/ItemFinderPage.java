@@ -98,6 +98,9 @@ final class ItemFinderPage extends MoreTabs.Page {
         });
         detail.setOpaque(false);
         detail.setLayout(new BoxLayout(detail, BoxLayout.Y_AXIS));
+        results.setOpaque(false);
+        results.setLayout(new BoxLayout(results, BoxLayout.Y_AXIS));
+        typing.setRepeats(false);
     }
 
     @Override
@@ -225,6 +228,24 @@ final class ItemFinderPage extends MoreTabs.Page {
         }
         gap(10);
 
+        allItems = all;
+        results.removeAll();
+        list.add(left(results));
+        buildResults();
+    }
+
+    /** The items and the details: rebuilt on their own while you type, so the search box keeps your typing. */
+    private final JPanel results = new JPanel();
+    private List<LootBook.Item> allItems = new ArrayList<>();
+    private final Timer typing = new Timer(250, e -> {
+        buildResults();
+        results.revalidate();
+        results.repaint();
+    });
+
+    private void buildResults() {
+        results.removeAll();
+        List<LootBook.Item> all = allItems;
         String q = LootBook.norm(search.getText());
         List<LootBook.Item> shown = new ArrayList<>();
         for (LootBook.Item it : all) if (matches(it, q)) shown.add(it);
@@ -256,18 +277,17 @@ final class ItemFinderPage extends MoreTabs.Page {
             two.add(gridBox);
             two.add(Box.createHorizontalStrut(18));
             two.add(detail);
-            list.add(left(two));
+            results.add(left(two));
         } else {
-            list.add(left(gridBox));
-            gap(14);
-            list.add(left(detail));
+            results.add(left(gridBox));
+            results.add(Box.createVerticalStrut(14));
+            results.add(left(detail));
         }
     }
 
-    /** Only the search changed: no need to rebuild the menus. */
+    /** Only the search changed: refresh the items after a short pause, leaving the box (and your typing) alone. */
     private void refilter() {
-        changed();
-        SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(search::requestFocusInWindow));
+        typing.restart();
     }
 
     private JComponent box(JComponent head, JComponent body, JComponent empty) {

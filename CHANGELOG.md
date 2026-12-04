@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.4
+
+- Fixed: typing in the Item finder's search box could lose letters while the items loaded (each letter rebuilt the
+  whole page, box and all). Now only the items refresh, a moment after you stop typing.
+
 ## 2.34.3
 
 - **Only one pup at a time.** Opening White Bag Puppy while it's already running (in the tray, minimised or behind
