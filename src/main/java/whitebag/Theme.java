@@ -1,5 +1,7 @@
 package whitebag;
 
+import javax.swing.BorderFactory;
+
 import javax.swing.UIManager;
 import java.awt.Color;
 import java.io.FileInputStream;
@@ -280,7 +282,14 @@ final class Theme {
     static void installUi() {
         UIManager.put("ComboBoxUI", RoundCombo.class.getName()); // rounded drop-downs, day and night
         UIManager.put(RoundCombo.class.getName(), RoundCombo.class);
-        if (!DARK) return;
+        if (!DARK) { // light: menus in the pup's colours too (the Item finder's Category menu, 2.34.0)
+            Color pink = c(GLASS ? 0xFBD5E6 : 0xFFE2EE), white = c(0xFFFFFF), ink = c(0x33294A);
+            for (String k : new String[]{"PopupMenu.background", "Menu.background", "MenuItem.background"}) UIManager.put(k, white);
+            for (String k : new String[]{"Menu.foreground", "MenuItem.foreground", "Menu.selectionForeground", "MenuItem.selectionForeground"}) UIManager.put(k, ink);
+            for (String k : new String[]{"Menu.selectionBackground", "MenuItem.selectionBackground"}) UIManager.put(k, pink);
+            UIManager.put("PopupMenu.border", BorderFactory.createLineBorder(c(0xE7E0FB), 2));
+            return;
+        }
         Color bg = c(0xE9E2F3), card = WHITE, text = BLACK, line = c(0xD5C9E4), field = c(0xFFF9FB), sel = c(0xFFE2EE);
         String[] backs = {"Panel.background", "OptionPane.background", "Viewport.background", "ScrollPane.background",
                 "ScrollBar.background", "ScrollBar.track", "TabbedPane.background", "SplitPane.background", "ToolBar.background",

@@ -1262,6 +1262,190 @@ public class WhiteBagNotifier {
         }, (k, f) -> settings.getProperty(k, f));
     }
 
+    // ---------------------------------------------------------------- the system tray (2.34.0)
+
+    /** True when this run started straight in the tray (Start with Windows, or Start in the tray). */
+    private boolean startedInTray;
+
+    private Image trayImage() {
+        return AppIcon.at(AppIcon.of(settings.getProperty("app.icon")), 64);
+    }
+
+    /** What the tray icon's menu does. */
+    private final Tray.Host trayHost = new Tray.Host() {
+        @Override public void open() { SwingUtilities.invokeLater(WhiteBagNotifier.this::showWindow); }
+
+        @Override public boolean watching() { return processor != null; }
+
+        @Override public void setWatching(boolean on) {
+            SwingUtilities.invokeLater(() -> { if (on) startSniffer(); else stopSniffer(); });
+        }
+
+        @Override public boolean muted() { return !Squeak.enabled; }
+
+        @Override public void setMuted(boolean muted) {
+            SwingUtilities.invokeLater(() -> {
+                Squeak.enabled = !muted;
+                if (soundBox != null) soundBox.setSelected(!muted);
+                saveSettings();
+                log(muted ? "*shh* barks muted (tray menu)." : "*wags* barks are back on.");
+            });
+        }
+
+        @Override public boolean overlayOn() { return overlay != null && overlay.isOn(); }
+
+        @Override public void setOverlay(boolean on) {
+            SwingUtilities.invokeLater(() -> { if (overlay != null) overlay.setOn(on); });
+        }
+
+        @Override public int bagsToday() { return bagsToday; }
+
+        @Override public void quit() { SwingUtilities.invokeLater(WhiteBagNotifier.this::quitPup); }
+    };
+
+    /** Brings the window back from the tray (or from minimised) to the front. */
+    private void showWindow() {
+        frame.setVisible(true);
+        if ((frame.getExtendedState() & Frame.ICONIFIED) != 0) frame.setExtendedState(frame.getExtendedState() & ~Frame.ICONIFIED);
+        frame.toFront();
+        frame.requestFocus();
+    }
+
+    /** The window's close button: to the tray, quit, or ask (Settings > When I close the window). */
+    private void closeWindow() {
+        String action = settings.getProperty("close.action", "ask");
+        if (!Tray.supported()) action = "quit";
+        if (action.equals("ask")) {
+            JPanel msg = new JPanel();
+            msg.setLayout(new BoxLayout(msg, BoxLayout.Y_AXIS));
+            msg.setOpaque(false);
+            JLabel words = new JLabel("<html><div style='width:330px'>I can keep watching for bags from the system tray, by the clock, "
+                    + "with a pop-up when a white bag drops. Or I can close all the way.</div></html>");
+            words.setFont(Cute.font(Font.PLAIN, 13.5f));
+            words.setForeground(Pixel.MUTED);
+            words.setAlignmentX(Component.LEFT_ALIGNMENT);
+            Pixel.Check remember = new Pixel.Check("Remember this (change it any time in Settings)", true);
+            remember.setAlignmentX(Component.LEFT_ALIGNMENT);
+            msg.add(words);
+            msg.add(Box.createVerticalStrut(10));
+            msg.add(remember);
+            int pick = CuteDialog.showOptionDialog(frame, msg, "Keep sniffing in the tray?", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+                    new Object[]{"Keep it in the tray", "Quit the pup", "Cancel"}, "Keep it in the tray");
+            if (pick != 0 && pick != 1) return; // closed the question or Cancel: stay open
+            action = pick == 0 ? "tray" : "quit";
+            if (remember.isSelected()) {
+                settings.setProperty("close.action", action);
+                saveSettings();
+                if (closeChoice != null) closeChoice.run();
+            }
+        }
+        if (action.equals("tray")) toTray();
+        else quitPup();
+    }
+
+    /** Hides the window; the pup carries on from the tray. */
+    private void toTray() {
+        if (!Tray.show(trayHost, trayImage())) {
+            log("*tilts head* this computer has no system tray, so I closed instead.");
+            quitPup();
+            return;
+        }
+        saveSettings();
+        frame.setVisible(false);
+        log("*curls up by the clock* I'm in the system tray" + (processor != null ? ", still watching for bags." : " (not watching: right-click my icon to start)."));
+        if (!"true".equals(settings.getProperty("tray.told"))) {
+            settings.setProperty("tray.told", "true");
+            saveSettings();
+            Tray.notify("White Bag Puppy is in the tray", processor != null ? "Still watching for bags. Double-click the pup to open it."
+                    : "Right-click the pup to start watching, or double-click to open it.");
+        }
+    }
+
+    /** Closes the pup for real (the tray menu's Quit, or the close button set to quit). */
+    private void quitPup() {
+        saveSettings();
+        Tray.hide();
+        frame.dispose();
+        System.exit(0);
+    }
+
+    /** While the window is in the tray: a Windows pop-up for white bags. */
+    private void trayBag(BagDrop drop) {
+        Tray.refresh();
+        if (!Tray.showing() || frame.isVisible() || !"true".equals(settings.getProperty("tray.notify", "true"))) return;
+        if (drop.type != BagType.WHITE && drop.type != BagType.BOOSTED_WHITE) return;
+        String items = String.join(", ", drop.itemNames());
+        Tray.notify("White bag!" + (items.isEmpty() ? "" : " " + items),
+                (drop.mapName.isEmpty() ? "" : drop.mapName) + (drop.playerName == null || drop.playerName.isEmpty() ? "" : " · " + drop.playerName));
+    }
+
+    /** Refreshes the close-choice buttons in Settings after the question saved an answer. */
+    private Runnable closeChoice;
+
+    /** Settings > When I close the window: tray, quit or ask; start in the tray; start with Windows; white bag pop-ups. */
+    private void buildClosing(JPanel home) {
+        section(home, new Pixel.Heading("when I close the window", 2), 26);
+        if (!Tray.supported()) {
+            JLabel no = Pixel.note("This computer has no system tray, so closing the window quits the pup.");
+            no.setForeground(Theme.BLACK);
+            section(home, no, 6);
+            return;
+        }
+        String[] actions = {"tray", "quit", "ask"};
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        row.setOpaque(false);
+        int sel = Math.max(0, java.util.Arrays.asList(actions).indexOf(settings.getProperty("close.action", "ask")));
+        final JComponent[] seg = new JComponent[1];
+        seg[0] = new LogTabs.Segments(new String[]{"Keep it in the tray", "Quit the pup", "Ask me"}, sel, i -> {
+            settings.setProperty("close.action", actions[i]);
+            saveSettings();
+        });
+        row.add(seg[0]);
+        closeChoice = () -> {
+            row.removeAll();
+            int now = Math.max(0, java.util.Arrays.asList(actions).indexOf(settings.getProperty("close.action", "ask")));
+            row.add(new LogTabs.Segments(new String[]{"Keep it in the tray", "Quit the pup", "Ask me"}, now, i -> {
+                settings.setProperty("close.action", actions[i]);
+                saveSettings();
+            }));
+            row.revalidate();
+            row.repaint();
+        };
+        section(home, row, 8);
+        Pixel.Check startTray = new Pixel.Check("Start in the tray (open straight to the tray, watching)", "true".equals(settings.getProperty("tray.start")));
+        startTray.addActionListener(e -> {
+            settings.setProperty("tray.start", String.valueOf(startTray.isSelected()));
+            saveSettings();
+        });
+        section(home, startTray, 6);
+        if (Tray.windows()) {
+            Pixel.Check withWindows = new Pixel.Check("Start with Windows (in the tray, watching)", Tray.startsWithWindows());
+            withWindows.addActionListener(e -> {
+                boolean on = withWindows.isSelected();
+                withWindows.setEnabled(false);
+                new Thread(() -> {
+                    String problem = Tray.setStartWithWindows(on);
+                    SwingUtilities.invokeLater(() -> {
+                        withWindows.setEnabled(true);
+                        if (problem != null) {
+                            withWindows.setSelected(!on);
+                            log("*whimper* Start with Windows: " + problem + ".");
+                        } else {
+                            log(on ? "*wags* I'll start with Windows now, in the tray and watching." : "*nods* I won't start with Windows any more.");
+                        }
+                    });
+                }, "startup shortcut").start();
+            });
+            section(home, withWindows, 2);
+        }
+        Pixel.Check pop = new Pixel.Check("Pop-up for white bags while I'm in the tray", !"false".equals(settings.getProperty("tray.notify")));
+        pop.addActionListener(e -> {
+            settings.setProperty("tray.notify", String.valueOf(pop.isSelected()));
+            saveSettings();
+        });
+        section(home, pop, 2);
+    }
+
     /** 2.33.1: "Something not working?": the Connection check and Copy debug info (Doctor). */
     private void buildHelp(JPanel home) {
         section(home, new Pixel.Heading("something not working?", 2), 26);
@@ -1419,6 +1603,7 @@ public class WhiteBagNotifier {
         reread.addActionListener(e -> rereadGameFiles(true, ""));
         checkRow.add(reread);
         section(home, checkRow, 6);
+        buildClosing(home);
         buildHelp(home);
         Pixel.Check dark = new Pixel.Check("Dark mode (the pup wears pyjamas)", Theme.DARK);
         darkBox = dark;
@@ -2110,7 +2295,13 @@ public class WhiteBagNotifier {
         TcpStreamErrorHandler.INSTANCE.setErrorStopHandler(() -> SwingUtilities.invokeLater(this::stopSniffer));
 
         frame = new JFrame("White Bag Puppy");
-        frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE); // 2.34.0: closing can go to the tray instead
+        frame.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                closeWindow();
+            }
+        });
         frame.setIconImages(AppIcon.images(AppIcon.of(settings.getProperty("app.icon"))));
 
         // Background picture: put "background.png" next to the jar. Falls back to the plain colour if it's missing.
@@ -2672,8 +2863,12 @@ public class WhiteBagNotifier {
             showPage();
         }
         // a fresh install starts with the first-time setup
-        if (!"true".equals(settings.getProperty("setup.done")) && settings.getProperty("webhook.url", "").trim().isEmpty()) showSetup();
-        frame.setVisible(true);
+        boolean firstRun = !"true".equals(settings.getProperty("setup.done")) && settings.getProperty("webhook.url", "").trim().isEmpty();
+        if (firstRun) showSetup();
+        // started by Windows (Start with Windows) or "Start in the tray": straight to the tray, watching
+        boolean fromStartup = java.util.Arrays.asList(Updater.launchArgs == null ? new String[0] : Updater.launchArgs).contains("--startup");
+        startedInTray = !firstRun && (fromStartup || "true".equals(settings.getProperty("tray.start"))) && Tray.show(trayHost, trayImage());
+        if (!startedInTray) frame.setVisible(true);
         if (overlay != null) overlay.start();
         root.requestFocusInWindow();
 
@@ -2703,7 +2898,8 @@ public class WhiteBagNotifier {
                     + reskinFix + (reskinFix == 1 ? " point" : " points") + " off your total. New total: " + contest.total() + " points (same as Biscuit's).");
             saveSettings();
         }
-        if (autoStartBox.isSelected()) startSniffer();
+        if (autoStartBox.isSelected() || startedInTray) startSniffer();
+        if (startedInTray) log("*curls up by the clock* started in the tray and watching for bags. Double-click my tray icon to open me.");
     }
 
     /** Holds the window's contents: fills the window when there's room, scrolls when there isn't. */
@@ -2813,6 +3009,7 @@ public class WhiteBagNotifier {
         header.setWatching(true);
         status.set(bagsToday == 0 ? "Watching" : foundText(), true);
         log("*sniff sniff* watching for bags. If you're already in game, change area once (the Nexus works) so I can catch up.");
+        Tray.refresh();
         // can't see the game after a while? work out why
         final PacketProcessor watching = processor;
         final long since = System.currentTimeMillis();
@@ -2842,6 +3039,7 @@ public class WhiteBagNotifier {
         header.setWatching(false);
         status.set("Asleep", false);
         log("*curls up* nap time~ zzz");
+        Tray.refresh();
     }
 
     private String foundText() {
@@ -2887,6 +3085,7 @@ public class WhiteBagNotifier {
             webhook.sendBag(url, settings.getProperty("ping.userId", ""), drop);
         }
         Squeak.play(drop.type);
+        trayBag(drop);
         checkBadges(account);
     }
 
@@ -2935,7 +3134,7 @@ public class WhiteBagNotifier {
         Account a = new Account(accounts.size(), host);
         Runnable ui = () -> {
             a.buildPanels();
-            for (JComponent page : new JComponent[]{a.bagLog, a.chatPanel, a.dpsPanel, a.aboutPanel, a.questsPanel, a.vaultPage, a.lootPage, a.bookPage, a.dungeonPage, a.killsPage, a.puzzlePage, a.badgesPage, a.wardrobePage, a.titlesPage, a.eventsPage, a.famePage, a.tradesPage, a.chestPage, a.holidayPage, a.fameBonusPage, a.playersPage, a.treasuryPage, a.dpsCalcPage, a.charactersPage, a.lootHistoryPage, a.shinyPage, a.contestPage, a.realmsPage}) {
+            for (JComponent page : new JComponent[]{a.bagLog, a.chatPanel, a.dpsPanel, a.aboutPanel, a.questsPanel, a.vaultPage, a.lootPage, a.bookPage, a.finderPage, a.dungeonPage, a.killsPage, a.puzzlePage, a.badgesPage, a.wardrobePage, a.titlesPage, a.eventsPage, a.famePage, a.tradesPage, a.chestPage, a.holidayPage, a.fameBonusPage, a.playersPage, a.treasuryPage, a.dpsCalcPage, a.charactersPage, a.lootHistoryPage, a.shinyPage, a.contestPage, a.realmsPage}) {
                 page.putClientProperty("pixel.ownScroll", Boolean.TRUE); // these scroll inside themselves
             }
             // related pages share a tab, with a switch along the top
@@ -2943,7 +3142,12 @@ public class WhiteBagNotifier {
             GroupPage bags = a.bagsGroup = new GroupPage(new String[]{"This session", "All time"}, a.bagLog, a.lootHistoryPage);
             GroupPage collection = a.collectionGroup = new GroupPage(new String[]{"Items", "Shinies", "Dungeons", "Holidays", "Quest Chests"},
                     a.bookPage, a.shinyPage, a.dungeonPage, a.holidayPage, a.chestPage);
-            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection"}, bags, a.lootPage, collection);
+            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder"}, bags, a.lootPage, collection, a.finderPage);
+            a.finderPage.showInCollection = q -> {
+                a.lootGroup.jump(2);
+                a.collectionGroup.jump(0);
+                a.bookPage.search(q);
+            };
             a.fightsGroup = new GroupPage(new String[]{"DPS", "History", "Boss Kills", "DPS Calc", "Puzzle"}, a.dpsPanel, a.fightHistoryPage, a.killsPage, a.dpsCalcPage, a.puzzlePage);
             a.badgesPage.checkNow = () -> checkBadges(a); // opening Badges unlocks anything newly earned
             GroupPage chars = new GroupPage(new String[]{"This character", "All characters"}, a.aboutPanel, a.charactersPage);
