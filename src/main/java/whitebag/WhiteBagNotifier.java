@@ -1320,7 +1320,7 @@ public class WhiteBagNotifier {
             msg.setLayout(new BoxLayout(msg, BoxLayout.Y_AXIS));
             msg.setOpaque(false);
             JLabel words = new JLabel("<html><div style='width:330px'>I can keep watching for bags from the system tray, by the clock, "
-                    + "with a pop-up when a white bag drops. Or I can close all the way.</div></html>");
+                    + "and come back when you double-click my icon. Or I can close all the way.</div></html>");
             words.setFont(Cute.font(Font.PLAIN, 13.5f));
             words.setForeground(Pixel.MUTED);
             words.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1372,7 +1372,7 @@ public class WhiteBagNotifier {
     /** While the window is in the tray: a Windows pop-up for white bags. */
     private void trayBag(BagDrop drop) {
         Tray.refresh();
-        if (!Tray.showing() || frame.isVisible() || !"true".equals(settings.getProperty("tray.notify", "true"))) return;
+        if (!Tray.showing() || frame.isVisible() || !"true".equals(settings.getProperty("tray.notify", "false"))) return; // off unless ticked
         if (drop.type != BagType.WHITE && drop.type != BagType.BOOSTED_WHITE) return;
         String items = String.join(", ", drop.itemNames());
         Tray.notify("White bag!" + (items.isEmpty() ? "" : " " + items),
@@ -1438,7 +1438,7 @@ public class WhiteBagNotifier {
             });
             section(home, withWindows, 2);
         }
-        Pixel.Check pop = new Pixel.Check("Pop-up for white bags while I'm in the tray", !"false".equals(settings.getProperty("tray.notify")));
+        Pixel.Check pop = new Pixel.Check("Pop-up for white bags while I'm in the tray", "true".equals(settings.getProperty("tray.notify")));
         pop.addActionListener(e -> {
             settings.setProperty("tray.notify", String.valueOf(pop.isSelected()));
             saveSettings();

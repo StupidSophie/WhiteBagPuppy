@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.2
+
+- The white bag pop-up from the tray is now off unless you tick it (Settings > When I close the window).
+- The Item finder fits more on screen: its filters share one row when there's room, and the tiles are a little
+  smaller, so short lists (like the 7 ST bows) show whole without scrolling in a smaller window.
+
 ## 2.34.1
 
 - Fixed: the Item finder's grid could cut off its last row (the grid's height was worked out before it knew how much
