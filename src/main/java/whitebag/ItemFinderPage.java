@@ -83,7 +83,7 @@ final class ItemFinderPage extends MoreTabs.Page {
     private int tier = 0;         // 0 both, 1 UT, 2 ST
     private int classType = -1;   // -1 any class
     private LootBook.Item selected;
-    private final JTextField search = Pixel.field("", 18, "Search an item or dungeon");
+    private final JTextField search = Pixel.field("", 13, "Item or dungeon");
     private Tiles tiles;
     private final JPanel detail = new JPanel();
 
@@ -98,6 +98,9 @@ final class ItemFinderPage extends MoreTabs.Page {
         });
         detail.setOpaque(false);
         detail.setLayout(new BoxLayout(detail, BoxLayout.Y_AXIS));
+        results.setOpaque(false);
+        results.setLayout(new BoxLayout(results, BoxLayout.Y_AXIS));
+        typing.setRepeats(false);
     }
 
     @Override
@@ -146,9 +149,9 @@ final class ItemFinderPage extends MoreTabs.Page {
     void fill() {
         List<LootBook.Item> all = everything();
         list.add(heading("item finder", all.size() + " UT and ST items"));
-        gap(6);
+        gap(4);
         list.add(note("Pick a category to see every item of that kind, then click one to see where it drops and what you've found."));
-        gap(10);
+        gap(8);
         if (all.isEmpty()) {
             list.add(note("The item list is missing from the app."));
             return;
@@ -188,17 +191,15 @@ final class ItemFinderPage extends MoreTabs.Page {
             tier = i;
             changed();
         }));
-        list.add(fit(row));
-        gap(8);
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         row2.setOpaque(false);
-        row2.add(Pixel.label("Class  "));
         List<Integer> types = ClassMax.classTypes();
         String[] names = new String[types.size() + 1];
         names[0] = "Any class";
         for (int i = 0; i < types.size(); i++) names[i + 1] = AboutMe.objectName(types.get(i), "Class " + types.get(i));
         JComboBox<String> cls = new JComboBox<>(names);
         cls.setFont(Cute.font(Font.PLAIN, 13));
+        cls.setToolTipText("Only items this class can wear");
         cls.setSelectedIndex(Math.max(0, types.indexOf(classType) + 1));
         cls.addActionListener(e -> {
             int i = cls.getSelectedIndex();
@@ -209,15 +210,42 @@ final class ItemFinderPage extends MoreTabs.Page {
         row2.add(cls);
         row2.add(Box.createHorizontalStrut(14));
         row2.add(search);
-        list.add(fit(row2));
-        gap(6);
+        // everything on one line when it fits, so more of the grid shows
+        if (row.getPreferredSize().width + 14 + row2.getPreferredSize().width <= width()) {
+            row.add(Box.createHorizontalStrut(14));
+            for (Component c : row2.getComponents()) row.add(c);
+            list.add(fit(row));
+        } else {
+            list.add(fit(row));
+            gap(8);
+            list.add(fit(row2));
+        }
+        gap(4);
         if (!known) {
             gap(4);
             list.add(note("Categories and classes work once the pup has read the game files (Settings > Re-read game files). "
                     + "Searching works already."));
         }
-        gap(12);
+        gap(10);
 
+        allItems = all;
+        results.removeAll();
+        list.add(left(results));
+        buildResults();
+    }
+
+    /** The items and the details: rebuilt on their own while you type, so the search box keeps your typing. */
+    private final JPanel results = new JPanel();
+    private List<LootBook.Item> allItems = new ArrayList<>();
+    private final Timer typing = new Timer(250, e -> {
+        buildResults();
+        results.revalidate();
+        results.repaint();
+    });
+
+    private void buildResults() {
+        results.removeAll();
+        List<LootBook.Item> all = allItems;
         String q = LootBook.norm(search.getText());
         List<LootBook.Item> shown = new ArrayList<>();
         for (LootBook.Item it : all) if (matches(it, q)) shown.add(it);
@@ -249,18 +277,17 @@ final class ItemFinderPage extends MoreTabs.Page {
             two.add(gridBox);
             two.add(Box.createHorizontalStrut(18));
             two.add(detail);
-            list.add(left(two));
+            results.add(left(two));
         } else {
-            list.add(left(gridBox));
-            gap(14);
-            list.add(left(detail));
+            results.add(left(gridBox));
+            results.add(Box.createVerticalStrut(14));
+            results.add(left(detail));
         }
     }
 
-    /** Only the search changed: no need to rebuild the menus. */
+    /** Only the search changed: refresh the items after a short pause, leaving the box (and your typing) alone. */
     private void refilter() {
-        changed();
-        SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(search::requestFocusInWindow));
+        typing.restart();
     }
 
     private JComponent box(JComponent head, JComponent body, JComponent empty) {
@@ -456,7 +483,7 @@ final class ItemFinderPage extends MoreTabs.Page {
 
     /** The items as tiles with their pictures and names; click one to see it. */
     final class Tiles extends JComponent {
-        private static final int TILE = 56, CELL_W = 92, CELL_H = 102;
+        private static final int TILE = 50, CELL_W = 86, CELL_H = 90;
         private final List<LootBook.Item> items;
         private final Map<LootBook.Item, LootBook.Found> found;
         private final int startWidth;
@@ -530,14 +557,14 @@ final class ItemFinderPage extends MoreTabs.Page {
                 if (clip != null && (cy > clip.y + clip.height || cy + CELL_H < clip.y)) continue;
                 LootBook.Item it = items.get(i);
                 boolean sel = it == selected, got = found.containsKey(it);
-                int x = cx + (CELL_W - TILE) / 2, y = cy + 4;
+                int x = cx + (CELL_W - TILE) / 2, y = cy + 3;
                 Color accent = it.tier.equals("ST") ? Theme.c(0xE0A100) : Theme.c(0xA35BFF);
                 g.setColor(sel ? Theme.WHITE : Cute.mix(Theme.WHITE, accent, got ? 0.12 : 0.05));
                 g.fill(new RoundRectangle2D.Double(x, y, TILE, TILE, 16, 16));
                 g.setColor(sel ? Pixel.PINK : got ? accent : Theme.c(0xDDD8E4));
                 g.setStroke(new BasicStroke(sel ? 3f : got ? 2f : 1.3f));
                 g.draw(new RoundRectangle2D.Double(x + 1, y + 1, TILE - 2, TILE - 2, 15, 15));
-                BufferedImage pic = it.id > 0 ? AboutMe.sprite(it.id, 40) : null;
+                BufferedImage pic = it.id > 0 ? AboutMe.sprite(it.id, 36) : null;
                 if (pic != null) {
                     g.drawImage(pic, x + (TILE - pic.getWidth()) / 2, y + (TILE - pic.getHeight()) / 2, null);
                 } else {
