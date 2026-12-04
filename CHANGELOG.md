@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.1
+
+- Fixed: the Item finder's grid could cut off its last row (the grid's height was worked out before it knew how much
+  room it really had). Also, in a narrow window, an item's name could disappear from its details.
+
 ## 2.34.0
 
 - **New: Loot > Item finder.** Every UT and ST item by what it is. Category is a nested menu: Weapon, Ability and

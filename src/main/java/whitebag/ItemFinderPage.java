@@ -242,7 +242,7 @@ final class ItemFinderPage extends MoreTabs.Page {
             two.setLayout(new BoxLayout(two, BoxLayout.X_AXIS));
             gridBox.setAlignmentY(Component.TOP_ALIGNMENT);
             detail.setAlignmentY(Component.TOP_ALIGNMENT);
-            gridBox.setPreferredSize(new Dimension(gridW, gridBox.getPreferredSize().height));
+            // its height follows the grid's rows (never fixed here: a narrower grid needs more rows)
             gridBox.setMaximumSize(new Dimension(gridW, Integer.MAX_VALUE));
             detail.setPreferredSize(null);
             detail.setMaximumSize(new Dimension(detailW, Integer.MAX_VALUE));
@@ -264,7 +264,14 @@ final class ItemFinderPage extends MoreTabs.Page {
     }
 
     private JComponent box(JComponent head, JComponent body, JComponent empty) {
-        JPanel p = new JPanel();
+        JPanel p = new JPanel() {
+            @Override
+            public Dimension getPreferredSize() { // as wide as it's allowed, as tall as its rows
+                Dimension d = super.getPreferredSize();
+                Dimension max = getMaximumSize();
+                return new Dimension(Math.min(d.width, max.width), d.height);
+            }
+        };
         p.setOpaque(false);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.add(left(head));
@@ -331,7 +338,8 @@ final class ItemFinderPage extends MoreTabs.Page {
             return;
         }
         int s = slotOf(it);
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.X_AXIS)); // picture and name side by side, never wrapped away
         top.setOpaque(false);
         BufferedImage pic = it.id > 0 ? AboutMe.sprite(it.id, 64) : null;
         JLabel picture = new JLabel(pic != null ? new ImageIcon(pic) : null);
@@ -478,7 +486,11 @@ final class ItemFinderPage extends MoreTabs.Page {
         public void setBounds(int x, int y, int w, int h) {
             int before = getWidth();
             super.setBounds(x, y, w, h);
-            if (before != w) SwingUtilities.invokeLater(this::revalidate); // more or fewer columns: a new height
+            if (before != w) SwingUtilities.invokeLater(() -> { // more or fewer columns: a new height, all the way up
+                invalidate();
+                Container top = SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+                if (top != null) top.revalidate(); else revalidate();
+            });
         }
 
         private int hit(MouseEvent e) {
