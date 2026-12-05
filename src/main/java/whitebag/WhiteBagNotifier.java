@@ -255,7 +255,7 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             if (!blueprints.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", blueprints) + " (blueprints are 0 points).");
-            if (!shards.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", shards) + " (ST shards are 0 points).");
+            if (!shards.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", shards) + " (ST set tokens are 0 points).");
             if (!chests.isEmpty()) log("*sniffs* UPE: logged " + String.join(", ", chests) + " (quest chests are 0 points).");
             if (sum == 0 && blueprints.isEmpty() && shards.isEmpty() && chests.isEmpty()) {
                 log("*sniffs* UPE, no points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");

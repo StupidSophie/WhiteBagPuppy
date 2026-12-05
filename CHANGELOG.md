@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.6
+
+- Fixed: ST set tokens weren't being logged for the UPE. The game calls them "... Set Token" ("Killbilly Warrior Set
+  Token"), and the pup was only looking for "... Set Shard". It now takes both, still only the ones your character's
+  class can use, for 0 points.
+
 ## 2.34.5
 
 - **UPE: quest chests are logged, for 0 points.** The Quest Chest a boss drops with the Generous modifier (and any

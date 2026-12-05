@@ -1496,7 +1496,7 @@ final class Contest {
             "Summoner", "Kensei", "Druid"};
 
     /**
-     * The ST set shards in a bag that the character can use ("Killbilly Warrior Set Shard" only for a Warrior). A shard
+     * The ST set tokens in a bag that the character can use ("Killbilly Warrior Set Token" only for a Warrior). A token
      * whose name names no class is kept (it can't be told). Logged for the UPE, 0 points.
      */
     static List<String> shards(BagDrop drop, int classType) {
@@ -1513,7 +1513,11 @@ final class Contest {
                 if (x != null && x.display != null && !x.display.isEmpty()) shown = x.display;
             } catch (Throwable ignored) {
             }
-            if (shown == null || !shown.toLowerCase(Locale.ROOT).endsWith("set shard")) continue;
+            // the game calls them "... Set Token" ("Killbilly Warrior Set Token"); "... Set Shard" kept for older names
+            String low = shown == null ? "" : shown.toLowerCase(Locale.ROOT);
+            String inner = it.name == null ? "" : it.name.toLowerCase(Locale.ROOT);
+            boolean token = low.endsWith("set token") || low.endsWith("set shard") || inner.endsWith("set token") || inner.endsWith("set shard") || inner.endsWith("sttoken");
+            if (!token) continue;
             if (!shardFits(shown, mine)) continue;
             out.add(shown);
         }
@@ -1529,10 +1533,10 @@ final class Contest {
         return false;
     }
 
-    /** The lines a bag post gets for its ST shards. */
+    /** The lines a bag post gets for its ST set tokens (Biscuit reads the blue diamond). */
     static String shardLines(List<String> shards) {
         StringBuilder sb = new StringBuilder();
-        for (String b : shards) sb.append(sb.length() > 0 ? "\n" : "").append("\uD83D\uDD37 **").append(b).append("**: ST shard, logged (0 points)");
+        for (String b : shards) sb.append(sb.length() > 0 ? "\n" : "").append("\uD83D\uDD37 **").append(b).append("**: ST set token, logged (0 points)");
         return sb.toString();
     }
 
