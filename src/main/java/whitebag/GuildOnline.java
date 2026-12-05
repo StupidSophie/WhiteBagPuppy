@@ -40,6 +40,15 @@ final class GuildOnline {
         if (!where.isEmpty()) me.addProperty("map", where);
         String server = a.server;
         if (!server.isEmpty()) me.addProperty("server", server);
+        // what you're wearing and on which character (2.34.7): Biscuit's /online and /upe leaderboard show the icons
+        int[] gear = a.me.equipped();
+        if (gear != null) {
+            JsonArray g = new JsonArray();
+            for (int id : gear) g.add(id);
+            me.add("gear", g);
+        }
+        int charId = a.me.charId();
+        if (charId > 0) me.addProperty("char", charId);
         if (a.players.partySize() > 0) {
             me.addProperty("party", a.players.partySize());
             me.addProperty("pmax", a.players.partyMax());
