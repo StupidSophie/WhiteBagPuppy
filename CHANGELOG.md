@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.7
+
+- **Your gear on /online and /upe leaderboard.** With "Tell my guild's Biscuit when I'm online" ticked, the pup's
+  online updates now include the four items you're wearing (weapon, ability, armor, ring) and which character it is.
+  Biscuit shows them as pictures: on /online next to your class, and on /upe leaderboard for your UPE character
+  (the last gear it saw on that character). Needs Biscuit 2026.12.06-1.
+
 ## 2.34.6
 
 - Fixed: ST set tokens weren't being logged for the UPE. The game calls them "... Set Token" ("Killbilly Warrior Set

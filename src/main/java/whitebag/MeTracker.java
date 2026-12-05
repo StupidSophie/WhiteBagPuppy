@@ -255,6 +255,15 @@ public class MeTracker {
         }
     }
 
+    /** The item ids you're wearing: weapon, ability, armor, ring (-1 for an empty slot); null before you load in. */
+    public synchronized int[] equipped() {
+        if (me == null) return null;
+        StatType[] slots = {StatType.INVENTORY_0_STAT, StatType.INVENTORY_1_STAT, StatType.INVENTORY_2_STAT, StatType.INVENTORY_3_STAT};
+        int[] out = new int[4];
+        for (int i = 0; i < 4; i++) out[i] = me.i(slots[i], -1);
+        return out;
+    }
+
     /** Item ids currently in your inventory and backpack (not equipped gear). */
     public synchronized List<Integer> carried() {
         List<Integer> out = new ArrayList<>();
