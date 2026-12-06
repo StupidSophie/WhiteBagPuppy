@@ -2912,6 +2912,7 @@ public class WhiteBagNotifier {
             saveSettings();
         }
         if (autoStartBox.isSelected() || startedInTray) startSniffer();
+        watchForStalls();
         if (startedInTray) log("*curls up by the clock* started in the tray and watching for bags. Double-click my tray icon to open me.");
     }
 
@@ -3038,6 +3039,51 @@ public class WhiteBagNotifier {
         }, "net check");
         check.setDaemon(true);
         check.start();
+    }
+
+    /**
+     * The capture listens on every network adapter at first, then keeps only the one the game's traffic came through.
+     * If that adapter goes quiet (Wi-Fi switched, a VPN turned on or off, the PC woke from sleep) the pup would sit on
+     * it for hours seeing nothing while the game carries on. So: when it's watching, has seen the game before, hasn't
+     * seen a packet for 90 seconds and the game is still running, it starts listening again on every adapter. Once
+     * per stall, then again every 10 minutes if that didn't help (the game sitting on its login screen sends nothing).
+     */
+    private void watchForStalls() {
+        Thread t = new Thread(() -> {
+            long kicked = 0;
+            while (true) {
+                try {
+                    Thread.sleep(15_000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                final PacketProcessor p = processor;
+                long seen = PacketProcessor.lastPacketAt;
+                long now = System.currentTimeMillis();
+                if (p == null || seen == 0 || now - seen < 90_000) continue;
+                if (kicked > seen && now - kicked < 10 * 60_000) continue;
+                if (!NetCheck.gameRunning()) continue;
+                kicked = now;
+                final long quiet = (now - seen) / 1000;
+                SwingUtilities.invokeLater(() -> {
+                    if (processor != p) return;
+                    log("*perks ears* the game's open but I haven't heard from it for " + (quiet >= 120 ? quiet / 60 + " minutes" : quiet + " seconds")
+                            + " (maybe your internet changed, or the PC slept). Listening again on all your network adapters: "
+                            + "change area once if I don't pick you up.");
+                    try {
+                        p.stopSniffer();
+                    } catch (Exception e) {
+                        // it was stuck anyway
+                    }
+                    router.reset();
+                    processor = new PacketProcessor();
+                    processor.setDaemon(true);
+                    processor.start();
+                });
+            }
+        }, "capture watchdog");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void stopSniffer() {

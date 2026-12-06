@@ -9,6 +9,11 @@ Download the latest from [Releases](../../releases/latest).
   for your UPE character's own class and skipped the rest without a word, so a Resurrected Huntress Set Token on a
   Wizard (most tokens, really) never showed up. They're still 0 points: a 🔷 line on your UPE post, and Biscuit
   lists them under "ST set tokens".
+- **Fixed:** the pup could stop seeing the game for hours without noticing. It listens on every network adapter at
+  the start, then sticks to the one the game uses; if that one went quiet (Wi-Fi switched, a VPN turned on or off,
+  the PC woke from sleep) it kept listening to nothing, so bags and shinies were missed while the overlay still
+  showed the last place it saw you (like "Vault · 18:12:02"). Now, when the game is running but the pup hasn't heard
+  from it for 90 seconds, it starts listening on all your adapters again and says so in the log.
 
 ## 2.34.10
 
