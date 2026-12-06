@@ -346,5 +346,9 @@ public class Sniffer {
                 System.out.println("[X] Error stopping sniffer: sniffer not running.");
             }
         }
+        // wake the worker waiting for packets so it sees stop and ends (otherwise each restart leaves one waiting forever)
+        synchronized (thisObject) {
+            thisObject.notifyAll();
+        }
     }
 }
