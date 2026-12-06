@@ -649,6 +649,9 @@ final class Contest {
                 while ((l = br.readLine()) != null) {
                     String[] f = l.split("\\|");
                     if (l.startsWith("#") || f.length < 3) continue;
+                    // Neo gear is an upgrade with its own stats, its own item for the UPE: RealmEye lists e.g. both the
+                    // Warlord Wand and the Neo Warlord Wand as reskins of the Crystal Wand, which made them one item (2.34.8)
+                    if (f[0].trim().toLowerCase(Locale.ROOT).startsWith("neo ")) continue;
                     String tier = f[1].trim();
                     r.put(itemKey(f[0]), new Reskin(itemKey(f[2]), !tier.equals("UT") && !tier.equals("ST")));
                 }

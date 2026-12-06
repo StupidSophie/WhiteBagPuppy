@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.8
+
+- Fixed (UPE): Neo gear counts as its own item. RealmEye lists 12 Neo weapons as reskins of the same item as their
+  non-Neo versions (the Neo Warlord Wand and the Warlord Wand are both "reskins of the Crystal Wand"), so a Neo
+  Warlord Wand on a run that already had a Warlord Wand only added the modification difference (+4) instead of its
+  whole points (23 for a divine one). Same fix in Biscuit 2026.12.06-2, which scores everyone's runs again.
+
 ## 2.34.7
 
 - **Your gear on /online and /upe leaderboard.** With "Tell my guild's Biscuit when I'm online" ticked, the pup's
