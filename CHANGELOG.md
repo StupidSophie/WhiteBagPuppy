@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.9
+
+- **Fixed:** Esben's Shaman Attire now scores as a tier 5 UT (15 points, like Esben's Wedding Ring), not tier 3 (7 points). RealmEye dismantles it for 15/40, which is the tier 5 value.
+
 ## 2.34.8
 
 - Fixed (UPE): Neo gear counts as its own item. RealmEye lists 12 Neo weapons as reskins of the same item as their
