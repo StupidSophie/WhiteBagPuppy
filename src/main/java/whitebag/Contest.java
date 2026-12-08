@@ -46,7 +46,7 @@ final class Contest {
      * contest.tiers in the settings, like "Esben's Wedding Ring=5; Some Item=4".
      */
     private static volatile Map<String, Integer> tierFixes = new HashMap<>();
-    static final String TIER_FIXES = "Esben's Wedding Ring=5; Skullish Remains of Esben=5; Amulet of Restoration=5; Ring of Decades=5; The Forgotten Ring=5; "
+    static final String TIER_FIXES = "Esben's Shaman Attire=5; Esben's Wedding Ring=5; Skullish Remains of Esben=5; Amulet of Restoration=5; Ring of Decades=5; The Forgotten Ring=5; "
             + "Yellow Beehemoth Armor=2; Red Beehemoth Armor=2; Blue Beehemoth Armor=2; Green Beehemoth Armor=2; "
             // all of Agents of Oryx (weapons, abilities, armors, rings): tier 4 (30 rare + 40 common), UT or ST
             + "Bounty Hunter's Dagger=4; Predator Bow=4; Oppressor's Staff=4; Tyrant's Wand=4; Henchman's Claymore=4; Blade of the Assailant=4; "
