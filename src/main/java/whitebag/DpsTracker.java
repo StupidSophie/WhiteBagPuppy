@@ -534,15 +534,24 @@ public class DpsTracker {
     }
 
     private static int oryxLines;
+    private static Run oryxRun;
 
     /**
      * In Oryx's Chamber, the Wine Cellar and the Sanctuary: every game message (never players' chat) into
      * oryx-keys-debug.txt, so the way the game names who used the incantation or a rune can be checked. 300 lines at most.
      */
     private void oryxDebug(String how, String text) {
-        if (current == null || oryxLines >= 300) return;
+        if (current == null) return;
         String map = current.mapName == null ? "" : current.mapName.toLowerCase(java.util.Locale.ROOT);
-        if (!(map.contains("oryx") || map.contains("wine cellar"))) return;
+        // only where the incantation and runes are used: not Oryx's Castle, where heal numbers fill it in a minute
+        if (!(map.contains("chamber") || map.contains("wine cellar") || map.contains("sanctuary"))) return;
+        String t = text == null ? "" : text;
+        if (t.contains("\"s.plus_symbol\"") || t.contains("\"s.no_effect\"")) return; // floating heal numbers over players
+        if (oryxRun != current) {
+            oryxRun = current; // a fresh 300 lines for each visit
+            oryxLines = 0;
+        }
+        if (oryxLines >= 300) return;
         oryxLines++;
         writeDebug("[" + current.mapName + "] " + how + ": " + (text == null ? "" : text));
     }
