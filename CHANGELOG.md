@@ -12,6 +12,8 @@ Download the latest from [Releases](../../releases/latest).
 - **New:** players on DPS boards show the skin they're wearing (podium, rows and the Moments badges).
 - **New:** items on DPS boards show their enchant rarity: a tile tinted green, blue, purple or gold, with one to four
   small gems for uncommon, rare, legendary or divine.
+- **New:** the Log tab is also saved to `pup-log.txt` next to the pup, for the last three days, so you can check what
+  happened after the pup was closed. Links, codes and Discord ids are hidden in it, like in "Copy debug info".
 
 ## 2.34.13
 
