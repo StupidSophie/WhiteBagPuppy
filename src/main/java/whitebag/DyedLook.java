@@ -18,6 +18,9 @@ import java.util.Map;
 /**
  * A character drawn with its dyes, the way the game does it.
  *
+ * <p>The game sends each player's dyes (TEX1/TEX2) as the dye item's id (0x1288 for a Large Crown Cloth), which is
+ * looked up in the game's XML for that item's own Tex1/Tex2 value.
+ *
  * <p>Each character sprite has a mask in characters_masks.png: red marks the clothing (TEX1), green the accessory
  * (TEX2), and the channel's strength is the shading. A dye value is {@code 0xSSIIIIII}: size 1 means a plain colour
  * ({@code II} = RGB); sizes 4, 5, 9 and 10 mean a cloth, pattern {@code I} of the "textile{S}x{S}" sheet, tiled
@@ -124,6 +127,7 @@ final class DyedLook {
     static synchronized void reset() {
         spots = null;
         tried = false;
+        dyeItems = null;
         cache.clear();
         generation++;
     }
@@ -199,8 +203,45 @@ final class DyedLook {
         return (pixel & 0xFF000000) | (r << 16) | (g << 8) | b;
     }
 
+    /** Dye and cloth item id -> its Tex1/Tex2 value, from the game's XML. */
+    private static Map<Integer, Integer> dyeItems;
+
+    /** The dye value for a TEX stat: an item id is looked up; anything else is taken as the value itself. */
+    static int dyeValue(int stat) {
+        if (stat == 0 || (stat >>> 24) != 0) return stat;
+        if (dyeItems == null) dyeItems = readDyeItems(Paths.get("assets/xml"));
+        Integer v = dyeItems.get(stat);
+        return v == null ? 0 : v;
+    }
+
+    private static final java.util.regex.Pattern OBJECT = java.util.regex.Pattern.compile(
+            "<Object\\s+type=\"(0x[0-9a-fA-F]+)\"[^>]*>(.*?)</Object>", java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern TEX = java.util.regex.Pattern.compile("<Tex[12]>\\s*(0x[0-9a-fA-F]+)\\s*</Tex[12]>");
+
+    /** Every item in the XML with a Tex1 or Tex2 (the dyes and cloths), by item id. */
+    static Map<Integer, Integer> readDyeItems(Path folder) {
+        Map<Integer, Integer> m = new HashMap<>();
+        try (java.util.stream.Stream<Path> files = Files.list(folder)) {
+            for (Path f : (Iterable<Path>) files::iterator) {
+                if (!f.toString().endsWith(".xml")) continue;
+                String s = new String(Files.readAllBytes(f), java.nio.charset.StandardCharsets.UTF_8);
+                if (!s.contains("<Tex1>") && !s.contains("<Tex2>")) continue;
+                java.util.regex.Matcher o = OBJECT.matcher(s);
+                while (o.find()) {
+                    java.util.regex.Matcher t = TEX.matcher(o.group(2));
+                    if (t.find()) m.put(Integer.decode(o.group(1)), (int) Long.parseLong(t.group(1).substring(2), 16));
+                }
+            }
+        } catch (Throwable e) {
+            log("couldn't read the dyes from assets/xml: " + e);
+        }
+        log("dye items read from assets/xml: " + m.size());
+        return m;
+    }
+
     /** A dye value as a tile: a 1x1 colour or a cloth pattern, or null for none / unknown. */
-    static BufferedImage texture(int tex) throws Exception {
+    static BufferedImage texture(int stat) throws Exception {
+        int tex = dyeValue(stat);
         if (tex == 0) return null;
         int size = (tex >>> 24) & 0xFF, idx = tex & 0xFFFFFF;
         if (size == 1) {
