@@ -1493,21 +1493,11 @@ final class Contest {
         return sb.toString();
     }
 
-    /** Class names, for telling whose set a shard is ("Killbilly Warrior Set Shard" is a Warrior's). */
-    private static final String[] CLASS_NAMES = {"Rogue", "Archer", "Wizard", "Priest", "Warrior", "Knight", "Paladin",
-            "Assassin", "Necromancer", "Huntress", "Mystic", "Trickster", "Sorcerer", "Ninja", "Samurai", "Bard",
-            "Summoner", "Kensei", "Druid"};
-
     /**
-     * The ST set tokens in a bag that the character can use ("Killbilly Warrior Set Token" only for a Warrior). A token
-     * whose name names no class is kept (it can't be told). Logged for the UPE, 0 points.
+     * The ST set tokens in a bag, for any class ("Resurrected Huntress Set Token" counts on a Wizard too). Logged for
+     * the UPE, 0 points. (Up to 2.34.10 only your own class's were kept, so most tokens were skipped without a word.)
      */
     static List<String> shards(BagDrop drop, int classType) {
-        String mine = "";
-        try {
-            mine = classType > 0 ? AboutMe.objectName(classType, "") : "";
-        } catch (Throwable ignored) {
-        }
         List<String> out = new ArrayList<>();
         for (ItemInfo it : drop.items()) {
             String shown = it.name;
@@ -1521,19 +1511,9 @@ final class Contest {
             String inner = it.name == null ? "" : it.name.toLowerCase(Locale.ROOT);
             boolean token = low.endsWith("set token") || low.endsWith("set shard") || inner.endsWith("set token") || inner.endsWith("set shard") || inner.endsWith("sttoken");
             if (!token) continue;
-            if (!shardFits(shown, mine)) continue;
             out.add(shown);
         }
         return out;
-    }
-
-    /** True if a shard is for this class (by the class named in it), or names no class at all. */
-    static boolean shardFits(String shard, String myClass) {
-        List<String> named = new ArrayList<>();
-        for (String c : CLASS_NAMES) if (java.util.regex.Pattern.compile("\\b" + c + "\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(shard).find()) named.add(c);
-        if (named.isEmpty() || myClass == null || myClass.isEmpty()) return true;
-        for (String c : named) if (c.equalsIgnoreCase(myClass.trim())) return true;
-        return false;
     }
 
     /** The lines a bag post gets for its ST set tokens (Biscuit reads the blue diamond). */

@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.11
+
+- **Fixed (UPE):** every ST set token is logged now, whatever class it's for. Until now the pup only logged tokens
+  for your UPE character's own class and skipped the rest without a word, so a Resurrected Huntress Set Token on a
+  Wizard (most tokens, really) never showed up. They're still 0 points: a 🔷 line on your UPE post, and Biscuit
+  lists them under "ST set tokens".
+
 ## 2.34.10
 
 - **New:** your worn gear's rarity (uncommon, rare, legendary, divine) is sent to Biscuit, so the UPE leaderboard picture can show a green, blue, purple or gold border on each item.
