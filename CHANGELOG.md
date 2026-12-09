@@ -9,6 +9,8 @@ Download the latest from [Releases](../../releases/latest).
   gold, silver and bronze steps with their gear, and rounded rows with each player's damage shaded in behind them.
 - **New:** Oryx boards show who used the incantation and each rune, and every board lists moments like most guarded
   hits, deaths and who left early. Also in Fight History, in light and dark mode.
+- **New:** items on DPS boards show their enchant rarity: a tile tinted green, blue, purple or gold, with one to four
+  small gems for uncommon, rare, legendary or divine.
 
 ## 2.34.13
 

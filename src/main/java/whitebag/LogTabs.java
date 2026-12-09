@@ -1070,9 +1070,16 @@ final class LogTabs {
                 int id = r.gear[k];
                 String data = r.gearData != null && k < r.gearData.length ? r.gearData[k] : null;
                 java.util.List<Integer> sl = id > 0 ? Enchant.slots(data) : null;
-                Color fc = sl != null && !sl.isEmpty() && sl.size() <= 4 ? Enchant.values()[sl.size()].color : null;
+                int level = sl != null && !sl.isEmpty() && sl.size() <= 4 ? sl.size() : 0; // 1 uncommon ... 4 divine
+                Color fc = level > 0 ? Enchant.values()[level].color : null;
                 g.setColor(plain);
                 g.fill(Pixel.round(x, y, box, box, 8));
+                if (fc != null) {
+                    // the rarity's colour washed over the tile, strongest at the bottom (like the game's item glow)
+                    g.setPaint(new GradientPaint(0, y, new Color(fc.getRed(), fc.getGreen(), fc.getBlue(), 40),
+                            0, y + box, new Color(fc.getRed(), fc.getGreen(), fc.getBlue(), 130)));
+                    g.fill(Pixel.round(x, y, box, box, 8));
+                }
                 g.setStroke(new BasicStroke(2f));
                 g.setColor(fc != null ? fc : (Theme.DARK ? new Color(0x3A3148) : new Color(0xEBE3F6)));
                 g.draw(Pixel.round(x + 1, y + 1, box - 2, box - 2, 7));
@@ -1080,6 +1087,21 @@ final class LogTabs {
                 if (id > 0) {
                     drawCentered(g, AboutMe.sprite(id, box - 6), x, y, box, box - 8);
                     boxes.add(new int[]{x, y, box, box, id, idx, k});
+                }
+                if (fc != null) {
+                    // one small gem per rarity level, in the bottom-right corner
+                    int gs = box >= 30 ? 6 : 5;
+                    for (int p = 0; p < level; p++) {
+                        int gx = x + box - 4 - gs - p * (gs - 1), gy = y + box - 4 - gs;
+                        java.awt.Polygon gem = new java.awt.Polygon(new int[]{gx + gs / 2, gx + gs, gx + gs / 2, gx},
+                                new int[]{gy, gy + gs / 2, gy + gs, gy + gs / 2}, 4);
+                        g.setColor(Theme.DARK ? new Color(0x1A1521) : Color.WHITE);
+                        g.setStroke(new BasicStroke(2f));
+                        g.draw(gem);
+                        g.setStroke(new BasicStroke(1f));
+                        g.setColor(fc);
+                        g.fill(gem);
+                    }
                 }
                 x += box + 4;
             }
