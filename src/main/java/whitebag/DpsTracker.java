@@ -173,6 +173,8 @@ public class DpsTracker {
         public int classType = -1;
         /** The skin they're wearing (object type), or -1 for the class's own look. */
         public int skin = -1;
+        /** Their clothing and accessory dyes (the game's TEX1/TEX2 values: 0x01RRGGBB for a colour, else a cloth), 0 for none. */
+        public int tex1, tex2;
         /** The game's item data for each gear slot (enchantments), or null. */
         public String[] gearData;
 
@@ -243,6 +245,8 @@ public class DpsTracker {
         final Map<String, Integer> classes = new HashMap<>();
         /** Each player's skin (object type), by name, when they wear one. */
         final Map<String, Integer> skins = new HashMap<>();
+        /** Each player's dyes {tex1, tex2}, by name. */
+        final Map<String, int[]> dyes = new HashMap<>();
         /** Each player's item data (enchantments) per gear slot, by name. */
         final Map<String, String[]> gearData = new HashMap<>();
         /**
@@ -395,6 +399,11 @@ public class DpsTracker {
                     if (ct != null) r.classType = ct;
                     Integer sk = skins.get(e.getKey());
                     if (sk != null && sk > 0 && (ct == null || !sk.equals(ct))) r.skin = sk;
+                    int[] dy = dyes.get(e.getKey());
+                    if (dy != null) {
+                        r.tex1 = dy[0];
+                        r.tex2 = dy[1];
+                    }
                     int[] gr = gear.get(e.getKey());
                     if (gr != null) r.gear = gr.clone();
                     String[] gdat = gearData.get(e.getKey());
@@ -723,6 +732,8 @@ public class DpsTracker {
         int[] g = null;
         for (StatData d : stats) {
             if (d.statType == packets.data.enums.StatType.SKIN_ID && d.statValue > 0) current.skins.put(who, d.statValue);
+            if (d.statType == packets.data.enums.StatType.TEX1_STAT) current.dyes.computeIfAbsent(who, x -> new int[2])[0] = d.statValue;
+            if (d.statType == packets.data.enums.StatType.TEX2_STAT) current.dyes.computeIfAbsent(who, x -> new int[2])[1] = d.statValue;
             if (d.statTypeNum == 80 && d.stringStatValue != null) { // item data: enchantments, one entry per slot
                 String[] parts = d.stringStatValue.split(",", -1);
                 String[] gd = new String[4];
