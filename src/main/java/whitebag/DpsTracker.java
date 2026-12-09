@@ -311,7 +311,7 @@ public class DpsTracker {
             if (!any && kind == Kind.OTHER && f.maxHp < BOSS_HP) return null;
             Map<String, Long> by = f.byName();
             Map<String, long[]> guard = f.guardedByName();
-            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs));
+            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs, f.killed));
             b.enemyType = f.enemyType;
             b.kind = kind;
             b.hasGuard = !guard.isEmpty();
@@ -361,7 +361,7 @@ public class DpsTracker {
             }
             if (allTotal > 0) {
                 double secs = Math.max(1, (last - first) / 1000.0);
-                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, Long.MIN_VALUE, Long.MAX_VALUE));
+                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, Long.MIN_VALUE, Long.MAX_VALUE, false));
                 whole.kind = Kind.WHOLE_RUN;
                 whole.hasGuard = !allGuard.isEmpty();
                 long[] tk = takenBetween(Long.MIN_VALUE, Long.MAX_VALUE);
@@ -372,7 +372,7 @@ public class DpsTracker {
             return out;
         }
 
-        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, long from, long to) {
+        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, long from, long to, boolean killed) {
             List<Row> rows = new ArrayList<>();
             for (Map.Entry<String, Long> e : byName.entrySet()) {
                 if (e.getValue() <= 0) continue;
@@ -397,8 +397,11 @@ public class DpsTracker {
                     String[] gdat = gearData.get(e.getKey());
                     if (gdat != null) r.gearData = gdat.clone();
                     long[] gn = gone.get(e.getKey());
-                    // during the fight (or just after its last hit)
-                    if (gn != null && gn[0] >= from && (to == Long.MAX_VALUE || gn[0] <= to + 15_000)) {
+                    // during the fight. After a kill everyone heads for the portal or nexus, so leaving then isn't
+                    // "left early": only a death a moment after the kill (leftover shots) still counts. A fight that
+                    // didn't end in a kill keeps 15 seconds after its last hit.
+                    long grace = killed ? (gn != null && gn[1] == 1 ? 3_000 : 0) : 15_000;
+                    if (gn != null && gn[0] >= from && (to == Long.MAX_VALUE || gn[0] <= to + grace)) {
                         r.goneMs = gn[0];
                         r.died = gn[1] == 1;
                     }
