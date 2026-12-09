@@ -264,6 +264,20 @@ public class MeTracker {
         return out;
     }
 
+    /** The rarity (enchantment slots, 0 none to 4 divine) of what you're wearing, in the same order as equipped(); null before you load in. */
+    public synchronized int[] equippedRarity() {
+        if (me == null) return null;
+        String[] data = me.s(StatType.UNIQUE_DATA_STRING).split(",", -1);
+        int[] gear = equipped();
+        int[] out = new int[4];
+        for (int i = 0; i < 4; i++) {
+            if (gear[i] <= 0 || i >= data.length) continue;
+            java.util.List<Integer> slots = Enchant.slots(data[i]);
+            out[i] = slots == null || slots.size() < 1 || slots.size() > 4 ? 0 : slots.size();
+        }
+        return out;
+    }
+
     /** Item ids currently in your inventory and backpack (not equipped gear). */
     public synchronized List<Integer> carried() {
         List<Integer> out = new ArrayList<>();

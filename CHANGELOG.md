@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.10
+
+- **New:** your worn gear's rarity (uncommon, rare, legendary, divine) is sent to Biscuit, so the UPE leaderboard picture can show a green, blue, purple or gold border on each item.
+
 ## 2.34.9
 
 - **Fixed:** Esben's Shaman Attire now scores as a tier 5 UT (15 points, like Esben's Wedding Ring), not tier 3 (7 points). RealmEye dismantles it for 15/40, which is the tier 5 value.
