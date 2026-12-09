@@ -102,6 +102,8 @@ final class FightLog {
             j.addProperty("s", r.dps);
             if (r.classType > 0) j.addProperty("c", r.classType);
             if (r.skin > 0) j.addProperty("sk", r.skin);
+            if (r.tex1 != 0) j.addProperty("t1", r.tex1);
+            if (r.tex2 != 0) j.addProperty("t2", r.tex2);
             if (r.gear != null) {
                 JsonArray g = new JsonArray();
                 for (int id : r.gear) g.add(id);
@@ -140,6 +142,8 @@ final class FightLog {
                         j.get("d").getAsLong(), j.get("p").getAsDouble(), j.get("s").getAsDouble());
                 if (j.has("c")) r.classType = j.get("c").getAsInt();
                 if (j.has("sk")) r.skin = j.get("sk").getAsInt();
+                if (j.has("t1")) r.tex1 = j.get("t1").getAsInt();
+                if (j.has("t2")) r.tex2 = j.get("t2").getAsInt();
                 if (j.has("g")) {
                     JsonArray g = j.getAsJsonArray("g");
                     r.gear = new int[g.size()];

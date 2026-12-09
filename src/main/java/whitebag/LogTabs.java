@@ -848,10 +848,38 @@ final class LogTabs {
             });
         }
 
-        /** How a player looks: their skin when they wear one, else their class. */
+        /** How a player looks: their skin when they wear one, else their class, with their dyes when known. */
         static java.awt.image.BufferedImage look(DpsTracker.Row r, int size) {
-            java.awt.image.BufferedImage img = r.skin > 0 ? AboutMe.sprite(r.skin, size) : null;
-            return img != null ? img : r.classType > 0 ? AboutMe.sprite(r.classType, size) : null;
+            java.awt.image.BufferedImage img = r.skin > 0 ? dyed(r.skin, r, size) : null;
+            return img != null ? img : r.classType > 0 ? dyed(r.classType, r, size) : null;
+        }
+
+        /** Dyed pictures by look, dyes and size; the dyed sprite itself is cached in {@link DyedLook}. */
+        private static final java.util.Map<String, java.awt.image.BufferedImage> dyedIcons = new java.util.LinkedHashMap<String, java.awt.image.BufferedImage>(64, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(java.util.Map.Entry<String, java.awt.image.BufferedImage> e) {
+                return size() > 300;
+            }
+        };
+
+        /** The sprite with the row's dyes, or the plain one if there are none or they can't be drawn. */
+        private static java.awt.image.BufferedImage dyed(int type, DpsTracker.Row r, int size) {
+            if (r.tex1 != 0 || r.tex2 != 0) {
+                String key = DyedLook.generation + ":" + type + ":" + r.tex1 + ":" + r.tex2 + ":" + size;
+                synchronized (dyedIcons) {
+                    java.awt.image.BufferedImage hit = dyedIcons.get(key);
+                    if (hit != null) return hit;
+                }
+                java.awt.image.BufferedImage d = DyedLook.sprite(type, r.tex1, r.tex2);
+                java.awt.image.BufferedImage icon = d != null ? LootImage.pixelIcon(d, size) : null;
+                if (icon != null) {
+                    synchronized (dyedIcons) {
+                        dyedIcons.put(key, icon);
+                    }
+                    return icon;
+                }
+            }
+            return AboutMe.sprite(type, size);
         }
 
         /** "most guarded hits TioCoruja 67.5k · least damage taken ... · most damage taken ...", for Copy results. */
