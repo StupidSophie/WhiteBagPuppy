@@ -1150,9 +1150,19 @@ final class LogTabs {
             }
             g.draw(p);
             g.setStroke(new BasicStroke(1f));
-            g.setColor(missing ? (Theme.DARK ? new Color(0x3A3148) : new Color(0xEFE8F7)) : badge);
-            g.fillOval(x + 6, y + 9, 28, 28);
             java.awt.image.BufferedImage face = who == null ? null : look(who, 26);
+            if (face != null) {
+                // a player's badge: a soft tint of the colour with a ring in it, so the character stands out
+                g.setColor(new Color(badge.getRed(), badge.getGreen(), badge.getBlue(), 51));
+                g.fillOval(x + 6, y + 9, 28, 28);
+                g.setStroke(new BasicStroke(2f));
+                g.setColor(badge);
+                g.drawOval(x + 7, y + 10, 26, 26);
+                g.setStroke(new BasicStroke(1f));
+            } else {
+                g.setColor(missing ? (Theme.DARK ? new Color(0x3A3148) : new Color(0xEFE8F7)) : badge);
+                g.fillOval(x + 6, y + 9, 28, 28);
+            }
             if (face != null) {
                 drawCentered(g, face, x + 7, y + 10, 26, 22);
                 int ct = who.classType > 0 ? who.classType : 0;
