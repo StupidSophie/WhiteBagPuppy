@@ -848,10 +848,38 @@ final class LogTabs {
             });
         }
 
-        /** How a player looks: their skin when they wear one, else their class. */
+        /** How a player looks: their skin when they wear one, else their class, with their dyes when known. */
         static java.awt.image.BufferedImage look(DpsTracker.Row r, int size) {
-            java.awt.image.BufferedImage img = r.skin > 0 ? AboutMe.sprite(r.skin, size) : null;
-            return img != null ? img : r.classType > 0 ? AboutMe.sprite(r.classType, size) : null;
+            java.awt.image.BufferedImage img = r.skin > 0 ? dyed(r.skin, r, size) : null;
+            return img != null ? img : r.classType > 0 ? dyed(r.classType, r, size) : null;
+        }
+
+        /** Dyed pictures by look, dyes and size; the dyed sprite itself is cached in {@link DyedLook}. */
+        private static final java.util.Map<String, java.awt.image.BufferedImage> dyedIcons = new java.util.LinkedHashMap<String, java.awt.image.BufferedImage>(64, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(java.util.Map.Entry<String, java.awt.image.BufferedImage> e) {
+                return size() > 300;
+            }
+        };
+
+        /** The sprite with the row's dyes, or the plain one if there are none or they can't be drawn. */
+        private static java.awt.image.BufferedImage dyed(int type, DpsTracker.Row r, int size) {
+            if (r.tex1 != 0 || r.tex2 != 0) {
+                String key = DyedLook.generation + ":" + type + ":" + r.tex1 + ":" + r.tex2 + ":" + size;
+                synchronized (dyedIcons) {
+                    java.awt.image.BufferedImage hit = dyedIcons.get(key);
+                    if (hit != null) return hit;
+                }
+                java.awt.image.BufferedImage d = DyedLook.sprite(type, r.tex1, r.tex2);
+                java.awt.image.BufferedImage icon = d != null ? LootImage.pixelIcon(d, size) : null;
+                if (icon != null) {
+                    synchronized (dyedIcons) {
+                        dyedIcons.put(key, icon);
+                    }
+                    return icon;
+                }
+            }
+            return AboutMe.sprite(type, size);
         }
 
         /** "most guarded hits TioCoruja 67.5k · least damage taken ... · most damage taken ...", for Copy results. */
@@ -988,11 +1016,24 @@ final class LogTabs {
             if (bx[4] < 0) {
                 String cls = AboutMe.objectName(-bx[4], "");
                 String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
-                return skin.isEmpty() || skin.equals(cls) ? cls : skin + " (" + cls + ")";
+                String look = skin.isEmpty() || skin.equals(cls) ? cls : skin + " (" + cls + ")";
+                String t1 = r != null ? dyeName(r.tex1) : null, t2 = r != null ? dyeName(r.tex2) : null;
+                if (t1 == null && t2 == null) return look;
+                StringBuilder sb = new StringBuilder("<html><b>").append(esc(look)).append("</b>");
+                if (t1 != null) sb.append("<br>Clothing: ").append(esc(t1));
+                if (t2 != null) sb.append("<br>Accessory: ").append(esc(t2));
+                return sb.append("</html>").toString();
             }
             if (r == null) return AboutMe.names(java.util.Collections.singletonList(bx[4])); // the incantation or a rune
             String data = r.gearData != null && bx[6] >= 0 && bx[6] < r.gearData.length ? r.gearData[bx[6]] : null;
             return itemDetail(bx[4], data);
+        }
+
+        /** A dye or cloth's name ("Large Crown Cloth") from the item id the game sends, or null for none. */
+        static String dyeName(int tex) {
+            if (tex <= 0 || (tex >>> 24) != 0) return null; // none, or an old-style colour value with no item
+            String n = ItemInfo.of(tex).name;
+            return n == null || n.isEmpty() || n.startsWith("{") ? null : n;
         }
 
         @Override

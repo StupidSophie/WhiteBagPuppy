@@ -63,6 +63,7 @@ public final class LootImage {
             ImageBuffer.clear();
         } catch (Throwable ignored) {
         }
+        DyedLook.reset();
     }
 
     /**
@@ -540,7 +541,7 @@ public final class LootImage {
         return inside(i, x, y) && (i.getRGB(x, y) >>> 24) > 0;
     }
 
-    private static boolean isBlank(BufferedImage i) {
+    static boolean isBlank(BufferedImage i) {
         for (int y = 0; y < i.getHeight(); y++)
             for (int x = 0; x < i.getWidth(); x++)
                 if ((i.getRGB(x, y) >>> 24) > 0) return false;
