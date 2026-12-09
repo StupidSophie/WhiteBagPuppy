@@ -482,10 +482,15 @@ public class DpsTracker {
             if (t.recipient != null && !t.recipient.trim().isEmpty()) return; // whispers, guild, party
             String sender = t.name == null ? "" : t.name.split(",", 2)[0].trim();
             if (!(sender.isEmpty() || sender.startsWith("#") || sender.startsWith("*"))) return; // players' own chat: never
+            oryxDebug("text from '" + sender + "'", t.text);
             noteKeyMessage(t.text);
         });
-        bus.register(PacketType.NOTIFICATION, p -> noteKeyMessage(((packets.incoming.NotificationPacket) p).message));
-        bus.register(PacketType.GLOBAL_NOTIFICATION, p -> noteKeyMessage(((packets.incoming.GlobalNotificationPacket) p).text));
+        bus.register(PacketType.NOTIFICATION, p -> onKeyNotification((packets.incoming.NotificationPacket) p));
+        bus.register(PacketType.GLOBAL_NOTIFICATION, p -> {
+            String t = ((packets.incoming.GlobalNotificationPacket) p).text;
+            oryxDebug("global", t);
+            noteKeyMessage(t);
+        });
     }
 
     private static final java.util.regex.Pattern NOT_USED = java.util.regex.Pattern.compile("obtain|dropp|loot|found|receiv|bought|sold|trade");
@@ -496,14 +501,57 @@ public class DpsTracker {
      * incantation or a rune that also names someone in the dungeon. Those messages are kept in oryx-keys-debug.txt
      * (game messages only) so the wording can be checked.
      */
+    /**
+     * A notification: the game may show who used the incantation or a rune as a notice over that player with the
+     * item's picture, without naming the item in the text. So a notice whose picture is the Wine Cellar Incantation or
+     * an Oryx rune, over (or sent by) a player in the dungeon, counts for them. The text is checked as well.
+     */
+    synchronized void onKeyNotification(packets.incoming.NotificationPacket n) {
+        String pic = n.pictureType > 0 ? AboutMe.objectName(n.pictureType, "") : "";
+        String over = n.objectId == myId && myId != -1 ? myName : playerNames.get(n.objectId);
+        String from = n.senderObjectId == myId && myId != -1 ? myName : playerNames.get(n.senderObjectId);
+        oryxDebug("notice effect=" + n.effect + " over=" + n.objectId + (over != null ? " (" + over + ")" : "") + " sender=" + n.senderObjectId
+                + (from != null ? " (" + from + ")" : "") + " picture=" + n.pictureType + (pic.isEmpty() ? "" : " (" + pic + ")"), n.message);
+        String what = keyKind(pic.toLowerCase(java.util.Locale.ROOT));
+        String who = over != null ? over : from;
+        if (what != null && who != null && current != null && !"You".equals(who)) {
+            String m = n.message == null ? "" : n.message.toLowerCase(java.util.Locale.ROOT);
+            if (!NOT_USED.matcher(m).find()) {
+                current.used.put(what, who);
+                current.lastUsedMs = clock.getAsLong();
+                notifyListener();
+                return;
+            }
+        }
+        noteKeyMessage(n.message);
+    }
+
+    /** "Inc", "Shield", "Sword", "Helm", "Rune" for text naming the incantation or a rune, or null. */
+    private static String keyKind(String t) {
+        if (t.contains("incant")) return "Inc";
+        if (t.contains("rune")) return t.contains("shield") ? "Shield" : t.contains("sword") ? "Sword" : t.contains("helm") ? "Helm" : "Rune";
+        return null;
+    }
+
+    private static int oryxLines;
+
+    /**
+     * In Oryx's Chamber, the Wine Cellar and the Sanctuary: every game message (never players' chat) into
+     * oryx-keys-debug.txt, so the way the game names who used the incantation or a rune can be checked. 300 lines at most.
+     */
+    private void oryxDebug(String how, String text) {
+        if (current == null || oryxLines >= 300) return;
+        String map = current.mapName == null ? "" : current.mapName.toLowerCase(java.util.Locale.ROOT);
+        if (!(map.contains("oryx") || map.contains("wine cellar"))) return;
+        oryxLines++;
+        writeDebug("[" + current.mapName + "] " + how + ": " + (text == null ? "" : text));
+    }
+
     synchronized void noteKeyMessage(String text) {
         if (current == null || text == null || text.isEmpty()) return;
         String t = text.toLowerCase(java.util.Locale.ROOT);
-        String what;
-        if (t.contains("incant")) what = "Inc";
-        else if (t.contains("rune")) what = t.contains("shield") ? "Shield" : t.contains("sword") ? "Sword" : t.contains("helm") ? "Helm" : "Rune";
-        else return;
-        keyDebug(text);
+        String what = keyKind(t);
+        if (what == null) return;
         if (NOT_USED.matcher(t).find()) return; // "X has obtained a Wine Cellar Incantation" isn't using one
         java.util.Set<String> names = new java.util.LinkedHashSet<>(playerNames.values());
         names.addAll(current.classes.keySet());
@@ -522,11 +570,7 @@ public class DpsTracker {
         notifyListener();
     }
 
-    private static int keyDebugLines;
-
-    private static void keyDebug(String text) {
-        if (keyDebugLines >= 60) return;
-        keyDebugLines++;
+    private static void writeDebug(String text) {
         try {
             java.nio.file.Files.write(java.nio.file.Paths.get("oryx-keys-debug.txt"),
                     java.util.Collections.singletonList(new java.util.Date() + "  " + text.replace('\n', ' ')),
