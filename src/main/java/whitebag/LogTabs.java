@@ -713,6 +713,7 @@ final class LogTabs {
                 if (b.maxHp > 0) sb.append(" (").append(shortNum(b.maxHp)).append(" HP, ").append((int) b.seconds).append("s").append(b.killed ? ", killed" : "").append(')');
                 if (b.takenHits > 0 || b.takenDmg > 0) sb.append(" - you took ").append(shortNum(b.takenDmg)).append(" damage in ").append(b.takenHits).append(" hits");
                 sb.append('\n');
+                if (b.keys != null && !b.keys.isEmpty()) sb.append(b.keys).append('\n');
                 int rank = 1;
                 for (DpsTracker.Row r : b.rows) {
                     sb.append(String.format(Locale.ROOT, "%2d. %-18s %9s  %5.1f%%  %s dps%s%n", rank++, r.name, shortNum(r.damage), r.percent, shortNum((long) r.dps),
@@ -767,6 +768,11 @@ final class LogTabs {
         private final boolean divider;
         /** Item boxes under the names, for the tooltips: {x, y, w, h, item id (or -class), row, slot}. */
         private final List<int[]> boxes = new ArrayList<>();
+        /** The top three (by place) for the podium, empty when fewer than two players did damage. */
+        private final List<Integer> podium = new ArrayList<>();
+        /** Height of everything above the column headings: title, meta, the inc/runes line, the podium. */
+        private final int head;
+        private static final int PODIUM = 168;
 
         /** Room at each side, so your highlighted row has rounded ends. */
         private static final int SIDE = 10;
@@ -794,8 +800,15 @@ final class LogTabs {
                 if (r.classType > 0) classes = true;
             }
             ROW = gear ? 44 : 26;
+            for (int i = 0; i < b.rows.size() && podium.size() < 3; i++) {
+                DpsTracker.Row r = b.rows.get(i);
+                if (r.damage > 0 && !DpsTracker.UNKNOWN.equals(r.name)) podium.add(i);
+            }
+            if (podium.size() < 2) podium.clear();
+            boolean keys = b.keys != null && !b.keys.isEmpty();
+            head = HEAD + (keys ? 18 : 0) + (podium.isEmpty() ? 0 : PODIUM);
             setAlignmentX(LEFT_ALIGNMENT);
-            if (gear || classes) {
+            if (gear || classes || !podium.isEmpty()) {
                 setToolTipText("");
                 // click an item: its enchantments stay open until you click elsewhere
                 addMouseListener(new java.awt.event.MouseAdapter() {
@@ -823,7 +836,7 @@ final class LogTabs {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(400, HEAD + COLS + b.rows.size() * ROW + 22);
+            return new Dimension(400, head + COLS + b.rows.size() * ROW + 22);
         }
 
         /**
@@ -883,6 +896,16 @@ final class LogTabs {
             g.setFont(Cute.font(Font.PLAIN, 12));
             g.setColor(b.killed ? Pixel.TEAL : Pixel.MUTED);
             g.drawString(meta, 0, top + 36);
+            int below = top + HEAD;
+            if (b.keys != null && !b.keys.isEmpty()) {
+                // who used the Wine Cellar Incantation and the Oryx runes
+                g.setFont(Cute.font(Font.BOLD, 12));
+                g.setColor(Theme.c(0x8E44AD));
+                g.drawString(b.keys, 0, top + 54);
+                below += 18;
+            }
+            boxes.clear();
+            if (!podium.isEmpty()) drawPodium(g, w, below);
 
             g.setFont(Cute.font(Font.BOLD, 12));
             FontMetrics fm = g.getFontMetrics();
@@ -895,7 +918,7 @@ final class LogTabs {
             int barX = nameW, barW = Math.max(24, xDmg - 56 - barX);
 
             // column headings
-            int hy = top + HEAD + 6;
+            int hy = top + head + 6;
             g.setFont(Cute.font(Font.BOLD, 11));
             g.setColor(Pixel.MUTED);
             FontMetrics hf = g.getFontMetrics();
@@ -907,9 +930,8 @@ final class LogTabs {
             rightText(g, hf, compact ? "Taken" : "Dmg taken", xTaken, hy);
             rightText(g, hf, "DPS", xDps, hy);
 
-            int y = top + HEAD + COLS - 4;
+            int y = top + head + COLS - 4;
             int rank = 1;
-            boxes.clear();
             long topDmg = b.rows.isEmpty() ? 0 : b.rows.get(0).damage;
             for (DpsTracker.Row r : b.rows) {
                 Cute.smooth(g);
@@ -1002,6 +1024,84 @@ final class LogTabs {
                 rank++;
             }
             g.dispose();
+        }
+
+        private static final Color GOLD = new Color(0xE8B931), SILVER = new Color(0xB4B9C6), BRONZE = new Color(0xC98A4B);
+
+        /**
+         * The top three on steps, 2nd · 1st · 3rd: each with their class, name, damage and share, and what they had
+         * equipped (hover or click an item for its enchantments, like the rows below).
+         */
+        private void drawPodium(Graphics2D g, int w, int y0) {
+            int cw = Math.min(190, (w - 16) / 3);
+            int x0 = (w - 3 * cw - 16) / 2;
+            int[] order = {1, 0, 2}; // 2nd, 1st, 3rd
+            int[] step = {44, 30, 18}; // how tall each place's step is
+            Color[] colour = {GOLD, SILVER, BRONZE};
+            int floor = y0 + PODIUM - 18;
+            for (int col = 0; col < 3; col++) {
+                int place = order[col];
+                if (place >= podium.size()) continue;
+                int idx = podium.get(place);
+                DpsTracker.Row r = b.rows.get(idx);
+                int cx = x0 + col * (cw + 8);
+                int mid = cx + cw / 2;
+                int stepTop = floor - step[place];
+                // the step, with its place on it
+                Cute.smooth(g);
+                g.setColor(colour[place]);
+                g.fill(Pixel.round(cx, stepTop, cw, step[place], 10));
+                g.setColor(Theme.WHITE);
+                g.setFont(Cute.heavy(place == 0 ? 20 : 15));
+                FontMetrics pf = g.getFontMetrics();
+                String num = place == 0 ? "1st" : place == 1 ? "2nd" : "3rd";
+                g.drawString(num, mid - pf.stringWidth(num) / 2, stepTop + (step[place] + pf.getAscent()) / 2 - 3);
+                // their gear just above the step
+                int n = r.gear == null ? 0 : r.gear.length;
+                int gy = stepTop - ICON - 10;
+                if (n > 0) {
+                    int gw = n * (ICON + 6) - 2;
+                    int gx = mid - gw / 2;
+                    for (int k = 0; k < n; k++) {
+                        int id = r.gear[k];
+                        String data = r.gearData != null && k < r.gearData.length ? r.gearData[k] : null;
+                        java.util.List<Integer> sl = id > 0 ? Enchant.slots(data) : null;
+                        Color fc = sl != null && !sl.isEmpty() && sl.size() <= 4 ? Enchant.values()[sl.size()].color : null;
+                        Pixel.frame(g, gx, gy, ICON + 4, ICON + 4, Pixel.TRACK, fc, fc == null ? 0 : 2);
+                        if (id > 0) {
+                            drawCentered(g, AboutMe.sprite(id, ICON), gx, gy, ICON + 4, ICON);
+                            boxes.add(new int[]{gx, gy, ICON + 4, ICON + 4, id, idx, k});
+                        }
+                        gx += ICON + 6;
+                    }
+                } else {
+                    gy = stepTop - 4;
+                }
+                // damage and share, the name above it, their class's picture on top
+                Cute.smooth(g);
+                g.setFont(Cute.font(Font.PLAIN, 12));
+                FontMetrics df = g.getFontMetrics();
+                String dmg = shortNum(r.damage) + "  ·  " + String.format(Locale.ROOT, "%.1f%%", r.percent);
+                int dy = gy - 6;
+                g.setColor(Pixel.MUTED);
+                g.drawString(dmg, mid - df.stringWidth(dmg) / 2, dy);
+                g.setFont(Cute.font(Font.BOLD, place == 0 ? 14 : 13));
+                FontMetrics nf = g.getFontMetrics();
+                String name = r.name;
+                while (nf.stringWidth(name) > cw - 6 && name.length() > 3) name = name.substring(0, name.length() - 2) + "…";
+                int ny = dy - df.getHeight() + 1;
+                g.setColor(r.you ? Pixel.PINK_INK : Pixel.INK);
+                g.drawString(name, mid - nf.stringWidth(name) / 2, ny);
+                if (r.classType > 0) {
+                    int cs = place == 0 ? 30 : 26;
+                    java.awt.image.BufferedImage ci = AboutMe.sprite(r.classType, cs);
+                    if (ci != null) {
+                        int iy = ny - nf.getAscent() - cs - 2;
+                        g.drawImage(ci, mid - cs / 2, iy, cs, cs, null);
+                        boxes.add(new int[]{mid - cs / 2, iy, cs, cs, -r.classType, idx, -1});
+                    }
+                }
+            }
         }
 
         private static void rightText(Graphics2D g, FontMetrics fm, String text, int right, int y) {

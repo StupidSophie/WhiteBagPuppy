@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.14
+
+- **New:** DPS boards have a podium for 1st, 2nd and 3rd, with each player's class, damage and the gear they had on.
+- **New:** O2, Wine Cellar and Sanctuary boards show who used the incantation and the runes (from the game's message),
+  also in Fight History.
+
 ## 2.34.13
 
 - **Fixed (UPE):** the pup's points now match Biscuit's. When Biscuit counts a different total for your run (items

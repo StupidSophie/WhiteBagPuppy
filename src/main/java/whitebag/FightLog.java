@@ -85,6 +85,7 @@ final class FightLog {
             o.addProperty("th", b.takenHits);
         }
         if (b.hasGuard) o.addProperty("guard", true);
+        if (b.keys != null && !b.keys.isEmpty()) o.addProperty("keys", b.keys);
         JsonArray rows = new JsonArray();
         for (DpsTracker.Row r : b.rows) {
             JsonObject j = new JsonObject();
@@ -166,6 +167,7 @@ final class FightLog {
                 b.takenHits = o.get("th").getAsLong();
             }
             b.hasGuard = o.has("guard");
+            if (o.has("keys")) b.keys = o.get("keys").getAsString();
             Fight f = new Fight();
             f.at = o.get("at").getAsLong();
             b.endMs = f.at;
