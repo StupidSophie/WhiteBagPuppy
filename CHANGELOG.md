@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.15
+
+- **Fixed:** DPS boards no longer tag people as "left" for heading out after the boss died. Only leaving during the
+  fight counts now.
+
 ## 2.34.14
 
 - **New:** DPS boards have a fresh look: a banner with the boss and your place, a podium where the top three stand on
