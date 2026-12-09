@@ -482,14 +482,12 @@ public class DpsTracker {
             if (t.recipient != null && !t.recipient.trim().isEmpty()) return; // whispers, guild, party
             String sender = t.name == null ? "" : t.name.split(",", 2)[0].trim();
             if (!(sender.isEmpty() || sender.startsWith("#") || sender.startsWith("*"))) return; // players' own chat: never
-            oryxDebug("text from '" + sender + "'", t.text);
-            noteKeyMessage(t.text);
+            if (!byPlayer(t.text)) noteKeyMessage(t.text);
         });
         bus.register(PacketType.NOTIFICATION, p -> onKeyNotification((packets.incoming.NotificationPacket) p));
         bus.register(PacketType.GLOBAL_NOTIFICATION, p -> {
             String t = ((packets.incoming.GlobalNotificationPacket) p).text;
-            oryxDebug("global", t);
-            noteKeyMessage(t);
+            if (!byPlayer(t)) noteKeyMessage(t);
         });
     }
 
@@ -506,12 +504,43 @@ public class DpsTracker {
      * item's picture, without naming the item in the text. So a notice whose picture is the Wine Cellar Incantation or
      * an Oryx rune, over (or sent by) a player in the dungeon, counts for them. The text is checked as well.
      */
+    private static final java.util.regex.Pattern BY_KEY = java.util.regex.Pattern.compile("\"k\"\\s*:\\s*\"([^\"]+)\""),
+            BY_NAME = java.util.regex.Pattern.compile("\"name\"\\s*:\\s*\"([^\"]*)\""),
+            BY_PLAYER = java.util.regex.Pattern.compile("\"player\"\\s*:\\s*\"([^\"]*)\"");
+
+    /**
+     * The game's own announcements of who opened the way (seen in Sophie's O2/O3 runs, December 2026):
+     * {"k":"s.dungeon_unlocked_by","t":{"name":"Wine Cellar","player":"Pawiii"}} when the incantation is used, and
+     * {"k":"s.something_by_player","t":{"name":"The Helmet Monument has been activated","player":"Nfda"}} for each rune
+     * (Sword, Shield, Helmet). The player can carry extra bits after a comma ("Kiinguu,a19d,fe3"). Returns true if it
+     * was one of those.
+     */
+    private boolean byPlayer(String text) {
+        if (current == null || text == null || !text.contains("\"player\"")) return false;
+        java.util.regex.Matcher k = BY_KEY.matcher(text), nm = BY_NAME.matcher(text), pl = BY_PLAYER.matcher(text);
+        if (!k.find() || !pl.find()) return false;
+        String key = k.group(1), name = nm.find() ? nm.group(1).toLowerCase(java.util.Locale.ROOT) : "";
+        String who = cleanName(pl.group(1).split(",", 2)[0].trim());
+        if (who.isEmpty()) return false;
+        String what = null;
+        if (key.equals("s.dungeon_unlocked_by") && name.contains("wine cellar")) what = "Inc";
+        else if (key.equals("s.something_by_player") && name.contains("monument"))
+            what = name.contains("shield") ? "Shield" : name.contains("sword") ? "Sword" : name.contains("helm") ? "Helm" : null;
+        if (what == null) {
+            oryxDebug("unknown 'by player' message", text); // a new kind: kept so it can be added
+            return false;
+        }
+        current.used.put(what, who);
+        current.lastUsedMs = clock.getAsLong();
+        notifyListener();
+        return true;
+    }
+
     synchronized void onKeyNotification(packets.incoming.NotificationPacket n) {
+        if (byPlayer(n.message)) return;
         String pic = n.pictureType > 0 ? AboutMe.objectName(n.pictureType, "") : "";
         String over = n.objectId == myId && myId != -1 ? myName : playerNames.get(n.objectId);
         String from = n.senderObjectId == myId && myId != -1 ? myName : playerNames.get(n.senderObjectId);
-        oryxDebug("notice effect=" + n.effect + " over=" + n.objectId + (over != null ? " (" + over + ")" : "") + " sender=" + n.senderObjectId
-                + (from != null ? " (" + from + ")" : "") + " picture=" + n.pictureType + (pic.isEmpty() ? "" : " (" + pic + ")"), n.message);
         String what = keyKind(pic.toLowerCase(java.util.Locale.ROOT));
         String who = over != null ? over : from;
         if (what != null && who != null && current != null && !"You".equals(who)) {
