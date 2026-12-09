@@ -111,7 +111,9 @@ public class UnityExtractor {
                 DataBuffer buffer = new DataBufferByte(data, data.length);
 
                 WritableRaster raster = Raster.createInterleavedRaster(buffer, width, height, 4 * width, 4, new int[]{0, 1, 2, 3}, null);
-                ColorModel cm = new ComponentColorModel(ColorModel.getRGBdefault().getColorSpace(), true, true, Transparency.TRANSLUCENT, DataBuffer.TYPE_BYTE);
+                // The game's pixels aren't premultiplied: reading them as if they were blacks out see-through pixels, which wipes
+                // the character masks (their red/green can sit on transparent pixels).
+                ColorModel cm = new ComponentColorModel(ColorModel.getRGBdefault().getColorSpace(), true, false, Transparency.TRANSLUCENT, DataBuffer.TYPE_BYTE);
                 BufferedImage image = new BufferedImage(cm, raster, true, null);
 
                 AffineTransform at = new AffineTransform();
@@ -119,6 +121,7 @@ public class UnityExtractor {
                 at.concatenate(AffineTransform.getTranslateInstance(0, -image.getHeight()));
                 BufferedImage newImage = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
                 Graphics2D g = newImage.createGraphics();
+                g.setComposite(java.awt.AlphaComposite.Src); // copy as is, see-through pixels included
                 g.transform(at);
                 g.drawImage(image, 0, 0, null);
                 g.dispose();

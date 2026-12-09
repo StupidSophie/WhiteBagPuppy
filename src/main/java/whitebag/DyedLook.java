@@ -55,13 +55,46 @@ final class DyedLook {
         BufferedImage hit = cache.get(key);
         if (hit != null) return hit == NONE ? null : hit;
         BufferedImage out = null;
+        StringBuilder why = new StringBuilder();
         try {
-            out = make(type, tex1, tex2);
+            out = make(type, tex1, tex2, why);
         } catch (Throwable e) {
+            why.append("failed: ").append(e);
             out = null;
         }
+        log(String.format("look 0x%x tex1 0x%x tex2 0x%x -> %s", type, tex1, tex2, out != null ? "dyed. " + why : why));
         cache.put(key, out == null ? NONE : out);
         return out;
+    }
+
+    // ------------------------------------------------------------------ dye-debug.txt
+
+    private static final String DEBUG_FILE = "dye-debug.txt";
+    private static final java.util.Set<String> logged = new java.util.HashSet<>();
+    private static int debugLines;
+
+    /** Notes a line in dye-debug.txt (once each, at most 400 a session), for working out why a dye doesn't show. */
+    static synchronized void log(String line) {
+        if (!logged.add(line) || debugLines++ > 400) return;
+        try {
+            if (debugLines == 1) {
+                Files.write(Paths.get(DEBUG_FILE), ("White Bag Puppy " + UpdateCheck.VERSION + " dye check, "
+                        + new java.util.Date() + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            Files.write(Paths.get(DEBUG_FILE), (line + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** A picture's pixels as hex rows (ARGB), for the debug file. */
+    private static String grid(BufferedImage i) {
+        StringBuilder sb = new StringBuilder();
+        for (int y = 0; y < i.getHeight(); y++) {
+            sb.append("\n    ");
+            for (int x = 0; x < i.getWidth(); x++) sb.append(String.format("%08x ", i.getRGB(x, y)));
+        }
+        return sb.toString();
     }
 
     /** Forgets everything read, after the game files change. */
@@ -72,17 +105,40 @@ final class DyedLook {
         generation++;
     }
 
-    private static BufferedImage make(int type, int tex1, int tex2) throws Exception {
-        if (!LootImage.gameSpritesReady) return null;
+    private static BufferedImage make(int type, int tex1, int tex2, StringBuilder why) throws Exception {
+        if (!LootImage.gameSpritesReady) return fail(why, "game sprites not ready yet");
         String sheet = assets.IdToAsset.getObjectTextureName(type, 0);
-        if (sheet == null) return null;
+        if (sheet == null) return fail(why, "no texture for this object");
         int index = assets.IdToAsset.getObjectTextureIndex(type, 0);
         int[] at = spot(sheet, index);
-        if (at == null || at[6] < 0 || at[7] <= 0 || at[8] <= 0) return null;
+        if (spots == null) return fail(why, "couldn't read " + SHEET_FILE);
+        if (at == null) return fail(why, "no sprite " + sheet + "#" + index);
+        why.append(sheet).append('#').append(index).append(" at ").append(at[0]).append(',').append(at[1]).append(' ')
+                .append(at[2]).append('x').append(at[3]).append(" atlas ").append(at[4]);
+        if (at[6] < 0 || at[7] <= 0 || at[8] <= 0) return fail(why, ", no mask");
+        why.append(", mask at ").append(at[5]).append(',').append(at[6]).append(' ').append(at[7]).append('x').append(at[8]);
+        if (!Files.exists(Paths.get("assets/sprites/characters_masks.png"))) return fail(why, ", assets/sprites/characters_masks.png missing");
         BufferedImage src = cut(new int[]{at[0], at[1], at[2], at[3], at[4]});
         BufferedImage mask = cut(new int[]{at[5], at[6], at[7], at[8], at[9]});
-        if (src == null || mask == null || LootImage.isBlank(src)) return null;
-        return recolour(src, mask, texture(tex1), texture(tex2));
+        if (src == null || LootImage.isBlank(src)) return fail(why, ", sprite blank");
+        if (mask == null) return fail(why, ", mask unreadable");
+        int used = 0;
+        for (int y = 0; y < mask.getHeight(); y++)
+            for (int x = 0; x < mask.getWidth(); x++) if ((mask.getRGB(x, y) & 0xFFFF00) != 0) used++;
+        why.append(", mask has ").append(used).append(" red/green pixels");
+        BufferedImage t1 = texture(tex1), t2 = texture(tex2);
+        if (tex1 != 0 && t1 == null) why.append(", clothing dye not understood");
+        if (tex2 != 0 && t2 == null) why.append(", accessory dye not understood");
+        if (debugGrids++ < 6) why.append("\n  sprite:").append(grid(src)).append("\n  mask:").append(grid(mask));
+        if (used == 0) return fail(why, " (empty mask)");
+        return recolour(src, mask, t1, t2);
+    }
+
+    private static int debugGrids;
+
+    private static BufferedImage fail(StringBuilder why, String reason) {
+        why.append(reason);
+        return null;
     }
 
     /**
@@ -97,12 +153,10 @@ final class DyedLook {
             for (int x = 0; x < w; x++) {
                 int p = src.getRGB(x, y);
                 if ((p >>> 24) != 0 && x < mask.getWidth() && y < mask.getHeight()) {
-                    int m = mask.getRGB(x, y);
-                    if ((m >>> 24) != 0) {
-                        int r = (m >> 16) & 0xFF, g = (m >> 8) & 0xFF;
-                        if (r > 0 && t1 != null) p = shade(p, sample(t1, x, y), r);
-                        if (g > 0 && t2 != null) p = shade(p, sample(t2, x, y), g);
-                    }
+                    int m = mask.getRGB(x, y); // its alpha isn't used: the red and green carry it
+                    int r = (m >> 16) & 0xFF, g = (m >> 8) & 0xFF;
+                    if (r > 0 && t1 != null) p = shade(p, sample(t1, x, y), r);
+                    if (g > 0 && t2 != null) p = shade(p, sample(t2, x, y), g);
                 }
                 out.setRGB(x, y, p);
             }

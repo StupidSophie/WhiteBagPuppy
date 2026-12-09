@@ -864,6 +864,7 @@ final class LogTabs {
 
         /** The sprite with the row's dyes, or the plain one if there are none or they can't be drawn. */
         private static java.awt.image.BufferedImage dyed(int type, DpsTracker.Row r, int size) {
+            if (r.tex1 == 0 && r.tex2 == 0) DyedLook.log("board row " + r.name + ": no dyes known (class 0x" + Integer.toHexString(r.classType) + ", skin " + r.skin + ")");
             if (r.tex1 != 0 || r.tex2 != 0) {
                 String key = DyedLook.generation + ":" + type + ":" + r.tex1 + ":" + r.tex2 + ":" + size;
                 synchronized (dyedIcons) {

@@ -732,6 +732,7 @@ public class DpsTracker {
         int[] g = null;
         for (StatData d : stats) {
             if (d.statType == packets.data.enums.StatType.SKIN_ID && d.statValue > 0) current.skins.put(who, d.statValue);
+            if (d.statTypeNum == 32 || d.statTypeNum == 33) DyedLook.log("stat " + d.statTypeNum + " (" + d.statType + ") for " + who + ": 0x" + Integer.toHexString(d.statValue));
             if (d.statType == packets.data.enums.StatType.TEX1_STAT) current.dyes.computeIfAbsent(who, x -> new int[2])[0] = d.statValue;
             if (d.statType == packets.data.enums.StatType.TEX2_STAT) current.dyes.computeIfAbsent(who, x -> new int[2])[1] = d.statValue;
             if (d.statTypeNum == 80 && d.stringStatValue != null) { // item data: enchantments, one entry per slot
