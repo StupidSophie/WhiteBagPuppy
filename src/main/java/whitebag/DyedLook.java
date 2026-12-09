@@ -87,6 +87,29 @@ final class DyedLook {
         }
     }
 
+    private static final java.util.Set<String> statsLogged = new java.util.HashSet<>();
+
+    /**
+     * Every stat a player arrives with (once per player), to find which one carries the dyes: the game's own dye values
+     * are 0x01RRGGBB for colours and 0x04/05/09/0A000000 + n for cloths.
+     */
+    static synchronized void logStats(String who, packets.data.StatData[] stats) {
+        if (stats == null || stats.length < 10 || !statsLogged.add(who) || statsLogged.size() > 40) return;
+        StringBuilder sb = new StringBuilder("stats for ").append(who).append(':');
+        for (packets.data.StatData d : stats) {
+            if (d == null) continue;
+            sb.append(' ').append(d.statTypeNum).append('=');
+            if (d.stringStatValue != null && !d.stringStatValue.isEmpty()) {
+                String v = d.stringStatValue.replace('\n', ' ');
+                sb.append('"').append(v.length() > 40 ? v.substring(0, 40) + "..." : v).append('"');
+            } else {
+                sb.append("0x").append(Integer.toHexString(d.statValue));
+                if (d.statValueTwo != 0) sb.append('/').append(d.statValueTwo);
+            }
+        }
+        log(sb.toString());
+    }
+
     /** A picture's pixels as hex rows (ARGB), for the debug file. */
     private static String grid(BufferedImage i) {
         StringBuilder sb = new StringBuilder();

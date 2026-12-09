@@ -730,6 +730,7 @@ public class DpsTracker {
         String who = id == myId && myId != -1 ? YOU : playerNames.get(id);
         if (who == null) return;
         int[] g = null;
+        DyedLook.logStats(who, stats);
         for (StatData d : stats) {
             if (d.statType == packets.data.enums.StatType.SKIN_ID && d.statValue > 0) current.skins.put(who, d.statValue);
             if (d.statTypeNum == 32 || d.statTypeNum == 33) DyedLook.log("stat " + d.statTypeNum + " (" + d.statType + ") for " + who + ": 0x" + Integer.toHexString(d.statValue));
