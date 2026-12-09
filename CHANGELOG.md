@@ -5,9 +5,10 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.14
 
-- **New:** DPS boards have a podium for 1st, 2nd and 3rd, with each player's class, damage and the gear they had on.
-- **New:** O2, Wine Cellar and Sanctuary boards show who used the incantation and the runes (from the game's message),
-  also in Fight History.
+- **New:** DPS boards have a fresh look: a banner with the boss and your place, a podium where the top three stand on
+  gold, silver and bronze steps with their gear, and rounded rows with each player's damage shaded in behind them.
+- **New:** Oryx boards show who used the incantation and each rune, and every board lists moments like most guarded
+  hits, deaths and who left early. Also in Fight History, in light and dark mode.
 
 ## 2.34.13
 

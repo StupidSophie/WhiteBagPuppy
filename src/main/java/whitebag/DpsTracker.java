@@ -205,6 +205,10 @@ public class DpsTracker {
         public long endMs;
         /** Who used the Wine Cellar Incantation and the Oryx runes, as "Inc: Katy  ·  Runes: Shield Bob, ...", or "". */
         public String keys = "";
+        /** The same as a list: "Inc", "Shield", "Sword", "Helm", "Rune" -> who used it. */
+        public Map<String, String> keyMap = new LinkedHashMap<>();
+        /** The enemy's object type (for its picture), or -1. */
+        public int enemyType = -1;
 
         Board(String title, int maxHp, double seconds, boolean killed, long total, List<Row> rows) {
             this.title = title;
@@ -244,9 +248,14 @@ public class DpsTracker {
         long lastUsedMs;
 
         /** "Inc: Katy  ·  Runes: Shield Bob, Sword Sue, Helm Ann", or "" if nobody used one. */
-        String keysLine() {
+        Map<String, String> keyMap() {
             Map<String, String> all = new LinkedHashMap<>(openedWith);
             all.putAll(used);
+            return all;
+        }
+
+        String keysLine() {
+            Map<String, String> all = keyMap();
             StringBuilder b = new StringBuilder();
             if (all.containsKey("Inc")) b.append("Inc: ").append(all.get("Inc"));
             StringBuilder r = new StringBuilder();
@@ -299,6 +308,7 @@ public class DpsTracker {
             Map<String, Long> by = f.byName();
             Map<String, long[]> guard = f.guardedByName();
             Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs));
+            b.enemyType = f.enemyType;
             b.kind = kind;
             b.hasGuard = !guard.isEmpty();
             long[] tk = takenBetween(f.firstHitMs, f.lastHitMs);
@@ -314,8 +324,8 @@ public class DpsTracker {
             String k = keysLine();
             if (!k.isEmpty()) {
                 boolean boss = false;
-                for (Board b : out) if (b.kind == Kind.BOSS) { b.keys = k; boss = true; }
-                if (!boss && !out.isEmpty()) out.get(0).keys = k;
+                for (Board b : out) if (b.kind == Kind.BOSS) { b.keys = k; b.keyMap = keyMap(); boss = true; }
+                if (!boss && !out.isEmpty()) { out.get(0).keys = k; out.get(0).keyMap = keyMap(); }
             }
             return out;
         }

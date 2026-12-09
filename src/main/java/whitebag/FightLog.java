@@ -86,6 +86,12 @@ final class FightLog {
         }
         if (b.hasGuard) o.addProperty("guard", true);
         if (b.keys != null && !b.keys.isEmpty()) o.addProperty("keys", b.keys);
+        if (b.keyMap != null && !b.keyMap.isEmpty()) {
+            JsonObject km = new JsonObject();
+            for (java.util.Map.Entry<String, String> e : b.keyMap.entrySet()) km.addProperty(e.getKey(), e.getValue());
+            o.add("km", km);
+        }
+        if (b.enemyType > 0) o.addProperty("et", b.enemyType);
         JsonArray rows = new JsonArray();
         for (DpsTracker.Row r : b.rows) {
             JsonObject j = new JsonObject();
@@ -168,6 +174,8 @@ final class FightLog {
             }
             b.hasGuard = o.has("guard");
             if (o.has("keys")) b.keys = o.get("keys").getAsString();
+            if (o.has("km")) for (java.util.Map.Entry<String, JsonElement> e : o.getAsJsonObject("km").entrySet()) b.keyMap.put(e.getKey(), e.getValue().getAsString());
+            if (o.has("et")) b.enemyType = o.get("et").getAsInt();
             Fight f = new Fight();
             f.at = o.get("at").getAsLong();
             b.endMs = f.at;
