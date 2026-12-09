@@ -1137,10 +1137,14 @@ final class LogTabs {
             g.setStroke(new BasicStroke(1f));
             g.setColor(missing ? (Theme.DARK ? new Color(0x3A3148) : new Color(0xEFE8F7)) : badge);
             g.fillOval(x + 6, y + 9, 28, 28);
-            g.setColor(missing ? Pixel.MUTED : Color.WHITE);
-            g.setFont(Cute.heavy(13));
-            FontMetrics bf = g.getFontMetrics();
-            g.drawString(letter, x + 20 - bf.stringWidth(letter) / 2, y + 28);
+            if ("cat".equals(letter)) {
+                drawCat(g, x + 20, y + 23, badge);
+            } else {
+                g.setColor(missing ? Pixel.MUTED : Color.WHITE);
+                g.setFont(Cute.heavy(13));
+                FontMetrics bf = g.getFontMetrics();
+                g.drawString(letter, x + 20 - bf.stringWidth(letter) / 2, y + 28);
+            }
             g.setColor(Pixel.MUTED);
             g.setFont(Cute.font(Font.BOLD, 10));
             g.drawString(head, x + 44, y + 20);
@@ -1148,6 +1152,18 @@ final class LogTabs {
             g.setFont(Cute.font(missing ? Font.PLAIN : Font.BOLD, 13));
             g.drawString(text, x + 44, y + 35);
             return x + pw + 8;
+        }
+
+        /** A little white cat face centred on (cx, cy), its eyes and nose in the badge's colour. */
+        private static void drawCat(Graphics2D g, int cx, int cy, Color badge) {
+            g.setColor(Color.WHITE);
+            g.fillPolygon(new int[]{cx - 9, cx - 8, cx - 3}, new int[]{cy - 2, cy - 10, cy - 6}, 3); // ears
+            g.fillPolygon(new int[]{cx + 9, cx + 8, cx + 3}, new int[]{cy - 2, cy - 10, cy - 6}, 3);
+            g.fill(new java.awt.geom.Ellipse2D.Double(cx - 9, cy - 7, 18, 14)); // head
+            g.setColor(badge);
+            g.fill(new java.awt.geom.Ellipse2D.Double(cx - 5.5, cy - 3, 3, 3.5)); // eyes
+            g.fill(new java.awt.geom.Ellipse2D.Double(cx + 2.5, cy - 3, 3, 3.5));
+            g.fillPolygon(new int[]{cx - 1, cx + 2, cx}, new int[]{cy + 1, cy + 1, cy + 3}, 3); // nose
         }
 
         private void drawKeys(Graphics2D g, int y) {
@@ -1167,7 +1183,7 @@ final class LogTabs {
             for (String[] m : moments) {
                 Color c = "G".equals(m[0]) ? new Color(0xD63F7E) : "L".equals(m[0]) ? new Color(0x2FA88F) : new Color(0xC2185B);
                 String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
-                String letter = m[0];
+                String letter = "G".equals(m[0]) ? "cat" : m[0];
                 x = pill(g, x, y, c, letter, head, m[1] + " · " + m[2], false);
             }
         }
