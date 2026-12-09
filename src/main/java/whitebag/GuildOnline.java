@@ -46,6 +46,12 @@ final class GuildOnline {
             JsonArray g = new JsonArray();
             for (int id : gear) g.add(id);
             me.add("gear", g);
+            int[] rar = a.me.equippedRarity();   // 2.34.10: how enchanted each is (0 none, 1 uncommon ... 4 divine), for the coloured borders
+            if (rar != null) {
+                JsonArray r = new JsonArray();
+                for (int v : rar) r.add(v);
+                me.add("rar", r);
+            }
         }
         int charId = a.me.charId();
         if (charId > 0) me.addProperty("char", charId);
