@@ -302,7 +302,7 @@ final class Contest {
         }
         if (pts <= 0) return item.name + ": " + how + " again, already counted (0)";
         last = item.name + " +" + pts;
-        p.setProperty("contest.total", String.valueOf(total() + pts));
+        setTotal(String.valueOf(total() + pts));
         if (newItem) p.setProperty("contest.items", String.valueOf(items() + 1));
         write(rows);
         return item.name + ": " + String.join(" + ", parts) + " = " + pts;
@@ -327,7 +327,7 @@ final class Contest {
         h.mod = mod;
         h.modName = modName;
         last = item.name + " +" + add;
-        p.setProperty("contest.total", String.valueOf(total() + add));
+        setTotal(String.valueOf(total() + add));
         long at = System.currentTimeMillis() / 1000;
         write(java.util.Collections.singletonList(at + "|" + item.id + "|" + item.name.replace('|', '/') + "|" + tier(item.id) + "|"
                 + h.bonus(shinyBonus()) + "|" + add + "|Upgraded|upgrade#" + item.id + "#" + at + "|" + ik + "|" + h.why() + "|" + h.mod + "|" + (h.shiny ? 1 : 0)));
@@ -880,7 +880,7 @@ final class Contest {
                     + "|" + h.mod + "|" + (h.shiny ? 1 : 0));
         }
         if (add > 0) {
-            p.setProperty("contest.total", String.valueOf(total() + add));
+            setTotal(String.valueOf(total() + add));
             write(fixes);
             fixedPoints = add;
         }
@@ -918,7 +918,7 @@ final class Contest {
             takeRows.add(now + "|" + f[1] + "|" + f[2] + "|" + f[3] + "|0|" + (-owe) + "|" + f[6] + "|" + f[7] + "|" + e.getKey() + "|" + RESKIN_FIX + "|0|0");
         }
         if (take > 0) {
-            p.setProperty("contest.total", String.valueOf(Math.max(0, total() - take)));
+            setTotal(String.valueOf(Math.max(0, total() - take)));
             write(takeRows);
             reskinPoints = take;
         }
@@ -1085,6 +1085,27 @@ final class Contest {
         return num("contest.total", 0);
     }
 
+    /** When the pup last changed its own total (ms), so a Biscuit answer from before Biscuit read the new post isn't taken. */
+    private volatile long totalChangedAt;
+
+    private void setTotal(String v) {
+        p.setProperty("contest.total", v);
+        totalChangedAt = System.currentTimeMillis();
+    }
+
+    /**
+     * Takes Biscuit's total for this run when it differs (Biscuit's count is the one the leaderboard uses: it has
+     * hand-added items, removals and its own fixes). Not within 45 seconds of the pup changing its own total, when
+     * Biscuit may not have read the newest post yet. Returns the old total, or -1 if nothing changed.
+     */
+    synchronized int matchBiscuit(int biscuitTotal) {
+        if (biscuitTotal < 0 || System.currentTimeMillis() - totalChangedAt < 45_000) return -1;
+        int old = total();
+        if (old == biscuitTotal) return -1;
+        p.setProperty("contest.total", String.valueOf(biscuitTotal));
+        return old;
+    }
+
     /** When this contest character was picked (Unix seconds, 0 if unknown). */
     long startedAt() {
         try {
@@ -1104,7 +1125,7 @@ final class Contest {
         p.setProperty("contest.name", name == null ? "" : name);
         p.setProperty("contest.class", cls == null ? "" : cls);
         p.setProperty("contest.started", String.valueOf(System.currentTimeMillis() / 1000));
-        p.setProperty("contest.total", "0");
+        setTotal("0");
         p.setProperty("contest.items", "0");
         p.remove("contest.diedTo");
         have = new HashMap<>();
@@ -1245,7 +1266,7 @@ final class Contest {
                 p.setProperty("contest.name", m.group(2) == null ? "" : m.group(2));
                 p.setProperty("contest.charId", m.group(3));
             }
-            p.setProperty("contest.total", String.valueOf(plan[1]));
+            setTotal(String.valueOf(plan[1]));
             p.remove("contest.diedTo");
             have = null;
             counted = null;
@@ -1287,7 +1308,7 @@ final class Contest {
                 if (f.length >= 7) pts += parseInt(f[5]);
             }
             // the total is what the run's lines add up to
-            p.setProperty("contest.total", String.valueOf(pts + change));
+            setTotal(String.valueOf(pts + change));
             have = null;
             return total() - before;
         } catch (Exception e) {
@@ -1347,7 +1368,7 @@ final class Contest {
             lines.add(now + "|" + s.item.id + "|" + s.item.name.replace('|', '/') + "|" + s.tier + "|" + s.bonus + "|" + s.points
                     + "|" + map.replace('|', '/') + "|" + key + "|" + ik.replace('|', '/') + "|" + s.bonusWhy + "|" + h.mod + "|" + (h.shiny ? 1 : 0));
         }
-        p.setProperty("contest.total", String.valueOf(total() + sum));
+        setTotal(String.valueOf(total() + sum));
         p.setProperty("contest.items", String.valueOf(items() + fresh));
         write(lines);
         for (Score s : scores) if (s.kind != 3 && s.points > 0) last = s.item.name + " +" + s.points;
