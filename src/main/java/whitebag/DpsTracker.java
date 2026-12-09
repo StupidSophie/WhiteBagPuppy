@@ -211,6 +211,8 @@ public class DpsTracker {
         public Map<String, String> keyMap = new LinkedHashMap<>();
         /** The enemy's object type (for its picture), or -1. */
         public int enemyType = -1;
+        /** The map it was fought in ("Oryx's Chamber"), or "". */
+        public String map = "";
 
         Board(String title, int maxHp, double seconds, boolean killed, long total, List<Row> rows) {
             this.title = title;
@@ -313,6 +315,7 @@ public class DpsTracker {
             Map<String, long[]> guard = f.guardedByName();
             Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs, f.killed));
             b.enemyType = f.enemyType;
+            b.map = mapName == null ? "" : mapName;
             b.kind = kind;
             b.hasGuard = !guard.isEmpty();
             long[] tk = takenBetween(f.firstHitMs, f.lastHitMs);

@@ -714,6 +714,8 @@ final class LogTabs {
                 if (b.takenHits > 0 || b.takenDmg > 0) sb.append(" - you took ").append(shortNum(b.takenDmg)).append(" damage in ").append(b.takenHits).append(" hits");
                 sb.append('\n');
                 if (b.keys != null && !b.keys.isEmpty()) sb.append(b.keys).append('\n');
+                String moments = BoardView.momentsText(b);
+                if (!moments.isEmpty()) sb.append("Moments: ").append(moments).append('\n');
                 int rank = 1;
                 for (DpsTracker.Row r : b.rows) {
                     sb.append(String.format(Locale.ROOT, "%2d. %-18s %9s  %5.1f%%  %s dps%s%n", rank++, r.name, shortNum(r.damage), r.percent, shortNum((long) r.dps),
@@ -775,6 +777,22 @@ final class LogTabs {
         /** Rows (indexes) on the podium, 1st first; empty with fewer than two players. */
         private final List<Integer> podium = new ArrayList<>();
         private final boolean showKeys, showMoments;
+        /** The keys this board shows: only what can open the way from here (Chamber: the incantation; Wine Cellar: it
+         *  and the runes; Sanctuary: the runes), plus anything someone was seen using. */
+        private final List<String> keyKinds;
+
+        static List<String> keyKinds(DpsTracker.Board b, boolean oryx) {
+            String map = b.map == null ? "" : b.map.toLowerCase(Locale.ROOT);
+            List<String> out = new ArrayList<>();
+            if (map.contains("chamber")) out.add("Inc");
+            else if (map.contains("wine cellar")) out.addAll(java.util.Arrays.asList("Inc", "Sword", "Shield", "Helm"));
+            else if (map.contains("sanctuary")) out.addAll(java.util.Arrays.asList("Sword", "Shield", "Helm"));
+            else if (oryx && map.isEmpty()) out.addAll(java.util.Arrays.asList("Inc", "Sword", "Shield", "Helm")); // older saved fights
+            if (b.keyMap != null) for (String k : new String[]{"Inc", "Sword", "Shield", "Helm", "Rune"}) {
+                if (b.keyMap.containsKey(k) && !out.contains(k)) out.add(k);
+            }
+            return out;
+        }
         private final List<String[]> moments = new ArrayList<>();
 
         private static Color gold() { return Theme.DARK ? new Color(0xF2C14E) : new Color(0xE8B931); }
@@ -794,7 +812,8 @@ final class LogTabs {
             }
             if (podium.size() < 2) podium.clear();
             boolean oryx = b.title != null && b.title.toLowerCase(Locale.ROOT).contains("oryx") && b.kind == DpsTracker.Kind.BOSS;
-            showKeys = (b.keyMap != null && !b.keyMap.isEmpty()) || oryx;
+            keyKinds = keyKinds(b, oryx);
+            showKeys = !keyKinds.isEmpty();
             // moments: most guarded hits, least and most damage taken (only players who stayed the whole fight count
             // for damage taken: someone who left after ten seconds took little because they weren't there)
             DpsTracker.Row guard = null, least = null, most = null;
@@ -835,6 +854,17 @@ final class LogTabs {
             return img != null ? img : r.classType > 0 ? AboutMe.sprite(r.classType, size) : null;
         }
 
+        /** "most guarded hits TioCoruja 67.5k · least damage taken ... · most damage taken ...", for Copy results. */
+        static String momentsText(DpsTracker.Board b) {
+            StringBuilder sb = new StringBuilder();
+            for (String[] m : new BoardView(b, false).moments) {
+                if (sb.length() > 0) sb.append("  ·  ");
+                sb.append("G".equals(m[0]) ? "most guarded hits " : "L".equals(m[0]) ? "least damage taken " : "most damage taken ")
+                        .append(m[1]).append(' ').append(m[2]);
+            }
+            return sb.toString();
+        }
+
         private static String takenHits(DpsTracker.Row r) {
             return r.takenHits >= 0 ? " in " + r.takenHits + (r.takenHits == 1 ? " hit" : " hits") : "";
         }
@@ -845,9 +875,97 @@ final class LogTabs {
 
         private int keysY() { return podiumY() + (podium.isEmpty() ? 0 : PODIUM + 10); }
 
-        private int momentsY() { return keysY() + (showKeys ? STRIP : 0); }
+        private int momentsY() { return keysY() + (showKeys ? stripHeight(keyPills()) : 0); }
 
-        private int tableY() { return momentsY() + (showMoments ? STRIP : 0) + 8; }
+        private int tableY() { return momentsY() + (showMoments ? stripHeight(momentPills()) : 0) + 8; }
+
+        // ---------------------------------------------------------------- the pill strips, wrapping onto more lines
+
+        /** One pill: {letter, head, text, colour (hex), item id or "", missing "1"/"", player row or ""}. */
+        private List<String[]> keyPills() {
+            List<String[]> out = new ArrayList<>();
+            for (String k : keyKinds) {
+                String who = b.keyMap == null ? null : b.keyMap.get(k);
+                String[] spec = "Inc".equals(k) ? new String[]{"I", "INCANTATION", "8E44AD", "722"} : "Sword".equals(k) ? new String[]{"S", "SWORD RUNE", "C2185B", "2726"}
+                        : "Shield".equals(k) ? new String[]{"D", "SHIELD RUNE", "2D7FD3", "2727"} : "Helm".equals(k) ? new String[]{"H", "HELM RUNE", "C99A1E", "2728"}
+                        : new String[]{"R", "RUNE", "7C7196", ""};
+                out.add(new String[]{spec[0], spec[1], who == null ? "not seen" : who, spec[2], spec[3], who == null ? "1" : "", ""});
+            }
+            return out;
+        }
+
+        private List<String[]> momentPills() {
+            List<String[]> out = new ArrayList<>();
+            for (String[] m : moments) {
+                String col = "G".equals(m[0]) ? "D63F7E" : "L".equals(m[0]) ? "2FA88F" : "C2185B";
+                String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
+                out.add(new String[]{m[0], head, m[1] + " · " + m[2], col, "", "", m[3]});
+            }
+            return out;
+        }
+
+        private static final int PILL_GAP = 8, PILL_LINE = 44;
+
+        private int pillWidth(String head, String text) {
+            int hw = getFontMetrics(Cute.font(Font.BOLD, 10)).stringWidth(head);
+            int tw = getFontMetrics(Cute.font(Font.BOLD, 13)).stringWidth(text);
+            return 6 + 28 + 10 + Math.max(hw, tw) + 16;
+        }
+
+        private int labelWidth(String text) {
+            return getFontMetrics(Cute.heavy(14)).stringWidth(text) + 12;
+        }
+
+        private int innerWidth() {
+            int w = getWidth() - 2 * SIDE;
+            return w > 0 ? w : 1100;
+        }
+
+        /** Where each pill goes: {x, line}. Lines after the first start under the first pill. */
+        private List<int[]> placePills(List<String[]> pills, int start) {
+            List<int[]> out = new ArrayList<>();
+            int w = innerWidth(), x = start, line = 0;
+            for (String[] p : pills) {
+                int pw = pillWidth(p[1], p[2]);
+                if (x > start && x + pw > w) {
+                    line++;
+                    x = start;
+                }
+                out.add(new int[]{x, line});
+                x += pw + PILL_GAP;
+            }
+            return out;
+        }
+
+        private int stripHeight(List<String[]> pills) {
+            List<int[]> at = placePills(pills, labelWidth("Who opened the way"));
+            int lines = at.isEmpty() ? 1 : at.get(at.size() - 1)[1] + 1;
+            return STRIP + (lines - 1) * PILL_LINE;
+        }
+
+        private int lastWidth = -1;
+
+        @Override
+        public void setBounds(int x, int y, int w, int h) {
+            super.setBounds(x, y, w, h);
+            if (w != lastWidth) {
+                int before = lastWidth < 0 ? -1 : getPreferredSize().height;
+                lastWidth = w;
+                if (before >= 0 && getPreferredSize().height != h) SwingUtilities.invokeLater(this::revalidate); // the strips wrapped differently
+            }
+        }
+
+        private void drawStrip(Graphics2D g, int y, String title, List<String[]> pills) {
+            label(g, title, 0, y);
+            List<int[]> at = placePills(pills, labelWidth("Who opened the way"));
+            for (int i = 0; i < pills.size(); i++) {
+                String[] p = pills.get(i);
+                int x = at.get(i)[0], py = y + at.get(i)[1] * PILL_LINE;
+                int idx = p[6].isEmpty() ? -1 : Integer.parseInt(p[6]);
+                DpsTracker.Row who = idx >= 0 && idx < b.rows.size() ? b.rows.get(idx) : null;
+                pill(g, x, py, new Color(Integer.parseInt(p[3], 16)), p[0], p[1], p[2], "1".equals(p[5]), who, idx, p[4].isEmpty() ? -1 : Integer.parseInt(p[4], 16));
+            }
+        }
 
         @Override
         public Dimension getPreferredSize() {
@@ -1201,28 +1319,11 @@ final class LogTabs {
         }
 
         private void drawKeys(Graphics2D g, int y) {
-            int x = label(g, "Who opened the way", 0, y);
-            // the item's own picture in each badge: Wine Cellar Incantation, Sword, Shield and Helmet Rune
-            String[][] keys = {{"Inc", "I", "INCANTATION", "8E44AD", "722"}, {"Sword", "S", "SWORD RUNE", "C2185B", "2726"},
-                    {"Shield", "D", "SHIELD RUNE", "2D7FD3", "2727"}, {"Helm", "H", "HELM RUNE", "C99A1E", "2728"}};
-            for (String[] k : keys) {
-                String who = b.keyMap == null ? null : b.keyMap.get(k[0]);
-                x = pill(g, x, y, new Color(Integer.parseInt(k[3], 16)), k[1], k[2], who == null ? "not seen" : who, who == null, null, -1,
-                        Integer.parseInt(k[4], 16));
-            }
-            String other = b.keyMap == null ? null : b.keyMap.get("Rune");
-            if (other != null) pill(g, x, y, new Color(0x7C7196), "R", "RUNE", other, false);
+            drawStrip(g, y, "Who opened the way", keyPills());
         }
 
         private void drawMoments(Graphics2D g, int y) {
-            int x = label(g, "Moments", 0, y);
-            for (String[] m : moments) {
-                Color c = "G".equals(m[0]) ? new Color(0xD63F7E) : "L".equals(m[0]) ? new Color(0x2FA88F) : new Color(0xC2185B);
-                String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
-                int idx = Integer.parseInt(m[3]);
-                DpsTracker.Row who = idx >= 0 && idx < b.rows.size() ? b.rows.get(idx) : null;
-                x = pill(g, x, y, c, m[0], head, m[1] + " · " + m[2], false, who, idx);
-            }
+            drawStrip(g, y, "Moments", momentPills());
         }
 
         // ------------------------------------------------------------------------------------------------ table
