@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.13
+
+- **Fixed (UPE):** the pup's points now match Biscuit's. When Biscuit counts a different total for your run (items
+  added or removed by hand, scoring fixes, missed drops), the pup switches to Biscuit's total and says so in its log.
+
 ## 2.34.12
 
 - **Fixed:** the pup no longer goes deaf for hours after a Wi-Fi change, a VPN or your PC sleeping. If the game is

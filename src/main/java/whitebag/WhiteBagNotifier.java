@@ -115,7 +115,20 @@ public class WhiteBagNotifier {
                 Thread.sleep(ms);
             } catch (InterruptedException ignored) {
             }
-            if (UpeRank.refresh(link, contest.charName())) refreshContest();
+            String name = contest.charName();
+            boolean changed = UpeRank.refresh(link, name);
+            // Biscuit's count for this run is the real one: use it when the pup's own count has drifted
+            UpeRank.Info info = UpeRank.latest(name);
+            if (info != null && info.rank > 0 && info.charId >= 0 && info.charId == contest.charId() && UpeRank.seasonOpen) {
+                int old = contest.matchBiscuit(info.total);
+                if (old >= 0) {
+                    changed = true;
+                    log("*tilts head* UPE: Biscuit counts " + info.total + " points for this run and I had " + old
+                            + ", so I'm using Biscuit's total now.");
+                    SwingUtilities.invokeLater(this::saveSettings);
+                }
+            }
+            if (changed) refreshContest();
         }, "upe-rank");
         t.setDaemon(true);
         t.start();
