@@ -3807,6 +3807,7 @@ public class WhiteBagNotifier {
     private void log(String msg) {
         String line = "[" + new SimpleDateFormat("HH:mm:ss").format(new Date()) + "] " + LogTabs.noEmoji(msg) + "\n";
         System.out.print(line);
+        LogFile.add(LogTabs.noEmoji(msg));
         SwingUtilities.invokeLater(() -> {
             if (logArea == null) {
                 earlyLog.append(line);

@@ -713,6 +713,7 @@ final class LogTabs {
                 if (b.maxHp > 0) sb.append(" (").append(shortNum(b.maxHp)).append(" HP, ").append((int) b.seconds).append("s").append(b.killed ? ", killed" : "").append(')');
                 if (b.takenHits > 0 || b.takenDmg > 0) sb.append(" - you took ").append(shortNum(b.takenDmg)).append(" damage in ").append(b.takenHits).append(" hits");
                 sb.append('\n');
+                if (b.keys != null && !b.keys.isEmpty()) sb.append(b.keys).append('\n');
                 int rank = 1;
                 for (DpsTracker.Row r : b.rows) {
                     sb.append(String.format(Locale.ROOT, "%2d. %-18s %9s  %5.1f%%  %s dps%s%n", rank++, r.name, shortNum(r.damage), r.percent, shortNum((long) r.dps),
@@ -759,17 +760,104 @@ final class LogTabs {
         return ids.isEmpty() ? "" : "(" + AboutMe.names(ids) + ")";
     }
 
-    /** One leaderboard: the boss, then a stepped bar per player (with their gear under the name when it's known). */
+    /**
+     * One DPS board, drawn like a little results card: a banner with the boss and the team's numbers, a podium for the
+     * top three (standing on gold, silver and bronze steps with their gear), who used the Wine Cellar Incantation and
+     * the Oryx runes, a few moments (most guarded hits, deaths, who left), then every player as a rounded row with
+     * their damage compared with 1st shaded in behind it. Hover or click any item for its enchantments.
+     */
     static class BoardView extends JComponent {
-        private static final int HEAD = 50, COLS = 20, ICON = 16;
-        private final int ROW;
+        private static final int SIDE = 10, BANNER = 96, PODIUM = 244, STRIP = 48, HEADS = 28, ROWH = 52, ICON = 26;
         private final DpsTracker.Board b;
         private final boolean divider;
-        /** Item boxes under the names, for the tooltips: {x, y, w, h, item id (or -class), row, slot}. */
+        /** Item and class pictures, for the tooltips: {x, y, w, h, item id (or -class), row, slot}. */
         private final List<int[]> boxes = new ArrayList<>();
+        /** Rows (indexes) on the podium, 1st first; empty with fewer than two players. */
+        private final List<Integer> podium = new ArrayList<>();
+        private final boolean showKeys, showMoments;
+        private final List<String[]> moments = new ArrayList<>();
 
-        /** Room at each side, so your highlighted row has rounded ends. */
-        private static final int SIDE = 10;
+        private static Color gold() { return Theme.DARK ? new Color(0xF2C14E) : new Color(0xE8B931); }
+        private static Color silver() { return Theme.DARK ? new Color(0xC9CEDB) : new Color(0xAEB4C2); }
+        private static Color bronze() { return Theme.DARK ? new Color(0xD9935A) : new Color(0xC98A4B); }
+        private static Color amber() { return Theme.DARK ? new Color(0xF2C14E) : new Color(0xA8780F); }
+        private static Color card() { return Theme.DARK ? new Color(0x262036) : Color.WHITE; }
+        private static Color edge() { return Theme.DARK ? new Color(0x332A42) : new Color(0xF1DDEA); }
+        private static Color hurt() { return Theme.DARK ? new Color(0xFF7FB2) : new Color(0xD63F7E); }
+
+        BoardView(DpsTracker.Board b, boolean divider) {
+            this.b = b;
+            this.divider = divider;
+            for (int i = 0; i < b.rows.size() && podium.size() < 3; i++) {
+                DpsTracker.Row r = b.rows.get(i);
+                if (r.damage > 0 && !DpsTracker.UNKNOWN.equals(r.name)) podium.add(i);
+            }
+            if (podium.size() < 2) podium.clear();
+            boolean oryx = b.title != null && b.title.toLowerCase(Locale.ROOT).contains("oryx") && b.kind == DpsTracker.Kind.BOSS;
+            showKeys = (b.keyMap != null && !b.keyMap.isEmpty()) || oryx;
+            // moments: most guarded hits, least and most damage taken (only players who stayed the whole fight count
+            // for damage taken: someone who left after ten seconds took little because they weren't there)
+            DpsTracker.Row guard = null, least = null, most = null;
+            for (DpsTracker.Row r : b.rows) {
+                if (DpsTracker.UNKNOWN.equals(r.name)) continue;
+                if (r.guardDmg > 0 && (guard == null || r.guardDmg > guard.guardDmg)) guard = r;
+                if (r.takenDmg < 0 || r.goneMs > 0) continue;
+                if (least == null || r.takenDmg < least.takenDmg) least = r;
+                if (most == null || r.takenDmg > most.takenDmg) most = r;
+            }
+            if (guard != null) moments.add(new String[]{"G", guard.name, shortNum(guard.guardDmg), String.valueOf(b.rows.indexOf(guard))});
+            if (least != null && most != null && least != most) {
+                moments.add(new String[]{"L", least.name, shortNum(least.takenDmg) + takenHits(least), String.valueOf(b.rows.indexOf(least))});
+                moments.add(new String[]{"M", most.name, shortNum(most.takenDmg) + takenHits(most), String.valueOf(b.rows.indexOf(most))});
+            }
+            showMoments = !moments.isEmpty();
+            setAlignmentX(LEFT_ALIGNMENT);
+            setToolTipText("");
+            // click an item: its enchantments stay open until you click elsewhere
+            addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseClicked(java.awt.event.MouseEvent e) {
+                    int[] bx = boxAt(e.getX(), e.getY());
+                    if (bx == null || bx[4] < 0) return;
+                    JPopupMenu pop = new JPopupMenu();
+                    JLabel l = new JLabel(detail(bx));
+                    l.setFont(Cute.font(Font.PLAIN, 12));
+                    l.setBorder(new EmptyBorder(6, 8, 6, 8));
+                    pop.add(l);
+                    pop.show(BoardView.this, bx[0] + SIDE, bx[1] + bx[3] + 2);
+                }
+            });
+        }
+
+        /** How a player looks: their skin when they wear one, else their class. */
+        static java.awt.image.BufferedImage look(DpsTracker.Row r, int size) {
+            java.awt.image.BufferedImage img = r.skin > 0 ? AboutMe.sprite(r.skin, size) : null;
+            return img != null ? img : r.classType > 0 ? AboutMe.sprite(r.classType, size) : null;
+        }
+
+        private static String takenHits(DpsTracker.Row r) {
+            return r.takenHits >= 0 ? " in " + r.takenHits + (r.takenHits == 1 ? " hit" : " hits") : "";
+        }
+
+        private int top() { return divider ? 18 : 0; }
+
+        private int podiumY() { return top() + BANNER + 12; }
+
+        private int keysY() { return podiumY() + (podium.isEmpty() ? 0 : PODIUM + 10); }
+
+        private int momentsY() { return keysY() + (showKeys ? STRIP : 0); }
+
+        private int tableY() { return momentsY() + (showMoments ? STRIP : 0) + 8; }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(400, tableY() + HEADS + b.rows.size() * ROWH + 12);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
 
         private int[] boxAt(int x, int y) {
             x -= SIDE;
@@ -778,52 +866,21 @@ final class LogTabs {
         }
 
         private String detail(int[] bx) {
-            if (bx[4] < 0) return AboutMe.objectName(-bx[4], "");
             DpsTracker.Row r = bx[5] >= 0 && bx[5] < b.rows.size() ? b.rows.get(bx[5]) : null;
-            String data = r != null && r.gearData != null && bx[6] >= 0 && bx[6] < r.gearData.length ? r.gearData[bx[6]] : null;
+            if (bx[4] < 0) {
+                String cls = AboutMe.objectName(-bx[4], "");
+                String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
+                return skin.isEmpty() || skin.equals(cls) ? cls : skin + " (" + cls + ")";
+            }
+            if (r == null) return AboutMe.names(java.util.Collections.singletonList(bx[4])); // the incantation or a rune
+            String data = r.gearData != null && bx[6] >= 0 && bx[6] < r.gearData.length ? r.gearData[bx[6]] : null;
             return itemDetail(bx[4], data);
-        }
-
-        BoardView(DpsTracker.Board b, boolean divider) {
-            this.b = b;
-            this.divider = divider;
-            boolean gear = false;
-            boolean classes = false;
-            for (DpsTracker.Row r : b.rows) {
-                if (r.gear != null || r.goneMs > 0) gear = true;
-                if (r.classType > 0) classes = true;
-            }
-            ROW = gear ? 44 : 26;
-            setAlignmentX(LEFT_ALIGNMENT);
-            if (gear || classes) {
-                setToolTipText("");
-                // click an item: its enchantments stay open until you click elsewhere
-                addMouseListener(new java.awt.event.MouseAdapter() {
-                    @Override
-                    public void mouseClicked(java.awt.event.MouseEvent e) {
-                        int[] bx = boxAt(e.getX(), e.getY());
-                        if (bx == null || bx[4] < 0) return;
-                        JPopupMenu pop = new JPopupMenu();
-                        JLabel l = new JLabel(detail(bx));
-                        l.setFont(Cute.font(Font.PLAIN, 12));
-                        l.setBorder(new EmptyBorder(6, 8, 6, 8));
-                        pop.add(l);
-                        pop.show(BoardView.this, bx[0] + SIDE, bx[1] + bx[3] + 2);
-                    }
-                });
-                setCursor(Cursor.getDefaultCursor());
-            }
         }
 
         @Override
         public String getToolTipText(java.awt.event.MouseEvent e) {
             int[] bx = boxAt(e.getX(), e.getY());
             return bx == null ? null : detail(bx);
-        }
-
-        @Override
-        public Dimension getPreferredSize() {
-            return new Dimension(400, HEAD + COLS + b.rows.size() * ROW + 22);
         }
 
         /**
@@ -854,154 +911,430 @@ final class LogTabs {
         }
 
         @Override
-        public Dimension getMaximumSize() {
-            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
-        }
-
-        @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.translate(SIDE, 0);
             int w = getWidth() - 2 * SIDE;
-            boolean whole = b.maxHp == 0;
-            int top = divider ? 14 : 0;
+            boxes.clear();
+            Cute.smooth(g);
             if (divider) {
                 g.setColor(Pixel.LINE);
-                g.fillRect(0, 0, w, 1);
+                g.fillRect(0, 4, w, 1);
             }
-            Cute.smooth(g);
-            g.setColor(Pixel.INK);
-            g.setFont(Cute.heavy(17));
-            g.drawString(b.title, 0, top + 18);
-            String meta;
-            if (whole) meta = shortNum(b.total) + " damage over " + duration(b.seconds);
-            else meta = (b.kind == DpsTracker.Kind.BOSS ? "Boss  ·  " : b.kind == DpsTracker.Kind.MINIBOSS ? "Miniboss  ·  " : "")
-                    + shortNum(b.maxHp) + " HP, " + duration(b.seconds) + ", " + (b.killed ? "defeated" : "not defeated");
-            if (b.takenHits > 0 || b.takenDmg > 0) {
-                meta += "  ·  you were hit " + b.takenHits + (b.takenHits == 1 ? " time" : " times") + " for " + shortNum(b.takenDmg) + " damage";
-            }
-            g.setFont(Cute.font(Font.PLAIN, 12));
-            g.setColor(b.killed ? Pixel.TEAL : Pixel.MUTED);
-            g.drawString(meta, 0, top + 36);
+            drawBanner(g, w, top());
+            if (!podium.isEmpty()) drawPodium(g, w, podiumY());
+            if (showKeys) drawKeys(g, keysY());
+            if (showMoments) drawMoments(g, momentsY());
+            drawTable(g, w, tableY());
+            g.dispose();
+        }
 
-            g.setFont(Cute.font(Font.BOLD, 12));
+        // ------------------------------------------------------------------------------------------------ banner
+
+        private void drawBanner(Graphics2D g, int w, int y) {
+            Color a = Theme.DARK ? new Color(0xA8467A) : new Color(0xFF8FBE), c = Theme.DARK ? new Color(0x6B4BB0) : new Color(0xC59BFF);
+            g.setColor(Theme.DARK ? new Color(0x5A2A4A) : new Color(0xE874A8));
+            g.fill(Pixel.round(0, y + 4, w, BANNER, 24));
+            g.setPaint(new GradientPaint(0, y, a, w, y, c));
+            g.fill(Pixel.round(0, y, w, BANNER, 24));
+            // soft bubbles, clipped to the banner
+            Shape old = g.getClip();
+            g.clip(Pixel.round(0, y, w, BANNER, 24));
+            g.setColor(new Color(255, 255, 255, 30));
+            g.fillOval(w - 190, y - 50, 220, 220);
+            g.fillOval(w - 330, y + 50, 140, 140);
+            g.setClip(old);
+            int x = 20;
+            java.awt.image.BufferedImage boss = b.enemyType > 0 ? AboutMe.sprite(b.enemyType, 64) : null;
+            if (boss != null) {
+                drawCentered(g, boss, x, y + 16, 64, 64);
+                x += 80;
+            }
+            boolean whole = b.maxHp == 0;
+            String kind = whole ? "WHOLE RUN" : b.kind == DpsTracker.Kind.BOSS ? (b.killed ? "BOSS DOWN" : "BOSS") : b.kind == DpsTracker.Kind.MINIBOSS ? "MINIBOSS" : "FIGHT";
+            int players = 0;
+            for (DpsTracker.Row r : b.rows) if (!DpsTracker.UNKNOWN.equals(r.name)) players++;
+            String line = whole ? shortNum(b.total) + " damage over " + duration(b.seconds) + " · " + players + (players == 1 ? " player" : " players")
+                    : (b.killed ? "Defeated in " : "Fought for ") + duration(b.seconds) + " by " + players + (players == 1 ? " player" : " players") + " · " + shortNum(b.maxHp) + " HP";
+            // the numbers on the right, as many as fit
+            DpsTracker.Row you = null;
+            int youPlace = 0;
+            for (int i = 0; i < b.rows.size(); i++) if (b.rows.get(i).you) { you = b.rows.get(i); youPlace = i + 1; }
+            List<String[]> chips = new ArrayList<>();
+            chips.add(new String[]{"TEAM DAMAGE", shortNum(b.total)});
+            if (b.seconds > 0) chips.add(new String[]{"TEAM DPS", shortNum((long) (b.total / b.seconds))});
+            if (you != null) chips.add(new String[]{"YOU", ordinal(youPlace) + " · " + String.format(Locale.ROOT, "%.1f%%", you.percent)});
+            int cx = w - 16;
+            int textRight = w;
+            for (int i = chips.size() - 1; i >= 0; i--) {
+                String[] ch = chips.get(i);
+                g.setFont(Cute.heavy(19));
+                int vw = g.getFontMetrics().stringWidth(ch[1]);
+                g.setFont(Cute.font(Font.BOLD, 10));
+                int cw = Math.max(vw, g.getFontMetrics().stringWidth(ch[0])) + 26;
+                if (cx - cw < x + 300) break; // keep room for the title
+                boolean mine = "YOU".equals(ch[0]);
+                g.setColor(mine ? Color.WHITE : new Color(255, 255, 255, 52));
+                g.fill(Pixel.round(cx - cw, y + 22, cw, 52, 16));
+                g.setColor(mine ? new Color(0xC2487E) : Color.WHITE);
+                g.setFont(Cute.font(Font.BOLD, 10));
+                FontMetrics lf = g.getFontMetrics();
+                g.drawString(ch[0], cx - cw / 2 - lf.stringWidth(ch[0]) / 2, y + 40);
+                g.setFont(Cute.heavy(19));
+                FontMetrics vf = g.getFontMetrics();
+                g.drawString(ch[1], cx - cw / 2 - vf.stringWidth(ch[1]) / 2, y + 64);
+                cx -= cw + 8;
+                textRight = cx;
+            }
+            int room = textRight - x - 12;
+            g.setColor(new Color(255, 255, 255, 225));
+            g.setFont(Cute.font(Font.BOLD, 10));
+            g.drawString(kind, x, y + 28);
+            g.setColor(Color.WHITE);
+            g.setFont(Cute.heavy(24));
+            g.drawString(fit(g, b.title, room), x, y + 55);
+            g.setFont(Cute.font(Font.PLAIN, 13));
+            g.drawString(fit(g, line, room), x, y + 76);
+        }
+
+        private static String ordinal(int n) {
+            String s = 10 <= n % 100 && n % 100 <= 20 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th";
+            return n + s;
+        }
+
+        private static String fit(Graphics2D g, String s, int room) {
             FontMetrics fm = g.getFontMetrics();
-            // columns, right to left: DPS, damage taken, hits taken, share, damage
-            // tighter columns and shorter headings when the window is narrow
-            boolean compact = w < 680;
-            int xDps = w, xTaken = w - (compact ? 60 : 78), xHits = w - (compact ? 116 : 160),
-                    xShare = w - (compact ? 168 : 232), xDmg = w - (compact ? 216 : 290);
-            int nameW = compact ? 130 : 150;
-            int barX = nameW, barW = Math.max(24, xDmg - 56 - barX);
+            if (fm.stringWidth(s) <= room) return s;
+            while (s.length() > 3 && fm.stringWidth(s + "…") > room) s = s.substring(0, s.length() - 1);
+            return s + "…";
+        }
 
-            // column headings
-            int hy = top + HEAD + 6;
-            g.setFont(Cute.font(Font.BOLD, 11));
+        // ------------------------------------------------------------------------------------------------ podium
+
+        private void drawPodium(Graphics2D g, int w, int y) {
+            g.setColor(edge());
+            g.fill(Pixel.round(0, y + 3, w, PODIUM, 22));
+            g.setColor(card());
+            g.fill(Pixel.round(0, y, w, PODIUM, 22));
+            int sw = Math.min(260, (w - 48) / 3);
+            int x0 = (w - 3 * sw - 16) / 2;
+            int[] order = {1, 0, 2};
+            int[] step = {124, 100, 88};
+            Color[] col = {gold(), silver(), bronze()};
+            int floor = y + PODIUM;
+            Shape old = g.getClip();
+            g.clip(Pixel.round(0, y, w, PODIUM, 22));
+            for (int c = 0; c < 3; c++) {
+                int place = order[c];
+                if (place >= podium.size()) continue;
+                int idx = podium.get(place);
+                DpsTracker.Row r = b.rows.get(idx);
+                int sx = x0 + c * (sw + 8), mid = sx + sw / 2, st = floor - step[place];
+                // the step: rounded top, a darker lip at the bottom
+                g.setColor(col[place]);
+                g.fill(Pixel.round(sx, st, sw, step[place] + 20, 18));
+                g.setColor(new Color(0, 0, 0, 28));
+                g.fillRect(sx, floor - 6, sw, 6);
+                g.setColor(Color.WHITE);
+                g.setFont(Cute.heavy(place == 0 ? 32 : 26));
+                FontMetrics nf = g.getFontMetrics();
+                String num = String.valueOf(place + 1);
+                g.drawString(num, mid - nf.stringWidth(num) / 2, st + (place == 0 ? 38 : 32));
+                drawGear(g, r, idx, mid, st + (place == 0 ? 52 : 44), 30, Color.WHITE);
+                // the player standing on it
+                g.setFont(Cute.font(Font.PLAIN, 12));
+                FontMetrics mf = g.getFontMetrics();
+                String cls = r.classType > 0 ? AboutMe.objectName(r.classType, "") : "";
+                String meta = (cls.isEmpty() ? "" : cls + " · ") + String.format(Locale.ROOT, "%,d · %.1f%%", r.damage, r.percent);
+                meta = fit(g, meta, sw);
+                g.setColor(Pixel.MUTED);
+                g.drawString(meta, mid - mf.stringWidth(meta) / 2, st - 8);
+                g.setFont(Cute.heavy(place == 0 ? 18 : 16));
+                FontMetrics pf = g.getFontMetrics();
+                String name = fit(g, r.name, sw);
+                g.setColor(r.you ? Pixel.PINK_INK : Pixel.INK);
+                g.drawString(name, mid - pf.stringWidth(name) / 2, st - 26);
+                if (r.classType > 0) {
+                    int cs = place == 0 ? 64 : 52;
+                    java.awt.image.BufferedImage ci = look(r, cs);
+                    if (ci != null) {
+                        int iy = st - 26 - pf.getAscent() - cs - 4;
+                        drawCentered(g, ci, mid - cs / 2, iy, cs, cs);
+                        boxes.add(new int[]{mid - cs / 2, iy, cs, cs, -r.classType, idx, -1});
+                    }
+                }
+            }
+            g.setClip(old);
+        }
+
+        /** A player's four items in a row, centred on {@code mid}: frames take the enchantment's colour. */
+        private void drawGear(Graphics2D g, DpsTracker.Row r, int idx, int mid, int y, int box, Color plain) {
+            if (r.gear == null) return;
+            int n = r.gear.length;
+            int x = mid - (n * (box + 4) - 4) / 2;
+            drawGearAt(g, r, idx, x, y, box, plain);
+        }
+
+        private void drawGearAt(Graphics2D g, DpsTracker.Row r, int idx, int x, int y, int box, Color plain) {
+            if (r.gear == null) return;
+            for (int k = 0; k < r.gear.length; k++) {
+                int id = r.gear[k];
+                String data = r.gearData != null && k < r.gearData.length ? r.gearData[k] : null;
+                java.util.List<Integer> sl = id > 0 ? Enchant.slots(data) : null;
+                int level = sl != null && !sl.isEmpty() && sl.size() <= 4 ? sl.size() : 0; // 1 uncommon ... 4 divine
+                Color fc = level > 0 ? Enchant.values()[level].color : null;
+                g.setColor(plain);
+                g.fill(Pixel.round(x, y, box, box, 8));
+                if (fc != null) {
+                    // the rarity's colour washed over the tile, strongest at the bottom (like the game's item glow)
+                    g.setPaint(new GradientPaint(0, y, new Color(fc.getRed(), fc.getGreen(), fc.getBlue(), 40),
+                            0, y + box, new Color(fc.getRed(), fc.getGreen(), fc.getBlue(), 130)));
+                    g.fill(Pixel.round(x, y, box, box, 8));
+                }
+                g.setStroke(new BasicStroke(2f));
+                g.setColor(fc != null ? fc : (Theme.DARK ? new Color(0x3A3148) : new Color(0xEBE3F6)));
+                g.draw(Pixel.round(x + 1, y + 1, box - 2, box - 2, 7));
+                g.setStroke(new BasicStroke(1f));
+                if (id > 0) {
+                    drawCentered(g, AboutMe.sprite(id, box - 6), x, y, box, box - 8);
+                    boxes.add(new int[]{x, y, box, box, id, idx, k});
+                }
+                if (fc != null) {
+                    // one small gem per rarity level, in the bottom-right corner
+                    int gs = box >= 30 ? 6 : 5;
+                    for (int p = 0; p < level; p++) {
+                        int gx = x + box - 4 - gs - p * (gs - 1), gy = y + box - 4 - gs;
+                        java.awt.Polygon gem = new java.awt.Polygon(new int[]{gx + gs / 2, gx + gs, gx + gs / 2, gx},
+                                new int[]{gy, gy + gs / 2, gy + gs, gy + gs / 2}, 4);
+                        g.setColor(Theme.DARK ? new Color(0x1A1521) : Color.WHITE);
+                        g.setStroke(new BasicStroke(2f));
+                        g.draw(gem);
+                        g.setStroke(new BasicStroke(1f));
+                        g.setColor(fc);
+                        g.fill(gem);
+                    }
+                }
+                x += box + 4;
+            }
+        }
+
+        // ------------------------------------------------------------------------------------- keys and moments
+
+        private int label(Graphics2D g, String text, int x, int y) {
+            g.setFont(Cute.heavy(14));
+            g.setColor(Pixel.INK);
+            g.drawString(text, x, y + 25);
+            return x + g.getFontMetrics().stringWidth(text) + 12;
+        }
+
+        /** A rounded pill: a coloured badge with a letter, a small heading and a name. Returns where the next one goes. */
+        private int pill(Graphics2D g, int x, int y, Color badge, String letter, String head, String text, boolean missing) {
+            return pill(g, x, y, badge, letter, head, text, missing, null, -1);
+        }
+
+        /** The same with a player's character (their skin, if they wear one) in the badge instead of a letter. */
+        private int pill(Graphics2D g, int x, int y, Color badge, String letter, String head, String text, boolean missing, DpsTracker.Row who, int idx) {
+            return pill(g, x, y, badge, letter, head, text, missing, who, idx, -1);
+        }
+
+        /** ...or an item's picture (the incantation, a rune): greyed out when nobody used it. */
+        private int pill(Graphics2D g, int x, int y, Color badge, String letter, String head, String text, boolean missing, DpsTracker.Row who, int idx, int item) {
+            g.setFont(Cute.font(Font.BOLD, 10));
+            int hw = g.getFontMetrics().stringWidth(head);
+            g.setFont(Cute.font(Font.BOLD, 13));
+            int tw = g.getFontMetrics().stringWidth(text);
+            int pw = 6 + 28 + 10 + Math.max(hw, tw) + 16;
+            Shape p = Pixel.round(x, y + 4, pw, 38, 19);
+            g.setColor(card());
+            g.fill(p);
+            if (missing) {
+                g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{4f, 4f}, 0f));
+                g.setColor(Pixel.MUTED);
+            } else {
+                g.setStroke(new BasicStroke(1f));
+                g.setColor(edge());
+            }
+            g.draw(p);
+            g.setStroke(new BasicStroke(1f));
+            java.awt.image.BufferedImage face = who != null ? look(who, 26) : item > 0 ? AboutMe.sprite(item, 26) : null;
+            if (face != null && missing) {
+                // nobody used it: a faint dashed ring and a faded picture
+                g.setColor(Theme.DARK ? new Color(0x2F273B) : new Color(0xF4EEFB));
+                g.fillOval(x + 6, y + 9, 28, 28);
+                g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{3f, 3f}, 0f));
+                g.setColor(Pixel.MUTED);
+                g.drawOval(x + 7, y + 10, 26, 26);
+                g.setStroke(new BasicStroke(1f));
+            } else if (face != null) {
+                // a player's or item's badge: a soft tint of the colour with a ring in it, so the character stands out
+                g.setColor(new Color(badge.getRed(), badge.getGreen(), badge.getBlue(), 51));
+                g.fillOval(x + 6, y + 9, 28, 28);
+                g.setStroke(new BasicStroke(2f));
+                g.setColor(badge);
+                g.drawOval(x + 7, y + 10, 26, 26);
+                g.setStroke(new BasicStroke(1f));
+            } else {
+                g.setColor(missing ? (Theme.DARK ? new Color(0x3A3148) : new Color(0xEFE8F7)) : badge);
+                g.fillOval(x + 6, y + 9, 28, 28);
+            }
+            if (face != null) {
+                Composite was = g.getComposite();
+                if (missing) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
+                drawCentered(g, face, x + 7, y + 10, 26, 20);
+                g.setComposite(was);
+                int ct = who != null && who.classType > 0 ? who.classType : 0;
+                if (ct > 0) boxes.add(new int[]{x + 6, y + 9, 28, 28, -ct, idx, -1});
+                else if (item > 0) boxes.add(new int[]{x + 6, y + 9, 28, 28, item, -1, -1});
+            } else {
+                g.setColor(missing ? Pixel.MUTED : Color.WHITE);
+                g.setFont(Cute.heavy(13));
+                FontMetrics bf = g.getFontMetrics();
+                g.drawString(letter, x + 20 - bf.stringWidth(letter) / 2, y + 28);
+            }
+            g.setColor(Pixel.MUTED);
+            g.setFont(Cute.font(Font.BOLD, 10));
+            g.drawString(head, x + 44, y + 20);
+            g.setColor(missing ? Pixel.MUTED : Pixel.INK);
+            g.setFont(Cute.font(missing ? Font.PLAIN : Font.BOLD, 13));
+            g.drawString(text, x + 44, y + 35);
+            return x + pw + 8;
+        }
+
+        private void drawKeys(Graphics2D g, int y) {
+            int x = label(g, "Who opened the way", 0, y);
+            // the item's own picture in each badge: Wine Cellar Incantation, Sword, Shield and Helmet Rune
+            String[][] keys = {{"Inc", "I", "INCANTATION", "8E44AD", "722"}, {"Sword", "S", "SWORD RUNE", "C2185B", "2726"},
+                    {"Shield", "D", "SHIELD RUNE", "2D7FD3", "2727"}, {"Helm", "H", "HELM RUNE", "C99A1E", "2728"}};
+            for (String[] k : keys) {
+                String who = b.keyMap == null ? null : b.keyMap.get(k[0]);
+                x = pill(g, x, y, new Color(Integer.parseInt(k[3], 16)), k[1], k[2], who == null ? "not seen" : who, who == null, null, -1,
+                        Integer.parseInt(k[4], 16));
+            }
+            String other = b.keyMap == null ? null : b.keyMap.get("Rune");
+            if (other != null) pill(g, x, y, new Color(0x7C7196), "R", "RUNE", other, false);
+        }
+
+        private void drawMoments(Graphics2D g, int y) {
+            int x = label(g, "Moments", 0, y);
+            for (String[] m : moments) {
+                Color c = "G".equals(m[0]) ? new Color(0xD63F7E) : "L".equals(m[0]) ? new Color(0x2FA88F) : new Color(0xC2185B);
+                String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
+                int idx = Integer.parseInt(m[3]);
+                DpsTracker.Row who = idx >= 0 && idx < b.rows.size() ? b.rows.get(idx) : null;
+                x = pill(g, x, y, c, m[0], head, m[1] + " · " + m[2], false, who, idx);
+            }
+        }
+
+        // ------------------------------------------------------------------------------------------------ table
+
+        private void drawTable(Graphics2D g, int w, int y) {
+            boolean guard = b.hasGuard;
+            boolean narrow = w < 900;
+            // columns from the right
+            int xGuard = w - 12, xTaken = guard ? xGuard - 90 : xGuard, xDps = narrow ? xTaken : xTaken - 120,
+                    xShare = narrow ? xTaken - (guard ? 0 : 0) : xDps - 76, xDmg = xShare - 70;
+            if (narrow) {
+                xShare = (guard ? xGuard - 90 : xGuard);
+                xDmg = xShare - 70;
+            }
+            g.setFont(Cute.font(Font.BOLD, 10));
             g.setColor(Pixel.MUTED);
             FontMetrics hf = g.getFontMetrics();
-            g.drawString("Player", 22, hy);
-            if (barW >= hf.stringWidth("Damage dealt") + 12) g.drawString("Damage dealt", barX, hy); // only if it fits
-            rightText(g, hf, "Damage", xDmg, hy);
-            rightText(g, hf, "Share", xShare, hy);
-            rightText(g, hf, compact ? "Hits" : "Hits taken", xHits, hy);
-            rightText(g, hf, compact ? "Taken" : "Dmg taken", xTaken, hy);
-            rightText(g, hf, "DPS", xDps, hy);
-
-            int y = top + HEAD + COLS - 4;
-            int rank = 1;
-            boxes.clear();
-            long topDmg = b.rows.isEmpty() ? 0 : b.rows.get(0).damage;
-            for (DpsTracker.Row r : b.rows) {
-                Cute.smooth(g);
-                if (r.you && b.rows.size() > 1) { // your own row, softly highlighted
-                    g.setColor(Pixel.PINK_SOFT);
-                    g.fill(Pixel.round(-SIDE, y - 5, w + 2 * SIDE, ROW, 12));
-                }
-                g.setFont(Cute.font(Font.BOLD, 12));
-                fm = g.getFontMetrics();
-                g.setColor(r.you ? Pixel.PINK_INK : Pixel.MUTED);
-                g.drawString(String.valueOf(rank), 0, y + 13);
-                String name = r.name;
-                // their class's picture before the name
-                int nx = 22;
-                if (r.classType > 0) {
-                    java.awt.image.BufferedImage ci = AboutMe.sprite(r.classType, 18);
-                    if (ci != null) {
-                        g.drawImage(ci, 20, y - 1, 18, 18, null);
-                        boxes.add(new int[]{20, y - 1, 18, 18, -r.classType, rank - 1, -1});
-                    }
-                    nx = 41;
-                }
-                while (fm.stringWidth(name) > nameW - 12 - nx && name.length() > 3) name = name.substring(0, name.length() - 2) + "…";
-                g.setColor(r.you ? Pixel.PINK_INK : Pixel.INK);
-                g.drawString(name, nx, y + 13);
-                if (ROW > 26) {
-                    // their gear under the name, then whether they died or left during the fight
-                    int gx = 22;
-                    if (r.gear != null) {
-                        for (int k = 0; k < r.gear.length; k++) {
-                            int id = r.gear[k];
-                            // the frame takes the enchantment's colour (uncommon green ... divine gold)
-                            String data = r.gearData != null && k < r.gearData.length ? r.gearData[k] : null;
-                            java.util.List<Integer> sl = id > 0 ? Enchant.slots(data) : null;
-                            Color fc = sl != null && !sl.isEmpty() && sl.size() <= 4 ? Enchant.values()[sl.size()].color : null;
-                            Pixel.frame(g, gx, y + 19, ICON + 4, ICON + 4, Pixel.TRACK, fc, fc == null ? 0 : 2);
-                            if (id > 0) {
-                                drawCentered(g, AboutMe.sprite(id, ICON), gx, y + 19, ICON + 4, ICON);
-                                boxes.add(new int[]{gx, y + 19, ICON + 4, ICON + 4, id, rank - 1, k});
-                            }
-                            gx += ICON + 6;
-                        }
-                    }
-                    if (r.goneMs > 0) {
-                        Cute.smooth(g);
-                        String tag = r.died ? "died" : "left";
-                        g.setFont(Cute.font(Font.BOLD, 10));
-                        FontMetrics tf = g.getFontMetrics();
-                        int tw = tf.stringWidth(tag) + 10;
-                        Pixel.frame(g, gx + 2, y + 22, tw, 14, r.died ? Theme.c(0xC2185B) : Pixel.MUTED, null, 0);
-                        g.setColor(Theme.WHITE);
-                        g.drawString(tag, gx + 7, y + 33);
-                    }
-                    Cute.smooth(g);
-                    g.setFont(Cute.font(Font.BOLD, 12));
-                }
-                // a rounded bar on a track
-                g.setColor(r.you ? Theme.WHITE : Pixel.LAV_SOFT);
-                g.fill(Pixel.round(barX, y + 3, barW, 11, 5.5));
-                double frac = topDmg == 0 ? 0 : (double) r.damage / topDmg;
-                int bw = (int) Math.max(11, Math.round(barW * frac));
-                Color c = r.you ? Pixel.PINK : (DpsTracker.UNKNOWN.equals(r.name) ? Pixel.LINE : Pixel.LAV);
-                g.setColor(c);
-                g.fill(Pixel.round(barX, y + 3, bw, 11, 5.5));
-                Cute.smooth(g);
-                if (r.guardHits > 0) {
-                    // guarded hits (Oryx 3), tagged at the end of the bar's track
-                    String tag = barW >= 130 ? r.guardHits + " guarded · " + shortNum(r.guardDmg) : r.guardHits + " grd";
-                    g.setFont(Cute.font(Font.BOLD, 10));
-                    FontMetrics tf = g.getFontMetrics();
-                    int tw = tf.stringWidth(tag) + 10;
-                    int tx = barX + barW - tw;
-                    Pixel.frame(g, tx, y + 3, tw, 12, Pixel.INK, null, 0);
-                    g.setColor(Theme.WHITE);
-                    g.drawString(tag, tx + 5, y + 13);
-                }
-                g.setFont(Cute.font(Font.BOLD, 12));
-                fm = g.getFontMetrics();
-                g.setColor(Pixel.INK);
-                rightText(g, fm, shortNum(r.damage), xDmg, y + 13);
-                g.setFont(Cute.font(Font.PLAIN, 12));
-                fm = g.getFontMetrics();
-                rightText(g, fm, String.format(Locale.ROOT, "%.1f%%", r.percent), xShare, y + 13);
-                g.setColor(Theme.c(0xC2185B));
-                rightText(g, fm, r.takenHits >= 0 ? String.valueOf(r.takenHits) : "–", xHits, y + 13);
-                rightText(g, fm, r.takenHits >= 0 ? shortNum(r.takenDmg) : "–", xTaken, y + 13);
-                g.setColor(Pixel.INK);
-                rightText(g, fm, shortNum((long) r.dps), xDps, y + 13);
-                y += ROW;
-                rank++;
+            int hy = y + 18;
+            g.drawString("#", 18, hy);
+            g.drawString("PLAYER", 50, hy);
+            g.drawString("GEAR", 250, hy);
+            rightText(g, hf, "DAMAGE", xDmg, hy);
+            rightText(g, hf, "SHARE", xShare, hy);
+            if (!narrow) {
+                rightText(g, hf, "DPS", xDps, hy);
+                rightText(g, hf, "TAKEN", xTaken, hy);
             }
-            g.dispose();
+            if (guard) rightText(g, hf, "GUARDED", xGuard, hy);
+            long topDmg = b.rows.isEmpty() ? 0 : b.rows.get(0).damage;
+            int ry = y + HEADS;
+            Color[] medal = {gold(), silver(), bronze()};
+            for (int i = 0; i < b.rows.size(); i++, ry += ROWH) {
+                DpsTracker.Row r = b.rows.get(i);
+                int rh = ROWH - 6;
+                Shape row = Pixel.round(0, ry, w, rh, 16);
+                g.setColor(r.you ? Pixel.PINK_SOFT : card());
+                g.fill(row);
+                // their damage compared with 1st, shaded in behind the row
+                double frac = topDmg == 0 ? 0 : (double) r.damage / topDmg;
+                Shape old = g.getClip();
+                g.clip(row);
+                g.setColor(r.you ? new Color(255, 127, 178, Theme.DARK ? 70 : 70) : new Color(198, 120, 220, Theme.DARK ? 48 : 46));
+                g.fillRect(0, ry, (int) Math.round(w * frac), rh);
+                g.setClip(old);
+                g.setColor(r.you ? new Color(0xFF8CBF) : edge());
+                g.draw(Pixel.round(0.5, ry + 0.5, w - 1, rh - 1, 16));
+                if (r.goneMs > 0 && !r.died) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.7f));
+                int cy = ry + rh / 2;
+                // place
+                if (i < 3) {
+                    g.setColor(medal[i]);
+                    g.fillOval(10, cy - 13, 26, 26);
+                    g.setColor(Color.WHITE);
+                    g.setFont(Cute.heavy(13));
+                } else {
+                    g.setColor(Pixel.MUTED);
+                    g.setFont(Cute.heavy(13));
+                }
+                FontMetrics pf = g.getFontMetrics();
+                String num = String.valueOf(i + 1);
+                g.drawString(num, 23 - pf.stringWidth(num) / 2, cy + 5);
+                // class picture, name, class name and tags
+                int nx = 48;
+                if (r.classType > 0) {
+                    java.awt.image.BufferedImage ci = look(r, 30);
+                    if (ci != null) {
+                        drawCentered(g, ci, 46, cy - 15, 30, 28);
+                        boxes.add(new int[]{46, cy - 15, 30, 30, -r.classType, i, -1});
+                    }
+                    nx = 84;
+                }
+                g.setFont(Cute.font(Font.BOLD, 13));
+                g.setColor(r.you ? Pixel.PINK_INK : Pixel.INK);
+                String name = fit(g, r.name, 240 - nx - 4);
+                g.drawString(name, nx, cy - 1);
+                int tx = nx + g.getFontMetrics().stringWidth(name) + 6;
+                if (r.goneMs > 0 && tx < 236) {
+                    g.setFont(Cute.font(Font.BOLD, 9));
+                    g.setColor(r.died ? hurt() : Pixel.MUTED);
+                    g.drawString(r.died ? "DIED" : "LEFT", tx, cy - 2);
+                }
+                String cls = r.classType > 0 ? AboutMe.objectName(r.classType, "") : "";
+                if (!cls.isEmpty()) {
+                    g.setFont(Cute.font(Font.PLAIN, 11));
+                    g.setColor(Pixel.MUTED);
+                    g.drawString(cls, nx, cy + 13);
+                }
+                drawGearAt(g, r, i, 250, cy - ICON / 2, ICON + 2, card());
+                // numbers
+                g.setFont(Cute.heavy(13));
+                FontMetrics df = g.getFontMetrics();
+                g.setColor(Pixel.INK);
+                rightText(g, df, String.format(Locale.ROOT, "%,d", r.damage), xDmg, cy + 5);
+                g.setFont(Cute.font(Font.PLAIN, 13));
+                FontMetrics tf = g.getFontMetrics();
+                g.setColor(Pixel.MUTED);
+                rightText(g, tf, String.format(Locale.ROOT, "%.1f%%", r.percent), xShare, cy + 5);
+                if (!narrow) {
+                    g.setColor(Pixel.INK);
+                    rightText(g, tf, String.format(Locale.ROOT, "%,d", (long) r.dps), xDps, cy + 5);
+                    g.setFont(Cute.font(Font.PLAIN, 12));
+                    g.setColor(hurt());
+                    String taken = r.takenHits >= 0 ? r.takenHits + " hits · " + shortNum(r.takenDmg) : "–";
+                    rightText(g, g.getFontMetrics(), taken, xTaken, cy + 5);
+                }
+                if (guard) {
+                    g.setFont(Cute.font(Font.PLAIN, 13));
+                    g.setColor(amber());
+                    rightText(g, g.getFontMetrics(), r.guardHits > 0 ? String.format(Locale.ROOT, "%,d", r.guardDmg) : "–", xGuard, cy + 5);
+                }
+                g.setComposite(AlphaComposite.SrcOver);
+            }
         }
 
         private static void rightText(Graphics2D g, FontMetrics fm, String text, int right, int y) {
@@ -1010,7 +1343,7 @@ final class LogTabs {
 
         private static String duration(double s) {
             int secs = (int) Math.round(s);
-            return secs >= 60 ? (secs / 60) + "m " + (secs % 60) + "s" : secs + "s";
+            return secs >= 60 ? (secs / 60) + ":" + String.format(Locale.ROOT, "%02d", secs % 60) : secs + "s";
         }
     }
 }

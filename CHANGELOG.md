@@ -3,6 +3,18 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.14
+
+- **New:** DPS boards have a fresh look: a banner with the boss and your place, a podium where the top three stand on
+  gold, silver and bronze steps with their gear, and rounded rows with each player's damage shaded in behind them.
+- **New:** Oryx boards show who used the incantation and each rune, and every board lists moments like most guarded
+  hits, least damage taken and most damage taken. Also in Fight History, in light and dark mode.
+- **New:** players on DPS boards show the skin they're wearing (podium, rows and the Moments badges).
+- **New:** items on DPS boards show their enchant rarity: a tile tinted green, blue, purple or gold, with one to four
+  small gems for uncommon, rare, legendary or divine.
+- **New:** the Log tab is also saved to `pup-log.txt` next to the pup, for the last three days, so you can check what
+  happened after the pup was closed. Links, codes and Discord ids are hidden in it, like in "Copy debug info".
+
 ## 2.34.13
 
 - **Fixed (UPE):** the pup's points now match Biscuit's. When Biscuit counts a different total for your run (items

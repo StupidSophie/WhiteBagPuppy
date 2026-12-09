@@ -171,6 +171,8 @@ public class DpsTracker {
         public boolean died;
         /** The class they're playing (object type), or -1. */
         public int classType = -1;
+        /** The skin they're wearing (object type), or -1 for the class's own look. */
+        public int skin = -1;
         /** The game's item data for each gear slot (enchantments), or null. */
         public String[] gearData;
 
@@ -203,6 +205,12 @@ public class DpsTracker {
         public boolean savedEarly;
         /** When it died (its last hit), for kills saved straight away; 0 otherwise. */
         public long endMs;
+        /** Who used the Wine Cellar Incantation and the Oryx runes, as "Inc: Katy  ·  Runes: Shield Bob, ...", or "". */
+        public String keys = "";
+        /** The same as a list: "Inc", "Shield", "Sword", "Helm", "Rune" -> who used it. */
+        public Map<String, String> keyMap = new LinkedHashMap<>();
+        /** The enemy's object type (for its picture), or -1. */
+        public int enemyType = -1;
 
         Board(String title, int maxHp, double seconds, boolean killed, long total, List<Row> rows) {
             this.title = title;
@@ -231,8 +239,38 @@ public class DpsTracker {
         final Map<String, long[]> gone = new HashMap<>();
         /** Each player's class (object type), by name. */
         final Map<String, Integer> classes = new HashMap<>();
+        /** Each player's skin (object type), by name, when they wear one. */
+        final Map<String, Integer> skins = new HashMap<>();
         /** Each player's item data (enchantments) per gear slot, by name. */
         final Map<String, String[]> gearData = new HashMap<>();
+        /**
+         * Who used a Wine Cellar Incantation or an Oryx rune here ("Inc", "Shield", "Sword", "Helm" -> player), and
+         * the ones that opened this place from the run before (the Chamber's inc for the Wine Cellar, the Cellar's runes
+         * for the Sanctuary).
+         */
+        final Map<String, String> used = new LinkedHashMap<>(), openedWith = new LinkedHashMap<>();
+        long lastUsedMs;
+
+        /** "Inc: Katy  ·  Runes: Shield Bob, Sword Sue, Helm Ann", or "" if nobody used one. */
+        Map<String, String> keyMap() {
+            Map<String, String> all = new LinkedHashMap<>(openedWith);
+            all.putAll(used);
+            return all;
+        }
+
+        String keysLine() {
+            Map<String, String> all = keyMap();
+            StringBuilder b = new StringBuilder();
+            if (all.containsKey("Inc")) b.append("Inc: ").append(all.get("Inc"));
+            StringBuilder r = new StringBuilder();
+            for (String k : new String[]{"Shield", "Sword", "Helm", "Rune"}) {
+                if (!all.containsKey(k)) continue;
+                if (r.length() > 0) r.append(", ");
+                r.append("Rune".equals(k) ? "" : k + " ").append(all.get(k));
+            }
+            if (r.length() > 0) b.append(b.length() > 0 ? "  \u00b7  " : "").append("Runes: ").append(r);
+            return b.toString();
+        }
 
         long[] takenBy(String who, long from, long to) {
             if (YOU.equals(who)) return takenBetween(from, to);
@@ -274,6 +312,7 @@ public class DpsTracker {
             Map<String, Long> by = f.byName();
             Map<String, long[]> guard = f.guardedByName();
             Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs));
+            b.enemyType = f.enemyType;
             b.kind = kind;
             b.hasGuard = !guard.isEmpty();
             long[] tk = takenBetween(f.firstHitMs, f.lastHitMs);
@@ -285,6 +324,17 @@ public class DpsTracker {
 
         /** Boss leaderboards (big enemies) in the order they were fought, then the whole-run total. */
         public List<Board> boards() {
+            List<Board> out = boardsWithoutKeys();
+            String k = keysLine();
+            if (!k.isEmpty()) {
+                boolean boss = false;
+                for (Board b : out) if (b.kind == Kind.BOSS) { b.keys = k; b.keyMap = keyMap(); boss = true; }
+                if (!boss && !out.isEmpty()) { out.get(0).keys = k; out.get(0).keyMap = keyMap(); }
+            }
+            return out;
+        }
+
+        private List<Board> boardsWithoutKeys() {
             List<Board> out = new ArrayList<>();
             Map<String, Long> all = new LinkedHashMap<>();
             Map<String, long[]> allGuard = new LinkedHashMap<>();
@@ -340,6 +390,8 @@ public class DpsTracker {
                     r.takenHits = tk[1];
                     Integer ct = classes.get(e.getKey());
                     if (ct != null) r.classType = ct;
+                    Integer sk = skins.get(e.getKey());
+                    if (sk != null && sk > 0 && (ct == null || !sk.equals(ct))) r.skin = sk;
                     int[] gr = gear.get(e.getKey());
                     if (gr != null) r.gear = gr.clone();
                     String[] gdat = gearData.get(e.getKey());
@@ -424,6 +476,145 @@ public class DpsTracker {
         bus.register(PacketType.PLAYERSHOOT, this::onPlayerShoot);
         bus.register(PacketType.PLAYERHIT, p -> gotHit());
         bus.register(PacketType.GROUNDDAMAGE, p -> gotHit());
+        // who used the Wine Cellar Incantation or an Oryx rune: the game names them in a message
+        bus.register(PacketType.TEXT, p -> {
+            packets.incoming.TextPacket t = (packets.incoming.TextPacket) p;
+            if (t.recipient != null && !t.recipient.trim().isEmpty()) return; // whispers, guild, party
+            String sender = t.name == null ? "" : t.name.split(",", 2)[0].trim();
+            if (!(sender.isEmpty() || sender.startsWith("#") || sender.startsWith("*"))) return; // players' own chat: never
+            if (!byPlayer(t.text)) noteKeyMessage(t.text);
+        });
+        bus.register(PacketType.NOTIFICATION, p -> onKeyNotification((packets.incoming.NotificationPacket) p));
+        bus.register(PacketType.GLOBAL_NOTIFICATION, p -> {
+            String t = ((packets.incoming.GlobalNotificationPacket) p).text;
+            if (!byPlayer(t)) noteKeyMessage(t);
+        });
+    }
+
+    private static final java.util.regex.Pattern NOT_USED = java.util.regex.Pattern.compile("obtain|dropp|loot|found|receiv|bought|sold|trade");
+
+    /**
+     * A game message (never a player's chat) that names who used a Wine Cellar Incantation or an Oryx rune: noted on
+     * this run against that player. The game's exact wording isn't known, so it takes any message mentioning an
+     * incantation or a rune that also names someone in the dungeon. Those messages are kept in oryx-keys-debug.txt
+     * (game messages only) so the wording can be checked.
+     */
+    /**
+     * A notification: the game may show who used the incantation or a rune as a notice over that player with the
+     * item's picture, without naming the item in the text. So a notice whose picture is the Wine Cellar Incantation or
+     * an Oryx rune, over (or sent by) a player in the dungeon, counts for them. The text is checked as well.
+     */
+    private static final java.util.regex.Pattern BY_KEY = java.util.regex.Pattern.compile("\"k\"\\s*:\\s*\"([^\"]+)\""),
+            BY_NAME = java.util.regex.Pattern.compile("\"name\"\\s*:\\s*\"([^\"]*)\""),
+            BY_PLAYER = java.util.regex.Pattern.compile("\"player\"\\s*:\\s*\"([^\"]*)\"");
+
+    /**
+     * The game's own announcements of who opened the way (seen in Sophie's O2/O3 runs, December 2026):
+     * {"k":"s.dungeon_unlocked_by","t":{"name":"Wine Cellar","player":"Pawiii"}} when the incantation is used, and
+     * {"k":"s.something_by_player","t":{"name":"The Helmet Monument has been activated","player":"Nfda"}} for each rune
+     * (Sword, Shield, Helmet). The player can carry extra bits after a comma ("Kiinguu,a19d,fe3"). Returns true if it
+     * was one of those.
+     */
+    private boolean byPlayer(String text) {
+        if (current == null || text == null || !text.contains("\"player\"")) return false;
+        java.util.regex.Matcher k = BY_KEY.matcher(text), nm = BY_NAME.matcher(text), pl = BY_PLAYER.matcher(text);
+        if (!k.find() || !pl.find()) return false;
+        String key = k.group(1), name = nm.find() ? nm.group(1).toLowerCase(java.util.Locale.ROOT) : "";
+        String who = cleanName(pl.group(1).split(",", 2)[0].trim());
+        if (who.isEmpty()) return false;
+        String what = null;
+        if (key.equals("s.dungeon_unlocked_by") && name.contains("wine cellar")) what = "Inc";
+        else if (key.equals("s.something_by_player") && name.contains("monument"))
+            what = name.contains("shield") ? "Shield" : name.contains("sword") ? "Sword" : name.contains("helm") ? "Helm" : null;
+        if (what == null) {
+            oryxDebug("unknown 'by player' message", text); // a new kind: kept so it can be added
+            return false;
+        }
+        current.used.put(what, who);
+        current.lastUsedMs = clock.getAsLong();
+        notifyListener();
+        return true;
+    }
+
+    synchronized void onKeyNotification(packets.incoming.NotificationPacket n) {
+        if (byPlayer(n.message)) return;
+        String pic = n.pictureType > 0 ? AboutMe.objectName(n.pictureType, "") : "";
+        String over = n.objectId == myId && myId != -1 ? myName : playerNames.get(n.objectId);
+        String from = n.senderObjectId == myId && myId != -1 ? myName : playerNames.get(n.senderObjectId);
+        String what = keyKind(pic.toLowerCase(java.util.Locale.ROOT));
+        String who = over != null ? over : from;
+        if (what != null && who != null && current != null && !"You".equals(who)) {
+            String m = n.message == null ? "" : n.message.toLowerCase(java.util.Locale.ROOT);
+            if (!NOT_USED.matcher(m).find()) {
+                current.used.put(what, who);
+                current.lastUsedMs = clock.getAsLong();
+                notifyListener();
+                return;
+            }
+        }
+        noteKeyMessage(n.message);
+    }
+
+    /** "Inc", "Shield", "Sword", "Helm", "Rune" for text naming the incantation or a rune, or null. */
+    private static String keyKind(String t) {
+        if (t.contains("incant")) return "Inc";
+        if (t.contains("rune")) return t.contains("shield") ? "Shield" : t.contains("sword") ? "Sword" : t.contains("helm") ? "Helm" : "Rune";
+        return null;
+    }
+
+    private static int oryxLines;
+    private static Run oryxRun;
+
+    /**
+     * In Oryx's Chamber, the Wine Cellar and the Sanctuary: every game message (never players' chat) into
+     * oryx-keys-debug.txt, so the way the game names who used the incantation or a rune can be checked. 300 lines at most.
+     */
+    private void oryxDebug(String how, String text) {
+        if (current == null) return;
+        String map = current.mapName == null ? "" : current.mapName.toLowerCase(java.util.Locale.ROOT);
+        // only where the incantation and runes are used: not Oryx's Castle, where heal numbers fill it in a minute
+        if (!(map.contains("chamber") || map.contains("wine cellar") || map.contains("sanctuary"))) return;
+        String t = text == null ? "" : text;
+        if (t.contains("\"s.plus_symbol\"") || t.contains("\"s.no_effect\"")) return; // floating heal numbers over players
+        if (oryxRun != current) {
+            oryxRun = current; // a fresh 300 lines for each visit
+            oryxLines = 0;
+        }
+        if (oryxLines >= 300) return;
+        oryxLines++;
+        writeDebug("[" + current.mapName + "] " + how + ": " + (text == null ? "" : text));
+    }
+
+    synchronized void noteKeyMessage(String text) {
+        if (current == null || text == null || text.isEmpty()) return;
+        String t = text.toLowerCase(java.util.Locale.ROOT);
+        String what = keyKind(t);
+        if (what == null) return;
+        if (NOT_USED.matcher(t).find()) return; // "X has obtained a Wine Cellar Incantation" isn't using one
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(playerNames.values());
+        names.addAll(current.classes.keySet());
+        names.addAll(current.gear.keySet());
+        if (myName != null && !myName.isEmpty() && !"You".equals(myName)) names.add(myName); // "You" (name not seen yet) would match any "you"
+        String who = null;
+        for (String n : names) {
+            if (n == null || n.isEmpty() || YOU.equals(n) || n.length() < 2) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(n.toLowerCase(java.util.Locale.ROOT))
+                    + "(?![\\p{L}\\p{N}])").matcher(t);
+            if (m.find() && (who == null || n.length() > who.length())) who = n;
+        }
+        if (who == null) return;
+        current.used.put(what, who);
+        current.lastUsedMs = clock.getAsLong();
+        notifyListener();
+    }
+
+    private static void writeDebug(String text) {
+        try {
+            java.nio.file.Files.write(java.nio.file.Paths.get("oryx-keys-debug.txt"),
+                    java.util.Collections.singletonList(new java.util.Date() + "  " + text.replace('\n', ' ')),
+                    java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
+        }
     }
 
     private synchronized void gotHit() {
@@ -494,8 +685,11 @@ public class DpsTracker {
 
     synchronized void onMapInfo(Packet packet) {
         MapInfoPacket p = (MapInfoPacket) packet;
+        Run before = current;
         endRun();
         current = new Run(BagTracker.cleanName(p.name, p.displayName), clock.getAsLong());
+        // the inc or runes used just before opened this place: the Wine Cellar, the Sanctuary
+        if (before != null && !before.used.isEmpty() && clock.getAsLong() - before.lastUsedMs < 5 * 60_000) current.openedWith.putAll(before.used);
         current.youName = myName;
         myId = -1;
         playerNames.clear();
@@ -522,6 +716,7 @@ public class DpsTracker {
         if (who == null) return;
         int[] g = null;
         for (StatData d : stats) {
+            if (d.statType == packets.data.enums.StatType.SKIN_ID && d.statValue > 0) current.skins.put(who, d.statValue);
             if (d.statTypeNum == 80 && d.stringStatValue != null) { // item data: enchantments, one entry per slot
                 String[] parts = d.stringStatValue.split(",", -1);
                 String[] gd = new String[4];
