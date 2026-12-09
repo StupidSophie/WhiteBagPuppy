@@ -872,7 +872,8 @@ final class LogTabs {
                 String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
                 return skin.isEmpty() || skin.equals(cls) ? cls : skin + " (" + cls + ")";
             }
-            String data = r != null && r.gearData != null && bx[6] >= 0 && bx[6] < r.gearData.length ? r.gearData[bx[6]] : null;
+            if (r == null) return AboutMe.names(java.util.Collections.singletonList(bx[4])); // the incantation or a rune
+            String data = r.gearData != null && bx[6] >= 0 && bx[6] < r.gearData.length ? r.gearData[bx[6]] : null;
             return itemDetail(bx[4], data);
         }
 
@@ -1133,6 +1134,11 @@ final class LogTabs {
 
         /** The same with a player's character (their skin, if they wear one) in the badge instead of a letter. */
         private int pill(Graphics2D g, int x, int y, Color badge, String letter, String head, String text, boolean missing, DpsTracker.Row who, int idx) {
+            return pill(g, x, y, badge, letter, head, text, missing, who, idx, -1);
+        }
+
+        /** ...or an item's picture (the incantation, a rune): greyed out when nobody used it. */
+        private int pill(Graphics2D g, int x, int y, Color badge, String letter, String head, String text, boolean missing, DpsTracker.Row who, int idx, int item) {
             g.setFont(Cute.font(Font.BOLD, 10));
             int hw = g.getFontMetrics().stringWidth(head);
             g.setFont(Cute.font(Font.BOLD, 13));
@@ -1150,9 +1156,17 @@ final class LogTabs {
             }
             g.draw(p);
             g.setStroke(new BasicStroke(1f));
-            java.awt.image.BufferedImage face = who == null ? null : look(who, 26);
-            if (face != null) {
-                // a player's badge: a soft tint of the colour with a ring in it, so the character stands out
+            java.awt.image.BufferedImage face = who != null ? look(who, 26) : item > 0 ? AboutMe.sprite(item, 26) : null;
+            if (face != null && missing) {
+                // nobody used it: a faint dashed ring and a faded picture
+                g.setColor(Theme.DARK ? new Color(0x2F273B) : new Color(0xF4EEFB));
+                g.fillOval(x + 6, y + 9, 28, 28);
+                g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[]{3f, 3f}, 0f));
+                g.setColor(Pixel.MUTED);
+                g.drawOval(x + 7, y + 10, 26, 26);
+                g.setStroke(new BasicStroke(1f));
+            } else if (face != null) {
+                // a player's or item's badge: a soft tint of the colour with a ring in it, so the character stands out
                 g.setColor(new Color(badge.getRed(), badge.getGreen(), badge.getBlue(), 51));
                 g.fillOval(x + 6, y + 9, 28, 28);
                 g.setStroke(new BasicStroke(2f));
@@ -1164,9 +1178,13 @@ final class LogTabs {
                 g.fillOval(x + 6, y + 9, 28, 28);
             }
             if (face != null) {
-                drawCentered(g, face, x + 7, y + 10, 26, 22);
-                int ct = who.classType > 0 ? who.classType : 0;
+                Composite was = g.getComposite();
+                if (missing) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
+                drawCentered(g, face, x + 7, y + 10, 26, 20);
+                g.setComposite(was);
+                int ct = who != null && who.classType > 0 ? who.classType : 0;
                 if (ct > 0) boxes.add(new int[]{x + 6, y + 9, 28, 28, -ct, idx, -1});
+                else if (item > 0) boxes.add(new int[]{x + 6, y + 9, 28, 28, item, -1, -1});
             } else {
                 g.setColor(missing ? Pixel.MUTED : Color.WHITE);
                 g.setFont(Cute.heavy(13));
@@ -1184,11 +1202,13 @@ final class LogTabs {
 
         private void drawKeys(Graphics2D g, int y) {
             int x = label(g, "Who opened the way", 0, y);
-            String[][] keys = {{"Inc", "I", "INCANTATION", "8E44AD"}, {"Sword", "S", "SWORD RUNE", "C2185B"},
-                    {"Shield", "D", "SHIELD RUNE", "2D7FD3"}, {"Helm", "H", "HELM RUNE", "C99A1E"}};
+            // the item's own picture in each badge: Wine Cellar Incantation, Sword, Shield and Helmet Rune
+            String[][] keys = {{"Inc", "I", "INCANTATION", "8E44AD", "722"}, {"Sword", "S", "SWORD RUNE", "C2185B", "2726"},
+                    {"Shield", "D", "SHIELD RUNE", "2D7FD3", "2727"}, {"Helm", "H", "HELM RUNE", "C99A1E", "2728"}};
             for (String[] k : keys) {
                 String who = b.keyMap == null ? null : b.keyMap.get(k[0]);
-                x = pill(g, x, y, new Color(Integer.parseInt(k[3], 16)), k[1], k[2], who == null ? "not seen" : who, who == null);
+                x = pill(g, x, y, new Color(Integer.parseInt(k[3], 16)), k[1], k[2], who == null ? "not seen" : who, who == null, null, -1,
+                        Integer.parseInt(k[4], 16));
             }
             String other = b.keyMap == null ? null : b.keyMap.get("Rune");
             if (other != null) pill(g, x, y, new Color(0x7C7196), "R", "RUNE", other, false);
