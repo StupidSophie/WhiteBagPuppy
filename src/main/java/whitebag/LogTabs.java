@@ -795,18 +795,21 @@ final class LogTabs {
             if (podium.size() < 2) podium.clear();
             boolean oryx = b.title != null && b.title.toLowerCase(Locale.ROOT).contains("oryx") && b.kind == DpsTracker.Kind.BOSS;
             showKeys = (b.keyMap != null && !b.keyMap.isEmpty()) || oryx;
-            // moments: most guarded hits, deaths, who left early
-            DpsTracker.Row guard = null;
-            List<String> died = new ArrayList<>(), left = new ArrayList<>();
+            // moments: most guarded hits, least and most damage taken (only players who stayed the whole fight count
+            // for damage taken: someone who left after ten seconds took little because they weren't there)
+            DpsTracker.Row guard = null, least = null, most = null;
             for (DpsTracker.Row r : b.rows) {
+                if (DpsTracker.UNKNOWN.equals(r.name)) continue;
                 if (r.guardDmg > 0 && (guard == null || r.guardDmg > guard.guardDmg)) guard = r;
-                if (r.goneMs > 0) (r.died ? died : left).add(r.name);
+                if (r.takenDmg < 0 || r.goneMs > 0) continue;
+                if (least == null || r.takenDmg < least.takenDmg) least = r;
+                if (most == null || r.takenDmg > most.takenDmg) most = r;
             }
-            if (guard != null) moments.add(new String[]{"G", guard.name, "most guarded hits · " + shortNum(guard.guardDmg)});
-            if (died.size() == 1) moments.add(new String[]{"D", died.get(0), "died"});
-            else if (died.size() > 1) moments.add(new String[]{"D", died.size() + " died", join(died, 3)});
-            if (left.size() == 1) moments.add(new String[]{"L", left.get(0), "left early"});
-            else if (left.size() > 1) moments.add(new String[]{"L", left.size() + " left early", join(left, 3)});
+            if (guard != null) moments.add(new String[]{"G", guard.name, shortNum(guard.guardDmg)});
+            if (least != null && most != null && least != most) {
+                moments.add(new String[]{"L", least.name, shortNum(least.takenDmg) + takenHits(least)});
+                moments.add(new String[]{"M", most.name, shortNum(most.takenDmg) + takenHits(most)});
+            }
             showMoments = !moments.isEmpty();
             setAlignmentX(LEFT_ALIGNMENT);
             setToolTipText("");
@@ -826,11 +829,8 @@ final class LogTabs {
             });
         }
 
-        private static String join(List<String> names, int most) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < names.size() && i < most; i++) sb.append(i > 0 ? ", " : "").append(names.get(i));
-            if (names.size() > most) sb.append(" +").append(names.size() - most);
-            return sb.toString();
+        private static String takenHits(DpsTracker.Row r) {
+            return r.takenHits >= 0 ? " in " + r.takenHits + (r.takenHits == 1 ? " hit" : " hits") : "";
         }
 
         private int top() { return divider ? 18 : 0; }
@@ -1165,11 +1165,10 @@ final class LogTabs {
         private void drawMoments(Graphics2D g, int y) {
             int x = label(g, "Moments", 0, y);
             for (String[] m : moments) {
-                Color c = "G".equals(m[0]) ? new Color(0xD63F7E) : "D".equals(m[0]) ? new Color(0xC2185B) : new Color(0x7C7196);
-                String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "D".equals(m[0]) ? "DIED" : "LEFT EARLY";
-                String text = m[1] + ("G".equals(m[0]) ? " · " + m[2].replace("most guarded hits · ", "") : m[1].equals(m[2]) || "died".equals(m[2]) || "left early".equals(m[2]) ? "" : " · " + m[2]);
+                Color c = "G".equals(m[0]) ? new Color(0xD63F7E) : "L".equals(m[0]) ? new Color(0x2FA88F) : new Color(0xC2185B);
+                String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
                 String letter = m[0];
-                x = pill(g, x, y, c, letter, head, text, false);
+                x = pill(g, x, y, c, letter, head, m[1] + " · " + m[2], false);
             }
         }
 
