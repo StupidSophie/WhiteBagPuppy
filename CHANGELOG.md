@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.16
+
+- **Polished:** DPS boards only show the keys that matter there: the incantation on Oryx 1, the incantation and
+  runes on Oryx 2, the runes on Oryx 3.
+- **Polished:** the "Who opened the way" and "Moments" strips wrap onto a new line in narrow windows.
+- **Polished:** "Copy results" includes the Moments (most guarded hits, least and most damage taken).
+
 ## 2.34.15
 
 - **Fixed:** DPS boards no longer tag people as "left" for heading out after the boss died. Only leaving during the

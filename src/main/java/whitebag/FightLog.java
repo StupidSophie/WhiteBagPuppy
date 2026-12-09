@@ -184,6 +184,7 @@ final class FightLog {
             f.account = o.has("acc") ? o.get("acc").getAsString() : "";
             f.map = o.has("map") ? o.get("map").getAsString() : "";
             f.board = b;
+            b.map = f.map;
             return f;
         } catch (Exception e) {
             return null;
