@@ -95,6 +95,16 @@ final class NetCheck {
     }
 
     /** A Windows command's output lines (empty if it couldn't run). */
+    /** Whether the game is running. Off Windows it can't tell, so it says yes. */
+    static boolean gameRunning() {
+        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) return true;
+        for (String l : lines("tasklist", "/FO", "CSV", "/NH")) {
+            String exe = l.replace("\"", "").toLowerCase(Locale.ROOT).trim();
+            if (exe.startsWith("rotmg exalt") || exe.startsWith("rotmgexalt")) return true;
+        }
+        return false;
+    }
+
     private static List<String> lines(String... cmd) {
         List<String> out = new ArrayList<>();
         try {
