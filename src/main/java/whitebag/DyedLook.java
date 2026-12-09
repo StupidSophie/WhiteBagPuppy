@@ -65,7 +65,7 @@ final class DyedLook {
             why.append("failed: ").append(e);
             out = null;
         }
-        log(String.format("look 0x%x tex1 0x%x tex2 0x%x -> %s", type, tex1, tex2, out != null ? "dyed. " + why : why));
+        if (out == null) log(String.format("look 0x%x tex1 0x%x tex2 0x%x -> plain: %s", type, tex1, tex2, why));
         cache.put(key, out == null ? NONE : out);
         return out;
     }
@@ -76,7 +76,7 @@ final class DyedLook {
     private static final java.util.Set<String> logged = new java.util.HashSet<>();
     private static int debugLines;
 
-    /** Notes a line in dye-debug.txt (once each, at most 400 a session), for working out why a dye doesn't show. */
+    /** Notes a line in dye-debug.txt (once each, at most 400 a session) when a dyed look falls back to plain. */
     static synchronized void log(String line) {
         if (!logged.add(line) || debugLines++ > 400) return;
         try {
@@ -88,29 +88,6 @@ final class DyedLook {
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (Throwable ignored) {
         }
-    }
-
-    private static final java.util.Set<String> statsLogged = new java.util.HashSet<>();
-
-    /**
-     * Every stat a player arrives with (once per player), to find which one carries the dyes: the game's own dye values
-     * are 0x01RRGGBB for colours and 0x04/05/09/0A000000 + n for cloths.
-     */
-    static synchronized void logStats(String who, packets.data.StatData[] stats) {
-        if (stats == null || stats.length < 10 || !statsLogged.add(who) || statsLogged.size() > 40) return;
-        StringBuilder sb = new StringBuilder("stats for ").append(who).append(':');
-        for (packets.data.StatData d : stats) {
-            if (d == null) continue;
-            sb.append(' ').append(d.statTypeNum).append('=');
-            if (d.stringStatValue != null && !d.stringStatValue.isEmpty()) {
-                String v = d.stringStatValue.replace('\n', ' ');
-                sb.append('"').append(v.length() > 40 ? v.substring(0, 40) + "..." : v).append('"');
-            } else {
-                sb.append("0x").append(Integer.toHexString(d.statValue));
-                if (d.statValueTwo != 0) sb.append('/').append(d.statValueTwo);
-            }
-        }
-        log(sb.toString());
     }
 
     /** A picture's pixels as hex rows (ARGB), for the debug file. */
@@ -156,7 +133,7 @@ final class DyedLook {
         BufferedImage t1 = texture(tex1), t2 = texture(tex2);
         if (tex1 != 0 && t1 == null) why.append(", clothing dye not understood");
         if (tex2 != 0 && t2 == null) why.append(", accessory dye not understood");
-        if (debugGrids++ < 6) why.append("\n  sprite:").append(grid(src)).append("\n  mask:").append(grid(mask));
+        if (used == 0 && debugGrids++ < 3) why.append("\n  sprite:").append(grid(src)).append("\n  mask:").append(grid(mask));
         if (used == 0) return fail(why, " (empty mask)");
         return recolour(src, mask, t1, t2);
     }
@@ -235,7 +212,7 @@ final class DyedLook {
         } catch (Throwable e) {
             log("couldn't read the dyes from assets/xml: " + e);
         }
-        log("dye items read from assets/xml: " + m.size());
+        if (m.isEmpty()) log("no dye items found in assets/xml");
         return m;
     }
 

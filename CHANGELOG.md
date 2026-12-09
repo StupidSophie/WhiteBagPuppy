@@ -6,7 +6,8 @@ Download the latest from [Releases](../../releases/latest).
 ## 2.34.17
 
 - **New:** players on DPS boards wear their dyes, in the podium, the table and the Moments badges. Colour dyes and
-  cloth patterns both show, the way the game draws them. Fights saved before this version stay undyed.
+  cloth patterns both show, the way the game draws them, and hovering over a character names their dyes. Fights
+  saved before this version stay undyed.
 
 ## 2.34.16
 

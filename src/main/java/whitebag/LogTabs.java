@@ -864,7 +864,6 @@ final class LogTabs {
 
         /** The sprite with the row's dyes, or the plain one if there are none or they can't be drawn. */
         private static java.awt.image.BufferedImage dyed(int type, DpsTracker.Row r, int size) {
-            if (r.tex1 == 0 && r.tex2 == 0) DyedLook.log("board row " + r.name + ": no dyes known (class 0x" + Integer.toHexString(r.classType) + ", skin " + r.skin + ")");
             if (r.tex1 != 0 || r.tex2 != 0) {
                 String key = DyedLook.generation + ":" + type + ":" + r.tex1 + ":" + r.tex2 + ":" + size;
                 synchronized (dyedIcons) {
@@ -1017,11 +1016,24 @@ final class LogTabs {
             if (bx[4] < 0) {
                 String cls = AboutMe.objectName(-bx[4], "");
                 String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
-                return skin.isEmpty() || skin.equals(cls) ? cls : skin + " (" + cls + ")";
+                String look = skin.isEmpty() || skin.equals(cls) ? cls : skin + " (" + cls + ")";
+                String t1 = r != null ? dyeName(r.tex1) : null, t2 = r != null ? dyeName(r.tex2) : null;
+                if (t1 == null && t2 == null) return look;
+                StringBuilder sb = new StringBuilder("<html><b>").append(esc(look)).append("</b>");
+                if (t1 != null) sb.append("<br>Clothing: ").append(esc(t1));
+                if (t2 != null) sb.append("<br>Accessory: ").append(esc(t2));
+                return sb.append("</html>").toString();
             }
             if (r == null) return AboutMe.names(java.util.Collections.singletonList(bx[4])); // the incantation or a rune
             String data = r.gearData != null && bx[6] >= 0 && bx[6] < r.gearData.length ? r.gearData[bx[6]] : null;
             return itemDetail(bx[4], data);
+        }
+
+        /** A dye or cloth's name ("Large Crown Cloth") from the item id the game sends, or null for none. */
+        static String dyeName(int tex) {
+            if (tex <= 0 || (tex >>> 24) != 0) return null; // none, or an old-style colour value with no item
+            String n = ItemInfo.of(tex).name;
+            return n == null || n.isEmpty() || n.startsWith("{") ? null : n;
         }
 
         @Override
