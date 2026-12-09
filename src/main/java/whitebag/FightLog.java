@@ -101,6 +101,7 @@ final class FightLog {
             j.addProperty("p", r.percent);
             j.addProperty("s", r.dps);
             if (r.classType > 0) j.addProperty("c", r.classType);
+            if (r.skin > 0) j.addProperty("sk", r.skin);
             if (r.gear != null) {
                 JsonArray g = new JsonArray();
                 for (int id : r.gear) g.add(id);
@@ -138,6 +139,7 @@ final class FightLog {
                 DpsTracker.Row r = new DpsTracker.Row(j.get("n").getAsString(), j.has("y") && j.get("y").getAsBoolean(),
                         j.get("d").getAsLong(), j.get("p").getAsDouble(), j.get("s").getAsDouble());
                 if (j.has("c")) r.classType = j.get("c").getAsInt();
+                if (j.has("sk")) r.skin = j.get("sk").getAsInt();
                 if (j.has("g")) {
                     JsonArray g = j.getAsJsonArray("g");
                     r.gear = new int[g.size()];

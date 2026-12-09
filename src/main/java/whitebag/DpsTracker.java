@@ -171,6 +171,8 @@ public class DpsTracker {
         public boolean died;
         /** The class they're playing (object type), or -1. */
         public int classType = -1;
+        /** The skin they're wearing (object type), or -1 for the class's own look. */
+        public int skin = -1;
         /** The game's item data for each gear slot (enchantments), or null. */
         public String[] gearData;
 
@@ -237,6 +239,8 @@ public class DpsTracker {
         final Map<String, long[]> gone = new HashMap<>();
         /** Each player's class (object type), by name. */
         final Map<String, Integer> classes = new HashMap<>();
+        /** Each player's skin (object type), by name, when they wear one. */
+        final Map<String, Integer> skins = new HashMap<>();
         /** Each player's item data (enchantments) per gear slot, by name. */
         final Map<String, String[]> gearData = new HashMap<>();
         /**
@@ -386,6 +390,8 @@ public class DpsTracker {
                     r.takenHits = tk[1];
                     Integer ct = classes.get(e.getKey());
                     if (ct != null) r.classType = ct;
+                    Integer sk = skins.get(e.getKey());
+                    if (sk != null && sk > 0 && (ct == null || !sk.equals(ct))) r.skin = sk;
                     int[] gr = gear.get(e.getKey());
                     if (gr != null) r.gear = gr.clone();
                     String[] gdat = gearData.get(e.getKey());
@@ -628,6 +634,7 @@ public class DpsTracker {
         if (who == null) return;
         int[] g = null;
         for (StatData d : stats) {
+            if (d.statType == packets.data.enums.StatType.SKIN_ID && d.statValue > 0) current.skins.put(who, d.statValue);
             if (d.statTypeNum == 80 && d.stringStatValue != null) { // item data: enchantments, one entry per slot
                 String[] parts = d.stringStatValue.split(",", -1);
                 String[] gd = new String[4];

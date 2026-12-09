@@ -805,10 +805,10 @@ final class LogTabs {
                 if (least == null || r.takenDmg < least.takenDmg) least = r;
                 if (most == null || r.takenDmg > most.takenDmg) most = r;
             }
-            if (guard != null) moments.add(new String[]{"G", guard.name, shortNum(guard.guardDmg)});
+            if (guard != null) moments.add(new String[]{"G", guard.name, shortNum(guard.guardDmg), String.valueOf(b.rows.indexOf(guard))});
             if (least != null && most != null && least != most) {
-                moments.add(new String[]{"L", least.name, shortNum(least.takenDmg) + takenHits(least)});
-                moments.add(new String[]{"M", most.name, shortNum(most.takenDmg) + takenHits(most)});
+                moments.add(new String[]{"L", least.name, shortNum(least.takenDmg) + takenHits(least), String.valueOf(b.rows.indexOf(least))});
+                moments.add(new String[]{"M", most.name, shortNum(most.takenDmg) + takenHits(most), String.valueOf(b.rows.indexOf(most))});
             }
             showMoments = !moments.isEmpty();
             setAlignmentX(LEFT_ALIGNMENT);
@@ -827,6 +827,12 @@ final class LogTabs {
                     pop.show(BoardView.this, bx[0] + SIDE, bx[1] + bx[3] + 2);
                 }
             });
+        }
+
+        /** How a player looks: their skin when they wear one, else their class. */
+        static java.awt.image.BufferedImage look(DpsTracker.Row r, int size) {
+            java.awt.image.BufferedImage img = r.skin > 0 ? AboutMe.sprite(r.skin, size) : null;
+            return img != null ? img : r.classType > 0 ? AboutMe.sprite(r.classType, size) : null;
         }
 
         private static String takenHits(DpsTracker.Row r) {
@@ -860,8 +866,12 @@ final class LogTabs {
         }
 
         private String detail(int[] bx) {
-            if (bx[4] < 0) return AboutMe.objectName(-bx[4], "");
             DpsTracker.Row r = bx[5] >= 0 && bx[5] < b.rows.size() ? b.rows.get(bx[5]) : null;
+            if (bx[4] < 0) {
+                String cls = AboutMe.objectName(-bx[4], "");
+                String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
+                return skin.isEmpty() || skin.equals(cls) ? cls : skin + " (" + cls + ")";
+            }
             String data = r != null && r.gearData != null && bx[6] >= 0 && bx[6] < r.gearData.length ? r.gearData[bx[6]] : null;
             return itemDetail(bx[4], data);
         }
@@ -1045,7 +1055,7 @@ final class LogTabs {
                 g.drawString(name, mid - pf.stringWidth(name) / 2, st - 26);
                 if (r.classType > 0) {
                     int cs = place == 0 ? 64 : 52;
-                    java.awt.image.BufferedImage ci = AboutMe.sprite(r.classType, cs);
+                    java.awt.image.BufferedImage ci = look(r, cs);
                     if (ci != null) {
                         int iy = st - 26 - pf.getAscent() - cs - 4;
                         drawCentered(g, ci, mid - cs / 2, iy, cs, cs);
@@ -1118,6 +1128,11 @@ final class LogTabs {
 
         /** A rounded pill: a coloured badge with a letter, a small heading and a name. Returns where the next one goes. */
         private int pill(Graphics2D g, int x, int y, Color badge, String letter, String head, String text, boolean missing) {
+            return pill(g, x, y, badge, letter, head, text, missing, null, -1);
+        }
+
+        /** The same with a player's character (their skin, if they wear one) in the badge instead of a letter. */
+        private int pill(Graphics2D g, int x, int y, Color badge, String letter, String head, String text, boolean missing, DpsTracker.Row who, int idx) {
             g.setFont(Cute.font(Font.BOLD, 10));
             int hw = g.getFontMetrics().stringWidth(head);
             g.setFont(Cute.font(Font.BOLD, 13));
@@ -1137,8 +1152,11 @@ final class LogTabs {
             g.setStroke(new BasicStroke(1f));
             g.setColor(missing ? (Theme.DARK ? new Color(0x3A3148) : new Color(0xEFE8F7)) : badge);
             g.fillOval(x + 6, y + 9, 28, 28);
-            if ("cat".equals(letter)) {
-                drawCat(g, x + 20, y + 23, badge);
+            java.awt.image.BufferedImage face = who == null ? null : look(who, 26);
+            if (face != null) {
+                drawCentered(g, face, x + 7, y + 10, 26, 22);
+                int ct = who.classType > 0 ? who.classType : 0;
+                if (ct > 0) boxes.add(new int[]{x + 6, y + 9, 28, 28, -ct, idx, -1});
             } else {
                 g.setColor(missing ? Pixel.MUTED : Color.WHITE);
                 g.setFont(Cute.heavy(13));
@@ -1152,18 +1170,6 @@ final class LogTabs {
             g.setFont(Cute.font(missing ? Font.PLAIN : Font.BOLD, 13));
             g.drawString(text, x + 44, y + 35);
             return x + pw + 8;
-        }
-
-        /** A little white cat face centred on (cx, cy), its eyes and nose in the badge's colour. */
-        private static void drawCat(Graphics2D g, int cx, int cy, Color badge) {
-            g.setColor(Color.WHITE);
-            g.fillPolygon(new int[]{cx - 9, cx - 8, cx - 3}, new int[]{cy - 2, cy - 10, cy - 6}, 3); // ears
-            g.fillPolygon(new int[]{cx + 9, cx + 8, cx + 3}, new int[]{cy - 2, cy - 10, cy - 6}, 3);
-            g.fill(new java.awt.geom.Ellipse2D.Double(cx - 9, cy - 7, 18, 14)); // head
-            g.setColor(badge);
-            g.fill(new java.awt.geom.Ellipse2D.Double(cx - 5.5, cy - 3, 3, 3.5)); // eyes
-            g.fill(new java.awt.geom.Ellipse2D.Double(cx + 2.5, cy - 3, 3, 3.5));
-            g.fillPolygon(new int[]{cx - 1, cx + 2, cx}, new int[]{cy + 1, cy + 1, cy + 3}, 3); // nose
         }
 
         private void drawKeys(Graphics2D g, int y) {
@@ -1183,8 +1189,9 @@ final class LogTabs {
             for (String[] m : moments) {
                 Color c = "G".equals(m[0]) ? new Color(0xD63F7E) : "L".equals(m[0]) ? new Color(0x2FA88F) : new Color(0xC2185B);
                 String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
-                String letter = "G".equals(m[0]) ? "cat" : m[0];
-                x = pill(g, x, y, c, letter, head, m[1] + " · " + m[2], false);
+                int idx = Integer.parseInt(m[3]);
+                DpsTracker.Row who = idx >= 0 && idx < b.rows.size() ? b.rows.get(idx) : null;
+                x = pill(g, x, y, c, m[0], head, m[1] + " · " + m[2], false, who, idx);
             }
         }
 
@@ -1250,7 +1257,7 @@ final class LogTabs {
                 // class picture, name, class name and tags
                 int nx = 48;
                 if (r.classType > 0) {
-                    java.awt.image.BufferedImage ci = AboutMe.sprite(r.classType, 30);
+                    java.awt.image.BufferedImage ci = look(r, 30);
                     if (ci != null) {
                         drawCentered(g, ci, 46, cy - 15, 30, 28);
                         boxes.add(new int[]{46, cy - 15, 30, 30, -r.classType, i, -1});
