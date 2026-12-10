@@ -3,6 +3,16 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.18
+
+- **Fixed:** your gear shows on Biscuit's UPE leaderboard when your Biscuit link is only in the UPE box. The pup now
+  tells Biscuit what you're wearing through that link too, the same as one in Bag posts; play your UPE character once
+  after updating.
+- **Fixed:** UPE no longer posts "Upgraded" for items that didn't change rarity. Swapping gear (like tomes) could make
+  the item leaving a slot look upgraded, especially after the pup lost the game for a moment and started listening
+  again, as could swapping two copies of the same item. An upgrade now has to hold for a couple of seconds on the same
+  item in the same slot, and the pup starts its slot picture over after any gap in the packets.
+
 ## 2.34.17
 
 - **New:** players on DPS boards wear their dyes, in the podium, the table and the Moments badges. Colour dyes and

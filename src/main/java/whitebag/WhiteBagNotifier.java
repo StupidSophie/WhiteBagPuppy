@@ -774,9 +774,14 @@ public class WhiteBagNotifier {
         section(hooks, onlineNote, 2);
     }
 
-    /** The Biscuit link to tell who's on (deaths, bags or badges, whichever is a Biscuit link), or null. */
+    /**
+     * The Biscuit link to tell who's on (deaths, bags, badges or the UPE box, whichever is a Biscuit link), or null. The
+     * UPE box counts too (2.34.18): someone whose only link is there posts UPE runs through Biscuit, and the UPE
+     * leaderboard's "What they're wearing" needs their gear from this report.
+     */
     private String onlineUrl() {
-        for (String u : new String[]{settings.getProperty("deaths.url", ""), settings.getProperty("webhook.url", ""), settings.getProperty("badges.url", "")}) {
+        for (String u : new String[]{settings.getProperty("deaths.url", ""), settings.getProperty("webhook.url", ""), settings.getProperty("badges.url", ""),
+                settings.getProperty("contest.webhook", "")}) {
             String o = GuildOnline.urlFor(u);
             if (o != null) return o;
         }
@@ -785,7 +790,8 @@ public class WhiteBagNotifier {
 
     /** Sends Biscuit the game's pictures of items femcore.gay is missing (ItemPictures). */
     private void shareItemPictures() {
-        for (String u : new String[]{settings.getProperty("webhook.url", ""), settings.getProperty("deaths.url", ""), settings.getProperty("badges.url", "")}) {
+        for (String u : new String[]{settings.getProperty("webhook.url", ""), settings.getProperty("deaths.url", ""), settings.getProperty("badges.url", ""),
+                settings.getProperty("contest.webhook", "")}) {
             if (ItemPictures.baseAndCode(u) != null) {
                 ItemPictures.share(u, this::log);
                 return;
