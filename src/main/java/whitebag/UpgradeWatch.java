@@ -16,7 +16,8 @@ import java.util.List;
  * <p>2.34.18: an upgrade is only reported once it has held for {@link #SETTLE_MS}, because the game can send a slot's
  * new rarity data a tick before the new item itself (which looked like the old item upgrading). It also isn't one
  * when the item's enchantments changed (a different copy) or when another copy of the same item went down by as much
- * at the same moment (two copies swapping places).
+ * at the same moment (two copies swapping places). After a gap in the packets it starts over ({@link #forget()}),
+ * since changes made during the gap were never seen.
  */
 final class UpgradeWatch {
     /** One upgrade: the item, its slot, and its rarity before and after. */
@@ -68,6 +69,18 @@ final class UpgradeWatch {
     synchronized void character(int charId) {
         if (charId == this.charId) return;
         this.charId = charId;
+        Arrays.fill(items, -2);
+        Arrays.fill(rarity, null);
+        Arrays.fill(entry, null);
+        pending.clear();
+    }
+
+    /**
+     * Forgets what's in each slot, keeping the character: after a gap in the packets (the capture restarting, the PC
+     * sleeping) changes were missed, so the old picture can't be compared with new data. It fills in again as slots
+     * change, and fully on the next area.
+     */
+    synchronized void forget() {
         Arrays.fill(items, -2);
         Arrays.fill(rarity, null);
         Arrays.fill(entry, null);

@@ -77,6 +77,9 @@ public class MeTracker {
     private int myId = -1;
     /** Items in your slots going up in rarity where they sit (for the UPE contest). */
     final UpgradeWatch upgrades = new UpgradeWatch();
+    /** When the last game tick came, and how long a silence means packets were missed. */
+    private long lastUpgradeTick;
+    private static final long TICK_GAP_MS = 5000;
     volatile java.util.function.Consumer<UpgradeWatch.Upgrade> onUpgrade = u -> { };
     private final java.util.List<UpgradeWatch.Upgrade> pendingUpgrades = new java.util.ArrayList<>();
     private Thing me;
@@ -627,7 +630,12 @@ public class MeTracker {
         boolean changed = false;
         synchronized (this) {
             if (me != null) notePlay(); // every game tick counts, even standing still
-            pendingUpgrades.addAll(upgrades.due(System.currentTimeMillis())); // upgrades that have now held (UpgradeWatch)
+            long tickNow = System.currentTimeMillis();
+            // ticks come several times a second: a longer gap means packets were missed (capture restarted, PC slept),
+            // so the upgrade watch's picture of your slots is out of date and mustn't be compared with new data
+            if (lastUpgradeTick > 0 && tickNow - lastUpgradeTick > TICK_GAP_MS) upgrades.forget();
+            lastUpgradeTick = tickNow;
+            pendingUpgrades.addAll(upgrades.due(tickNow)); // upgrades that have now held (UpgradeWatch)
             for (ObjectStatusData s : p.status) {
                 if (s == null || s.stats == null || s.stats.length == 0) continue;
                 if (s.objectId == myId && me != null) {
