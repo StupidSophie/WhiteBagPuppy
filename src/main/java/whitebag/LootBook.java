@@ -59,6 +59,11 @@ final class LootBook {
     static synchronized List<Item> shinies() {
         load();
         if (shinies != null) return shinies;
+        // never wait for the game files while holding LootBook (the window needs it): none yet, and not kept
+        if (!ItemXml.ready()) {
+            ItemXml.startLoading();
+            return Collections.emptyList();
+        }
         if (!LootImage.gameSpritesReady && ItemXml.ids().isEmpty()) return Collections.emptyList();
         List<Item> out = new ArrayList<>();
         Map<Integer, Item> byId = new HashMap<>();
@@ -127,15 +132,17 @@ final class LootBook {
         Boolean b = shinyCache.get(id);
         if (b != null) return b;
         boolean yes = false;
+        boolean xmlReady = ItemXml.ready();
+        if (!xmlReady) ItemXml.startLoading();
         // the item's own labels in the game files first: the quick list can hold another object under the same number
-        ItemXml.Info xml = ItemXml.of(id);
+        ItemXml.Info xml = xmlReady ? ItemXml.of(id) : null;
         if (xml != null) for (String raw : xml.labels.toUpperCase(Locale.ROOT).split("[,;\\s]+")) if (raw.trim().equals("SHINY")) yes = true;
         if (!yes) try {
             String labels = assets.IdToAsset.getIdLabel(id);
             if (labels != null) for (String raw : labels.toUpperCase(Locale.ROOT).split("[,;\\s]+")) if (raw.trim().equals("SHINY")) yes = true;
         } catch (Throwable ignored) {
         }
-        if (!yes) {
+        if (!yes && xmlReady) { // ItemInfo reads the game files: not while they're still loading
             String n = ItemInfo.of(id).name;
             yes = n != null && n.endsWith(" Shiny");
         }
@@ -144,7 +151,7 @@ final class LootBook {
             yes = inner != null && inner.endsWith(" Shiny");
         } catch (Throwable ignored) {
         }
-        shinyCache.put(id, yes);
+        if (xmlReady) shinyCache.put(id, yes); // asked again once the game files are read
         return yes;
     }
 
@@ -156,23 +163,26 @@ final class LootBook {
     }
 
     /** Which shinies appear in these bags. */
-    static synchronized Map<Item, Found> foundShinies(List<LootStats.Entry> bags) {
-        shinies();
-        Map<Item, Found> out = new HashMap<>();
-        if (shinyById == null) return out;
-        for (LootStats.Entry e : bags) {
-            for (int id : e.items) {
-                Item it = shinyById.get(id);
-                if (it == null) continue;
-                Found f = out.computeIfAbsent(it, k -> new Found());
-                f.times++;
-                if (e.at < f.first) {
-                    f.first = e.at;
-                    f.where = e.map;
+    static Map<Item, Found> foundShinies(List<LootStats.Entry> bags) {
+        itemsFirst();
+        synchronized (LootBook.class) {
+            shinies();
+            Map<Item, Found> out = new HashMap<>();
+            if (shinyById == null) return out;
+            for (LootStats.Entry e : bags) {
+                for (int id : e.items) {
+                    Item it = shinyById.get(id);
+                    if (it == null) continue;
+                    Found f = out.computeIfAbsent(it, k -> new Found());
+                    f.times++;
+                    if (e.at < f.first) {
+                        f.first = e.at;
+                        f.where = e.map;
+                    }
                 }
             }
+            return out;
         }
-        return out;
     }
 
     /** What you've found of an item: how many times, and when first. */
@@ -239,6 +249,14 @@ final class LootBook {
     }
 
     /** Matches item names to the game's again (after the game files have been read). */
+    /**
+     * Off the window's thread, reads the game files (if they aren't yet) before LootBook is locked, so a slow disk
+     * never holds LootBook while the window waits for it. On the window's thread it never waits ({@link ItemXml}).
+     */
+    private static void itemsFirst() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) ItemXml.ids();
+    }
+
     static synchronized void reset() {
         idsMatched = false;
         shinies = null;
@@ -258,6 +276,10 @@ final class LootBook {
     /** Finds each item's game id by name, once the game files are read. */
     private static void matchIds() {
         if (idsMatched || !LootImage.gameSpritesReady) return;
+        if (!ItemXml.ready()) {
+            ItemXml.startLoading(); // matched once they're read (LootBook is reset then)
+            return;
+        }
         Map<String, Integer> byName = new HashMap<>();
         for (int id : ItemXml.ids()) {
             if (isShiny(id)) continue; // a shiny version can share its item's name: it's not the item itself
@@ -295,33 +317,39 @@ final class LootBook {
      * Which collection items these accounts have: looted in a bag, or seen in their vault, seasonal vault or on a
      * character (see Owned).
      */
-    static synchronized Map<Item, Found> found(List<LootStats.Entry> bags, java.util.function.Predicate<String> mine) {
-        Map<Item, Found> out = found(bags);
-        Map<Integer, Item> cache = new HashMap<>();
-        for (Owned.Sighting s : Owned.of(mine)) {
-            if (isShiny(s.item)) continue;
-            Item it = cache.computeIfAbsent(s.item, k -> items.get(norm(ItemInfo.of(k).name)));
-            if (it == null) continue;
-            if (it.id < 0) it.id = s.item;
-            Found f = out.computeIfAbsent(it, k -> new Found());
-            if (f.owned.isEmpty()) f.owned = Owned.describe(s.where);
-            if (f.times == 0 && s.first < f.first) f.first = s.first;
+    static Map<Item, Found> found(List<LootStats.Entry> bags, java.util.function.Predicate<String> mine) {
+        itemsFirst();
+        synchronized (LootBook.class) {
+            Map<Item, Found> out = found(bags);
+            Map<Integer, Item> cache = new HashMap<>();
+            for (Owned.Sighting s : Owned.of(mine)) {
+                if (isShiny(s.item)) continue;
+                Item it = cache.computeIfAbsent(s.item, k -> items.get(norm(ItemInfo.of(k).name)));
+                if (it == null) continue;
+                if (it.id < 0) it.id = s.item;
+                Found f = out.computeIfAbsent(it, k -> new Found());
+                if (f.owned.isEmpty()) f.owned = Owned.describe(s.where);
+                if (f.times == 0 && s.first < f.first) f.first = s.first;
+            }
+            return out;
         }
-        return out;
     }
 
     /** Which shinies these accounts have: looted, or seen in a vault or on a character. */
-    static synchronized Map<Item, Found> foundShinies(List<LootStats.Entry> bags, java.util.function.Predicate<String> mine) {
-        Map<Item, Found> out = foundShinies(bags);
-        if (shinyById == null) return out;
-        for (Owned.Sighting s : Owned.of(mine)) {
-            Item it = shinyById.get(s.item);
-            if (it == null) continue;
-            Found f = out.computeIfAbsent(it, k -> new Found());
-            if (f.owned.isEmpty()) f.owned = Owned.describe(s.where);
-            if (f.times == 0 && s.first < f.first) f.first = s.first;
+    static Map<Item, Found> foundShinies(List<LootStats.Entry> bags, java.util.function.Predicate<String> mine) {
+        itemsFirst();
+        synchronized (LootBook.class) {
+            Map<Item, Found> out = foundShinies(bags);
+            if (shinyById == null) return out;
+            for (Owned.Sighting s : Owned.of(mine)) {
+                Item it = shinyById.get(s.item);
+                if (it == null) continue;
+                Found f = out.computeIfAbsent(it, k -> new Found());
+                if (f.owned.isEmpty()) f.owned = Owned.describe(s.where);
+                if (f.times == 0 && s.first < f.first) f.first = s.first;
+            }
+            return out;
         }
-        return out;
     }
 
     /** "Found 3 times, first on 9 Oct 2026 in Lost Halls" or "In your vault (seen 9 Oct 2026)", for tooltips (HTML-safe). */
@@ -335,51 +363,57 @@ final class LootBook {
     }
 
     /** Which collection items appear in these bags, by item. */
-    static synchronized Map<Item, Found> found(List<LootStats.Entry> bags) {
-        load();
-        Map<Item, Found> out = new HashMap<>();
-        Map<Integer, Item> cache = new HashMap<>();
-        for (LootStats.Entry e : bags) {
-            for (int id : e.items) {
-                if (isShiny(id)) continue; // counted on the shiny page, not as the normal item
-                Item it = cache.computeIfAbsent(id, k -> items.get(norm(ItemInfo.of(k).name)));
-                if (it == null) continue;
-                if (it.id < 0) it.id = id;
-                Found f = out.computeIfAbsent(it, k -> new Found());
-                f.times++;
-                if (e.at < f.first) {
-                    f.first = e.at;
-                    f.where = e.map;
+    static Map<Item, Found> found(List<LootStats.Entry> bags) {
+        itemsFirst();
+        synchronized (LootBook.class) {
+            load();
+            Map<Item, Found> out = new HashMap<>();
+            Map<Integer, Item> cache = new HashMap<>();
+            for (LootStats.Entry e : bags) {
+                for (int id : e.items) {
+                    if (isShiny(id)) continue; // counted on the shiny page, not as the normal item
+                    Item it = cache.computeIfAbsent(id, k -> items.get(norm(ItemInfo.of(k).name)));
+                    if (it == null) continue;
+                    if (it.id < 0) it.id = id;
+                    Found f = out.computeIfAbsent(it, k -> new Found());
+                    f.times++;
+                    if (e.at < f.first) {
+                        f.first = e.at;
+                        f.where = e.map;
+                    }
                 }
             }
+            return out;
         }
-        return out;
     }
 
     /** The collection items in {@code items} that never showed up in {@code before} (names, once each). */
-    static synchronized List<String> newItems(List<ItemInfo> items, List<LootStats.Entry> before) {
-        load();
-        java.util.Set<String> had = new java.util.HashSet<>();
-        Map<Integer, String> names = new HashMap<>();
-        for (LootStats.Entry e : before) {
-            for (int id : e.items) if (!isShiny(id)) had.add(names.computeIfAbsent(id, k -> norm(ItemInfo.of(k).name)));
-        }
-        List<String> out = new ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        shinies();
-        java.util.Set<Integer> hadIds = new java.util.HashSet<>();
-        for (LootStats.Entry e : before) hadIds.addAll(e.items);
-        for (ItemInfo i : items) {
-            if (isShiny(i.id)) {
-                Item shiny = shinyById == null ? null : shinyById.get(i.id);
-                if (shiny != null && !hadIds.contains(i.id) && seen.add("shiny:" + i.id)) out.add(shiny.name);
-                continue;
+    static List<String> newItems(List<ItemInfo> items, List<LootStats.Entry> before) {
+        itemsFirst();
+        synchronized (LootBook.class) {
+            load();
+            java.util.Set<String> had = new java.util.HashSet<>();
+            Map<Integer, String> names = new HashMap<>();
+            for (LootStats.Entry e : before) {
+                for (int id : e.items) if (!isShiny(id)) had.add(names.computeIfAbsent(id, k -> norm(ItemInfo.of(k).name)));
             }
-            String k = norm(i.name);
-            Item it = items().get(k);
-            if (it != null && !had.contains(k) && seen.add(k)) out.add(it.name);
+            List<String> out = new ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            shinies();
+            java.util.Set<Integer> hadIds = new java.util.HashSet<>();
+            for (LootStats.Entry e : before) hadIds.addAll(e.items);
+            for (ItemInfo i : items) {
+                if (isShiny(i.id)) {
+                    Item shiny = shinyById == null ? null : shinyById.get(i.id);
+                    if (shiny != null && !hadIds.contains(i.id) && seen.add("shiny:" + i.id)) out.add(shiny.name);
+                    continue;
+                }
+                String k = norm(i.name);
+                Item it = items().get(k);
+                if (it != null && !had.contains(k) && seen.add(k)) out.add(it.name);
+            }
+            return out;
         }
-        return out;
     }
 
     /** The collection item with this name (as the wiki writes it), or null. */

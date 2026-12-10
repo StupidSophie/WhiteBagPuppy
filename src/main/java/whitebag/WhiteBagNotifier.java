@@ -408,6 +408,9 @@ public class WhiteBagNotifier {
             return;
         }
         Util.setSaveLogs(false);
+        // moved to the installed pup without your UPE run? bring it across from the old folder (2.34.19)
+        final String rescued = OldPupData.rescue();
+        if (rescued != null) System.out.println(rescued);
         Updater.launchArgs = args.clone();
         for (int i = 0; i < args.length - 1; i++) {
             if (args[i].equals("--path")) AssetExtractor.setRealmResPath(args[i + 1]);
@@ -422,7 +425,14 @@ public class WhiteBagNotifier {
         current = app;
         SwingUtilities.invokeLater(app::buildGui);
         SwingUtilities.invokeLater(Crash::started); // runs after the window is built
+        if (rescued != null) SwingUtilities.invokeLater(() -> app.log(rescued));
         FreezeWatch.start(); // a stuck window writes freeze-report.txt (what each thread was doing)
+        MemoryTrim.start(); // hand back memory Java isn't using (it kept ~1.7 GB on one PC for ~320 MB in use)
+        ItemXml.whenLoaded = () -> { // item names read in the background: drop what was worked out without them, then redraw
+            LootBook.reset();
+            Titles.reset();
+            for (Account a : app.accounts) a.refreshPages();
+        };
         app.loadAssets();
         SwingUtilities.invokeLater(app::checkForUpdate); // after the window (and settings) are ready
         SwingUtilities.invokeLater(app::askForBiscuitLink);
@@ -2172,6 +2182,15 @@ public class WhiteBagNotifier {
      * page), each with its dungeons. Only when that list changes, so it doesn't repeat every time the pup opens.
      */
     private void reportShinyMerges() {
+        if (SwingUtilities.isEventDispatchThread()) { // it reads the game files: never on the window's thread
+            Thread t = new Thread(() -> {
+                ItemXml.ids(); // read the game files first, without holding LootBook (the window needs it meanwhile)
+                reportShinyMerges();
+            }, "shiny merges");
+            t.setDaemon(true);
+            t.start();
+            return;
+        }
         try {
             java.util.List<String> merged = LootBook.shinyMerges();
             String sig = String.valueOf(String.join("|", merged).hashCode());
@@ -2247,6 +2266,7 @@ public class WhiteBagNotifier {
                 if (AssetExtractor.needsUpdate(Version.VERSION)) {
                     log("*sniff sniff* the game has updated, reading its new files (new items get their names and pictures)...");
                     quiet = AssetExtractor.updateQuietly(Version.VERSION, false);
+                    if (quiet) MemoryTrim.trimIfWasteful(); // re-reading the game files is the busiest moment of all
                 }
             } catch (Throwable e) {
                 System.out.println("Quiet asset update failed: " + e);
