@@ -427,6 +427,7 @@ public class WhiteBagNotifier {
         SwingUtilities.invokeLater(Crash::started); // runs after the window is built
         if (rescued != null) SwingUtilities.invokeLater(() -> app.log(rescued));
         FreezeWatch.start(); // a stuck window writes freeze-report.txt (what each thread was doing)
+        MemoryTrim.start(); // hand back memory Java isn't using (it kept ~1.7 GB on one PC for ~320 MB in use)
         ItemXml.whenLoaded = () -> { // item names read in the background: drop what was worked out without them, then redraw
             LootBook.reset();
             Titles.reset();
@@ -2265,6 +2266,7 @@ public class WhiteBagNotifier {
                 if (AssetExtractor.needsUpdate(Version.VERSION)) {
                     log("*sniff sniff* the game has updated, reading its new files (new items get their names and pictures)...");
                     quiet = AssetExtractor.updateQuietly(Version.VERSION, false);
+                    if (quiet) MemoryTrim.trimIfWasteful(); // re-reading the game files is the busiest moment of all
                 }
             } catch (Throwable e) {
                 System.out.println("Quiet asset update failed: " + e);

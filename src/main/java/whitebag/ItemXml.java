@@ -88,6 +88,7 @@ final class ItemXml {
         if (loading.compareAndSet(false, true)) {
             Thread th = new Thread(() -> {
                 load();
+                MemoryTrim.trimIfWasteful();
                 Runnable r = whenLoaded;
                 if (r != null) javax.swing.SwingUtilities.invokeLater(r);
             }, "read item xml");

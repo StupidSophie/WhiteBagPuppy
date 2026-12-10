@@ -13,7 +13,8 @@ Download the latest from [Releases](../../releases/latest).
 - **Fixed:** your UPE run comes with you when you move to the installed pup. If the installed pup has no UPE items
   yet, it finds your old pup folder (Desktop, Downloads, Documents or OneDrive) and brings your run across, plus any
   history files it doesn't have; nothing is overwritten.
-- **Fixed:** dyes on DPS boards use about 1 MB of memory instead of about 50 MB.
+- **Fixed:** the pup uses far less memory. It now hands back memory it isn't using (it could sit at well over a
+  gigabyte after a busy moment while using about 300 MB), and dyes on DPS boards take about 1 MB instead of about 50.
 
 (2.34.19 was only ever the White Bag Puppy.exe on femcore.gay; everything in it is in 2.34.20.)
 
