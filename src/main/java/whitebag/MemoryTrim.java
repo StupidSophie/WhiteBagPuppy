@@ -32,11 +32,39 @@ final class MemoryTrim {
                     return;
                 }
                 trimIfWasteful();
+                writeReport();
             }
         }, "memory trim");
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
+    }
+
+    /** Writes memory-report.txt: where the pup's memory is, to compare with what Task Manager shows. */
+    static void writeReport() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            Runtime r = Runtime.getRuntime();
+            long mb = 1 << 20;
+            sb.append("White Bag Puppy ").append(UpdateCheck.VERSION).append(", ").append(new java.util.Date()).append('\n');
+            sb.append("Java ").append(System.getProperty("java.version")).append(" (").append(System.getProperty("java.vendor"))
+                    .append("), ").append(r.availableProcessors()).append(" cores\n");
+            for (java.lang.management.GarbageCollectorMXBean g : ManagementFactory.getGarbageCollectorMXBeans())
+                sb.append("collector: ").append(g.getName()).append(" (").append(g.getCollectionCount()).append(" runs)\n");
+            sb.append("main memory: ").append((r.totalMemory() - r.freeMemory()) / mb).append(" MB in use, ")
+                    .append(r.totalMemory() / mb).append(" MB held, max ").append(r.maxMemory() / mb).append(" MB\n");
+            java.lang.management.MemoryUsage nh = ManagementFactory.getMemoryMXBean().getNonHeapMemoryUsage();
+            sb.append("Java's own (code, classes): ").append(nh.getUsed() / mb).append(" MB in use, ").append(nh.getCommitted() / mb).append(" MB held\n");
+            for (java.lang.management.BufferPoolMXBean b : ManagementFactory.getPlatformMXBeans(java.lang.management.BufferPoolMXBean.class))
+                sb.append("buffers (").append(b.getName()).append("): ").append(b.getMemoryUsed() / mb).append(" MB in ").append(b.getCount()).append('\n');
+            sb.append("threads: ").append(ManagementFactory.getThreadMXBean().getThreadCount()).append('\n');
+            sb.append("sprite sheets packed: ").append(PackedSheets.packedBytes() / mb).append(" MB\n");
+            for (java.lang.management.MemoryPoolMXBean p : ManagementFactory.getMemoryPoolMXBeans())
+                sb.append("  ").append(p.getName()).append(": ").append(p.getUsage().getUsed() / mb).append(" MB in use, ")
+                        .append(p.getUsage().getCommitted() / mb).append(" MB held\n");
+            java.nio.file.Files.write(java.nio.file.Paths.get("memory-report.txt"), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Hands back memory now if Java is holding a lot more than the pup uses (after a busy moment, say). */
