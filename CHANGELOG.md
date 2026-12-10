@@ -3,13 +3,19 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
-## 2.34.19
+## 2.34.20
 
-- **Fixed:** the pup's window no longer goes white and freezes on start when Windows is slow to open its files. This
-  could happen right after updating, while the pup re-reads the game's files, if the pup's folder is in OneDrive or
-  antivirus is checking each file. Settings save and item names load in the background now (pages fill in their item
-  names a moment later), and if the window ever does get stuck for 15 seconds the pup writes freeze-report.txt
-  showing why.
+- **Fixed:** the pup's window no longer goes white and freezes when Windows is slow to open its files. This could
+  happen right after updating, while the pup re-reads the game's files, if the pup's folder is in OneDrive or
+  antivirus is checking each file. Settings save, item names load and the collection checks run in the background
+  now (pages fill in their item names a moment later). If the window ever gets stuck for 15 seconds the pup writes
+  freeze-report.txt, and slow moments of 1.5 seconds or more go in lag-report.txt, so we can see why.
+- **Fixed:** your UPE run comes with you when you move to the installed pup. If the installed pup has no UPE items
+  yet, it finds your old pup folder (Desktop, Downloads, Documents or OneDrive) and brings your run across, plus any
+  history files it doesn't have; nothing is overwritten.
+- **Fixed:** dyes on DPS boards use about 1 MB of memory instead of about 50 MB.
+
+(2.34.19 was only ever the White Bag Puppy.exe on femcore.gay; everything in it is in 2.34.20.)
 
 ## 2.34.18
 
