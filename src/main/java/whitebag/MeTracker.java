@@ -627,6 +627,7 @@ public class MeTracker {
         boolean changed = false;
         synchronized (this) {
             if (me != null) notePlay(); // every game tick counts, even standing still
+            pendingUpgrades.addAll(upgrades.due(System.currentTimeMillis())); // upgrades that have now held (UpgradeWatch)
             for (ObjectStatusData s : p.status) {
                 if (s == null || s.stats == null || s.stats.length == 0) continue;
                 if (s.objectId == myId && me != null) {

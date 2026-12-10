@@ -8,6 +8,9 @@ Download the latest from [Releases](../../releases/latest).
 - **Fixed:** your gear shows on Biscuit's UPE leaderboard when your Biscuit link is only in the UPE box. The pup now
   tells Biscuit what you're wearing through that link too, the same as one in Bag posts; play your UPE character once
   after updating.
+- **Fixed:** UPE no longer posts "Upgraded" for items that didn't change rarity. Moving or picking up gear could make
+  the item leaving a slot look upgraded, as could swapping two copies of the same item; an upgrade now has to hold
+  for a couple of seconds, on the same item in the same slot, before it counts.
 
 ## 2.34.17
 
