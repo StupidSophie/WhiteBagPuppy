@@ -423,6 +423,7 @@ public class WhiteBagNotifier {
         SwingUtilities.invokeLater(app::buildGui);
         SwingUtilities.invokeLater(Crash::started); // runs after the window is built
         FreezeWatch.start(); // a stuck window writes freeze-report.txt (what each thread was doing)
+        ItemXml.whenLoaded = () -> { for (Account a : app.accounts) a.refreshPages(); }; // item names read in the background
         app.loadAssets();
         SwingUtilities.invokeLater(app::checkForUpdate); // after the window (and settings) are ready
         SwingUtilities.invokeLater(app::askForBiscuitLink);
@@ -2172,6 +2173,12 @@ public class WhiteBagNotifier {
      * page), each with its dungeons. Only when that list changes, so it doesn't repeat every time the pup opens.
      */
     private void reportShinyMerges() {
+        if (SwingUtilities.isEventDispatchThread()) { // it reads the game files: never on the window's thread
+            Thread t = new Thread(this::reportShinyMerges, "shiny merges");
+            t.setDaemon(true);
+            t.start();
+            return;
+        }
         try {
             java.util.List<String> merged = LootBook.shinyMerges();
             String sig = String.valueOf(String.join("|", merged).hashCode());

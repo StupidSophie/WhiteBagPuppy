@@ -7,8 +7,9 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Fixed:** the pup's window no longer goes white and freezes on start when Windows is slow to open its files. This
   could happen right after updating, while the pup re-reads the game's files, if the pup's folder is in OneDrive or
-  antivirus is checking each file. Settings now save in the background, and if the window ever does get stuck for
-  15 seconds the pup writes freeze-report.txt showing why.
+  antivirus is checking each file. Settings save and item names load in the background now (pages fill in their item
+  names a moment later), and if the window ever does get stuck for 15 seconds the pup writes freeze-report.txt
+  showing why.
 
 ## 2.34.18
 

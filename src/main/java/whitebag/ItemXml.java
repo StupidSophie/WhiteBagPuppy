@@ -49,21 +49,45 @@ final class ItemXml {
     /** Forgets what was read, so the next look reads the game files again (after they've been extracted). */
     static synchronized void reset() {
         table = null;
+        loading.set(false);
     }
 
-    /** Every item id in the game files (empty if they aren't there yet). */
+    /** Every item id in the game files (empty if they aren't there yet, or are still being read for the window). */
     static java.util.Set<Integer> ids() {
         Map<Integer, Info> t = table;
-        if (t == null) t = load();
+        if (t == null) t = loadOrStart();
         return java.util.Collections.unmodifiableSet(t.keySet());
     }
 
-    /** Details for an item type, or null if the game files aren't there or don't list it. */
+    /** Details for an item type, or null if the game files aren't there, are still being read, or don't list it. */
     static Info of(int id) {
         Map<Integer, Info> t = table;
-        if (t == null) t = load();
+        if (t == null) t = loadOrStart();
         return t.get(id);
     }
+
+    /**
+     * 2.34.19: the window never waits for the game files. Reading them can take a long time when Windows is slow to
+     * open files (antivirus checking each one), and the window went white meanwhile. On the window's thread this starts
+     * the read in the background and answers "nothing yet"; {@link #whenLoaded} then redraws the pages.
+     */
+    private static Map<Integer, Info> loadOrStart() {
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) return load();
+        if (loading.compareAndSet(false, true)) {
+            Thread th = new Thread(() -> {
+                load();
+                Runnable r = whenLoaded;
+                if (r != null) javax.swing.SwingUtilities.invokeLater(r);
+            }, "read item xml");
+            th.setDaemon(true);
+            th.start();
+        }
+        return java.util.Collections.emptyMap();
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean loading = new java.util.concurrent.atomic.AtomicBoolean();
+    /** Runs on the window's thread once the game files have been read in the background (redraws the pages). */
+    static volatile Runnable whenLoaded;
 
     private static synchronized Map<Integer, Info> load() {
         if (table != null) return table;
