@@ -1979,6 +1979,7 @@ public class WhiteBagNotifier {
         }, 20, 60, java.util.concurrent.TimeUnit.SECONDS);
         // save fame and DPS in progress when the app closes, so recaps include them
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            flushSettings();
             for (Account a : accounts) {
                 try {
                     a.me.flush();
@@ -3798,13 +3799,45 @@ public class WhiteBagNotifier {
         for (Map.Entry<BagType, AbstractButton> e : bagBoxes.entrySet()) {
             settings.setProperty(e.getKey().settingKey(), String.valueOf(e.getValue().isSelected()));
         }
+        // written on a background thread: opening the file can stall for a long time when Windows is busy with the
+        // folder (OneDrive syncing it, antivirus scanning while the game files are re-read), and the window mustn't wait
+        Properties copy = new Properties();
+        copy.putAll(settings);
+        settingsToWrite.set(copy);
+        try {
+            settingsWriter.execute(this::writeSettings);
+        } catch (java.util.concurrent.RejectedExecutionException closing) {
+            writeSettings(); // the pup is closing: just write it
+        }
+        return true;
+    }
+
+    /** The newest settings waiting to be written (older ones are skipped: only the latest matters). */
+    private final java.util.concurrent.atomic.AtomicReference<Properties> settingsToWrite = new java.util.concurrent.atomic.AtomicReference<>();
+    private final java.util.concurrent.ExecutorService settingsWriter = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "settings writer");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private void writeSettings() {
+        Properties p = settingsToWrite.getAndSet(null);
+        if (p == null) return;
         try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {
-            settings.store(out, "White Bag Notifier settings (keep your webhook URL private)");
-            return true;
+            p.store(out, "White Bag Notifier settings (keep your webhook URL private)");
         } catch (Exception e) {
             log("*whimper* couldn't save settings: " + e);
-            return false;
         }
+    }
+
+    /** Waits (briefly) for settings still being written, so closing the pup doesn't lose a change. */
+    private void flushSettings() {
+        settingsWriter.shutdown();
+        try {
+            settingsWriter.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+        writeSettings(); // anything still waiting
     }
 
     // ---------------------------------------------------------------- logging
