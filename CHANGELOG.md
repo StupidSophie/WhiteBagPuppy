@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.19
+
+- **Fixed:** the pup's window no longer goes white and freezes on start when Windows is slow to open its files. This
+  could happen right after updating, while the pup re-reads the game's files, if the pup's folder is in OneDrive or
+  antivirus is checking each file. Settings now save in the background, and if the window ever does get stuck for
+  15 seconds the pup writes freeze-report.txt showing why.
+
 ## 2.34.18
 
 - **Fixed:** your gear shows on Biscuit's UPE leaderboard when your Biscuit link is only in the UPE box. The pup now
