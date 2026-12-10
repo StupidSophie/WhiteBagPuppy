@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.21
+
+- **Fixed:** the pup uses about 250 MB less memory. It kept the game's two big sprite sheets fully unpacked the whole
+  time it ran, though it only draws small pieces of them; they're now kept compressed and each picture is unpacked
+  as needed, with the same pictures pixel for pixel.
+
 ## 2.34.20
 
 - **Fixed:** the pup's window no longer goes white and freezes when Windows is slow to open its files. This could
