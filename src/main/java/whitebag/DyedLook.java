@@ -105,6 +105,7 @@ final class DyedLook {
         spots = null;
         tried = false;
         dyeItems = null;
+        maskPieces.clear();
         cache.clear();
         generation++;
     }
@@ -123,7 +124,7 @@ final class DyedLook {
         why.append(", mask at ").append(at[5]).append(',').append(at[6]).append(' ').append(at[7]).append('x').append(at[8]);
         if (!Files.exists(Paths.get("assets/sprites/characters_masks.png"))) return fail(why, ", assets/sprites/characters_masks.png missing");
         BufferedImage src = cut(new int[]{at[0], at[1], at[2], at[3], at[4]});
-        BufferedImage mask = cut(new int[]{at[5], at[6], at[7], at[8], at[9]});
+        BufferedImage mask = maskPiece(at[5], at[6], at[7], at[8]);
         if (src == null || LootImage.isBlank(src)) return fail(why, ", sprite blank");
         if (mask == null) return fail(why, ", mask unreadable");
         int used = 0;
@@ -232,6 +233,37 @@ final class DyedLook {
         return t == null || LootImage.isBlank(t) ? null : t;
     }
 
+    /**
+     * One character's mask, read straight from characters_masks.png as just that small piece: loading the whole sheet
+     * through ImageBuffer kept ~33 MB in memory for 8x8 pieces. Pieces are cached (a few hundred bytes each).
+     */
+    private static BufferedImage maskPiece(int x, int y, int w, int h) throws Exception {
+        String key = x + "," + y + "," + w + "," + h;
+        BufferedImage hit = maskPieces.get(key);
+        if (hit != null) return hit;
+        java.io.File f = new java.io.File("assets/sprites/characters_masks.png");
+        try (javax.imageio.stream.ImageInputStream in = javax.imageio.ImageIO.createImageInputStream(f)) {
+            java.util.Iterator<javax.imageio.ImageReader> readers = javax.imageio.ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) return null;
+            javax.imageio.ImageReader r = readers.next();
+            try {
+                r.setInput(in, true, true);
+                javax.imageio.ImageReadParam p = r.getDefaultReadParam();
+                p.setSourceRegion(new java.awt.Rectangle(x, y, w, h));
+                BufferedImage piece = r.read(0, p);
+                BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+                for (int yy = 0; yy < h && yy < piece.getHeight(); yy++)
+                    for (int xx = 0; xx < w && xx < piece.getWidth(); xx++) out.setRGB(xx, yy, piece.getRGB(xx, yy));
+                maskPieces.put(key, out);
+                return out;
+            } finally {
+                r.dispose();
+            }
+        }
+    }
+
+    private static final Map<String, BufferedImage> maskPieces = new HashMap<>();
+
     /** {x, y, w, h, atlas} out of the sheet it lives on, through Puppy's own (cached) sheet reader. */
     private static BufferedImage cut(int[] d) throws Exception {
         java.lang.reflect.Method m = assets.ImageBuffer.class.getDeclaredMethod("getSprite", int[].class);
@@ -259,6 +291,7 @@ final class DyedLook {
             for (int i = 0; i < root.spritesLength(); i++) {
                 SpriteSheet s = root.sprites(i);
                 String name = s.name();
+                if (!name.startsWith("textile")) continue; // only cloth patterns are needed from the plain sheets
                 for (int k = 0; k < s.spritesLength(); k++) {
                     Sprite sp = s.sprites(k);
                     m.put(name + "#" + sp.index(), spot(sp));
@@ -266,7 +299,9 @@ final class DyedLook {
             }
             for (int i = 0; i < root.animatedSpritesLength(); i++) {
                 AnimatedSprite a = root.animatedSprites(i);
-                m.put(a.name() + "#" + a.index(), spot(a.sprites()));
+                int[] at = spot(a.sprites());
+                if (at[4] != 2 || at[6] < 0) continue; // only characters with a mask can be dyed
+                m.put(a.name() + "#" + a.index(), at);
             }
             return m;
         } catch (Throwable e) {
