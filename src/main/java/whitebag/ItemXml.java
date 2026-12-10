@@ -73,6 +73,18 @@ final class ItemXml {
      */
     private static Map<Integer, Info> loadOrStart() {
         if (!javax.swing.SwingUtilities.isEventDispatchThread()) return load();
+        startLoading();
+        return java.util.Collections.emptyMap();
+    }
+
+    /** True once the game files have been read (so a look won't wait on the disk). */
+    static boolean ready() {
+        return table != null;
+    }
+
+    /** Starts reading the game files in the background, if that isn't done or under way; never waits. */
+    static void startLoading() {
+        if (table != null) return;
         if (loading.compareAndSet(false, true)) {
             Thread th = new Thread(() -> {
                 load();
@@ -82,7 +94,6 @@ final class ItemXml {
             th.setDaemon(true);
             th.start();
         }
-        return java.util.Collections.emptyMap();
     }
 
     private static final java.util.concurrent.atomic.AtomicBoolean loading = new java.util.concurrent.atomic.AtomicBoolean();
