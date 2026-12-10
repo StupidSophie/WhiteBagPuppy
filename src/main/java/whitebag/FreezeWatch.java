@@ -20,18 +20,25 @@ final class FreezeWatch {
 
     static void start() {
         Thread t = new Thread(() -> {
-            boolean reported = false;
+            boolean reported = false, noted = false;
             while (true) {
                 try {
-                    Thread.sleep(2_000);
+                    Thread.sleep(250);
                 } catch (InterruptedException e) {
                     return;
                 }
                 SwingUtilities.invokeLater(() -> answeredAt = System.currentTimeMillis());
                 long stuck = System.currentTimeMillis() - answeredAt;
-                if (stuck < STUCK_MS) {
+                if (stuck < SLOW_MS) {
                     reported = false;
-                } else if (!reported) {
+                    noted = false;
+                    continue;
+                }
+                if (!noted) {
+                    noted = true;
+                    noteSlow(stuck);
+                }
+                if (stuck >= STUCK_MS && !reported) {
                     reported = true;
                     report(stuck);
                 }
@@ -39,6 +46,42 @@ final class FreezeWatch {
         }, "freeze watch");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** A shorter stall worth noting in lag-report.txt (the pup feeling laggy rather than frozen). */
+    static final long SLOW_MS = 1_500;
+    private static int slowNoted;
+
+    /** Adds what the window thread was doing, and any thread holding what it waits for, to lag-report.txt. */
+    private static void noteSlow(long stuck) {
+        if (slowNoted >= 30) return;
+        StringBuilder sb = new StringBuilder();
+        try {
+            ThreadInfo[] all = ManagementFactory.getThreadMXBean().dumpAllThreads(true, true);
+            ThreadInfo window = null;
+            for (ThreadInfo ti : all) if (ti.getThreadName().startsWith("AWT-EventQueue")) window = ti;
+            if (window == null) return;
+            sb.append(new java.util.Date()).append(": window slow for ").append(stuck).append(" ms so far\n");
+            appendThread(sb, window, 25);
+            if (window.getLockOwnerName() != null) {
+                for (ThreadInfo ti : all) if (ti.getThreadId() == window.getLockOwnerId()) appendThread(sb, ti, 25);
+            }
+            sb.append('\n');
+            File f = new File("lag-report.txt");
+            if (slowNoted == 0) Files.write(f.toPath(), ("White Bag Puppy " + UpdateCheck.VERSION + " lag report\n\n").getBytes(StandardCharsets.UTF_8));
+            Files.write(f.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            slowNoted++;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void appendThread(StringBuilder sb, ThreadInfo ti, int frames) {
+        sb.append('"').append(ti.getThreadName()).append("\" ").append(ti.getThreadState());
+        if (ti.getLockName() != null) sb.append(" waiting for ").append(ti.getLockName());
+        if (ti.getLockOwnerName() != null) sb.append(" held by \"").append(ti.getLockOwnerName()).append('"');
+        sb.append('\n');
+        StackTraceElement[] st = ti.getStackTrace();
+        for (int i = 0; i < st.length && i < frames; i++) sb.append("    at ").append(st[i]).append('\n');
     }
 
     private static void report(long stuck) {
