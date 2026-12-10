@@ -422,6 +422,7 @@ public class WhiteBagNotifier {
         current = app;
         SwingUtilities.invokeLater(app::buildGui);
         SwingUtilities.invokeLater(Crash::started); // runs after the window is built
+        FreezeWatch.start(); // a stuck window writes freeze-report.txt (what each thread was doing)
         app.loadAssets();
         SwingUtilities.invokeLater(app::checkForUpdate); // after the window (and settings) are ready
         SwingUtilities.invokeLater(app::askForBiscuitLink);
