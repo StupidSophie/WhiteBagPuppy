@@ -408,6 +408,9 @@ public class WhiteBagNotifier {
             return;
         }
         Util.setSaveLogs(false);
+        // moved to the installed pup without your UPE run? bring it across from the old folder (2.34.19)
+        final String rescued = OldPupData.rescue();
+        if (rescued != null) System.out.println(rescued);
         Updater.launchArgs = args.clone();
         for (int i = 0; i < args.length - 1; i++) {
             if (args[i].equals("--path")) AssetExtractor.setRealmResPath(args[i + 1]);
@@ -422,6 +425,7 @@ public class WhiteBagNotifier {
         current = app;
         SwingUtilities.invokeLater(app::buildGui);
         SwingUtilities.invokeLater(Crash::started); // runs after the window is built
+        if (rescued != null) SwingUtilities.invokeLater(() -> app.log(rescued));
         FreezeWatch.start(); // a stuck window writes freeze-report.txt (what each thread was doing)
         ItemXml.whenLoaded = () -> { // item names read in the background: drop what was worked out without them, then redraw
             LootBook.reset();
