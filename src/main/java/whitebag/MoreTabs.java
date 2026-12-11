@@ -30,20 +30,35 @@ final class MoreTabs {
 
     /** A scrolling page that redraws itself (at most a few times a second) when told something changed. */
     abstract static class Page extends JPanel {
-        final LogTabs.WidthPanel list = new LogTabs.WidthPanel(null);
+        /**
+         * Where {@link #fill()} adds the page's contents. Since 2.34.22 each redraw fills a fresh panel on a background
+         * thread (pages read their history from disk, which froze the window on a PC slow to open files) and then swaps
+         * it onto the screen; the old contents stay showing until the new ones are ready.
+         */
+        volatile LogTabs.WidthPanel list = newList();
+        /** What's on screen: holds the last filled panel. */
+        private final LogTabs.WidthPanel shown = new LogTabs.WidthPanel(new BorderLayout());
         private final Timer refresh;
+        private boolean building, again; // window's thread only
+
+        private static LogTabs.WidthPanel newList() {
+            LogTabs.WidthPanel l = new LogTabs.WidthPanel(null);
+            l.setLayout(new BoxLayout(l, BoxLayout.Y_AXIS));
+            l.setBackground(Pixel.SHEET);
+            l.setBorder(new EmptyBorder(14, 16, 16, 16));
+            return l;
+        }
 
         Page() {
             super(new BorderLayout());
             setOpaque(false);
-            list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-            list.setBackground(Pixel.SHEET);
-            list.setBorder(new EmptyBorder(14, 16, 16, 16));
-            add(Pixel.scroll(list), BorderLayout.CENTER);
+            shown.setBackground(Pixel.SHEET);
+            shown.add(list, BorderLayout.CENTER);
+            add(Pixel.scroll(shown), BorderLayout.CENTER);
             refresh = new Timer(600, e -> rebuild());
             refresh.setRepeats(false);
             SwingUtilities.invokeLater(this::rebuild);
-            list.addComponentListener(new java.awt.event.ComponentAdapter() {
+            shown.addComponentListener(new java.awt.event.ComponentAdapter() {
                 @Override
                 public void componentResized(java.awt.event.ComponentEvent e) {
                     int k = layoutKey();
@@ -64,7 +79,7 @@ final class MoreTabs {
 
         /** The room across the page, inside its padding. */
         int width() {
-            int w = list.getWidth();
+            int w = shown.getWidth(); // the panel being filled isn't on screen yet: it has no width
             return w > 0 ? w - 32 : 860;
         }
 
@@ -74,13 +89,42 @@ final class MoreTabs {
             });
         }
 
+        /** Fills a fresh panel in the background and swaps it in; one at a time, with any asked for meanwhile after. */
         private void rebuild() {
-            list.removeAll();
-            fill();
-            list.add(Box.createVerticalGlue());
-            list.revalidate();
-            list.repaint();
+            if (building) {
+                again = true;
+                return;
+            }
+            building = true;
+            PAGE_BUILDERS.execute(() -> {
+                LogTabs.WidthPanel fresh = newList();
+                list = fresh;
+                try {
+                    fill();
+                } catch (Throwable e) {
+                    System.out.println(getClass().getSimpleName() + " couldn't draw: " + e);
+                    e.printStackTrace();
+                }
+                fresh.add(Box.createVerticalGlue());
+                SwingUtilities.invokeLater(() -> {
+                    shown.removeAll();
+                    shown.add(fresh, BorderLayout.CENTER);
+                    shown.revalidate();
+                    shown.repaint();
+                    building = false;
+                    if (again) {
+                        again = false;
+                        rebuild();
+                    }
+                });
+            });
         }
+
+        private static final java.util.concurrent.ExecutorService PAGE_BUILDERS = java.util.concurrent.Executors.newCachedThreadPool(r -> {
+            Thread t = new Thread(r, "page builder");
+            t.setDaemon(true);
+            return t;
+        });
 
         abstract void fill();
 
