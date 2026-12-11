@@ -190,6 +190,13 @@ public class BagTracker {
         }
         drop.sent = true;
         recentBags.addAll(group);
+        // 2.34.26: told to the rest of the pup on the timer thread, without this tracker's lock, so reading the game
+        // never waits on a bag post (a slow game screenshot held up every packet behind it: bags and sounds came minutes late)
+        BagDrop done = drop;
+        timer.execute(() -> deliver(done));
+    }
+
+    private void deliver(BagDrop drop) {
         try {
             java.util.function.Consumer<BagDrop> any = onAnyBag;
             if (any != null) any.accept(drop);

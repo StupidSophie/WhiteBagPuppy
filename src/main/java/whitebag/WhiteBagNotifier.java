@@ -285,8 +285,12 @@ public class WhiteBagNotifier {
             BagDrop post = drop.copy();
             post.note = contest.bagNote(sum);
             post.detail = why;
-            if (shotBox != null && shotBox.isSelected()) post.gameShot = drop.gameShot != null ? drop.gameShot : GameShot.capture();
-            webhook.sendBag(withGear(url, a), "", post);
+            boolean shot = shotBox != null && shotBox.isSelected();
+            String postTo = withGear(url, a);
+            BAG_WORK.execute(() -> { // the screenshot and post, away from the game reading (2.34.26)
+                if (shot) post.gameShot = drop.gameShot != null ? drop.gameShot : GameShot.capture();
+                webhook.sendBag(postTo, "", post);
+            });
             askUpeRankLater(10_000); // Biscuit's count, once it has read the post
         }
         @Override public void contestCraft(Account a, int itemId, boolean soulFire, Enchant enchant) {
@@ -3206,19 +3210,31 @@ public class WhiteBagNotifier {
             log(min == SHINY_ONLY ? "*sniffs* no shiny item in it, so it stays off Discord."
                     : "*sniffs* nothing " + Enchant.values()[min].label + " or better in it, so it stays off Discord.");
         }
-        if (rareEnough && DiscordWebhook.isValidUrl(url)) {
-            if (shotBox != null && shotBox.isSelected()) {
-                drop.gameShot = GameShot.capture();
-                if (drop.gameShot == null && GameShot.lastProblem != null) {
-                    log("*tilts head* no game picture this time: " + GameShot.lastProblem + ".");
-                }
-            }
-            webhook.sendBag(url, settings.getProperty("ping.userId", ""), drop);
-        }
+        // the sound first: the screenshot and post can take a moment (2.34.26)
         Squeak.play(drop.type);
         trayBag(drop);
+        if (rareEnough && DiscordWebhook.isValidUrl(url)) {
+            String postTo = url;
+            boolean shot = shotBox != null && shotBox.isSelected();
+            BAG_WORK.execute(() -> {
+                if (shot) {
+                    drop.gameShot = GameShot.capture();
+                    if (drop.gameShot == null && GameShot.lastProblem != null) {
+                        log("*tilts head* no game picture this time: " + GameShot.lastProblem + ".");
+                    }
+                }
+                webhook.sendBag(postTo, settings.getProperty("ping.userId", ""), drop);
+            });
+        }
         checkBadges(account);
     }
+
+    /** Bag screenshots and posts, one at a time, away from the game reading. */
+    private static final java.util.concurrent.ExecutorService BAG_WORK = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "bag posts");
+        t.setDaemon(true);
+        return t;
+    });
 
     /** The rarity filter's last choice: only bags with a shiny item. */
     private static final int SHINY_ONLY = 5;
