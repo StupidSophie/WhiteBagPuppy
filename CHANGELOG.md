@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.31
+
+- **New:** the pup's cards have soft paw prints all over them. That's bag and UPE posts, death posts, recaps and
+  Loot Book shares.
+
 ## 2.34.30
 
 - **New:** when your character dies, the pup tells Biscuit what it was wearing, so the UPE leaderboard can show the gear

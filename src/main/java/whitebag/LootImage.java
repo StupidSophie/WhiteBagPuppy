@@ -166,6 +166,7 @@ public final class LootImage {
         // card
         g.setColor(Cute.BG);
         g.fill(new RoundRectangle2D.Double(0, 0, w, h, 28, 28));
+        Cute.cardPaws(g, w, h);
         g.setColor(Cute.CARD_EDGE);
         g.setStroke(new BasicStroke(2f));
         g.draw(new RoundRectangle2D.Double(1, 1, w - 2, h - 2, 28, 28));
@@ -208,6 +209,7 @@ public final class LootImage {
         Cute.smooth(g);
         g.setColor(Cute.BG);
         g.fill(new RoundRectangle2D.Double(0, 0, w, h, 28, 28));
+        Cute.cardPaws(g, w, h);
         g.setColor(Cute.CARD_EDGE);
         g.setStroke(new BasicStroke(2f));
         g.draw(new RoundRectangle2D.Double(1, 1, w - 2, h - 2, 28, 28));
@@ -303,6 +305,7 @@ public final class LootImage {
         Cute.smooth(g);
         g.setColor(Cute.BG);
         g.fill(new RoundRectangle2D.Double(0, 0, w, h, 28, 28));
+        Cute.cardPaws(g, w, h);
         g.setColor(Cute.CARD_EDGE);
         g.setStroke(new BasicStroke(2f));
         g.draw(new RoundRectangle2D.Double(1, 1, w - 2, h - 2, 28, 28));

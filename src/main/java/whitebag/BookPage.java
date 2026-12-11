@@ -278,6 +278,7 @@ final class BookPage extends MoreTabs.Page {
         Cute.smooth(g);
         g.setColor(Cute.BG);
         g.fill(new RoundRectangle2D.Double(0, 0, W, h, 28, 28));
+        Cute.cardPaws(g, W, h);
         g.setColor(Cute.CARD_EDGE);
         g.setStroke(new BasicStroke(2f));
         g.draw(new RoundRectangle2D.Double(1, 1, W - 2, h - 2, 28, 28));
