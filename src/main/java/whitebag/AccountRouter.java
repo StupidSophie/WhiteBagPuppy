@@ -40,6 +40,8 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
         boolean warned, usedFallback;
         /** The game server's address. */
         String ip = "";
+        /** This connection has loaded an area (its MapInfo came). */
+        boolean mapped;
     }
 
     private final List<Account> accounts;
@@ -48,6 +50,12 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
     private final Map<String, Account> byKey = new HashMap<>();
     private final Map<String, Account> byToken = new HashMap<>();
     private final Map<String, String> keyByToken = new HashMap<>();
+    /**
+     * 2.34.25: the one connection each account listens to, the one that most recently loaded an area. When you change
+     * area, the old connection can still send a few messages after the new one starts; those got mixed with the new
+     * area's: a bag's colour from the old area and its items from the new one, and the old area's name.
+     */
+    private final Map<Account, Conn> owner = new HashMap<>();
     /** "I only play one account" (Home): every connection goes to the first account and no others are made. */
     static volatile boolean singleAccount = false;
     /** Where to say what happened (the pup diary); set by the app. */
@@ -110,6 +118,11 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
             Account free = freeAccount(c);
             if (free != null) bind(c, free, false); // with one game open, go straight to the first account
         }
+        if (c.account != null && p instanceof packets.incoming.MapInfoPacket) {
+            c.mapped = true;
+            owner.put(c.account, c);
+        }
+        if (c.account != null && !listening(c)) return; // another connection has this account now
         if (c.account != null) {
             if (c.key != null) c.account.playing = c.key;
             if (!c.ip.isEmpty()) c.account.serverIp = c.ip;
@@ -138,7 +151,17 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
 
     @Override
     public synchronized void closed(int connectionId) {
-        conns.remove(connectionId);
+        Conn gone = conns.remove(connectionId);
+        if (gone != null) owner.values().removeIf(o -> o == gone);
+    }
+
+    /**
+     * True if this connection's packets go to its account: it's the account's connection, or it hasn't loaded an area
+     * yet (its login), or the connection that had the account has closed.
+     */
+    private boolean listening(Conn c) {
+        Conn o = owner.get(c.account);
+        return o == null || o == c || !c.mapped || !conns.containsValue(o);
     }
 
     /** Finds your own character in the update and reads its account id. */

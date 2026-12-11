@@ -284,10 +284,9 @@ public class WhiteBagNotifier {
             // its own post for the contest channel (the normal bag post, if any, goes to your usual webhook)
             BagDrop post = drop.copy();
             post.note = contest.bagNote(sum);
-            post.sharp = true; // drawn like the DPS boards
             post.detail = why;
             if (shotBox != null && shotBox.isSelected()) post.gameShot = drop.gameShot != null ? drop.gameShot : GameShot.capture();
-            webhook.sendBag(url, "", post);
+            webhook.sendBag(withGear(url, a), "", post);
             askUpeRankLater(10_000); // Biscuit's count, once it has read the post
         }
         @Override public void contestCraft(Account a, int itemId, boolean soulFire, Enchant enchant) {
@@ -305,7 +304,7 @@ public class WhiteBagNotifier {
             if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(soulFire ? "Forged with Concentrated Soul Fire" : "Forged at the Forge")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xE8742E + "}]}";
-                webhook.sendJson(url, json, java.util.Collections.emptyMap(), "forge post");
+                webhook.sendJson(withGear(url, a), json, java.util.Collections.emptyMap(), "forge post");
             }
         }
         @Override public void contestUpgrade(Account a, UpgradeWatch.Upgrade u) {
@@ -322,7 +321,7 @@ public class WhiteBagNotifier {
             if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str("Upgraded an item")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xB98CFF + "}]}";
-                webhook.sendJson(url, json, java.util.Collections.emptyMap(), "upgrade post");
+                webhook.sendJson(withGear(url, a), json, java.util.Collections.emptyMap(), "upgrade post");
             }
         }
         @Override public void contestDied(Account a, int charId, String killedBy) {
@@ -1902,6 +1901,29 @@ public class WhiteBagNotifier {
     }
 
     /** The /pup link saved in any box (bags, deaths, badges, UPE), or null. */
+    /**
+     * 2.34.25: a UPE post through a Biscuit link also says what the UPE character is wearing, so the /upe leaderboard
+     * shows their gear even when "Tell my guild's Biscuit when I'm online" is off. Plain webhooks get nothing extra.
+     */
+    static String withGear(String url, Account a) {
+        if (a == null || !DiscordWebhook.isBiscuitLink(url)) return url;
+        int[] gear = a.me.equipped();
+        String name = a.me.myName();
+        if (gear == null || gear.length != 4 || name.isEmpty()) return url;
+        StringBuilder b = new StringBuilder(url).append("&gname=").append(urlEncode(name)).append("&gear=");
+        for (int k = 0; k < 4; k++) b.append(k > 0 ? "," : "").append(gear[k]);
+        int[] rar = a.me.equippedRarity();
+        if (rar != null && rar.length == 4) {
+            b.append("&grar=");
+            for (int k = 0; k < 4; k++) b.append(k > 0 ? "," : "").append(rar[k]);
+        }
+        int charId = a.me.charId();
+        if (charId > 0) b.append("&gchar=").append(charId);
+        int cls = a.me.myClassType();
+        if (cls > 0) b.append("&gcls=").append(urlEncode(AboutMe.objectName(cls, "")));
+        return b.toString();
+    }
+
     static String biscuitLinkIn(java.util.Properties s) {
         for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
             String u = s.getProperty(k, "");

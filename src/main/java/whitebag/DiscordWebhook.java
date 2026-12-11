@@ -94,9 +94,10 @@ public class DiscordWebhook {
             List<ItemInfo> items = drop.items();
             byte[] bag = null, loot = null, icon = null;
             try {
-                bag = LootImage.bagPng(drop.bagObjectType(), drop.sharp);
-                icon = LootImage.bagIconPng(drop.bagObjectType(), drop.sharp);
-                loot = LootImage.lootPng(items, drop.sharp);
+                // sharp, like the DPS boards (2.34.25)
+                bag = LootImage.bagPng(drop.bagObjectType(), true);
+                icon = LootImage.bagIconPng(drop.bagObjectType(), true);
+                loot = LootImage.lootPng(items, true);
             } catch (Throwable e) {
                 log.log("*whimper* couldn't draw the item pictures (" + e + "), sending text only.");
             }
@@ -226,7 +227,8 @@ public class DiscordWebhook {
         byte[] body = files.isEmpty() ? json.getBytes(StandardCharsets.UTF_8) : multipart(boundary, json, files);
         String contentType = files.isEmpty() ? "application/json; charset=utf-8" : "multipart/form-data; boundary=" + boundary;
         boolean discord = isDiscordWebhook(url);
-        boolean biscuit = isBiscuitLink(url);
+        // death and UPE posts add details after &kind=... (2.34.25)
+        boolean biscuit = isBiscuitLink(url) || isBiscuitLink(url.trim().replaceFirst("(&kind=\\w+)&.*$", "$1"));
         if (biscuit && !url.contains("&kind=")) url = forKind(url, "bags");
         String who = discord ? "Discord" : biscuit ? "Biscuit" : "the bot (" + host(url) + ")";
         for (int attempt = 1; attempt <= TRIES; attempt++) {
