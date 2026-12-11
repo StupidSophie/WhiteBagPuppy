@@ -1546,8 +1546,10 @@ public class WhiteBagNotifier {
     /** Runs the Connection check in the background and shows what it found. */
     private void connectionCheck(Pixel.Button button) {
         saveSettings();
-        button.setEnabled(false);
-        button.setText("Checking...");
+        if (button != null) { // null: from the sidebar's health chip (2.34.29)
+            button.setEnabled(false);
+            button.setText("Checking...");
+        }
         log("*sniff sniff* running the connection check...");
         Thread t = new Thread(() -> {
             java.util.List<Doctor.Line> found;
@@ -1558,8 +1560,10 @@ public class WhiteBagNotifier {
             }
             final java.util.List<Doctor.Line> lines = found;
             SwingUtilities.invokeLater(() -> {
-                button.setEnabled(true);
-                button.setText("Connection check");
+                if (button != null) {
+                    button.setEnabled(true);
+                    button.setText("Connection check");
+                }
                 String sum = Doctor.summary(lines);
                 log((sum.startsWith("everything") ? "*wags* connection check: " : "*tilts head* connection check: ") + sum);
                 for (Doctor.Line l : lines) if (l.mark == Doctor.Mark.BAD || l.mark == Doctor.Mark.WARN) log("    " + l);
@@ -2914,6 +2918,7 @@ public class WhiteBagNotifier {
                 () -> tabs.selected() == 0 && homeGroup.shown() == 1,
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
+        sidebar.onStatusClick = () -> connectionCheck(null);
         backdrop.add(sidebar, BorderLayout.WEST);
         // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
         backdrop.addComponentListener(new java.awt.event.ComponentAdapter() {

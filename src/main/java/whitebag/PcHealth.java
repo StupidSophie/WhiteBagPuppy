@@ -21,8 +21,12 @@ final class PcHealth {
         return total > 0 && free >= 0 ? new long[]{total, free} : null;
     }
 
+    /** Tests can pretend the PC's memory is this full (0-100); -1 reads the real PC. */
+    static volatile int memoryForTests = -1;
+
     /** How full the PC's memory is (0-100), or -1 if unknown. */
     static int memoryPercent() {
+        if (memoryForTests >= 0) return memoryForTests;
         long[] m = memory();
         return m == null ? -1 : (int) Math.round(100.0 * (m[0] - m[1]) / m[0]);
     }
