@@ -95,9 +95,9 @@ public class DiscordWebhook {
             byte[] bag = null, loot = null, icon = null;
             try {
                 // sharp, like the DPS boards (2.34.25)
-                bag = LootImage.bagPng(drop.bagObjectType(), true);
-                icon = LootImage.bagIconPng(drop.bagObjectType(), true);
-                loot = LootImage.lootPng(items, true);
+                bag = LootImage.bagPng(drop.bagObjectType());
+                icon = LootImage.bagIconPng(drop.bagObjectType());
+                loot = LootImage.lootPng(items);
             } catch (Throwable e) {
                 log.log("*whimper* couldn't draw the item pictures (" + e + "), sending text only.");
             }

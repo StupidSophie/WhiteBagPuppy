@@ -20,8 +20,7 @@ import java.util.function.Supplier;
 /**
  * The widget bar under the header: little chips with your character, account fame, gold, rank, enchanting dust,
  * forge fire, forge materials and play time, read from what the game sends about you. Right-click it to choose the
- * chips. Idea from RealmHound's Widget Bar; the dungeon mods chip is based on RealmHound's
- * (github.com/pillarzz/RealmHound, MIT licence, by Lovens and Pillar).
+ * chips.
  */
 final class WidgetBar extends JPanel {
     interface Settings {

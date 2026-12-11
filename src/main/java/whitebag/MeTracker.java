@@ -770,6 +770,7 @@ public class MeTracker {
 
     /** Writes pet-debug.txt (next to the jar) every 15 s: the pets in view and how close they are, to help fix pet detection. */
     private void debugDump() {
+        if (!DebugFiles.on) return;
         long now = System.currentTimeMillis();
         if (now - lastDump < 15000) return;
         lastDump = now;

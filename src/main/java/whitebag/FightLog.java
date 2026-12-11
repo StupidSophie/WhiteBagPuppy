@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * Every DPS leaderboard in full (fights-log.txt, one JSON line per fight), so old fights can be searched and opened
  * again: who was there, their class, gear and enchantments, damage, and who died or left. dps-log.txt only keeps your
- * own line. Saved from 2.30.40 on. Idea from RealmHound's Combat History.
+ * own line. Saved from 2.30.40 on.
  */
 final class FightLog {
     private FightLog() {

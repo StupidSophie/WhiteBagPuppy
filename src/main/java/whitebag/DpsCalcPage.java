@@ -20,7 +20,7 @@ import static whitebag.AboutMe.small;
 
 /**
  * DPS Calc (under Fights): your weapon's theoretical damage per second from your ATT and DEX against enemies with
- * different DEF, how your other weapons compare, and any weapon in the game by name. Idea from RealmHound.
+ * different DEF, how your other weapons compare, and any weapon in the game by name.
  */
 final class DpsCalcPage extends MoreTabs.Page {
     private static final int[] DEFS = {0, 10, 25, 50, 75};

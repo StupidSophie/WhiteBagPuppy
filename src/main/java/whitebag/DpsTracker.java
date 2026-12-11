@@ -624,6 +624,7 @@ public class DpsTracker {
     }
 
     private static void writeDebug(String text) {
+        if (!DebugFiles.on) return;
         try {
             java.nio.file.Files.write(java.nio.file.Paths.get("oryx-keys-debug.txt"),
                     java.util.Collections.singletonList(new java.util.Date() + "  " + text.replace('\n', ' ')),

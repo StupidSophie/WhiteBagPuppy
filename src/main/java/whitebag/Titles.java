@@ -103,7 +103,7 @@ final class Titles {
             w = find(id, hex);
             words.put(id, w);
         }
-        try {
+        if (DebugFiles.on) try {
             List<String> copy;
             synchronized (debug) {
                 copy = new ArrayList<>(debug);

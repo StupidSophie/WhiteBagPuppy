@@ -192,7 +192,7 @@ final class Account {
         // everything in the vault, gift chest and seasonal spoils counts for the Collection; a seasonal character has its
         // own vault. A 4th (null) entry means it's the saved copy from last time, so it isn't known if it was seasonal.
         vault.onRead = v -> {
-            if (key == null || (v.length < 4 && foreign())) return;
+            if (key == null) return;
             boolean seasonal = v.length < 4 && Owned.seasonal(me.character());
             String where = seasonal ? Owned.SEASONAL_VAULT : Owned.VAULT;
             int n = Owned.note(key, where, v[0]) + Owned.note(key, Owned.GIFT_CHEST, v[1])
@@ -222,7 +222,7 @@ final class Account {
             LootStats.add(d, key);
             java.util.List<String> shinies = new java.util.ArrayList<>();
             for (ItemInfo it : d.items()) if (LootBook.isShiny(it.id)) shinies.add(it.name);
-            if (!shinies.isEmpty() && !foreign()) host.shiny(this, d, shinies);
+            if (!shinies.isEmpty()) host.shiny(this, d, shinies);
             host.contestBag(this, d); // the contest goes by character number, not by which account the pup thinks this is
             if (lootPage != null) lootPage.changed();
             if (lootHistoryPage != null) lootHistoryPage.changed();
@@ -239,7 +239,7 @@ final class Account {
         trades.register(bus);
         chests = new ChestLog(() -> key, o -> {
             host.log(prefix() + "*sniff sniff* opened a " + o.chestName().toLowerCase(java.util.Locale.ROOT) + ": " + AboutMe.names(o.items) + "!");
-            if (!foreign()) Owned.note(key, Owned.VAULT, o.items.stream().mapToInt(Integer::intValue).toArray()); // they're yours now
+            Owned.note(key, Owned.VAULT, o.items.stream().mapToInt(Integer::intValue).toArray()); // they're yours now
             if (chestPage != null) chestPage.changed();
             if (bookPage != null) bookPage.changed();
             if (holidayPage != null) holidayPage.changed();
@@ -295,7 +295,7 @@ final class Account {
         // alien invasion wormhole generators in this realm (only the ones that come into view: the game doesn't send the rest)
         bus.register(packets.PacketType.UPDATE, p -> {
             packets.incoming.UpdatePacket u = (packets.incoming.UpdatePacket) p;
-            if (u.newObjects == null || foreign()) return;
+            if (u.newObjects == null) return;
             String fresh = null;
             java.util.Map<String, Integer> counts = null;
             synchronized (wormholeSeen) {
@@ -316,7 +316,7 @@ final class Account {
         // something that's killed you before has come into view
         bus.register(packets.PacketType.UPDATE, p -> {
             packets.incoming.UpdatePacket u = (packets.incoming.UpdatePacket) p;
-            if (u.newObjects == null || key == null || foreign()) return;
+            if (u.newObjects == null || key == null) return;
             java.util.Map<String, Integer> k = killers, n = nearly;
             if (k == null) killers = k = DeathLog.killers(key);
             if (n == null) nearly = n = CloseCalls.nearly(key);
@@ -370,7 +370,7 @@ final class Account {
             dps.noteGone(DpsTracker.YOU, true, System.currentTimeMillis()); // your line on the DPS boards
             // the game only sends this to the player who died, so the contest takes it whatever the account checks say
             host.contestDied(this, dp.charId >= 0 ? dp.charId : me.charId(), dp.killedBy == null ? "" : DpsTracker.cleanName(dp.killedBy));
-            if (key == null || foreign()) return;
+            if (key == null) return;
             if (dp.accountId != null && !dp.accountId.isEmpty() && !dp.accountId.equals(key)) return;
             DeathLog.Death d = new DeathLog.Death();
             d.account = key;
@@ -440,7 +440,7 @@ final class Account {
             boolean bossDied = false;
             for (DpsTracker.Board b : boards) if (b.killed && b.kind == DpsTracker.Kind.BOSS) bossDied = true;
             int cid = me.charId();
-            if (bossDied && key != null && cid >= 0 && !foreign()) {
+            if (bossDied && key != null && cid >= 0) {
                 MeTracker.Thing ch = me.character();
                 if (ch != null) FameDungeons.name(key, cid, AboutMe.objectName(ch.objectType, "Character"));
                 String first = FameDungeons.completed(key, cid, run.mapName);
@@ -457,7 +457,7 @@ final class Account {
             if (killsPage != null) killsPage.changed();
         };
         closeCalls = new CloseCalls(new CloseCalls.Me() {
-            public String account() { return foreign() ? null : key; }
+            public String account() { return key; }
             public MeTracker tracker() { return me; }
             public String map() { String m = me.mapTitle(); return m == null ? "" : m; }
         }, c -> {
@@ -502,7 +502,7 @@ final class Account {
         fameBonusPage = new FameBonusPage(() -> key, () -> me.charId(), this::isMine);
         // the game sends a character's dungeon completions when you load in: use them for the Fame Bonuses page
         me.onCharacterStats = (cid, pcStats) -> {
-            if (key == null || foreign()) return;
+            if (key == null) return;
             boolean firstTime = FameDungeons.get(key, cid) == null || !FameDungeons.get(key, cid).fromGame();
             int n = FameDungeons.fromGame(key, cid, pcStats);
             if (firstTime && n > 0) host.log(prefix() + "*sniff sniff* read this character's dungeon completions from the game: " + n + " dungeons so far (Me > Fame > Fame Bonuses).");
@@ -546,28 +546,12 @@ final class Account {
         if (questsPanel != null) questsPanel.changed();
     }
 
-    /** The game account being played on this tab right now (with "I only play one account", it can be another). */
+    /** The game account being played on this tab right now. */
     volatile String playing;
-    private volatile boolean warnedForeign;
-
-    /**
-     * True when "I only play one account" is on and someone else's account is logged in: its vault and characters
-     * don't go in your Collection.
-     */
-    boolean foreign() {
-        String p = playing;
-        boolean f = AccountRouter.singleAccount && key != null && p != null && !p.equals(key);
-        if (f && !warnedForeign) {
-            warnedForeign = true;
-            host.log(prefix() + "*sniff sniff* that's not your usual account, so its vault and characters won't go in your Collection.");
-        }
-        if (!f) warnedForeign = false;
-        return f;
-    }
 
     /** Notes the current character's gear, inventory and backpack for the Collection. */
     void noteCharacterItems() {
-        if (key == null || foreign()) return;
+        if (key == null) return;
         MeTracker.Thing c = me.character();
         if (c == null) return;
         if (me.charId() >= 0) FameDungeons.name(key, me.charId(), AboutMe.objectName(c.objectType, "Character")); // for the Fame Bonuses list

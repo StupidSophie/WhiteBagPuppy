@@ -343,7 +343,7 @@ final class ShattersPuzzle {
         if (++lines > 400) return;
         String line = new java.text.SimpleDateFormat("d MMM HH:mm:ss", Locale.ROOT).format(new java.util.Date()) + "  " + what
                 + " type=" + t.type + " \"" + name + "\" id=" + t.id + String.format(Locale.ROOT, " at %.1f,%.1f", t.x, t.y) + " stats:" + st;
-        try {
+        if (DebugFiles.on) try {
             Files.write(Paths.get("puzzle-debug.txt"), Collections.singletonList(line), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (Exception ignored) {

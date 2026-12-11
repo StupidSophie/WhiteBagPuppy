@@ -54,6 +54,7 @@ final class FreezeWatch {
 
     /** Adds what the window thread was doing, and any thread holding what it waits for, to lag-report.txt. */
     private static void noteSlow(long stuck) {
+        if (!DebugFiles.on) return;
         if (slowNoted >= 30) return;
         StringBuilder sb = new StringBuilder();
         try {

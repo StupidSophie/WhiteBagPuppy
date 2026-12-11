@@ -89,6 +89,7 @@ final class DeathNotice {
 
     /** death-notices-debug.txt: the first few death notices as the game sent them (game text only, no chat). */
     private static synchronized void debug(String msg) {
+        if (!DebugFiles.on) return;
         if (logged++ >= 30) return;
         try (java.io.FileWriter w = new java.io.FileWriter("death-notices-debug.txt", true)) {
             w.write(new java.text.SimpleDateFormat("d MMM HH:mm:ss").format(new java.util.Date()) + "  " + msg.replace('\n', ' ') + "\r\n");
