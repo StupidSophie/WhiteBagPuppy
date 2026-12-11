@@ -1828,6 +1828,7 @@ public class WhiteBagNotifier {
             settings.setProperty("app.icon", p.name());
             saveSettings();
             if (frame != null) frame.setIconImages(AppIcon.images(p));
+            TaskbarIcon.apply(p); // the installed pup's shortcuts and taskbar pin use pup.ico
             log("*wags* new app icon: " + p.label.toLowerCase(java.util.Locale.ROOT) + "!");
         }), 6);
     }
@@ -2361,6 +2362,7 @@ public class WhiteBagNotifier {
             }
         });
         frame.setIconImages(AppIcon.images(AppIcon.of(settings.getProperty("app.icon"))));
+        TaskbarIcon.apply(AppIcon.of(settings.getProperty("app.icon"))); // updating puts the default pup.ico back
 
         // Background picture: put "background.png" next to the jar. Falls back to the plain colour if it's missing.
         final java.awt.image.BufferedImage bg = loadBackground();
