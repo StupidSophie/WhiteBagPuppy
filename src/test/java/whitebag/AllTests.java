@@ -1,0 +1,191 @@
+package whitebag;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static whitebag.TestKit.*;
+
+/**
+ * The pup's tests, made from real problems players hit: run with ./run-tests.sh (GitHub runs it on every pull request).
+ * Each test feeds fake game messages to the pup's own code and checks what comes out. Exits 1 if anything fails.
+ */
+public final class AllTests {
+    public static void main(String[] args) throws Exception {
+        java.awt.GraphicsEnvironment.isHeadless();
+        upgradeRules();
+        upgradeAfterBusyMoment();
+        upgradeAfterRealGap();
+        areaChangeAndAccountSwitch();
+        slowBagDoesNotStallTheGame();
+        runningBehindNote();
+        System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
+        System.exit(failures == 0 ? 0 : 1);
+    }
+
+    private static int n(List<UpgradeWatch.Upgrade> l) {
+        return l.size();
+    }
+
+    /** UPE upgrade detection rules (2.34.18): real upgrades count once settled; swaps, copies and early data don't. */
+    static void upgradeRules() {
+        System.out.println("UPE upgrade rules");
+        int x = 0x1000, y = 0x2000;
+        UpgradeWatch w = new UpgradeWatch();
+        w.character(1);
+        w.update(new packets.data.StatData[]{slot(4, x), rarity(NONE, NONE, NONE, NONE, UNCOMMON)}, 0);
+        int early = n(w.update(new packets.data.StatData[]{rarity(NONE, NONE, NONE, NONE, RARE)}, 1000)) + n(w.due(2000));
+        int late = n(w.due(4000));
+        expect(early == 0 && late == 1, "a real upgrade counts once, after it settles");
+
+        w = new UpgradeWatch();
+        w.character(1);
+        w.update(new packets.data.StatData[]{slot(4, x), rarity(NONE, NONE, NONE, NONE, NONE)}, 0);
+        int c = n(w.update(new packets.data.StatData[]{rarity(NONE, NONE, NONE, NONE, RARE_OTHER)}, 100));
+        c += n(w.update(new packets.data.StatData[]{slot(4, y)}, 300)) + n(w.due(5000));
+        expect(c == 0, "rarity data arriving a tick before a new item isn't an upgrade");
+
+        w = new UpgradeWatch();
+        w.character(1);
+        w.update(new packets.data.StatData[]{slot(4, x), slot(5, x), rarity(NONE, NONE, NONE, NONE, RARE, NONE)}, 0);
+        c = n(w.update(new packets.data.StatData[]{rarity(NONE, NONE, NONE, NONE, NONE, RARE)}, 100)) + n(w.due(5000));
+        expect(c == 0, "two copies swapping places isn't an upgrade");
+
+        w = new UpgradeWatch();
+        w.character(1);
+        w.update(new packets.data.StatData[]{slot(4, x), rarity(NONE, NONE, NONE, NONE, UNCOMMON)}, 0);
+        c = n(w.update(new packets.data.StatData[]{rarity(NONE, NONE, NONE, NONE, RARE_OTHER)}, 100)) + n(w.due(5000));
+        expect(c == 0, "a different copy of the same item isn't an upgrade");
+
+        w = new UpgradeWatch();
+        w.character(1);
+        w.update(new packets.data.StatData[]{slot(0, x), rarity(UNCOMMON)}, 0);
+        w.update(new packets.data.StatData[]{rarity(UNCOMMON_EMPTY2)}, 100);
+        expect(n(w.due(5000)) == 1, "unlocking an empty enchantment slot is an upgrade");
+
+        w = new UpgradeWatch();
+        w.character(1);
+        w.update(new packets.data.StatData[]{slot(1, x), rarity(NONE, UNCOMMON)}, 0);
+        w.forget();
+        c = n(w.update(new packets.data.StatData[]{rarity(NONE, enchants(0x111, 0x444, -3, -3))}, 120000)) + n(w.due(130000));
+        expect(c == 0, "after missed messages the old picture isn't compared");
+    }
+
+    private static Account accountWithTome(Host h, String rarity) {
+        Account acc = new Account(0, h.proxy);
+        acc.bus.emit(me(7));
+        acc.bus.emit(object(7, 0x0310, slot(1, 0xc1e), rarity(NONE, rarity)));
+        return acc;
+    }
+
+    /** Kiinguu's tome (2.34.27): the pup was busy 6 s, then read the upgrade in the next tick in order. It counts. */
+    static void upgradeAfterBusyMoment() throws Exception {
+        System.out.println("UPE upgrade after the pup was busy");
+        Host h = new Host();
+        Account acc = accountWithTome(h, UNCOMMON);
+        acc.bus.emit(tick(1, 0, 7));
+        Thread.sleep(6000);
+        acc.bus.emit(tick(2, 0, 7, rarity(NONE, RARE)));
+        for (int id = 3; id < 40; id++) {
+            Thread.sleep(100);
+            acc.bus.emit(tick(id, 0, 7));
+        }
+        expectEq("[UNCOMMON->RARE]", h.upgrades.toString(), "the tome going Rare counts");
+    }
+
+    /** Ticks really missing (2..499): the slots start over, so nothing is compared wrongly. */
+    static void upgradeAfterRealGap() throws Exception {
+        System.out.println("UPE upgrade after really missed messages");
+        Host h = new Host();
+        Account acc = accountWithTome(h, UNCOMMON);
+        acc.bus.emit(tick(1, 0, 7));
+        Thread.sleep(6000);
+        acc.bus.emit(tick(500, 0, 7, rarity(NONE, RARE)));
+        for (int id = 501; id < 540; id++) {
+            Thread.sleep(100);
+            acc.bus.emit(tick(id, 0, 7));
+        }
+        expectEq("[]", h.upgrades.toString(), "nothing is counted from an unknown starting point");
+    }
+
+    /**
+     * Kiinguu's "white bag of potions in the Vault" (2.34.26/2.34.28): after an area change the old connection still sent
+     * a bag with the same object number. Then switching to an alt makes a second account, which is shown.
+     */
+    static void areaChangeAndAccountSwitch() throws Exception {
+        System.out.println("Area change and account switch");
+        Host h = new Host();
+        List<Account> accounts = new ArrayList<>();
+        List<String> posted = new ArrayList<>(), shown = new ArrayList<>();
+        java.util.function.Supplier<Account> make = () -> {
+            Account a = new Account(accounts.size(), h.proxy);
+            accounts.add(a);
+            a.bags.onAnyBag = d -> { synchronized (posted) { posted.add(d.bagName + "@" + d.mapName); } };
+            return a;
+        };
+        make.get();
+        AccountRouter.log = s -> { };
+        AccountRouter.onPlaying = a -> shown.add(a.key());
+        AccountRouter r = new AccountRouter(accounts, make);
+        r.packet(1, map("Vault"));
+        r.packet(1, me(10));
+        r.packet(1, self(10, "X", "Kiinguu"));
+        r.packet(2, map("Crystal Cavern"));
+        r.packet(2, me(20));
+        r.packet(2, self(20, "X", "Kiinguu"));
+        r.packet(1, bag(100, 1292, 0xb05));                  // the old Vault connection's white bag
+        r.packet(2, bag(100, 1291, 0x236E, 0xae9));          // the dungeon's blue bag, same object number
+        r.closed(1);
+        r.packet(3, map("Nexus"));
+        r.packet(3, me(30));
+        r.packet(3, self(30, "Y", "Altie"));
+        r.packet(3, bag(200, 1292, 0xbac));
+        Thread.sleep(1500);
+        expect(posted.contains("Blue@Crystal Cavern"), "the dungeon's blue bag is posted where it dropped");
+        expect(!posted.contains("White@Crystal Cavern") && !posted.contains("White@Vault"), "the old connection's bag isn't mixed in");
+        expect(posted.contains("White@Nexus"), "the alt's bag is posted");
+        expectEq(2, accounts.size(), "the alt gets its own account");
+        expectEq("[X, Y]", shown.toString(), "the pup shows whichever account is being played");
+    }
+
+    /** Late bags (2.34.27): a 3 s bag handler (a slow screenshot) mustn't hold up reading the game. */
+    static void slowBagDoesNotStallTheGame() throws Exception {
+        System.out.println("Slow bag handling");
+        Host h = new Host();
+        h.bagMs = 3000;
+        List<Account> accounts = new ArrayList<>();
+        accounts.add(new Account(0, h.proxy));
+        AccountRouter r = new AccountRouter(accounts, () -> { throw new IllegalStateException(); });
+        r.packet(1, map("Crystal Cavern"));
+        r.packet(1, bag(100, 1292, 0xb05));
+        Thread.sleep(1200);
+        long t = System.nanoTime();
+        r.packet(1, bag(101, 1291, 0xae9));
+        long ms = (System.nanoTime() - t) / 1_000_000;
+        expect(ms < 500, "the next game message waited " + ms + " ms (want under 500)");
+    }
+
+    /** 2.34.28: a 6 s stall gives one "running behind" diary note; on time gives none. */
+    static void runningBehindNote() throws Exception {
+        System.out.println("Running behind");
+        Host h = new Host();
+        Account acc = new Account(0, h.proxy);
+        long server = 1_000_000L;
+        for (int i = 0; i < 10; i++) {
+            acc.bus.emit(tick(i, server, -1));
+            server += 200;
+            Thread.sleep(200);
+        }
+        int before;
+        synchronized (h.diary) { before = h.diary.size(); }
+        expectEq(0, before, "no note while on time");
+        Thread.sleep(6000);
+        for (int i = 10; i < 40; i++) {
+            acc.bus.emit(tick(i, server, -1));
+            server += 200;
+        }
+        long notes;
+        synchronized (h.diary) { notes = h.diary.stream().filter(s -> s.contains("behind the game")).count(); }
+        expectEq(1L, notes, "one note after a 6 s stall");
+        expect(MeTracker.mostBehindMs >= 5500 && MeTracker.mostBehindMs < 7000, "debug info records about 6 s (" + MeTracker.mostBehindMs + " ms)");
+    }
+}

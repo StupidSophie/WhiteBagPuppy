@@ -24,3 +24,12 @@ She only **reads** the game's network traffic, the same way RealmShark and Tomat
 Need more? Every setting has a hint in the app, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
 
 Not affiliated with Deca Games.
+
+## Building, testing and releasing
+
+- `./build-jar.sh` builds `build/WhiteBagPuppy.jar` from this repo (needs a JDK 11 or newer). `lib/puppy-lib.jar`
+  holds the Puppy library and its dependencies; the files in `src/main/java` replace their library copies.
+- `./run-tests.sh` builds the jar and runs the tests in `src/test/java`. GitHub runs them on every pull request.
+- To release: bump `VERSION` in `UpdateCheck.java`, add a `## <version>` section to `CHANGELOG.md`, merge, then publish
+  a GitHub release with that tag. GitHub checks the version, builds and tests, and attaches the jar and the exe. With a
+  `FEMCORE_TOKEN` secret it also puts the exe on femcore.gay.
