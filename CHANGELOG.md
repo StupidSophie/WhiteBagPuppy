@@ -9,6 +9,8 @@ Download the latest from [Releases](../../releases/latest).
   background as the pup starts, and every page in the pup's tabs waits for it and then draws from memory (the old page
   stays showing meanwhile). Titles load in the background too, and the Item Book's notes and the boss filter are
   saved in the background.
+- **Fixed:** moving to the installed pup now brings your current UPE run across too, not just its items. Your contest
+  total showed 0 points and no name until the run itself (character, name, class, total) came with it.
 - **Fixed:** changing the app icon now shows on the taskbar and shortcuts for the installed pup (White Bag Puppy.exe),
   including when it's pinned to the taskbar.
 

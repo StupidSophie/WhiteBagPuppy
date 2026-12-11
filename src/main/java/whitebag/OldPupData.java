@@ -23,18 +23,26 @@ final class OldPupData {
     private static final long SEARCH_MS = 20_000;
     private static final int DEPTH = 3;
 
+    /** The settings that say which UPE run is going (the rest of contest.* are preferences, kept as they are). */
+    static final String[] RUN_KEYS = {"contest.account", "contest.charId", "contest.name", "contest.class", "contest.total",
+            "contest.items", "contest.started", "contest.diedTo"};
+    static final String SETTINGS = "whitebag-notifier.properties";
+
     /** Runs the check; returns a line for the log, or null if there was nothing to do. */
     static String rescue() {
         try {
             File here = new File(".").getCanonicalFile();
             if (!isInstalled(here)) return null;
-            if (items(new File(here, UPE)) > 0) return null;
+            boolean needFile = items(new File(here, UPE)) == 0;
+            boolean needRun = !hasRun(new File(here, SETTINGS));
+            if (!needFile && !needRun) return null;
             File best = null;
             int bestItems = 0;
             long until = System.currentTimeMillis() + SEARCH_MS;
             for (File root : roots()) {
                 for (File dir : pupFolders(root, here, until)) {
                     int n = items(new File(dir, UPE));
+                    if (needRun && !needFile && !hasRun(new File(dir, SETTINGS))) continue; // only its run is wanted
                     if (n > bestItems || (n == bestItems && n > 0 && best != null
                             && new File(dir, UPE).lastModified() > new File(best, UPE).lastModified())) {
                         best = dir;
@@ -43,6 +51,10 @@ final class OldPupData {
                 }
             }
             if (best == null || bestItems == 0) return null;
+            String run = needRun ? copyRun(new File(best, SETTINGS), new File(here, SETTINGS)) : null;
+            if (!needFile) {
+                return run == null ? null : "*sniff sniff* your UPE run (" + run + ") came across from your old pup folder (" + best + ").";
+            }
             File mine = new File(here, UPE);
             if (mine.exists()) {
                 File backups = new File(here, "backups");
@@ -52,11 +64,51 @@ final class OldPupData {
             }
             Files.copy(new File(best, UPE).toPath(), mine.toPath(), StandardCopyOption.REPLACE_EXISTING);
             int more = copyMissing(best, here);
-            return "*sniff sniff* found your UPE run in your old pup folder (" + best + "): brought " + bestItems
-                    + " scored items across" + (more > 0 ? ", and " + more + " other history files you didn't have here" : "") + ".";
+            return "*sniff sniff* found your UPE run" + (run == null ? "" : " (" + run + ")") + " in your old pup folder (" + best
+                    + "): brought " + bestItems + " scored items across"
+                    + (more > 0 ? ", and " + more + " other history files you didn't have here" : "") + ".";
         } catch (Throwable e) {
             return "*whimper* couldn't bring your old UPE run across: " + e;
         }
+    }
+
+    /** True if these settings say which UPE run is going. */
+    static boolean hasRun(File settings) {
+        java.util.Properties p = load(settings);
+        String id = p.getProperty("contest.charId", "").trim();
+        return !id.isEmpty() && !id.equals("-1");
+    }
+
+    private static java.util.Properties load(File f) {
+        java.util.Properties p = new java.util.Properties();
+        if (f.isFile()) {
+            try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+                p.load(in);
+            } catch (IOException ignored) {
+            }
+        }
+        return p;
+    }
+
+    /**
+     * Copies the run settings from the old settings into the new ones (everything else in the new ones stays); returns
+     * "Class Name" for the log, or null if the old settings have no run.
+     */
+    static String copyRun(File from, File to) throws IOException {
+        java.util.Properties old = load(from);
+        String id = old.getProperty("contest.charId", "").trim();
+        if (id.isEmpty() || id.equals("-1")) return null;
+        java.util.Properties now = load(to);
+        for (String k : RUN_KEYS) {
+            String v = old.getProperty(k);
+            if (v != null) now.setProperty(k, v);
+        }
+        File tmp = new File(to.getParentFile(), to.getName() + ".new");
+        try (java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
+            now.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        }
+        Files.move(tmp.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        return (old.getProperty("contest.class", "") + " " + old.getProperty("contest.name", "")).trim();
     }
 
     /** True for the installed pup (in %LOCALAPPDATA%\WhiteBagPuppy). */
