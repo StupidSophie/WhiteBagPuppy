@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.30
+
+- **New:** when your character dies, the pup tells Biscuit what it was wearing, so the UPE leaderboard can show the gear
+  for runs that are over. This only works when your deaths go to a Biscuit link.
+
 ## 2.34.29
 
 - **New:** the status light at the bottom of the sidebar shows how the pup is doing while it watches. It's amber when
