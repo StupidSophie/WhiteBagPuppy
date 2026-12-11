@@ -1046,6 +1046,51 @@ final class LogTabs {
          * Draws an item picture in the middle of a box: the see-through edges trimmed off (sprites rarely sit in the
          * middle of their own picture), as big as fits in {@code fit} pixels without changing its shape.
          */
+        /** A player's plain sprite (skin, else class; dyed when known), with no outline: for {@link #drawSprite}. */
+        static java.awt.image.BufferedImage lookRaw(DpsTracker.Row r) {
+            for (int type : new int[]{r.skin, r.classType}) {
+                if (type <= 0) continue;
+                java.awt.image.BufferedImage d = (r.tex1 != 0 || r.tex2 != 0) ? DyedLook.sprite(type, r.tex1, r.tex2) : null;
+                if (d == null) d = LootImage.sprites.sprite(type);
+                if (d != null && !LootImage.isBlank(d)) return d;
+            }
+            return null;
+        }
+
+        /**
+         * Draws a plain sprite sharply: in the whole-number block size closest to {@code fit} in real
+         * screen pixels, then a 1px outline at that size, on the screen's own pixels, centred in the box.
+         */
+        static void drawSprite(Graphics2D g, java.awt.image.BufferedImage raw, int boxX, int boxY, int box, int fit) {
+            if (raw == null) return;
+            int x0 = raw.getWidth(), y0 = raw.getHeight(), x1 = -1, y1 = -1;
+            for (int yy = 0; yy < raw.getHeight(); yy++) {
+                for (int xx = 0; xx < raw.getWidth(); xx++) {
+                    if ((raw.getRGB(xx, yy) >>> 24) == 0) continue;
+                    x0 = Math.min(x0, xx);
+                    y0 = Math.min(y0, yy);
+                    x1 = Math.max(x1, xx);
+                    y1 = Math.max(y1, yy);
+                }
+            }
+            if (x1 < 0) return;
+            int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+            java.awt.geom.AffineTransform t = g.getTransform();
+            double scale = Math.abs(t.getScaleX()) > 0 ? Math.abs(t.getScaleX()) : 1;
+            int k = Math.max(1, (int) Math.round((fit * scale - 2) / Math.max(cw, ch)));
+            java.awt.image.BufferedImage img = LootImage.thinOutlined(raw, k);
+            if (img == null) return;
+            int rx = x0 * k, ry = y0 * k, rw = cw * k + 2, rh = ch * k + 2; // the visible part, with its outline
+            java.awt.geom.Point2D c = t.transform(new java.awt.geom.Point2D.Double(boxX + box / 2.0, boxY + box / 2.0), null);
+            int dx = (int) Math.round(c.getX() - rw / 2.0), dy = (int) Math.round(c.getY() - rh / 2.0);
+            g.setTransform(new java.awt.geom.AffineTransform()); // the screen's own pixels
+            try {
+                g.drawImage(img, dx, dy, dx + rw, dy + rh, rx, ry, rx + rw, ry + rh, null);
+            } finally {
+                g.setTransform(t);
+            }
+        }
+
         static void drawCentered(Graphics2D g, java.awt.image.BufferedImage img, int boxX, int boxY, int box, int fit) {
             if (img == null) return;
             int x0 = img.getWidth(), y0 = img.getHeight(), x1 = -1, y1 = -1;
@@ -1060,13 +1105,24 @@ final class LogTabs {
             }
             if (x1 < 0) return;
             int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
-            double k = (double) fit / Math.max(cw, ch);
-            int dw = Math.max(1, (int) Math.round(cw * k)), dh = Math.max(1, (int) Math.round(ch * k));
-            int dx = boxX + (box - dw) / 2, dy = boxY + (box - dh) / 2;
+            // 2.34.24: pixel-perfect. Each sprite pixel becomes a whole number of screen pixels, drawn on the screen's own
+            // pixels: stretching by an uneven amount (52 / 10 = 5.2x), and again by Windows' display scale (125%...),
+            // made pixels uneven and blurry. The block size closest to the size asked for is used.
+            java.awt.geom.AffineTransform t = g.getTransform();
+            double scale = Math.abs(t.getScaleX()) > 0 ? Math.abs(t.getScaleX()) : 1;
+            int k = Math.max(1, (int) Math.round(fit * scale / Math.max(cw, ch)));
+            int dw = cw * k, dh = ch * k;
+            java.awt.geom.Point2D c = t.transform(new java.awt.geom.Point2D.Double(boxX + box / 2.0, boxY + box / 2.0), null);
+            int dx = (int) Math.round(c.getX() - dw / 2.0), dy = (int) Math.round(c.getY() - dh / 2.0);
             Object hint = g.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            g.drawImage(img, dx, dy, dx + dw, dy + dh, x0, y0, x1 + 1, y1 + 1, null);
-            if (hint != null) g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
+            g.setTransform(new java.awt.geom.AffineTransform()); // the screen's own pixels
+            try {
+                g.drawImage(img, dx, dy, dx + dw, dy + dh, x0, y0, x1 + 1, y1 + 1, null);
+            } finally {
+                g.setTransform(t);
+                if (hint != null) g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
+            }
         }
 
         @Override
@@ -1215,10 +1271,10 @@ final class LogTabs {
                 g.drawString(name, mid - pf.stringWidth(name) / 2, st - 26);
                 if (r.classType > 0) {
                     int cs = place == 0 ? 64 : 52;
-                    java.awt.image.BufferedImage ci = look(r, cs);
+                    java.awt.image.BufferedImage ci = lookRaw(r); // plain: drawSprite sizes and outlines it
                     if (ci != null) {
                         int iy = st - 26 - pf.getAscent() - cs - 4;
-                        drawCentered(g, ci, mid - cs / 2, iy, cs, cs);
+                        drawSprite(g, ci, mid - cs / 2, iy, cs, cs);
                         boxes.add(new int[]{mid - cs / 2, iy, cs, cs, -r.classType, idx, -1});
                     }
                 }
@@ -1255,7 +1311,7 @@ final class LogTabs {
                 g.draw(Pixel.round(x + 1, y + 1, box - 2, box - 2, 7));
                 g.setStroke(new BasicStroke(1f));
                 if (id > 0) {
-                    drawCentered(g, AboutMe.sprite(id, box - 6), x, y, box, box - 8);
+                    drawSprite(g, LootImage.sprites.sprite(id), x, y, box, box - 8);
                     boxes.add(new int[]{x, y, box, box, id, idx, k});
                 }
                 if (fc != null) {
@@ -1315,7 +1371,7 @@ final class LogTabs {
             }
             g.draw(p);
             g.setStroke(new BasicStroke(1f));
-            java.awt.image.BufferedImage face = who != null ? look(who, 26) : item > 0 ? AboutMe.sprite(item, 26) : null;
+            java.awt.image.BufferedImage face = who != null ? lookRaw(who) : item > 0 ? LootImage.sprites.sprite(item) : null;
             if (face != null && missing) {
                 // nobody used it: a faint dashed ring and a faded picture
                 g.setColor(Theme.DARK ? new Color(0x2F273B) : new Color(0xF4EEFB));
@@ -1339,7 +1395,7 @@ final class LogTabs {
             if (face != null) {
                 Composite was = g.getComposite();
                 if (missing) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
-                drawCentered(g, face, x + 7, y + 10, 26, 20);
+                drawSprite(g, face, x + 7, y + 10, 26, 20);
                 g.setComposite(was);
                 int ct = who != null && who.classType > 0 ? who.classType : 0;
                 if (ct > 0) boxes.add(new int[]{x + 6, y + 9, 28, 28, -ct, idx, -1});
@@ -1429,9 +1485,9 @@ final class LogTabs {
                 // class picture, name, class name and tags
                 int nx = 48;
                 if (r.classType > 0) {
-                    java.awt.image.BufferedImage ci = look(r, 30);
+                    java.awt.image.BufferedImage ci = lookRaw(r);
                     if (ci != null) {
-                        drawCentered(g, ci, 46, cy - 15, 30, 28);
+                        drawSprite(g, ci, 46, cy - 15, 30, 28);
                         boxes.add(new int[]{46, cy - 15, 30, 30, -r.classType, i, -1});
                     }
                     nx = 84;

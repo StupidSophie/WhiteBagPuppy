@@ -530,6 +530,48 @@ public final class LootImage {
         return out;
     }
 
+    /**
+     * 2.34.24: the sprite in whole-number blocks of {@code k} first, then a 1px black outline
+     * (diagonals too) at that size, so the outline is one screen pixel and not one sprite pixel thick. Cached.
+     */
+    static BufferedImage thinOutlined(BufferedImage src, int k) {
+        if (src == null || isBlank(src)) return null;
+        k = Math.max(1, k);
+        synchronized (THIN) {
+            java.util.Map<Integer, BufferedImage> bySize = THIN.get(src);
+            BufferedImage hit = bySize == null ? null : bySize.get(k);
+            if (hit != null) return hit;
+        }
+        int sw = src.getWidth() * k, sh = src.getHeight() * k;
+        int[] a = new int[sw * sh];
+        for (int y = 0; y < sh; y++) for (int x = 0; x < sw; x++) a[y * sw + x] = src.getRGB(x / k, y / k);
+        int w = sw + 2, h = sh + 2;
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int sx = x - 1, sy = y - 1;
+                if (sx >= 0 && sy >= 0 && sx < sw && sy < sh && (a[sy * sw + sx] >>> 24) > 0) {
+                    out.setRGB(x, y, a[sy * sw + sx]);
+                    continue;
+                }
+                boolean edge = false;
+                for (int dy = -1; dy <= 1 && !edge; dy++) {
+                    for (int dx = -1; dx <= 1 && !edge; dx++) {
+                        int nx = sx + dx, ny = sy + dy;
+                        if ((dx != 0 || dy != 0) && nx >= 0 && ny >= 0 && nx < sw && ny < sh && (a[ny * sw + nx] >>> 24) > 0) edge = true;
+                    }
+                }
+                if (edge) out.setRGB(x, y, 0xFF000000);
+            }
+        }
+        synchronized (THIN) {
+            THIN.computeIfAbsent(src, s -> new java.util.HashMap<>()).put(k, out);
+        }
+        return out;
+    }
+
+    private static final java.util.Map<BufferedImage, java.util.Map<Integer, BufferedImage>> THIN = new java.util.WeakHashMap<>();
+
     private static boolean inside(BufferedImage i, int x, int y) {
         return x >= 0 && y >= 0 && x < i.getWidth() && y < i.getHeight();
     }

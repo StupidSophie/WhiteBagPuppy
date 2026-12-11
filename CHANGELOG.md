@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.24
+
+- **New:** characters and gear on DPS boards look sharper and cleaner. Every pixel is the same size, and a thin
+  outline replaces the thick black border, so the art is bigger in the same space. They
+  were stretched by uneven amounts, and again by Windows' display scaling (125%, 150%), which made them blurry.
+
 ## 2.34.23
 
 - **Fixed:** a forged Boundless Vessel now scores as tier 5 for the UPE, as it should, not tier 3.
