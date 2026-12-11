@@ -35,12 +35,28 @@ final class OldPupData {
             if (!isInstalled(here)) return null;
             boolean needFile = items(new File(here, UPE)) == 0;
             boolean needRun = !hasRun(new File(here, SETTINGS));
-            if (!needFile && !needRun) return null;
+            boolean needMerge = !new File(here, MERGED).exists();
+            if (!needFile && !needRun && !needMerge) return null;
+            List<File> found = new ArrayList<>();
+            long until = System.currentTimeMillis() + SEARCH_MS;
+            for (File root : roots()) found.addAll(pupFolders(root, here, until));
+            String merged = needMerge ? merge(found, here) : null;
+            String restored = restore(found, here, needFile, needRun);
+            if (merged == null) return restored;
+            return restored == null ? merged : restored + " " + merged;
+        } catch (Throwable e) {
+            return "*whimper* couldn't bring your old pup's history across: " + e;
+        }
+    }
+
+    /** Brings the UPE run (items and/or the run's settings) across from the old folder with the most UPE items. */
+    private static String restore(List<File> found, File here, boolean needFile, boolean needRun) {
+        if (!needFile && !needRun) return null;
+        try {
             File best = null;
             int bestItems = 0;
-            long until = System.currentTimeMillis() + SEARCH_MS;
-            for (File root : roots()) {
-                for (File dir : pupFolders(root, here, until)) {
+            {
+                for (File dir : found) {
                     int n = items(new File(dir, UPE));
                     if (needRun && !needFile && !hasRun(new File(dir, SETTINGS))) continue; // only its run is wanted
                     if (n > bestItems || (n == bestItems && n > 0 && best != null
@@ -70,6 +86,113 @@ final class OldPupData {
         } catch (Throwable e) {
             return "*whimper* couldn't bring your old UPE run across: " + e;
         }
+    }
+
+    /** Marks that old pup folders were merged (and which), so it's done once and later starts don't search again. */
+    static final String MERGED = "merged-old-pups.txt";
+    /** History logs that only ever gain lines: merging old and new keeps every line once. */
+    static final String[] LOGS = {"loot-log.txt", "fights-log.txt", "runs-log.txt", "trade-log.txt", "quest-chests.txt",
+            "deaths.txt", "close-calls.txt", "fame-dungeons.txt", "new-items.txt", "badges.txt", "badge-events.txt",
+            "fame-log.txt", "play-log.txt", "exalt-log.txt", "dps-log.txt", "names.txt", "titles-worn.txt", "boss-filter.txt"};
+    /** Of those, the ones whose order doesn't matter (no times to sort by: later lines just add or win). */
+    private static final java.util.Set<String> UNSORTED = new java.util.HashSet<>(java.util.Arrays.asList(
+            "names.txt", "titles-worn.txt", "boss-filter.txt"));
+
+    /**
+     * Merges every old pup folder's history into the installed pup's: each log keeps every line from both, once, in
+     * time order (the new files are backed up first); backups and sounds the new pup lacks are copied. Then writes the
+     * marker. Returns a line for the log, or null if there was nothing to merge.
+     */
+    static String merge(List<File> found, File here) throws IOException {
+        List<File> old = new ArrayList<>();
+        for (File f : found) if (!f.getCanonicalFile().equals(here)) old.add(f);
+        int files = 0;
+        long added = 0;
+        File backup = new File(new File(here, "backups"), "before-merge-" + System.currentTimeMillis());
+        for (String name : LOGS) {
+            File mine = new File(here, name);
+            List<String> now = mine.isFile() ? Files.readAllLines(mine.toPath(), StandardCharsets.UTF_8) : new ArrayList<>();
+            java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+            for (File dir : old) {
+                File f = new File(dir, name);
+                if (f.isFile()) for (String l : Files.readAllLines(f.toPath(), StandardCharsets.UTF_8)) if (!l.trim().isEmpty()) all.add(l);
+            }
+            for (String l : now) if (!l.trim().isEmpty()) all.add(l); // the new pup's lines last: where a later line wins, it's theirs
+            int nonEmpty = 0;
+            for (String l : now) if (!l.trim().isEmpty()) nonEmpty++;
+            if (all.size() == nonEmpty) continue; // nothing new for this one
+            List<String> out = new ArrayList<>(all);
+            if (!UNSORTED.contains(name)) out = byTime(out);
+            if (mine.isFile()) {
+                backup.mkdirs();
+                Files.copy(mine.toPath(), new File(backup, name).toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            File tmp = new File(here, name + ".merging");
+            Files.write(tmp.toPath(), out, StandardCharsets.UTF_8);
+            Files.move(tmp.toPath(), mine.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            files++;
+            added += all.size() - nonEmpty;
+        }
+        int copied = 0;
+        for (File dir : old) for (String sub : new String[]{"backups", "sounds"}) copied += copyTree(new File(dir, sub), new File(here, sub));
+        List<String> mark = new ArrayList<>();
+        for (File dir : old) mark.add(dir.getPath());
+        if (mark.isEmpty()) mark.add("(no old pup folder found)");
+        Files.write(new File(here, MERGED).toPath(), mark, StandardCharsets.UTF_8);
+        if (files == 0 && copied == 0) return null;
+        return "*wags* merged your old pup's history into this one: " + added + " entries across " + files
+                + (files == 1 ? " log" : " logs") + (copied > 0 ? ", and " + copied + " backup and sound files" : "")
+                + " (your files from before are in backups).";
+    }
+
+    /** Lines in time order, by the first time each holds (seconds or milliseconds); lines without one stay with the one before. */
+    static List<String> byTime(List<String> lines) {
+        List<Object[]> keyed = new ArrayList<>();
+        long last = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            long t = timeOf(lines.get(i));
+            if (t > 0) last = t;
+            keyed.add(new Object[]{last, i, lines.get(i)});
+        }
+        keyed.sort((a, b) -> {
+            int c = Long.compare((Long) a[0], (Long) b[0]);
+            return c != 0 ? c : Integer.compare((Integer) a[1], (Integer) b[1]);
+        });
+        List<String> out = new ArrayList<>();
+        for (Object[] k : keyed) out.add((String) k[2]);
+        return out;
+    }
+
+    private static final java.util.regex.Pattern TIME = java.util.regex.Pattern.compile("(?<![0-9.])(1[0-9]{9}|1[0-9]{12})(?![0-9.])");
+
+    /** The first Unix time in a line (2001 to 2286), in seconds; 0 if none. */
+    static long timeOf(String line) {
+        java.util.regex.Matcher m = TIME.matcher(line);
+        if (!m.find()) return 0;
+        long v = Long.parseLong(m.group(1));
+        return m.group(1).length() == 13 ? v / 1000 : v;
+    }
+
+    /** Copies files from one folder tree to another where they aren't there yet; returns how many. */
+    private static int copyTree(File from, File to) {
+        if (!from.isDirectory()) return 0;
+        int n = 0;
+        File[] kids = from.listFiles();
+        if (kids == null) return 0;
+        for (File k : kids) {
+            File dest = new File(to, k.getName());
+            if (k.isDirectory()) {
+                n += copyTree(k, dest);
+            } else if (!dest.exists()) {
+                try {
+                    to.mkdirs();
+                    Files.copy(k.toPath(), dest.toPath());
+                    n++;
+                } catch (IOException ignored) {
+                }
+            }
+        }
+        return n;
     }
 
     /** True if these settings say which UPE run is going. */
