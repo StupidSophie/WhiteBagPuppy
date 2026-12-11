@@ -47,10 +47,21 @@ final class KillsPage extends MoreTabs.Page {
     private static synchronized void setHidden(java.util.Collection<String> bosses, boolean hide) {
         if (hide) hidden().addAll(bosses);
         else hidden().removeAll(bosses);
-        try {
-            java.nio.file.Files.write(java.nio.file.Paths.get(HIDDEN_FILE), new ArrayList<>(hidden), java.nio.charset.StandardCharsets.UTF_8);
-        } catch (Exception ignored) {
-        }
+        Thread t = new Thread(() -> { // saved in the background: it's clicked on the window's thread
+            synchronized (KillsPage.class) { // the newest choice, whichever save runs last
+                try {
+                    java.nio.file.Files.write(java.nio.file.Paths.get(HIDDEN_FILE), new ArrayList<>(hidden), java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception ignored) {
+                }
+            }
+        }, "save boss filter");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    @Override
+    void prepare() {
+        hidden(); // boss-filter.txt, read before drawing
     }
 
     KillsPage(Predicate<History.Dps> mine) {

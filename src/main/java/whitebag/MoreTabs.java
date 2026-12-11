@@ -30,35 +30,21 @@ final class MoreTabs {
 
     /** A scrolling page that redraws itself (at most a few times a second) when told something changed. */
     abstract static class Page extends JPanel {
-        /**
-         * Where {@link #fill()} adds the page's contents. Since 2.34.22 each redraw fills a fresh panel on a background
-         * thread (pages read their history from disk, which froze the window on a PC slow to open files) and then swaps
-         * it onto the screen; the old contents stay showing until the new ones are ready.
-         */
-        volatile LogTabs.WidthPanel list = newList();
-        /** What's on screen: holds the last filled panel. */
-        private final LogTabs.WidthPanel shown = new LogTabs.WidthPanel(new BorderLayout());
+        final LogTabs.WidthPanel list = new LogTabs.WidthPanel(null);
         private final Timer refresh;
         private boolean building, again; // window's thread only
-
-        private static LogTabs.WidthPanel newList() {
-            LogTabs.WidthPanel l = new LogTabs.WidthPanel(null);
-            l.setLayout(new BoxLayout(l, BoxLayout.Y_AXIS));
-            l.setBackground(Pixel.SHEET);
-            l.setBorder(new EmptyBorder(14, 16, 16, 16));
-            return l;
-        }
 
         Page() {
             super(new BorderLayout());
             setOpaque(false);
-            shown.setBackground(Pixel.SHEET);
-            shown.add(list, BorderLayout.CENTER);
-            add(Pixel.scroll(shown), BorderLayout.CENTER);
+            list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+            list.setBackground(Pixel.SHEET);
+            list.setBorder(new EmptyBorder(14, 16, 16, 16));
+            add(Pixel.scroll(list), BorderLayout.CENTER);
             refresh = new Timer(600, e -> rebuild());
             refresh.setRepeats(false);
             SwingUtilities.invokeLater(this::rebuild);
-            shown.addComponentListener(new java.awt.event.ComponentAdapter() {
+            list.addComponentListener(new java.awt.event.ComponentAdapter() {
                 @Override
                 public void componentResized(java.awt.event.ComponentEvent e) {
                     int k = layoutKey();
@@ -79,7 +65,7 @@ final class MoreTabs {
 
         /** The room across the page, inside its padding. */
         int width() {
-            int w = shown.getWidth(); // the panel being filled isn't on screen yet: it has no width
+            int w = list.getWidth();
             return w > 0 ? w - 32 : 860;
         }
 
@@ -89,7 +75,12 @@ final class MoreTabs {
             });
         }
 
-        /** Fills a fresh panel in the background and swaps it in; one at a time, with any asked for meanwhile after. */
+        /**
+         * Redraws the page. Since 2.34.22 the disk work comes first, in the background: it waits for the history files to
+         * have been read ({@link HistoryWarmup}) and runs {@link #prepare()}; then {@link #fill()} builds the page on the
+         * window's thread as Swing expects, from what's already in memory. One at a time, with any asked for meanwhile
+         * done once after.
+         */
         private void rebuild() {
             if (building) {
                 again = true;
@@ -97,20 +88,25 @@ final class MoreTabs {
             }
             building = true;
             PAGE_BUILDERS.execute(() -> {
-                LogTabs.WidthPanel fresh = newList();
-                list = fresh;
+                HistoryWarmup.awaitReady();
                 try {
-                    fill();
+                    LootBook.places(); // the collection book's item matching (CPU and a debug file): done here if it was reset
+                    LootBook.shinies();
+                    prepare();
                 } catch (Throwable e) {
-                    System.out.println(getClass().getSimpleName() + " couldn't draw: " + e);
-                    e.printStackTrace();
+                    System.out.println(getClass().getSimpleName() + " couldn't get ready: " + e);
                 }
-                fresh.add(Box.createVerticalGlue());
                 SwingUtilities.invokeLater(() -> {
-                    shown.removeAll();
-                    shown.add(fresh, BorderLayout.CENTER);
-                    shown.revalidate();
-                    shown.repaint();
+                    list.removeAll();
+                    try {
+                        fill();
+                    } catch (Throwable e) {
+                        System.out.println(getClass().getSimpleName() + " couldn't draw: " + e);
+                        e.printStackTrace();
+                    }
+                    list.add(Box.createVerticalGlue());
+                    list.revalidate();
+                    list.repaint();
                     building = false;
                     if (again) {
                         again = false;
@@ -118,6 +114,10 @@ final class MoreTabs {
                     }
                 });
             });
+        }
+
+        /** Reads anything from disk the page needs that isn't already in memory (runs off the window's thread). */
+        void prepare() {
         }
 
         private static final java.util.concurrent.ExecutorService PAGE_BUILDERS = java.util.concurrent.Executors.newCachedThreadPool(r -> {
