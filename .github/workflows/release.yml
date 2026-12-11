@@ -44,7 +44,7 @@ jobs:
       - name: Build and test
         run: ./run-tests.sh
       - name: Build the exe
-        run: installer/build-exe.sh build/WhiteBagPuppy.jar build "${TAG#v}"
+        run: installer/build-exe.sh "$PWD/build/WhiteBagPuppy.jar" "$PWD/build" "${TAG#v}"   # full paths (older build-exe.sh needs them)
       - name: Attach to the release
         run: gh release upload "$TAG" build/WhiteBagPuppy.jar "build/White Bag Puppy.exe" --clobber
       - name: Put the exe on femcore.gay
