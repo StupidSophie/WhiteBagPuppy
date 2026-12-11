@@ -16,7 +16,7 @@ import static whitebag.AboutMe.small;
 
 /**
  * Characters (under Me): every character the puppy has seen, Regular and Seasonal, with gear, inventory, stats and
- * how close each is to maxed. Idea from RealmHound's Characters page.
+ * how close each is to maxed.
  */
 final class CharactersPage extends MoreTabs.Page {
     private static final String[] NAMES = {"HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"};

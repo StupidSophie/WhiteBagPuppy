@@ -472,7 +472,7 @@ final class AboutMe {
 
     /**
      * Which section of the Tinkerer's window a quest belongs to, in the order they're shown: dailies first. Worked out
-     * from the quest's category number, its rewards and its name (sections from RealmHound's quest panel, MIT).
+     * from the quest's category number, its rewards and its name.
      */
     private static final String[] QUEST_SECTIONS = {"Daily Quest Chests", "Daily Misc", "Weekly", "Permanent Account Rewards",
             "Exchange", "Skin Exchange", "Other"};

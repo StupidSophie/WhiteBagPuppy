@@ -20,8 +20,6 @@ import java.util.Map;
  * Dungeon modifiers ("Weak Boss III", "Generous"...) and the loot, XP and dust bonuses they give. The game's MapInfo
  * only names the modifiers; the bonuses come from the game's own mods.xml, which the pup extracts with the other game
  * files, so they stay right after game patches.
- * <p>
- * Based on RealmHound's dungeon modifier lookup (github.com/pillarzz/RealmHound, MIT licence, by Lovens and Pillar).
  */
 final class DungeonMods {
     private DungeonMods() {

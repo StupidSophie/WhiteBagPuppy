@@ -78,6 +78,7 @@ final class DyedLook {
 
     /** Notes a line in dye-debug.txt (once each, at most 400 a session) when a dyed look falls back to plain. */
     static synchronized void log(String line) {
+        if (!DebugFiles.on) return;
         if (!logged.add(line) || debugLines++ > 400) return;
         try {
             if (debugLines == 1) {

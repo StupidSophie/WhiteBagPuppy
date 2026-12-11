@@ -306,7 +306,7 @@ final class LootBook {
         }
         idsMatched = true;
         // items the game files don't have (removed, or named differently): left out of the book, and listed here
-        try {
+        if (DebugFiles.on) try {
             java.nio.file.Files.write(java.nio.file.Paths.get("collection-debug.txt"), missing, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }

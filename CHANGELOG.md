@@ -3,6 +3,17 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.28
+
+- **New:** the Connection check warns when your PC is low on memory, with tips to free some up. It also says if
+  you're running the jar on an old Java, where the exe would be faster.
+- **New:** the diary says when the pup is running several seconds behind the game, so late bags and sounds have an
+  explanation.
+- **Changed:** the pup shows whichever game account you're playing, so the account switcher and "I only play one
+  account" are gone. Each account still keeps its own badges, collection and logs.
+- **Changed:** troubleshooting files (lag, memory and debug reports) are only saved when "Save debug files" is ticked
+  on Home. Crash and freeze reports are still saved.
+
 ## 2.34.27
 
 - **Fixed:** bag sounds and posts coming minutes late on slower PCs. The sound now plays right away, and the game
@@ -518,7 +529,6 @@ Download the latest from [Releases](../../releases/latest).
 - Loot History: filter bags by the character that looted them and the enemy that dropped them (two new drop-downs), and search finds enemies too. Each bag now says which enemy dropped it and which class looted it. These are saved for bags from this version on, so older bags don't have them.
 - Fights > History (new): every DPS leaderboard is saved in full from now on, with everyone's class, gear, enchantments and who died or left. Search by boss, dungeon or player, pick bosses, minibosses or others and a time, and tick "I was in it", "Someone died" or "Only kills". Shows the newest 20 matches.
 - Collection: a "recent finds" list at the top with the items you looted for the first time most recently, the date you first found each one and where.
-- Ideas from RealmHound by Lovens and Pillar (github.com/pillarzz/RealmHound, MIT licence).
 
 ## 2.30.39
 - Fixed: in Loot History, a bag with lots of items was cut off when the window was too narrow (you had to resize to see it). The items now move under the bag's name and the row grows to fit them.
@@ -553,7 +563,6 @@ Download the latest from [Releases](../../releases/latest).
 - Season and battle pass timers: right-click the widget bar > Season dates... and type when the season started and ends. The bar then counts down to the end of the season and the battle pass (the battle pass end is guessed if you leave it empty: halfway through the season, on a Tuesday). The game only gives these dates through its login API, which the pup doesn't use, so you type them once a season. There's also a "Login calendar ends" chip (off at first: right-click the bar to turn it on).
 - Me > About me: "exalts by class" is now a RealmEye-style table with every class down the side and a coloured square per stat, your total for each class and for the whole account. Hover a square for how many potions it still needs, or a class for its next level.
 - Collection: sort dungeons by Most runs, Closest to done (the ones you're nearly finished go first) or A-Z. The top says how many dungeons you've completed, and a dungeon 1 or 2 items from done says so.
-- Parts of this version are based on RealmHound by Lovens and Pillar (github.com/pillarzz/RealmHound, MIT licence).
 
 ## 2.30.30
 - UPE Undo: if "Use the character I'm on now" was pressed several times, one Undo joins all of that character's runs back together. Pressing Undo more than once no longer takes points off twice.
@@ -902,7 +911,6 @@ Download the latest from [Releases](../../releases/latest).
   narrow it by bag colour and today / this week / this month.
 - **Tinker quests on the overlay**: a new row with what you still need to bring, e.g. "3 to bring: Potion of Life ×2,
   Pumpkin Treat", or "Everything's ready to hand in!".
-- Ideas from RealmHound's feature tour.
 
 ## 2.16.6
 
@@ -960,7 +968,6 @@ Download the latest from [Releases](../../releases/latest).
   ATT, DEX or enemy DEF to try other numbers.
 - **Live Feed** (Events > Live Feed): one stream of bags, dungeon runs (in and out, with times), realm events you've
   ticked, party joins, chat pings and badges, newest first, with filters.
-- Ideas and weapon formulas from RealmHound by Lovens & Pillar (MIT), credited in the README.
 
 ## 2.15.0
 

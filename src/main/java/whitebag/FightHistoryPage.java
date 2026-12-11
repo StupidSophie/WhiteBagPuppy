@@ -18,7 +18,7 @@ import static whitebag.AboutMe.small;
 
 /**
  * Fights > History: old DPS leaderboards (fights-log.txt), searchable by boss, dungeon or player and narrowed to
- * bosses, fights you were in, fights someone died in, kills and time. Idea from RealmHound's Combat History.
+ * bosses, fights you were in, fights someone died in, kills and time.
  */
 final class FightHistoryPage extends MoreTabs.Page {
     private static final String[] KINDS = {"All fights", "Bosses", "Minibosses", "Others"};

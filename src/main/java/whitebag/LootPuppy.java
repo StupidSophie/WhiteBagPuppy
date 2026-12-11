@@ -30,7 +30,7 @@ import java.util.Set;
  * Settings are kept in loot-puppy.properties next to the jar.
  */
 public final class LootPuppy {
-    static final String VERSION = "1.6.1";
+    static final String VERSION = "1.6.2";
     private static final String SETTINGS = "loot-puppy.properties";
     private static final int SHINY_ONLY = 5;
     /** The bag colours you can pick, each with its boosted version (ticking White also posts Boosted White). */
@@ -113,6 +113,7 @@ public final class LootPuppy {
     private void load() {
         try (InputStream in = new FileInputStream(SETTINGS)) {
             settings.load(in);
+            DebugFiles.on = "true".equals(settings.getProperty("debug.files"));
         } catch (Exception ignored) {
         }
         String link = settings.getProperty("webhook.url");
@@ -549,6 +550,7 @@ public final class LootPuppy {
      * types go in loot-puppy-death-debug.txt (names and sizes only), so a missed death can be tracked down.
      */
     private void deathDebug(Session ses, java.util.List<String> trail) {
+        if (!DebugFiles.on) return; // only with debug.files=true in loot-puppy.properties (1.6.2)
         java.nio.file.Path f = java.nio.file.Paths.get("loot-puppy-death-debug.txt");
         try {
             java.util.List<String> old = java.nio.file.Files.exists(f) ? java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8) : new java.util.ArrayList<>();
@@ -711,11 +713,7 @@ public final class LootPuppy {
                     + ", so it stays off Discord.");
             return;
         }
-        if (shotBox != null && shotBox.isSelected()) {
-            drop.gameShot = GameShot.capture();
-            if (drop.gameShot == null && GameShot.lastProblem != null) log("*tilts head* no game picture this time: " + GameShot.lastProblem + ".");
-        }
-        webhook.sendBag(url, settings.getProperty("ping.userId", ""), drop);
+        postInBackground(url, drop);
     }
 
     /** Contest mode: score the bag's UT/ST items for the contest character, and post the bag with its points. */
@@ -758,12 +756,27 @@ public final class LootPuppy {
         if (!DiscordWebhook.isValidUrl(url)) return;
         drop.note = "+" + sum + (sum == 1 ? " point" : " points") + "  ·  Total: " + contest.total() + "  ·  " + contest.who();
         drop.detail = why.toString();
-        if (shotBox != null && shotBox.isSelected()) {
-            drop.gameShot = GameShot.capture();
-            if (drop.gameShot == null && GameShot.lastProblem != null) log("*tilts head* no game picture this time: " + GameShot.lastProblem + ".");
-        }
-        webhook.sendBag(url, settings.getProperty("ping.userId", ""), drop);
+        postInBackground(url, drop);
     }
+
+    /** The game picture and the post, one at a time in the background, so the next bag's sound isn't held up (1.6.2). */
+    private void postInBackground(String url, BagDrop drop) {
+        boolean shot = shotBox != null && shotBox.isSelected();
+        String ping = settings.getProperty("ping.userId", "");
+        POSTS.execute(() -> {
+            if (shot) {
+                drop.gameShot = GameShot.capture();
+                if (drop.gameShot == null && GameShot.lastProblem != null) log("*tilts head* no game picture this time: " + GameShot.lastProblem + ".");
+            }
+            webhook.sendBag(url, ping, drop);
+        });
+    }
+
+    private static final java.util.concurrent.ExecutorService POSTS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "bag posts");
+        t.setDaemon(true);
+        return t;
+    });
 
     private void sendTest() {
         String url = urlField.getText().trim();

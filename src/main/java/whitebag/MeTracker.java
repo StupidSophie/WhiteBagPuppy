@@ -83,6 +83,14 @@ public class MeTracker {
     private int lastTickId = -1;
     private static final long TICK_GAP_MS = 5000;
     volatile java.util.function.Consumer<UpgradeWatch.Upgrade> onUpgrade = u -> { };
+    /** Told how many ms the pup is behind the game, when that's long enough to notice (2.34.28). */
+    volatile java.util.function.LongConsumer onBehind = ms -> { };
+    /** The most the pup has been behind the game this session, in ms (for the debug info). */
+    static volatile long mostBehindMs;
+    /** The smallest gap seen between the PC's clock and the game's tick time in this area: being on time. */
+    private long onTimeGap = Long.MAX_VALUE;
+    private long behindSaidAt;
+    static final long BEHIND_MS = 5000, BEHIND_QUIET_MS = 10 * 60_000;
     private final java.util.List<UpgradeWatch.Upgrade> pendingUpgrades = new java.util.ArrayList<>();
     private Thing me;
     private final Map<Integer, Thing> others = new HashMap<>(); // objects that might be your pet
@@ -145,6 +153,7 @@ public class MeTracker {
             synchronized (this) {
                 rollLoot(System.currentTimeMillis());
                 lootPaused = lootSafe(mapTitle) || lootSafe(m.name);
+                onTimeGap = Long.MAX_VALUE; // a new area can be another server, with its own clock
             }
             newVisit();
         });
@@ -579,6 +588,23 @@ public class MeTracker {
         fire();
     }
 
+    /**
+     * How far behind the game the pup is reading: the gap between the PC's clock and the game's own tick time, minus the
+     * smallest gap seen in this area (the clocks' difference plus the network). Several seconds means the pup is busy
+     * catching up, usually because the PC is short of memory or CPU.
+     */
+    private void noteBehind(long now, long serverMs) {
+        if (serverMs <= 0) return;
+        long gap = now - serverMs;
+        if (gap < onTimeGap) onTimeGap = gap;
+        long behind = gap - onTimeGap;
+        if (behind > mostBehindMs) mostBehindMs = behind;
+        if (behind >= BEHIND_MS && now - behindSaidAt > BEHIND_QUIET_MS) {
+            behindSaidAt = now;
+            onBehind.accept(behind);
+        }
+    }
+
     private void onUpdate(Packet packet) {
         UpdatePacket p = (UpdatePacket) packet;
         boolean changed = false;
@@ -637,6 +663,7 @@ public class MeTracker {
             // so the upgrade watch's picture of your slots is out of date and mustn't be compared with new data
             // the next tick in order was only read late (the pup was busy), so nothing was missed: keep the picture
             boolean nextInOrder = lastTickId >= 0 && p.tickId == lastTickId + 1;
+            noteBehind(tickNow, p.serverRealTimeMS);
             if (lastUpgradeTick > 0 && tickNow - lastUpgradeTick > TICK_GAP_MS && !nextInOrder) upgrades.forget();
             lastUpgradeTick = tickNow;
             lastTickId = p.tickId;
@@ -770,6 +797,7 @@ public class MeTracker {
 
     /** Writes pet-debug.txt (next to the jar) every 15 s: the pets in view and how close they are, to help fix pet detection. */
     private void debugDump() {
+        if (!DebugFiles.on) return;
         long now = System.currentTimeMillis();
         if (now - lastDump < 15000) return;
         lastDump = now;

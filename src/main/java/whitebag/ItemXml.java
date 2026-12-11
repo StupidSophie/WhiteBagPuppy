@@ -186,7 +186,7 @@ final class ItemXml {
             }
             java.util.List<String> lines = new java.util.ArrayList<>();
             for (Object[] u; (u = unbadged.poll()) != null; ) lines.add(unbadgedLine((Integer) u[0], (String) u[1], (String) u[2]));
-            if (!lines.isEmpty()) {
+            if (!lines.isEmpty() && DebugFiles.on) {
                 try {
                     Files.write(Paths.get("item-debug.txt"), lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
                 } catch (Exception ignored) {

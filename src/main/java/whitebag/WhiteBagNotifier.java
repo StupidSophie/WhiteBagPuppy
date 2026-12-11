@@ -191,7 +191,6 @@ public class WhiteBagNotifier {
     private String[] tabNames;
     private CardLayout pages;
     private Pixel.Sheet sheet;
-    private JPanel accountBar;
     private volatile Set<BagType> watchedBags = EnumSet.of(BagType.WHITE, BagType.BOOSTED_WHITE);
     private final Account.Host host = new Account.Host() {
         @Override public void bag(Account a, BagDrop drop) { onBag(a, drop); }
@@ -199,7 +198,7 @@ public class WhiteBagNotifier {
         @Override public void chat(Account a, ChatLog.Line line) { onChat(a, line); }
         @Override public void event(Account a, EventTracker.Entry e) { onEvent(a, e); }
         @Override public void log(String text) { WhiteBagNotifier.this.log(text); }
-        @Override public void accountsChanged() { SwingUtilities.invokeLater(WhiteBagNotifier.this::refreshAccountBar); }
+        @Override public void accountsChanged() { }
         @Override public synchronized String legacyOwner(String claimingKey) {
             String owner = settings.getProperty("accounts.legacyOwner", "");
             if (owner.isEmpty() && claimingKey != null) {
@@ -1510,6 +1509,14 @@ public class WhiteBagNotifier {
         row.add(Box.createHorizontalStrut(8));
         row.add(copy);
         section(home, row, 10);
+        // 2.34.28: the troubleshooting files, off unless Sophie asks for them
+        Pixel.Check debugFiles = new Pixel.Check("Save debug files (only if Sophie asks)", DebugFiles.on);
+        debugFiles.addActionListener(e -> {
+            DebugFiles.on = debugFiles.isSelected();
+            settings.setProperty("debug.files", String.valueOf(DebugFiles.on));
+            saveSettings();
+        });
+        section(home, debugFiles, 6);
     }
 
     /** What Doctor needs to know about this pup. */
@@ -2347,6 +2354,11 @@ public class WhiteBagNotifier {
         // Each game client gets its own connection; the router sends its packets to the right account.
         router = new AccountRouter(accounts, this::addAccount);
         AccountRouter.log = this::log;
+        AccountRouter.onPlaying = a -> SwingUtilities.invokeLater(() -> showAccount(a));
+        if (PcHealth.oldJavaJar()) { // 2.34.28
+            log("*tilts head* you're running the jar on Java " + System.getProperty("java.version") + ". The White Bag Puppy exe from "
+                    + "femcore.gay is faster and uses less memory (it brings its own newer Java), and it keeps all your data.");
+        }
         BadgesPage.diagnose = () -> {
             StringBuilder sb = new StringBuilder("*sniffs around* accounts: ");
             for (Account x : accounts) sb.append("page ").append(x.index + 1).append(x == selected ? " (showing)" : "")
@@ -2355,7 +2367,7 @@ public class WhiteBagNotifier {
             sb.append(saved.size()).append(" saved (");
             int i = 0;
             for (String k : saved) sb.append(i++ > 0 ? " " : "").append("#").append(Integer.toHexString(k.hashCode()));
-            sb.append("). One account mode ").append(AccountRouter.singleAccount ? "on" : "off").append(". ").append(router == null ? "not watching" : router.describe()).append(".");
+            sb.append("). ").append(router == null ? "not watching" : router.describe()).append(".");
             log(sb.toString());
         };
         AccountRouter.knownKeys = () -> {
@@ -2556,11 +2568,6 @@ public class WhiteBagNotifier {
         tabNames = new String[]{"home", "loot", "fights", "me", "chat", "UPE"};
         tabs = new Pixel.Tabs(tabNames, i -> showPage());
         // account switcher (only shown once a second game account turns up)
-        accountBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        accountBar.setOpaque(false);
-        accountBar.setAlignmentX(Component.LEFT_ALIGNMENT);
-        accountBar.setVisible(false);
-        root.add(accountBar);
         // the tabs are picked from the sidebar now; the old folder tabs stay out of sight and keep count of what's new
         tabs.setAlignmentX(Component.LEFT_ALIGNMENT);
         root.add(sheet);
@@ -2760,22 +2767,6 @@ public class WhiteBagNotifier {
             options.add(withWindows);
         }
         options.add(soundBox);
-        AccountRouter.singleAccount = "true".equals(settings.getProperty("accounts.single"));
-        Pixel.Check single = new Pixel.Check("I only play one account", AccountRouter.singleAccount);
-        single.setToolTipText("Everything goes to one account and the account buttons above the page go away");
-        single.addActionListener(e -> {
-            AccountRouter.singleAccount = single.isSelected();
-            settings.setProperty("accounts.single", String.valueOf(single.isSelected()));
-            saveSettings();
-            if (single.isSelected() && !accounts.isEmpty() && selected != accounts.get(0)) {
-                selected = accounts.get(0);
-                showPage();
-            }
-            refreshAccountBar();
-            log(single.isSelected() ? "*boop* one account it is! The account buttons are gone." : "*boop* the pup will keep accounts apart again.");
-        });
-        single.setAlignmentX(Component.LEFT_ALIGNMENT);
-        options.add(single);
         // the same dark mode switch as on Settings
         heroDarkBox = new Pixel.Check("Dark mode", Theme.DARK);
         heroDarkBox.addActionListener(e -> {
@@ -3250,7 +3241,7 @@ public class WhiteBagNotifier {
 
     private void onChat(Account account, ChatLog.Line line) {
         String why = ChatPings.reason(line, account.chat.myName());
-        if (why != null && !account.foreign()) {
+        if (why != null) {
             ChatPings.chime();
             String where = line.kind == ChatLog.Kind.GUILD ? " in guild chat" : line.kind == ChatLog.Kind.PARTY ? " in party chat" : "";
             String who = line.kind == ChatLog.Kind.WHISPER ? line.other : line.name;
@@ -3320,8 +3311,7 @@ public class WhiteBagNotifier {
             }
         }
         accounts.add(a);
-        if (a.index > 0) log("*ears perk up* another game account! You can switch between them above the page.");
-        SwingUtilities.invokeLater(this::refreshAccountBar);
+        if (a.index > 0) log("*ears perk up* another game account! The pup shows whichever one you're playing.");
         return a;
     }
 
@@ -3406,7 +3396,6 @@ public class WhiteBagNotifier {
             tabs.bump(tab);
         } else {
             account.unread[tab] = Math.min(99, account.unread[tab] + 1);
-            refreshAccountBar();
         }
     }
 
@@ -3717,37 +3706,18 @@ public class WhiteBagNotifier {
         sheet.repaint();
     }
 
-    /** The row of account buttons above the tabs (hidden while there's only one account). */
-    private void refreshAccountBar() {
-        if (accountBar == null) return;
-        accountBar.removeAll();
-        boolean several = accounts.size() > 1 && !AccountRouter.singleAccount;
-        accountBar.setVisible(several);
-        if (several) {
-            String[] labels = new String[accounts.size()];
-            for (int i = 0; i < labels.length; i++) {
-                Account a = accounts.get(i);
-                int news = 0;
-                if (a != selected) for (int n : a.unread) news += n;
-                labels[i] = a.label() + (news > 0 ? " (" + news + ")" : "");
-            }
-            JLabel l = Pixel.label("Account ");
-            accountBar.add(l);
-            accountBar.add(Box.createHorizontalStrut(6));
-            accountBar.add(new LogTabs.Segments(labels, selected.index, i -> {
-                int[] mine = tabs.unread();
-                System.arraycopy(mine, 0, selected.unread, 0, Math.min(mine.length, selected.unread.length));
-                selected = accounts.get(i);
-                tabs.setUnread(selected.unread);
-                java.util.Arrays.fill(selected.unread, 0);
-                showPage();
-                refreshAccountBar();
-            }));
-            accountBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, accountBar.getPreferredSize().height));
-            accountBar.setBorder(new EmptyBorder(0, 0, 8, 0));
-        }
-        accountBar.revalidate();
-        accountBar.repaint();
+    /**
+     * 2.34.28: shows the account you're playing (only one game can run at a time, so there's no account switcher).
+     * Each game account still keeps its own badges, collection and logs.
+     */
+    private void showAccount(Account a) {
+        if (a == null || a == selected || tabs == null) return;
+        int[] mine = tabs.unread();
+        System.arraycopy(mine, 0, selected.unread, 0, Math.min(mine.length, selected.unread.length));
+        selected = a;
+        tabs.setUnread(selected.unread);
+        java.util.Arrays.fill(selected.unread, 0);
+        showPage();
     }
 
     /**
@@ -3809,6 +3779,7 @@ public class WhiteBagNotifier {
         moveBiscuitLinks();
         tickSharingOnce();
         DryStreak.skipFrom(settings);
+        DebugFiles.on = Boolean.parseBoolean(settings.getProperty("debug.files", "false"));
         Recap.linkOf = p -> recapLink(); // an empty recap link means "through the Biscuit link"
     }
 

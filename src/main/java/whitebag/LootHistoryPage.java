@@ -23,7 +23,7 @@ import static whitebag.AboutMe.small;
 /**
  * History (under Loot): every bag the puppy has logged, newest first, searchable by item, dungeon, enemy or bag colour
  * and narrowed by bag colour, time, the character that looted it and the enemy that dropped it (those two are saved
- * from 2.30.40 on). Idea from RealmHound's Loot History.
+ * from 2.30.40 on).
  */
 final class LootHistoryPage extends MoreTabs.Page {
     private static final String[] COLOURS = {"Any bag", "White", "Red", "Orange", "Gold", "Other"};

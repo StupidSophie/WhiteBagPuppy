@@ -56,8 +56,11 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
      * area's: a bag's colour from the old area and its items from the new one, and the old area's name.
      */
     private final Map<Account, Conn> owner = new HashMap<>();
-    /** "I only play one account" (Home): every connection goes to the first account and no others are made. */
-    static volatile boolean singleAccount = false;
+    /** The account the game was last confirmed on: when the game doesn't say whose account it is, it's still yours. */
+    private Account lastAccount;
+    /** Told (on the packet thread) when the game is now being played on an account, so its pages can be shown. */
+    static volatile java.util.function.Consumer<Account> onPlaying = a -> {
+    };
     /** Where to say what happened (the pup diary); set by the app. */
     static volatile java.util.function.Consumer<String> log = s -> System.out.println(s);
     /** The account ids the pup has saved data for; set by the app (for when the game doesn't send yours). */
@@ -102,7 +105,7 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
         if (!c.confirmed && ++c.packets == 3000 && !c.usedFallback) {
             c.usedFallback = true;
             java.util.Set<String> known = knownKeys.get();
-            String acc = singleAccount && accounts.get(0).claimed() ? accounts.get(0).key() : known.size() == 1 ? known.iterator().next() : null;
+            String acc = lastAccount != null && lastAccount.claimed() ? lastAccount.key() : known.size() == 1 ? known.iterator().next() : null;
             if (acc != null) {
                 log.accept("*sniffs* couldn't spot your account in the game's messages, so I'm using the account I already know. Your badges and stats carry on as normal.");
                 c.key = acc;
@@ -111,7 +114,7 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
                 bind(c, a, true);
             } else {
                 log.accept("*tilts head* I can see your game but can't tell which account it is (" + (c.myId == -1 ? "no character id" : "no account id")
-                        + ", " + known.size() + " saved accounts). Ticking \"I only play one account\" on Home may help.");
+                        + ", " + known.size() + " saved accounts). Load into the game once more and I'll try again.");
             }
         }
         if (c.account == null) {
@@ -187,7 +190,7 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
             // the game didn't say whose account this is: after a few tries, use the account the pup already knows
             if (++c.misses < 3) return;
             java.util.Set<String> known = knownKeys.get();
-            if (singleAccount && accounts.get(0).claimed()) acc = accounts.get(0).key();
+            if (lastAccount != null && lastAccount.claimed()) acc = lastAccount.key();
             else if (known.size() == 1) acc = known.iterator().next();
             if (acc == null) {
                 if (!c.warned) {
@@ -195,7 +198,7 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
                     StringBuilder nums = new StringBuilder();
                     for (StatData s : stats) if (s.stringStatValue != null && !s.stringStatValue.isEmpty()) nums.append(nums.length() > 0 ? "," : "").append(s.statTypeNum);
                     log.accept("*tilts head* the game didn't send your account ID" + (c.name == null ? "" : " for " + c.name)
-                            + ", so I can't tell which account this is (text stats: " + nums + "). Turn on \"I only play one account\" on Home if it's just you.");
+                            + ", so I can't tell which account this is yet (text stats: " + nums + ").");
                 }
                 return;
             }
@@ -215,12 +218,6 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
     }
 
     private Account accountFor(String key, Conn asking) {
-        if (singleAccount) {
-            Account first = accounts.get(0);
-            if (!first.claimed()) first.claim(key);
-            byKey.put(key, first);
-            return first;
-        }
         Account a = byKey.get(key);
         if (a != null) return a;
         // an account nobody has claimed, and no other connection is using
@@ -238,7 +235,6 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
 
     /** An unclaimed account no other connection is using yet. */
     private Account freeAccount(Conn asking) {
-        if (singleAccount) return accounts.get(0);
         for (Account x : accounts) if (!x.claimed() && !usedByOther(x, asking)) return x;
         return null;
     }
@@ -250,9 +246,20 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
 
     private void bind(Conn c, Account a, boolean confirmed) {
         c.confirmed = c.confirmed || confirmed;
+        if (confirmed && lastAccount != a) {
+            lastAccount = a;
+            onPlaying.accept(a); // the pup shows the account you're playing (only one game can run at a time)
+        }
         if (c.account == a) return;
         c.account = a;
         if (!c.ip.isEmpty()) a.serverIp = c.ip;
-        while (!c.held.isEmpty()) a.bus.emit(c.held.poll()); // replay what arrived before we knew the account
+        while (!c.held.isEmpty()) { // replay what arrived before we knew the account
+            Packet p = c.held.poll();
+            if (p instanceof packets.incoming.MapInfoPacket) {
+                c.mapped = true;
+                owner.put(a, c); // this connection loaded an area: it has the account now
+            }
+            a.bus.emit(p);
+        }
     }
 }

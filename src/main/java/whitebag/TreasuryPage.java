@@ -21,7 +21,7 @@ import static whitebag.AboutMe.small;
 
 /**
  * Vault (under Me; was "Treasury"): everything you own in one place (vault, potion storage, gift chest, seasonal spoils and every
- * character the pup has seen), with a search box: "where's my Doom Bow?". Idea from RealmHound's Treasury.
+ * character the pup has seen), with a search box: "where's my Doom Bow?".
  */
 final class TreasuryPage extends MoreTabs.Page {
     private final VaultStore vault;

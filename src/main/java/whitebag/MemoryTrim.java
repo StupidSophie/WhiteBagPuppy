@@ -42,6 +42,7 @@ final class MemoryTrim {
 
     /** Writes memory-report.txt: where the pup's memory is, to compare with what Task Manager shows. */
     static void writeReport() {
+        if (!DebugFiles.on) return;
         StringBuilder sb = new StringBuilder();
         try {
             Runtime r = Runtime.getRuntime();
