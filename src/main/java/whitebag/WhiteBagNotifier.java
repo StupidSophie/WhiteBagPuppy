@@ -74,7 +74,7 @@ public class WhiteBagNotifier {
         public UpeMini mini() { return upeMini; }
         public boolean hasBiscuit() { return biscuitLink() != null; }
         public void test(String url) {
-            if (url == null || url.trim().isEmpty()) url = upeUrl(settings); // empty: the Biscuit link from Bag posts
+            if (url == null || url.trim().isEmpty()) url = BiscuitLinks.upeUrl(settings); // empty: the Biscuit link from Bag posts
             if (!DiscordWebhook.isValidUrl(url)) {
                 CuteDialog.showMessageDialog(frame, "That doesn't look like a Discord webhook URL or a Biscuit link.\n\n"
                                 + "Easiest: type /pup link in Discord and paste the link it gives you (here, or in Settings > Bag posts).\n\n"
@@ -87,19 +87,6 @@ public class WhiteBagNotifier {
         }
     };
 
-    /**
-     * Where UPE posts go: the contest webhook if one is saved, else (2.31 and newer) the Biscuit link with kind=upe, which
-     * Biscuit posts in the link owner's own UPE channel; "" if neither.
-     */
-    static String upeUrl(java.util.Properties s) {
-        String c = s.getProperty("contest.webhook", "").trim();
-        if (DiscordWebhook.isBiscuitLink(c)) return DiscordWebhook.forKind(c, "upe"); // a /pup link pasted here works too
-        String biscuit = biscuitLinkIn(s);
-        // the /pup link wins over a plain webhook (2.32.4), unless someone asked for their webhooks
-        if (biscuit != null && !"true".equals(s.getProperty("biscuit.preferWebhooks"))) return DiscordWebhook.forKind(biscuit, "upe");
-        if (DiscordWebhook.isDiscordWebhook(c)) return c;
-        return biscuit == null ? "" : DiscordWebhook.forKind(biscuit, "upe");
-    }
 
     /** Asks Biscuit for the contest character's place on the UPE leaderboard (off the Swing thread). */
     private void askUpeRankSoon() {
@@ -140,7 +127,7 @@ public class WhiteBagNotifier {
 
     private void postContestTotal(boolean died) {
         log((died ? "Final UPE total: " : "UPE total: ") + contest.shownTotal() + " points" + (contest.biscuit() != null && contest.shownTotal() != contest.total() ? " (Biscuit's count; your pup counted " + contest.total() + ")" : "") + ".");
-        String url = upeUrl(settings);
+        String url = BiscuitLinks.upeUrl(settings);
         if (url.isEmpty()) return;
         // RIP: a picture of the game at that moment
         byte[] shot = died && !"false".equals(settings.getProperty("contest.ripShot")) ? GameShot.capture() : null;
@@ -278,14 +265,14 @@ public class WhiteBagNotifier {
             if (!shards.isEmpty()) why = why.isEmpty() ? Contest.shardLines(shards) : why + "\n" + Contest.shardLines(shards);
             if (!chests.isEmpty()) why = why.isEmpty() ? Contest.chestLines(chests) : why + "\n" + Contest.chestLines(chests);
             if (sum > 0) log("*BARK!* UPE +" + sum + " points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
-            String url = upeUrl(settings);
+            String url = BiscuitLinks.upeUrl(settings);
             if (url.isEmpty()) return;
             // its own post for the contest channel (the normal bag post, if any, goes to your usual webhook)
             BagDrop post = drop.copy();
             post.note = contest.bagNote(sum);
             post.detail = why;
             boolean shot = shotBox != null && shotBox.isSelected();
-            String postTo = withGear(url, a);
+            String postTo = BiscuitLinks.withGear(url, a);
             BAG_WORK.execute(() -> { // the screenshot and post, away from the game reading (2.34.26)
                 if (shot) post.gameShot = drop.gameShot != null ? drop.gameShot : GameShot.capture();
                 webhook.sendBag(postTo, "", post);
@@ -303,11 +290,11 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             log((got > 0 ? "*BARK!* UPE +" + got + " points: " : "*sniffs* UPE, no points: ") + line + ". Total: " + contest.total() + ".");
-            String url = upeUrl(settings);
+            String url = BiscuitLinks.upeUrl(settings);
             if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(soulFire ? "Forged with Concentrated Soul Fire" : "Forged at the Forge")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xE8742E + "}]}";
-                webhook.sendJson(withGear(url, a), json, java.util.Collections.emptyMap(), "forge post");
+                webhook.sendJson(BiscuitLinks.withGear(url, a), json, java.util.Collections.emptyMap(), "forge post");
             }
         }
         @Override public void contestUpgrade(Account a, UpgradeWatch.Upgrade u) {
@@ -320,11 +307,11 @@ public class WhiteBagNotifier {
             saveSettings();
             refreshContest();
             log("*BARK!* UPE +" + got + " points: " + line + ". Total: " + contest.total() + ".");
-            String url = upeUrl(settings);
+            String url = BiscuitLinks.upeUrl(settings);
             if (got > 0 && !url.isEmpty()) {
                 String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str("Upgraded an item")
                         + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xB98CFF + "}]}";
-                webhook.sendJson(withGear(url, a), json, java.util.Collections.emptyMap(), "upgrade post");
+                webhook.sendJson(BiscuitLinks.withGear(url, a), json, java.util.Collections.emptyMap(), "upgrade post");
             }
         }
         @Override public void contestDied(Account a, int charId, String killedBy) {
@@ -1546,8 +1533,10 @@ public class WhiteBagNotifier {
     /** Runs the Connection check in the background and shows what it found. */
     private void connectionCheck(Pixel.Button button) {
         saveSettings();
-        button.setEnabled(false);
-        button.setText("Checking...");
+        if (button != null) { // null: from the sidebar's health chip (2.34.29)
+            button.setEnabled(false);
+            button.setText("Checking...");
+        }
         log("*sniff sniff* running the connection check...");
         Thread t = new Thread(() -> {
             java.util.List<Doctor.Line> found;
@@ -1558,8 +1547,10 @@ public class WhiteBagNotifier {
             }
             final java.util.List<Doctor.Line> lines = found;
             SwingUtilities.invokeLater(() -> {
-                button.setEnabled(true);
-                button.setText("Connection check");
+                if (button != null) {
+                    button.setEnabled(true);
+                    button.setText("Connection check");
+                }
                 String sum = Doctor.summary(lines);
                 log((sum.startsWith("everything") ? "*wags* connection check: " : "*tilts head* connection check: ") + sum);
                 for (Doctor.Line l : lines) if (l.mark == Doctor.Mark.BAD || l.mark == Doctor.Mark.WARN) log("    " + l);
@@ -1908,40 +1899,10 @@ public class WhiteBagNotifier {
 
     /** The first Biscuit link (from /pup link) in the settings, or null. */
     private String biscuitLink() {
-        return biscuitLinkIn(settings);
+        return BiscuitLinks.biscuitLinkIn(settings);
     }
 
-    /** The /pup link saved in any box (bags, deaths, badges, UPE), or null. */
-    /**
-     * 2.34.25: a UPE post through a Biscuit link also says what the UPE character is wearing, so the /upe leaderboard
-     * shows their gear even when "Tell my guild's Biscuit when I'm online" is off. Plain webhooks get nothing extra.
-     */
-    static String withGear(String url, Account a) {
-        if (a == null || !DiscordWebhook.isBiscuitLink(url)) return url;
-        int[] gear = a.me.equipped();
-        String name = a.me.myName();
-        if (gear == null || gear.length != 4 || name.isEmpty()) return url;
-        StringBuilder b = new StringBuilder(url).append("&gname=").append(urlEncode(name)).append("&gear=");
-        for (int k = 0; k < 4; k++) b.append(k > 0 ? "," : "").append(gear[k]);
-        int[] rar = a.me.equippedRarity();
-        if (rar != null && rar.length == 4) {
-            b.append("&grar=");
-            for (int k = 0; k < 4; k++) b.append(k > 0 ? "," : "").append(rar[k]);
-        }
-        int charId = a.me.charId();
-        if (charId > 0) b.append("&gchar=").append(charId);
-        int cls = a.me.myClassType();
-        if (cls > 0) b.append("&gcls=").append(urlEncode(AboutMe.objectName(cls, "")));
-        return b.toString();
-    }
 
-    static String biscuitLinkIn(java.util.Properties s) {
-        for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
-            String u = s.getProperty(k, "");
-            if (DiscordWebhook.isBiscuitLink(u)) return u.trim();
-        }
-        return null;
-    }
 
     /**
      * Where a kind of post goes (2.32.4): the /pup link whenever there is one, so posts come from Biscuit with the
@@ -2914,6 +2875,7 @@ public class WhiteBagNotifier {
                 () -> tabs.selected() == 0 && homeGroup.shown() == 1,
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
+        sidebar.onStatusClick = () -> connectionCheck(null);
         backdrop.add(sidebar, BorderLayout.WEST);
         // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
         backdrop.addComponentListener(new java.awt.event.ComponentAdapter() {
@@ -3783,27 +3745,15 @@ public class WhiteBagNotifier {
         Recap.linkOf = p -> recapLink(); // an empty recap link means "through the Biscuit link"
     }
 
-    /** Biscuit's old addresses and where it lives now. Its links keep their code, so only the address changes. */
-    private static final String[][] BISCUIT_MOVED = {
-            {"femcore-production.up.railway.app", "femcore.gay"},
-    };
+;
 
-    /** A link at Biscuit's current address (anything else comes back unchanged). Also used for posts held in the outbox. */
-    static String movedBiscuit(String value) {
-        if (value == null) return null;
-        String updated = DiscordWebhook.withScheme(value);
-        for (String[] m : BISCUIT_MOVED) {
-            updated = updated.replaceAll("(?i)(https?://)" + java.util.regex.Pattern.quote(m[0]) + "(?=[/?#]|$)", "https://" + m[1]);
-        }
-        return updated;
-    }
 
     /** Biscuit moved: point every saved link (bags, badges, deaths, recaps, contest) at the new address, once. */
     private void moveBiscuitLinks() {
         int moved = 0;
         for (String key : settings.stringPropertyNames()) {
             String value = settings.getProperty(key, "");
-            String updated = movedBiscuit(value);
+            String updated = BiscuitLinks.movedBiscuit(value);
             if (!updated.equals(value)) {
                 settings.setProperty(key, updated);
                 moved++;

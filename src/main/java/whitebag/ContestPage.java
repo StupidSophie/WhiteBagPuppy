@@ -298,7 +298,7 @@ final class ContestPage extends MoreTabs.Page {
                 gap(4);
                 list.add(small("Contest only is on: your normal bag posts are paused until the contest character dies or you turn it off."));
             }
-            if (WhiteBagNotifier.upeUrl(ctl.settings()).isEmpty()) {
+            if (BiscuitLinks.upeUrl(ctl.settings()).isEmpty()) {
                 gap(4);
                 list.add(small("No contest webhook or Biscuit link yet, so drops are only scored here (and in the diary), not posted. "
                         + "Run /pup link in Discord and paste it into Settings > Bag posts."));

@@ -18,6 +18,8 @@ public final class AllTests {
         areaChangeAndAccountSwitch();
         slowBagDoesNotStallTheGame();
         runningBehindNote();
+        healthChip();
+        biscuitLinks();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -187,5 +189,39 @@ public final class AllTests {
         synchronized (h.diary) { notes = h.diary.stream().filter(s -> s.contains("behind the game")).count(); }
         expectEq(1L, notes, "one note after a 6 s stall");
         expect(MeTracker.mostBehindMs >= 5500 && MeTracker.mostBehindMs < 7000, "debug info records about 6 s (" + MeTracker.mostBehindMs + " ms)");
+    }
+
+    private static Health healthWith(long behindMs, boolean lateNow, int memory) throws Exception {
+        long now = System.currentTimeMillis();
+        MeTracker.lastTickAt = now;
+        MeTracker.lastBehindMs = behindMs;
+        MeTracker.lastLateAt = lateNow ? now : 0;
+        PcHealth.memoryForTests = memory;
+        java.lang.reflect.Field f = Health.class.getDeclaredField("lastAt");
+        f.setAccessible(true);
+        f.setLong(null, 0);
+        return Health.now();
+    }
+
+    /** 2.34.29: the sidebar chip is green, amber when behind, red when memory is nearly full (red wins). */
+    static void healthChip() throws Exception {
+        System.out.println("Health chip");
+        expectEq("On time", healthWith(200, false, 41).shortText(), "green while on time");
+        expectEq("6 s behind", healthWith(6000, true, 41).shortText(), "amber while behind");
+        expectEq("RAM 94%", healthWith(200, false, 94).shortText(), "red when memory is nearly full");
+        expectEq(Health.Level.MEMORY, healthWith(6000, true, 94).level, "red wins when both");
+        PcHealth.memoryForTests = -1;
+    }
+
+    /** Biscuit links (moved to BiscuitLinks in 2.34.29): old addresses move, UPE posts find the link, gear is added. */
+    static void biscuitLinks() {
+        System.out.println("Biscuit links");
+        expectEq("https://femcore.gay/pup/post?code=ab-1", BiscuitLinks.movedBiscuit("https://femcore-production.up.railway.app/pup/post?code=ab-1"),
+                "an old Railway link moves to femcore.gay");
+        java.util.Properties s = new java.util.Properties();
+        s.setProperty("webhook.url", "https://femcore.gay/pup/post?code=ab-1");
+        expectEq("https://femcore.gay/pup/post?code=ab-1&kind=upe", BiscuitLinks.upeUrl(s), "UPE posts go through the /pup link");
+        expectEq("https://discord.com/api/webhooks/1/x", BiscuitLinks.withGear("https://discord.com/api/webhooks/1/x", null),
+                "plain webhooks get nothing extra");
     }
 }

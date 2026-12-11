@@ -25,7 +25,9 @@ final class Sidebar extends JComponent {
     private final Supplier<String> statusTitle, statusDetail;
     private final BooleanSupplier active, onSettings;
     private final Runnable openSettings, openHome;
-    private int hover = -2; // tab index, -1 for Settings, -2 for nothing
+    private int hover = -2; // tab index, -1 for Settings, -3 for the status chip, -2 for nothing
+    /** Clicking the status chip while watching (2.34.29): the Connection check. */
+    volatile Runnable onStatusClick;
 
     /**
      * @param tabs         the tabs to drive
@@ -59,7 +61,8 @@ final class Sidebar extends JComponent {
                 int h = hit(e.getPoint());
                 if (h != hover) {
                     hover = h;
-                    setCursor(h >= -1 ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
+                    boolean hand = h >= -1 || (h == -3 && onStatusClick != null && active.getAsBoolean());
+                    setCursor(hand ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
                     repaint();
                 }
             }
@@ -80,6 +83,9 @@ final class Sidebar extends JComponent {
                     Squeak.boop();
                     if (h == 0) openHome.run();
                     else if (h != tabs.selected()) tabs.select(h);
+                } else if (h == -3 && onStatusClick != null && active.getAsBoolean()) {
+                    Squeak.boop();
+                    onStatusClick.run();
                 }
                 repaint();
             }
@@ -161,7 +167,17 @@ final class Sidebar extends JComponent {
     @Override
     public String getToolTipText(MouseEvent e) {
         int h = hit(e.getPoint());
-        if (h == -3) return statusTitle.get() + ": " + statusDetail.get();
+        if (h == -3) {
+            if (!active.getAsBoolean()) return statusTitle.get() + ": " + statusDetail.get();
+            Health hl = Health.now();
+            StringBuilder b = new StringBuilder("<html><b>").append(hl.title()).append("</b><br><br>")
+                    .append("Game: ").append(hl.gameLine()).append("<br>")
+                    .append("PC memory: ").append(hl.memoryLine()).append("<br>")
+                    .append("Posts waiting: ").append(Outbox.waiting() == 0 ? "none" : String.valueOf(Outbox.waiting())).append("<br>")
+                    .append(statusDetail.get());
+            if (!hl.tip().isEmpty()) b.append("<br><br><i>").append(hl.tip()).append("</i>");
+            return b.append("<br><i>Click for the full Connection check.</i></html>").toString();
+        }
         if (!compact && plan()[1] >= 48) return null;
         return h >= 0 ? labels[h] : h == -1 ? "Settings" : null;
     }
@@ -218,12 +234,22 @@ final class Sidebar extends JComponent {
         }
         drawItem(g, settingsItem(), "Settings", -1, settingsOn, hover == -1, 0, plan[1]);
 
-        // the collar: mint and "Awake" while watching
+        // the collar: mint and "Awake" while watching; amber when the pup is reading the game late, red when the PC's
+        // memory is nearly full (2.34.29)
         boolean on = active.getAsBoolean();
+        Health hl = on ? Health.now() : null;
+        Health.Level lv = hl == null ? Health.Level.OK : hl.level;
         Rectangle c = collar();
-        g.setColor(on ? Pixel.MINT_SOFT : Pixel.LAV_SOFT);
+        Color soft = !on ? Pixel.LAV_SOFT : lv == Health.Level.MEMORY ? Theme.c(0xFCE1E7) : lv == Health.Level.BEHIND ? Theme.c(0xFCF0D6) : Pixel.MINT_SOFT;
+        Color ink = lv == Health.Level.MEMORY ? Theme.c(0xC2364F) : lv == Health.Level.BEHIND ? Theme.c(0xA66F0C) : Pixel.MINT_INK;
+        g.setColor(soft);
         g.fill(Pixel.round(c.x, c.y, c.width, c.height, 18));
-        Color dot = on ? Pixel.GREEN : Theme.c(0xCFC4DD);
+        if (on && lv != Health.Level.OK) {
+            g.setColor(ink);
+            g.setStroke(new BasicStroke(2f));
+            g.draw(Pixel.round(c.x + 1, c.y + 1, c.width - 2, c.height - 2, 17));
+        }
+        Color dot = !on ? Theme.c(0xCFC4DD) : lv == Health.Level.MEMORY ? Theme.c(0xD6455F) : lv == Health.Level.BEHIND ? Theme.c(0xC98A14) : Pixel.GREEN;
         boolean words = c.height >= 50;
         double cx = c.x + c.width / 2.0, cy = words ? c.y + 20 : c.y + c.height / 2.0;
         g.setColor(Pixel.SHEET);
@@ -236,8 +262,8 @@ final class Sidebar extends JComponent {
         g.fill(new Ellipse2D.Double(cx - 5, cy - 5, 10, 10));
         if (words) {
             g.setFont(Cute.heavy(12));
-            g.setColor(on ? Pixel.MINT_INK : Pixel.MUTED);
-            String t = fit(g, on ? "Awake" : "Asleep", c.width - 8);
+            g.setColor(on ? ink : Pixel.MUTED);
+            String t = fit(g, !on ? "Asleep" : lv == Health.Level.OK ? "Awake" : hl.shortText(), c.width - 8);
             g.drawString(t, (int) (cx - g.getFontMetrics().stringWidth(t) / 2.0), c.y + c.height - 9);
         }
         g.dispose();

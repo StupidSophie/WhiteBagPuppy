@@ -87,6 +87,8 @@ public class MeTracker {
     volatile java.util.function.LongConsumer onBehind = ms -> { };
     /** The most the pup has been behind the game this session, in ms (for the debug info). */
     static volatile long mostBehindMs;
+    /** For the health chip (2.34.29): how far behind at the last tick, when that was, and when it was last 3 s+. */
+    static volatile long lastBehindMs, lastTickAt, lastLateAt;
     /** The smallest gap seen between the PC's clock and the game's tick time in this area: being on time. */
     private long onTimeGap = Long.MAX_VALUE;
     private long behindSaidAt;
@@ -599,6 +601,9 @@ public class MeTracker {
         if (gap < onTimeGap) onTimeGap = gap;
         long behind = gap - onTimeGap;
         if (behind > mostBehindMs) mostBehindMs = behind;
+        lastBehindMs = behind;
+        lastTickAt = now;
+        if (behind >= Health.LATE_MS) lastLateAt = now;
         if (behind >= BEHIND_MS && now - behindSaidAt > BEHIND_QUIET_MS) {
             behindSaidAt = now;
             onBehind.accept(behind);
