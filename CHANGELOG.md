@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.29
+
+- **New:** the status light at the bottom of the sidebar shows how the pup is doing while it watches. It's amber when
+  the pup is reading the game late and red when your PC is nearly out of memory. Point at it for details, or click it
+  for the Connection check.
+
 ## 2.34.28
 
 - **New:** the Connection check warns when your PC is low on memory, with tips to free some up. It also says if
