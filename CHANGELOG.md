@@ -8,6 +8,8 @@ Download the latest from [Releases](../../releases/latest).
 - **New:** bag posts draw items and bags sharper and cleaner too, like the DPS boards and death posts.
 - **Fixed:** bag posts with the wrong colour or place, like a "white bag" of potions "in the Vault". Right after you
   changed area, the old area's last messages got mixed with the new one's; now only the newest area counts.
+- **Fixed:** bag sounds and posts coming minutes late on slower PCs. The sound now plays right away, and the game
+  picture and post are made in the background, so the pup never stops reading the game to wait for them.
 
 ## 2.34.25
 
