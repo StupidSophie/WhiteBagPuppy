@@ -284,7 +284,6 @@ public class WhiteBagNotifier {
             // its own post for the contest channel (the normal bag post, if any, goes to your usual webhook)
             BagDrop post = drop.copy();
             post.note = contest.bagNote(sum);
-            post.sharp = true; // drawn like the DPS boards
             post.detail = why;
             if (shotBox != null && shotBox.isSelected()) post.gameShot = drop.gameShot != null ? drop.gameShot : GameShot.capture();
             webhook.sendBag(withGear(url, a), "", post);

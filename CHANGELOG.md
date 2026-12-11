@@ -5,8 +5,8 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.25
 
-- **New:** death posts and UPE posts draw characters and gear sharper and cleaner, like the DPS boards. Every pixel
-  is the same size, with a thin outline in place of the thick black border. Normal bag posts look the same as before.
+- **New:** bag, death and UPE posts draw characters and gear sharper and cleaner, like the DPS boards. Every pixel
+  is the same size, with a thin outline in place of the thick black border.
 - **Fixed:** the UPE leaderboard now shows what you're wearing even with "Tell my guild's Biscuit when I'm online" off.
   Your UPE posts through a Biscuit link now include your UPE character's gear.
 
