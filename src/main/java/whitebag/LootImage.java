@@ -67,7 +67,12 @@ public final class LootImage {
      * Bag sprite for the embed thumbnail, or null if the sprite isn't available.
      */
     public static byte[] bagPng(int bagObjectType) {
-        BufferedImage icon = pixelIcon(sprites.sprite(bagObjectType), 96); // plain bag, no puppy ears
+        return bagPng(bagObjectType, false);
+    }
+
+    /** With {@code sharp} (UPE posts), drawn like the DPS boards. */
+    public static byte[] bagPng(int bagObjectType, boolean sharp) {
+        BufferedImage icon = icon(sprites.sprite(bagObjectType), 96, sharp); // plain bag, no puppy ears
         if (icon == null) return null;
         BufferedImage out = new BufferedImage(112, 112, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
@@ -84,7 +89,11 @@ public final class LootImage {
      * little round icon next to the bag's name. Null if the sprite isn't available.
      */
     public static byte[] bagIconPng(int bagObjectType) {
-        BufferedImage icon = pixelIcon(sprites.sprite(bagObjectType), 44);
+        return bagIconPng(bagObjectType, false);
+    }
+
+    public static byte[] bagIconPng(int bagObjectType, boolean sharp) {
+        BufferedImage icon = icon(sprites.sprite(bagObjectType), 44, sharp);
         if (icon == null) return null;
         BufferedImage out = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = out.createGraphics();
@@ -145,11 +154,16 @@ public final class LootImage {
      * Strip of item slots with rarity badges, or null if no item sprites are available.
      */
     public static byte[] lootPng(List<ItemInfo> items) {
+        return lootPng(items, false);
+    }
+
+    /** With {@code sharp} (UPE posts), the items are drawn like the DPS boards. */
+    public static byte[] lootPng(List<ItemInfo> items, boolean sharp) {
         if (items.isEmpty()) return null;
         List<BufferedImage> icons = new ArrayList<>();
         boolean any = false;
         for (ItemInfo i : items) {
-            BufferedImage icon = pixelIcon(sprites.sprite(i.id), SLOT - 30);
+            BufferedImage icon = sharp ? icon(sprites.sprite(i.id), SLOT - 32, true) : pixelIcon(sprites.sprite(i.id), SLOT - 30);
             icons.add(icon);
             any |= icon != null;
         }
@@ -189,11 +203,12 @@ public final class LootImage {
      * under it. Null if no pictures are available.
      */
     static byte[] deathPng(int classType, int level, List<ItemInfo> gear) {
-        BufferedImage who = classType > 0 ? gameIcon(sprites.sprite(classType), SLOT, null) : null;
+        // drawn sharp, like the DPS boards
+        BufferedImage who = classType > 0 ? gameIcon(sprites.sprite(classType), SLOT, null, true) : null;
         List<BufferedImage> icons = new ArrayList<>();
         boolean any = who != null;
         for (ItemInfo i : gear) {
-            BufferedImage icon = gameIcon(sprites.sprite(i.id), SLOT - 24, i.enchant == Enchant.NONE ? null : i.enchant.color);
+            BufferedImage icon = gameIcon(sprites.sprite(i.id), SLOT - 32, i.enchant == Enchant.NONE ? null : i.enchant.color, true);
             icons.add(icon);
             any |= icon != null;
         }
@@ -421,7 +436,16 @@ public final class LootImage {
      * own size, scaled up with crisp pixels, and (for enchanted items) a soft blurred glow in the enchantment colour.
      */
     static BufferedImage gameIcon(BufferedImage src, int box, Color glow) {
+        return gameIcon(src, box, glow, false);
+    }
+
+    /**
+     * With {@code sharp}, drawn like the DPS boards: scaled in whole-number blocks first,
+     * then a thin black outline at that size, with no shadow.
+     */
+    static BufferedImage gameIcon(BufferedImage src, int box, Color glow, boolean sharp) {
         if (src == null || isBlank(src)) return null;
+        if (sharp) return sharpIcon(src, box, glow);
         // the size step comes from the whole sprite cell, so every item is drawn at the same scale
         int scale = Math.max(1, box / (Math.max(src.getWidth(), src.getHeight()) + 4));
         // then crop to the drawn part, so the item sits in the middle of its slot
@@ -506,6 +530,11 @@ public final class LootImage {
         return res;
     }
 
+    private static BufferedImage icon(BufferedImage src, int box, boolean sharp) {
+        if (!sharp) return pixelIcon(src, box);
+        return src == null || isBlank(src) ? null : sharpIcon(src, box, null);
+    }
+
     static BufferedImage pixelIcon(BufferedImage src, int box) {
         if (src == null || isBlank(src)) return null;
         int w = src.getWidth() + 2, h = src.getHeight() + 2;
@@ -571,6 +600,39 @@ public final class LootImage {
     }
 
     private static final java.util.Map<BufferedImage, java.util.Map<Integer, BufferedImage>> THIN = new java.util.WeakHashMap<>();
+
+    private static BufferedImage sharpIcon(BufferedImage src, int box, Color glow) {
+        // the size step comes from the whole sprite cell, so every item is drawn at the same scale
+        int k = Math.max(1, (box - 2) / Math.max(src.getWidth(), src.getHeight()));
+        int minX = src.getWidth(), minY = src.getHeight(), maxX = -1, maxY = -1;
+        for (int y = 0; y < src.getHeight(); y++) {
+            for (int x = 0; x < src.getWidth(); x++) {
+                if ((src.getRGB(x, y) >>> 24) == 0) continue;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+        BufferedImage body = thinOutlined(src.getSubimage(minX, minY, maxX - minX + 1, maxY - minY + 1), k);
+        if (glow == null) return body;
+        int pad = 10;
+        BufferedImage out = new BufferedImage(body.getWidth() + pad * 2, body.getHeight() + pad * 2, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage mask = new BufferedImage(out.getWidth(), out.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        int c = glow.getRGB() & 0xFFFFFF;
+        for (int y = 0; y < body.getHeight(); y++) {
+            for (int x = 0; x < body.getWidth(); x++) {
+                if ((body.getRGB(x, y) >>> 24) > 0) mask.setRGB(x + pad, y + pad, (0xFF << 24) | c);
+            }
+        }
+        BufferedImage blurred = blur(blur(mask, 4), 4);
+        Graphics2D g = out.createGraphics();
+        g.drawImage(blurred, 0, 0, null);
+        g.drawImage(blurred, 0, 0, null); // twice: a stronger glow, like the game's
+        g.drawImage(body, pad, pad, null);
+        g.dispose();
+        return out;
+    }
 
     private static boolean inside(BufferedImage i, int x, int y) {
         return x >= 0 && y >= 0 && x < i.getWidth() && y < i.getHeight();
