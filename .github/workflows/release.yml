@@ -46,7 +46,10 @@ jobs:
       - name: Build the exe
         run: installer/build-exe.sh "$PWD/build/WhiteBagPuppy.jar" "$PWD/build" "${TAG#v}"   # full paths (older build-exe.sh needs them)
       - name: Attach to the release
-        run: gh release upload "$TAG" build/WhiteBagPuppy.jar "build/White Bag Puppy.exe" --clobber
+        # the exe goes up as WhiteBagPuppy.exe (GitHub would turn the spaces in "White Bag Puppy.exe" into dots)
+        run: |
+          cp "build/White Bag Puppy.exe" build/WhiteBagPuppy.exe
+          gh release upload "$TAG" build/WhiteBagPuppy.jar build/WhiteBagPuppy.exe --clobber
       - name: Put the exe on femcore.gay
         env:
           FEMCORE_TOKEN: ${{ secrets.FEMCORE_TOKEN }}

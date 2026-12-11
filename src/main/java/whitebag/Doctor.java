@@ -145,9 +145,9 @@ final class Doctor {
             out.add(new Line(Mark.INFO, "Biscuit is answering", "You checked a lot just now: try again in a minute for the details."));
         } else if (code < 0) {
             out.add(new Line(Mark.BAD, "Couldn't reach Biscuit (" + host(bc[0]) + ")",
-                    "Check your internet connection. If other sites work, Biscuit may be restarting: try again in a few minutes."));
+                    "Check your internet connection. If other sites work, Biscuit may be restarting: femcore.gay/status says whether it's up."));
         } else {
-            out.add(new Line(Mark.BAD, "Biscuit answered with a problem (" + code + ")", "Try again in a few minutes, or Copy debug info and send it to Sophie."));
+            out.add(new Line(Mark.BAD, "Biscuit answered with a problem (" + code + ")", "Try again in a few minutes (femcore.gay/status says whether Biscuit is up), or Copy debug info and send it to Sophie."));
         }
     }
 
