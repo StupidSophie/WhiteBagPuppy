@@ -35,6 +35,8 @@ public class BagDrop {
     volatile int seasonal = -1;
     volatile String enemy = "";
     volatile String note;
+    /** Drawn like the DPS boards (UPE posts). */
+    volatile boolean sharp;
     /** Extra lines under the note (Loot Puppy's contest points), or null. */
     volatile String detail;
     /** Collection items in this bag you'd never looted before (names), worked out when the bag is logged. */

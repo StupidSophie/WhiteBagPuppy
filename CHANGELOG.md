@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.25
+
+- **New:** death posts and UPE posts draw characters and gear sharper and cleaner, like the DPS boards. Every pixel
+  is the same size, with a thin outline in place of the thick black border. Normal bag posts look the same as before.
+
 ## 2.34.24
 
 - **New:** characters and gear on DPS boards look sharper and cleaner. Every pixel is the same size, and a thin
