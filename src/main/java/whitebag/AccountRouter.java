@@ -51,12 +51,11 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
     private final Map<String, Account> byToken = new HashMap<>();
     private final Map<String, String> keyByToken = new HashMap<>();
     /**
-     * 2.34.25: the one connection each account listens to, the one that most recently loaded an area. With "I only play
-     * one account", or the fallback, a second game window (or an old connection after a map change) could share an
-     * account, and its bags and gear got mixed with yours: a bag's colour from one window and its items from the other.
+     * 2.34.25: the one connection each account listens to, the one that most recently loaded an area. When you change
+     * area, the old connection can still send a few messages after the new one starts; those got mixed with the new
+     * area's: a bag's colour from the old area and its items from the new one, and the old area's name.
      */
     private final Map<Account, Conn> owner = new HashMap<>();
-    private final java.util.Set<Account> warnedShared = new java.util.HashSet<>();
     /** "I only play one account" (Home): every connection goes to the first account and no others are made. */
     static volatile boolean singleAccount = false;
     /** Where to say what happened (the pup diary); set by the app. */
@@ -162,12 +161,7 @@ final class AccountRouter implements ConnectionRouter.Handler, ConnectionRouter.
      */
     private boolean listening(Conn c) {
         Conn o = owner.get(c.account);
-        if (o == null || o == c || !c.mapped || !conns.containsValue(o)) return true;
-        if (warnedShared.add(c.account)) {
-            log.accept("*ears perk up* two game windows are using the same pup account, so I'm only listening to the one that "
-                    + "loaded an area last. If you play two accounts, untick \"I only play one account\" on Home.");
-        }
-        return false;
+        return o == null || o == c || !c.mapped || !conns.containsValue(o);
     }
 
     /** Finds your own character in the update and reads its account id. */

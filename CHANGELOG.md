@@ -9,8 +9,8 @@ Download the latest from [Releases](../../releases/latest).
   is the same size, with a thin outline in place of the thick black border.
 - **Fixed:** the UPE leaderboard now shows what you're wearing even with "Tell my guild's Biscuit when I'm online" off.
   Your UPE posts through a Biscuit link now include your UPE character's gear.
-- **Fixed:** bag posts with the wrong colour or place (a "white bag" of potions "in the Vault") when two game windows
-  shared one pup account. Each account now follows only the window that loaded an area last.
+- **Fixed:** bag posts with the wrong colour or place, like a "white bag" of potions "in the Vault". Right after you
+  changed area, the old area's last messages got mixed with the new one's; now only the newest area counts.
 
 ## 2.34.24
 
