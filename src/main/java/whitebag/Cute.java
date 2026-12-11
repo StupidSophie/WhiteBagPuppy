@@ -303,6 +303,22 @@ final class Cute {
         g.fill(new Ellipse2D.Double(cx + s * 0.42, cy - s * 0.86, s * 0.36, s * 0.44));
     }
 
+    /** Soft tilted paw prints all over a posted card (w by h, rounded like the card), drawn under everything else. */
+    static void cardPaws(Graphics2D g, int w, int h) {
+        Shape clip = g.getClip();
+        java.awt.geom.AffineTransform t = g.getTransform();
+        g.clip(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h, 28, 28));
+        Color paw = new Color(0xFFD9E5);
+        for (int y = -10, row = 0; y < h + 30; y += 38, row++) {
+            for (int x = (row % 2) * 26 - 10; x < w + 30; x += 52) {
+                g.rotate(Math.toRadians((row % 2 == 0 ? -1 : 1) * 18), x, y);
+                drawPaw(g, x, y, 9, paw);
+                g.setTransform(t);
+            }
+        }
+        g.setClip(clip);
+    }
+
     static void drawHeart(Graphics2D g, double x, double y, double s, Color c) {
         GeneralPath p = new GeneralPath();
         p.moveTo(x + s * 0.5, y + s * 0.9);
