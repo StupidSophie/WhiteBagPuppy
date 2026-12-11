@@ -226,7 +226,8 @@ public class DiscordWebhook {
         byte[] body = files.isEmpty() ? json.getBytes(StandardCharsets.UTF_8) : multipart(boundary, json, files);
         String contentType = files.isEmpty() ? "application/json; charset=utf-8" : "multipart/form-data; boundary=" + boundary;
         boolean discord = isDiscordWebhook(url);
-        boolean biscuit = isBiscuitLink(url);
+        // death and UPE posts add details after &kind=... (2.34.25)
+        boolean biscuit = isBiscuitLink(url) || isBiscuitLink(url.trim().replaceFirst("(&kind=\\w+)&.*$", "$1"));
         if (biscuit && !url.contains("&kind=")) url = forKind(url, "bags");
         String who = discord ? "Discord" : biscuit ? "Biscuit" : "the bot (" + host(url) + ")";
         for (int attempt = 1; attempt <= TRIES; attempt++) {
