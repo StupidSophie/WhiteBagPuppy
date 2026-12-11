@@ -30,11 +30,7 @@ public final class LootImage {
 
     static SpriteSource sprites = id -> {
         if (!gameSpritesReady) return null;
-        try {
-            return ImageBuffer.getImage(id);
-        } catch (Throwable e) {
-            return null;
-        }
+        return PackedSheets.of(id); // compressed tiles instead of Puppy's fully unpacked sheets (~256 MB less)
     };
 
     private LootImage() {
@@ -63,6 +59,7 @@ public final class LootImage {
             ImageBuffer.clear();
         } catch (Throwable ignored) {
         }
+        PackedSheets.clear();
         DyedLook.reset();
     }
 

@@ -2224,7 +2224,10 @@ public class WhiteBagNotifier {
                 }
                 IdToAsset.reloadAssets();
                 LootImage.gameSpritesReady = new java.io.File("assets/flatbuffer/spritesheetf").exists();
-                if (LootImage.gameSpritesReady) LootImage.reloadSprites();
+                if (LootImage.gameSpritesReady) {
+                    LootImage.reloadSprites();
+                    PackedSheets.warm();
+                }
                 ItemXml.reset();
                 DungeonMods.reload();
                 LootBook.reset();
@@ -2274,6 +2277,7 @@ public class WhiteBagNotifier {
             if (!quiet) AssetExtractor.checkForExtraction(Version.VERSION);
             IdToAsset.reloadAssets();
             LootImage.gameSpritesReady = new java.io.File("assets/flatbuffer/spritesheetf").exists();
+            if (LootImage.gameSpritesReady) PackedSheets.warm(); // pack the sprite sheets before the window wants them
             // pages drawn before the game files were read showed item numbers: read again and redraw
             ItemXml.reset();
             DungeonMods.reload();
