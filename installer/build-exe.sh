@@ -6,7 +6,10 @@
 #   The version text must change whenever the jar does, so installed copies update themselves.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-JAR="$1"; OUT="$2"; VERSION="$3"
+VERSION="$3"
+# full paths: the launcher is compiled from inside the installer folder
+JAR="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
 JDK4PY="25.0.5.1"   # the Java runtime the exe brings (jdk4py's win_amd64 wheel)
 WORK="$OUT/exe-work"
 rm -rf "$WORK"; mkdir -p "$WORK/payload" "$WORK/wheel"
