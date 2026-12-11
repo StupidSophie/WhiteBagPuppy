@@ -5,8 +5,9 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.22
 
-- **Fixed:** the Titles page and titles on boards no longer freeze the pup's window when Windows is slow to open files.
-  Titles are now read in the background, and appear a moment later.
+- **Fixed:** the Titles and Item Book pages no longer freeze the pup's window when Windows is slow to open files.
+  Titles are now read in the background and appear a moment later, and the item notes the Item Book writes are saved
+  in the background in one go instead of one file write per item.
 - **Fixed:** changing the app icon now shows on the taskbar and shortcuts for the installed pup (White Bag Puppy.exe),
   including when it's pinned to the taskbar.
 
