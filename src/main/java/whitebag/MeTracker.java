@@ -79,6 +79,8 @@ public class MeTracker {
     final UpgradeWatch upgrades = new UpgradeWatch();
     /** When the last game tick came, and how long a silence means packets were missed. */
     private long lastUpgradeTick;
+    /** The game's number for the last tick, to tell missed ticks from ones that were only read late (2.34.27). */
+    private int lastTickId = -1;
     private static final long TICK_GAP_MS = 5000;
     volatile java.util.function.Consumer<UpgradeWatch.Upgrade> onUpgrade = u -> { };
     private final java.util.List<UpgradeWatch.Upgrade> pendingUpgrades = new java.util.ArrayList<>();
@@ -633,8 +635,11 @@ public class MeTracker {
             long tickNow = System.currentTimeMillis();
             // ticks come several times a second: a longer gap means packets were missed (capture restarted, PC slept),
             // so the upgrade watch's picture of your slots is out of date and mustn't be compared with new data
-            if (lastUpgradeTick > 0 && tickNow - lastUpgradeTick > TICK_GAP_MS) upgrades.forget();
+            // the next tick in order was only read late (the pup was busy), so nothing was missed: keep the picture
+            boolean nextInOrder = lastTickId >= 0 && p.tickId == lastTickId + 1;
+            if (lastUpgradeTick > 0 && tickNow - lastUpgradeTick > TICK_GAP_MS && !nextInOrder) upgrades.forget();
             lastUpgradeTick = tickNow;
+            lastTickId = p.tickId;
             pendingUpgrades.addAll(upgrades.due(tickNow)); // upgrades that have now held (UpgradeWatch)
             for (ObjectStatusData s : p.status) {
                 if (s == null || s.stats == null || s.stats.length == 0) continue;
