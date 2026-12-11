@@ -1,0 +1,24 @@
+name: tests
+
+# Builds the pup from this repo and runs its tests on every pull request and every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build and test
+        run: ./run-tests.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WhiteBagPuppy-jar
+          path: build/WhiteBagPuppy.jar
