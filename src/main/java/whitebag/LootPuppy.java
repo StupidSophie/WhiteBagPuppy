@@ -117,8 +117,8 @@ public final class LootPuppy {
         } catch (Exception ignored) {
         }
         String link = settings.getProperty("webhook.url");
-        if (link != null && !link.equals(WhiteBagNotifier.movedBiscuit(link))) {
-            settings.setProperty("webhook.url", WhiteBagNotifier.movedBiscuit(link)); // Biscuit moved (same code, new address)
+        if (link != null && !link.equals(BiscuitLinks.movedBiscuit(link))) {
+            settings.setProperty("webhook.url", BiscuitLinks.movedBiscuit(link)); // Biscuit moved (same code, new address)
             try (OutputStream out = new FileOutputStream(SETTINGS)) {
                 settings.store(out, "Loot Puppy settings (your webhook URL is in here: keep this file to yourself)");
             } catch (Exception ignored) {

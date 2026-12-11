@@ -19,6 +19,7 @@ public final class AllTests {
         slowBagDoesNotStallTheGame();
         runningBehindNote();
         healthChip();
+        biscuitLinks();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -210,5 +211,17 @@ public final class AllTests {
         expectEq("RAM 94%", healthWith(200, false, 94).shortText(), "red when memory is nearly full");
         expectEq(Health.Level.MEMORY, healthWith(6000, true, 94).level, "red wins when both");
         PcHealth.memoryForTests = -1;
+    }
+
+    /** Biscuit links (moved to BiscuitLinks in 2.34.29): old addresses move, UPE posts find the link, gear is added. */
+    static void biscuitLinks() {
+        System.out.println("Biscuit links");
+        expectEq("https://femcore.gay/pup/post?code=ab-1", BiscuitLinks.movedBiscuit("https://femcore-production.up.railway.app/pup/post?code=ab-1"),
+                "an old Railway link moves to femcore.gay");
+        java.util.Properties s = new java.util.Properties();
+        s.setProperty("webhook.url", "https://femcore.gay/pup/post?code=ab-1");
+        expectEq("https://femcore.gay/pup/post?code=ab-1&kind=upe", BiscuitLinks.upeUrl(s), "UPE posts go through the /pup link");
+        expectEq("https://discord.com/api/webhooks/1/x", BiscuitLinks.withGear("https://discord.com/api/webhooks/1/x", null),
+                "plain webhooks get nothing extra");
     }
 }
