@@ -23,10 +23,10 @@ final class Titles {
     }
 
     /** id -> title words ("" if it has none), looked up once. */
-    private static final Map<Integer, String> words = new HashMap<>();
+    private static final Map<Integer, String> words = new java.util.concurrent.ConcurrentHashMap<>();
     /** id -> "prefix" / "suffix" (from the game's TitleType), or "" if it doesn't say. */
-    private static final Map<Integer, String> kinds = new HashMap<>();
-    private static final List<String> debug = new ArrayList<>();
+    private static final Map<Integer, String> kinds = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final List<String> debug = java.util.Collections.synchronizedList(new ArrayList<>());
     private static final Pattern TYPE = Pattern.compile("<(\\w+)([^>]*?)\\btype\\s*=\\s*\"(0x[0-9a-fA-F]+|\\d+)\"([^>]*)>", Pattern.CASE_INSENSITIVE);
 
     /** The codes after the name ("a19d,fe3"), or "" if there are none. */
@@ -68,7 +68,7 @@ final class Titles {
         return t.startsWith("the ") || t.startsWith("of ") || t.startsWith("from ") || t.startsWith("who ") || t.startsWith(",");
     }
 
-    private static synchronized String kindOf(String hex) {
+    private static String kindOf(String hex) {
         try {
             String k = kinds.get(Integer.parseInt(hex.trim(), 16));
             return k == null ? "" : k;
@@ -77,7 +77,7 @@ final class Titles {
         }
     }
 
-    private static synchronized String word(String hex) {
+    private static String word(String hex) {
         int id;
         try {
             id = Integer.parseInt(hex.trim(), 16);
@@ -87,13 +87,50 @@ final class Titles {
         if (id == 0) return "";
         String w = words.get(id);
         if (w != null) return w;
-        w = find(id, hex.trim());
-        words.put(id, w);
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) { // never read the game files on the window's thread
+            lookUpLater(id, hex.trim());
+            return "";
+        }
+        return lookUp(id, hex.trim());
+    }
+
+    /** Looks a title up in the game files (slow: they're all read), off the window's thread; one lookup at a time. */
+    private static String lookUp(int id, String hex) {
+        String w;
+        synchronized (FIND_LOCK) {
+            w = words.get(id);
+            if (w != null) return w;
+            w = find(id, hex);
+            words.put(id, w);
+        }
         try {
-            Files.write(new File("titles-debug.txt").toPath(), debug, StandardCharsets.UTF_8);
+            List<String> copy;
+            synchronized (debug) {
+                copy = new ArrayList<>(debug);
+            }
+            Files.write(new File("titles-debug.txt").toPath(), copy, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }
         return w;
+    }
+
+    private static final Object FIND_LOCK = new Object();
+    private static final java.util.Set<Integer> pending = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Looks the title up in the background, then redraws the pages (the window showed it without its title meanwhile). */
+    private static void lookUpLater(int id, String hex) {
+        if (!pending.add(id)) return;
+        Thread t = new Thread(() -> {
+            try {
+                lookUp(id, hex);
+            } finally {
+                pending.remove(id);
+            }
+            Runnable r = whenLoaded;
+            if (r != null) javax.swing.SwingUtilities.invokeLater(r);
+        }, "look up title");
+        t.setDaemon(true);
+        t.start();
     }
 
     /** Looks the id up in the extracted game files: an entry with type="0x..." and its display name. */
@@ -195,11 +232,44 @@ final class Titles {
         }
     }
 
-    private static List<Info> all;
+    private static volatile List<Info> all;
+    private static final java.util.concurrent.atomic.AtomicBoolean loading = new java.util.concurrent.atomic.AtomicBoolean();
+    /** Runs on the window's thread once the titles have been read in the background (redraws the pages). */
+    static volatile Runnable whenLoaded;
     private static final Pattern OBJECT = Pattern.compile("<Object\\b([^>]*)>(.*?)</Object>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
-    /** Every title in the game files (empty ones left out), or an empty list until they're extracted. */
-    static synchronized List<Info> all() {
+    /**
+     * Every title in the game files (empty ones left out), or an empty list until they're extracted. On the window's
+     * thread it never waits (2.34.22): reading the game files can stall for a long time on a slow disk, so it starts
+     * the read in the background and answers "none yet"; {@link #whenLoaded} redraws the pages afterwards.
+     */
+    static List<Info> all() {
+        List<Info> a = all;
+        if (a != null) return a;
+        if (!javax.swing.SwingUtilities.isEventDispatchThread()) return read();
+        if (loading.compareAndSet(false, true)) {
+            Thread t = new Thread(() -> {
+                List<Info> got = read();
+                loading.set(false);
+                Runnable r = whenLoaded;
+                if (!got.isEmpty() && r != null) javax.swing.SwingUtilities.invokeLater(r);
+            }, "read titles");
+            t.setDaemon(true);
+            t.start();
+        }
+        return new ArrayList<>();
+    }
+
+    private static List<Info> read() {
+        synchronized (READ_LOCK) {
+            return readLocked();
+        }
+    }
+
+    /** The full title read has its own lock, so it never holds up Titles' other (quick) methods. */
+    private static final Object READ_LOCK = new Object();
+
+    private static List<Info> readLocked() {
         if (all != null) return all;
         List<Info> out = new ArrayList<>();
         File[] files = new File("assets/xml").listFiles((d, n) -> n.toLowerCase(Locale.ROOT).endsWith(".xml"));
@@ -242,7 +312,7 @@ final class Titles {
     }
 
     /** Forget the list (after the game files are read again). */
-    static synchronized void reset() {
+    static void reset() {
         all = null;
         words.clear();
         kinds.clear();

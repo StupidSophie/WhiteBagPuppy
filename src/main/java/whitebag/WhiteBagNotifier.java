@@ -428,6 +428,7 @@ public class WhiteBagNotifier {
         if (rescued != null) SwingUtilities.invokeLater(() -> app.log(rescued));
         FreezeWatch.start(); // a stuck window writes freeze-report.txt (what each thread was doing)
         MemoryTrim.start(); // hand back memory Java isn't using (it kept ~1.7 GB on one PC for ~320 MB in use)
+        Titles.whenLoaded = () -> { for (Account a : app.accounts) a.refreshPages(); }; // titles read in the background
         ItemXml.whenLoaded = () -> { // item names read in the background: drop what was worked out without them, then redraw
             LootBook.reset();
             Titles.reset();

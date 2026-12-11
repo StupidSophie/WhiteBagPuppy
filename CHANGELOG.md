@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.22
+
+- **Fixed:** the Titles page and titles on boards no longer freeze the pup's window when Windows is slow to open files.
+  Titles are now read in the background, and appear a moment later.
+
 ## 2.34.21
 
 - **Fixed:** the pup uses about 250 MB less memory. It kept the game's two big sprite sheets fully unpacked the whole
