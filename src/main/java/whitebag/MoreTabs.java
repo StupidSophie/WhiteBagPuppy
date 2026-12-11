@@ -32,6 +32,7 @@ final class MoreTabs {
     abstract static class Page extends JPanel {
         final LogTabs.WidthPanel list = new LogTabs.WidthPanel(null);
         private final Timer refresh;
+        private boolean building, again; // window's thread only
 
         Page() {
             super(new BorderLayout());
@@ -74,13 +75,56 @@ final class MoreTabs {
             });
         }
 
+        /**
+         * Redraws the page. Since 2.34.22 the disk work comes first, in the background: it waits for the history files to
+         * have been read ({@link HistoryWarmup}) and runs {@link #prepare()}; then {@link #fill()} builds the page on the
+         * window's thread as Swing expects, from what's already in memory. One at a time, with any asked for meanwhile
+         * done once after.
+         */
         private void rebuild() {
-            list.removeAll();
-            fill();
-            list.add(Box.createVerticalGlue());
-            list.revalidate();
-            list.repaint();
+            if (building) {
+                again = true;
+                return;
+            }
+            building = true;
+            PAGE_BUILDERS.execute(() -> {
+                HistoryWarmup.awaitReady();
+                try {
+                    LootBook.places(); // the collection book's item matching (CPU and a debug file): done here if it was reset
+                    LootBook.shinies();
+                    prepare();
+                } catch (Throwable e) {
+                    System.out.println(getClass().getSimpleName() + " couldn't get ready: " + e);
+                }
+                SwingUtilities.invokeLater(() -> {
+                    list.removeAll();
+                    try {
+                        fill();
+                    } catch (Throwable e) {
+                        System.out.println(getClass().getSimpleName() + " couldn't draw: " + e);
+                        e.printStackTrace();
+                    }
+                    list.add(Box.createVerticalGlue());
+                    list.revalidate();
+                    list.repaint();
+                    building = false;
+                    if (again) {
+                        again = false;
+                        rebuild();
+                    }
+                });
+            });
         }
+
+        /** Reads anything from disk the page needs that isn't already in memory (runs off the window's thread). */
+        void prepare() {
+        }
+
+        private static final java.util.concurrent.ExecutorService PAGE_BUILDERS = java.util.concurrent.Executors.newCachedThreadPool(r -> {
+            Thread t = new Thread(r, "page builder");
+            t.setDaemon(true);
+            return t;
+        });
 
         abstract void fill();
 

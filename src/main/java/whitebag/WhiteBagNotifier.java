@@ -428,6 +428,8 @@ public class WhiteBagNotifier {
         if (rescued != null) SwingUtilities.invokeLater(() -> app.log(rescued));
         FreezeWatch.start(); // a stuck window writes freeze-report.txt (what each thread was doing)
         MemoryTrim.start(); // hand back memory Java isn't using (it kept ~1.7 GB on one PC for ~320 MB in use)
+        HistoryWarmup.start(); // read the history files in the background, so the window never does it first
+        Titles.whenLoaded = () -> { for (Account a : app.accounts) a.refreshPages(); }; // titles read in the background
         ItemXml.whenLoaded = () -> { // item names read in the background: drop what was worked out without them, then redraw
             LootBook.reset();
             Titles.reset();
@@ -1827,6 +1829,7 @@ public class WhiteBagNotifier {
             settings.setProperty("app.icon", p.name());
             saveSettings();
             if (frame != null) frame.setIconImages(AppIcon.images(p));
+            TaskbarIcon.apply(p); // the installed pup's shortcuts and taskbar pin use pup.ico
             log("*wags* new app icon: " + p.label.toLowerCase(java.util.Locale.ROOT) + "!");
         }), 6);
     }
@@ -2360,6 +2363,7 @@ public class WhiteBagNotifier {
             }
         });
         frame.setIconImages(AppIcon.images(AppIcon.of(settings.getProperty("app.icon"))));
+        TaskbarIcon.apply(AppIcon.of(settings.getProperty("app.icon"))); // updating puts the default pup.ico back
 
         // Background picture: put "background.png" next to the jar. Falls back to the plain colour if it's missing.
         final java.awt.image.BufferedImage bg = loadBackground();

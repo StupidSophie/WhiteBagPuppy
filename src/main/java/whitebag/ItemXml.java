@@ -164,6 +164,40 @@ final class ItemXml {
         synchronized (logged) {
             if (!logged.add(id)) return;
         }
+        // 2.34.22: written by one background thread, in batches. Called for every item while pages match names, it
+        // opened item-debug.txt once per item on the window's thread, which froze it on a PC slow to open files.
+        unbadged.add(new Object[]{id, name, libraryLabels});
+        if (unbadgedWriting.compareAndSet(false, true)) {
+            Thread t = new Thread(ItemXml::writeUnbadged, "item debug");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            t.start();
+        }
+    }
+
+    private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> unbadged = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static final java.util.concurrent.atomic.AtomicBoolean unbadgedWriting = new java.util.concurrent.atomic.AtomicBoolean();
+
+    private static void writeUnbadged() {
+        while (true) {
+            try {
+                Thread.sleep(2000); // let a page's worth gather, then write them in one go
+            } catch (InterruptedException ignored) {
+            }
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            for (Object[] u; (u = unbadged.poll()) != null; ) lines.add(unbadgedLine((Integer) u[0], (String) u[1], (String) u[2]));
+            if (!lines.isEmpty()) {
+                try {
+                    Files.write(Paths.get("item-debug.txt"), lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                } catch (Exception ignored) {
+                }
+            }
+            unbadgedWriting.set(false);
+            if (unbadged.isEmpty() || !unbadgedWriting.compareAndSet(false, true)) return; // more came in: go round again
+        }
+    }
+
+    private static String unbadgedLine(int id, String name, String libraryLabels) {
         Info x = of(id);
         StringBuilder sb = new StringBuilder();
         sb.append(id).append(" | ").append(name).append(" | labels: ").append(libraryLabels == null ? "-" : libraryLabels);
@@ -174,11 +208,7 @@ final class ItemXml {
             if (xml.length() > 1500) xml = xml.substring(0, 1500) + "...";
             sb.append(" | ").append(xml);
         }
-        try {
-            Files.write(Paths.get("item-debug.txt"), Collections.singletonList(sb.toString()), StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (Exception ignored) {
-        }
+        return sb.toString();
     }
 
     private static String xml(Element e) {
