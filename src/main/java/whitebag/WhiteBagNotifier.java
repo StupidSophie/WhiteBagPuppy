@@ -933,7 +933,9 @@ public class WhiteBagNotifier {
             for (int k = 0; k < 8; k++) if (max[k] > 0 && d.stats[k] >= max[k]) maxed++;
             stats = maxed + "/8";
         }
-        postDeath(url, name.isEmpty() ? "Your character" : name, d.classType, d.level, d.baseFame, d.totalFame, d.killedBy, stats,
+        // what they died wearing, so Biscuit's /upe leaderboard can show it for the run that just ended
+        String gearQuery = BiscuitLinks.deathGear(url, name, d.charId, d.classType, gear);
+        postDeath(url, gearQuery, name.isEmpty() ? "Your character" : name, d.classType, d.level, d.baseFame, d.totalFame, d.killedBy, stats,
                 d.lastHits == null ? "" : d.lastHits, gear, data, false);
     }
 
@@ -950,6 +952,11 @@ public class WhiteBagNotifier {
 
     /** A death post laid out like Biscuit's graveyard posts: the text, then the character and its gear on a card. */
     private void postDeath(String url, String name, int classType, int level, int baseFame, int totalFame, String killer, String stats,
+                           String lastHits, int[] gear, String[] data, boolean test) {
+        postDeath(url, "", name, classType, level, baseFame, totalFame, killer, stats, lastHits, gear, data, test);
+    }
+
+    private void postDeath(String url, String gearQuery, String name, int classType, int level, int baseFame, int totalFame, String killer, String stats,
                            String lastHits, int[] gear, String[] data, boolean test) {
         java.util.List<ItemInfo> items = new java.util.ArrayList<>();
         for (int k = 0; k < gear.length; k++) {
@@ -980,7 +987,7 @@ public class WhiteBagNotifier {
                 + "&name=" + urlEncode(name) + (killer == null || killer.isEmpty() ? "" : "&killer=" + urlEncode(killer))
                 + (baseFame >= 0 ? "&fame=" + baseFame : "") + (totalFame > 0 ? "&total=" + totalFame : "")
                 + (classType > 0 ? "&cls=" + urlEncode(AboutMe.objectName(classType, "")) : "") + (level > 0 ? "&lvl=" + level : "")
-                + (test ? "&test=1" : "");
+                + (test ? "&test=1" : "") + (gearQuery == null ? "" : gearQuery);
         webhook.sendJson(target, json, pic != null ? java.util.Collections.singletonMap("death.png", pic) : java.util.Collections.emptyMap(), "death");
     }
 

@@ -46,6 +46,17 @@ final class BiscuitLinks {
         return b.toString();
     }
 
+    /** What a character died wearing, for a death post sent to a Biscuit link (2.34.30): the /upe leaderboard
+     *  shows it for runs that are over. Empty for webhooks or when there's nothing to say. */
+    static String deathGear(String url, String name, int charId, int classType, int[] gear) {
+        if (!DiscordWebhook.isBiscuitLink(url) || name == null || name.isEmpty() || gear == null || gear.length != 4) return "";
+        StringBuilder b = new StringBuilder("&gname=").append(urlEncode(name)).append("&gear=");
+        for (int k = 0; k < 4; k++) b.append(k > 0 ? "," : "").append(gear[k]);
+        if (charId > 0) b.append("&gchar=").append(charId);
+        if (classType > 0) b.append("&gcls=").append(urlEncode(AboutMe.objectName(classType, "")));
+        return b.toString();
+    }
+
     static String biscuitLinkIn(java.util.Properties s) {
         for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
             String u = s.getProperty(k, "");
