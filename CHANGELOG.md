@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.23
+
+- **Fixed:** a forged Boundless Vessel now scores as tier 5 for the UPE, as it should, not tier 3.
+
 ## 2.34.22
 
 - **Fixed:** pages no longer freeze the pup's window when Windows is slow to open files. Your history is read in the
