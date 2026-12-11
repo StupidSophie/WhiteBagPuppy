@@ -2355,6 +2355,10 @@ public class WhiteBagNotifier {
         router = new AccountRouter(accounts, this::addAccount);
         AccountRouter.log = this::log;
         AccountRouter.onPlaying = a -> SwingUtilities.invokeLater(() -> showAccount(a));
+        if (PcHealth.oldJavaJar()) { // 2.34.28
+            log("*tilts head* you're running the jar on Java " + System.getProperty("java.version") + ". The White Bag Puppy exe from "
+                    + "femcore.gay is faster and uses less memory (it brings its own newer Java), and it keeps all your data.");
+        }
         BadgesPage.diagnose = () -> {
             StringBuilder sb = new StringBuilder("*sniffs around* accounts: ");
             for (Account x : accounts) sb.append("page ").append(x.index + 1).append(x == selected ? " (showing)" : "")

@@ -473,6 +473,12 @@ final class Account {
         closeCalls.register(bus);
         closeCalls.onZero = () -> host.contestDied(this, me.charId(), "");
         me.onUpgrade = u -> host.contestUpgrade(this, u);
+        me.onBehind = ms -> {
+            int mem = PcHealth.memoryPercent();
+            host.log(prefix() + "*pants* I'm running about " + (ms / 1000) + " s behind the game, so bags and sounds may come late."
+                    + (mem >= PcHealth.HIGH_PERCENT ? " Your PC is using " + mem + "% of its memory: closing Chrome and other apps you're not using will help."
+                    : " Your PC is busy: closing apps you're not using will help."));
+        };
         players.register(bus);
         vault.register(bus);
         // realm events now come from the RealmStock feed (Events tab), not from this client

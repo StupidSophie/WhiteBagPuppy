@@ -3,6 +3,17 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.28
+
+- **New:** the Connection check warns when your PC is low on memory, with tips to free some up. It also says if
+  you're running the jar on an old Java, where the exe would be faster.
+- **New:** the diary says when the pup is running several seconds behind the game, so late bags and sounds have an
+  explanation.
+- **Changed:** the pup shows whichever game account you're playing, so the account switcher and "I only play one
+  account" are gone. Each account still keeps its own badges, collection and logs.
+- **Changed:** troubleshooting files (lag, memory and debug reports) are only saved when "Save debug files" is ticked
+  on Home. Crash and freeze reports are still saved.
+
 ## 2.34.27
 
 - **Fixed:** bag sounds and posts coming minutes late on slower PCs. The sound now plays right away, and the game

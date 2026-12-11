@@ -89,6 +89,7 @@ final class Doctor {
                 : new Line(Mark.OK, "No posts stuck waiting", null));
         game(h, out);
         update(h, out);
+        pc(out);
         folder(out);
         last = out;
         lastAt = System.currentTimeMillis();
@@ -218,6 +219,22 @@ final class Doctor {
         else out.add(new Line(Mark.OK, "Up to date (" + UpdateCheck.VERSION + ")", null));
     }
 
+    /** 2.34.28: the PC's memory, and the jar on an old Java. */
+    private static void pc(List<Line> out) {
+        int used = PcHealth.memoryPercent();
+        if (used >= PcHealth.HIGH_PERCENT) {
+            out.add(new Line(Mark.WARN, "Your PC is low on memory (" + used + "% used, " + PcHealth.memoryText() + ")",
+                    "The game, the pup and everything else slow down when memory is this full. Close Chrome and other apps you're not "
+                            + "using while you play, turn off Discord's hardware acceleration, and restart the game every few hours."));
+        } else if (used >= 0) {
+            out.add(new Line(Mark.OK, "Your PC has memory to spare (" + used + "% used)", null));
+        }
+        if (PcHealth.oldJavaJar()) {
+            out.add(new Line(Mark.WARN, "You're running the jar on Java " + System.getProperty("java.version"),
+                    "The White Bag Puppy exe from femcore.gay is faster and uses less memory. It brings its own newer Java and keeps all your data."));
+        }
+    }
+
     private static void folder(List<Line> out) {
         File dir = new File("").getAbsoluteFile();
         try {
@@ -287,6 +304,9 @@ final class Doctor {
         if (h.onlineLast() != 0) b.append(", last answer ").append(h.onlineLast() < 0 ? "none (couldn't reach)" : String.valueOf(h.onlineLast())).append(' ').append(ago(h.onlineLastAt()));
         b.append('\n');
         b.append("Posts waiting: ").append(Outbox.waiting()).append('\n');
+        int mem = PcHealth.memoryPercent();
+        if (mem >= 0) b.append("PC memory: ").append(mem).append("% used (").append(PcHealth.memoryText()).append(")\n");
+        if (MeTracker.mostBehindMs > 0) b.append("Most behind the game: ").append(MeTracker.mostBehindMs / 1000.0).append(" s\n");
 
         List<Line> check = last;
         if (check != null) {
