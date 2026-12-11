@@ -7,6 +7,8 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Fixed:** bag sounds and posts coming minutes late on slower PCs. The sound now plays right away, and the game
   picture and post are made in the background, so the pup never stops reading the game to wait for them.
+- **Fixed:** UPE item upgrades (like a tome going Rare) not counting after the pup had been busy for a few seconds.
+  It only starts over now when game messages were really missed, not when they were just read late.
 
 ## 2.34.26
 
