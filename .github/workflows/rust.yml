@@ -1,0 +1,43 @@
+name: rust
+
+# The Rust rewrite (rust/): tests on Linux, including reading thousands of packets with both the Rust code and the
+# pup's Java parser and comparing; and a Windows build of wbp-sniff with its tests run there too.
+on:
+  pull_request:
+    paths: ["rust/**", ".github/workflows/rust.yml", "lib/**"]
+  push:
+    branches: [main]
+    paths: ["rust/**", ".github/workflows/rust.yml", "lib/**"]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the Java pup (the reference the Rust code is checked against)
+        run: ./build-jar.sh
+      - name: Format, lint and test
+        working-directory: rust
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test --release
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and build
+        working-directory: rust
+        run: |
+          cargo test --release
+          cargo build --release -p wbp-sniff
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wbp-sniff-windows
+          path: rust/target/release/wbp-sniff.exe

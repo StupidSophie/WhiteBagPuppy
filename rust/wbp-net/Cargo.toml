@@ -1,0 +1,10 @@
+[package]
+name = "wbp-net"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "White Bag Puppy: capturing the game's traffic (Npcap/libpcap, loaded at run time) and putting its TCP back in order"
+
+[dependencies]
+wbp-proto = { path = "../wbp-proto" }
+libloading = "0.9"

@@ -1,0 +1,49 @@
+# White Bag Puppy in Rust
+
+The pup is being rewritten in Rust to make it faster, smaller and lighter on memory. This is the first part: the
+game-traffic core, and a small program that uses it to log bags.
+
+| Crate | What it does |
+|---|---|
+| `wbp-proto` | The game's RC4 cipher, packet framing, finding the cipher position when joining a connection part way through (from its tick packets), and readers for the packets the pup uses so far: UPDATE, NEWTICK, MAPINFO and CREATE_SUCCESS. |
+| `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings. |
+| `wbp-sniff` | Logs the area you enter, your character, and every loot bag with its items. It can also record a session or replay one. |
+
+## The Java version is the reference
+
+`wbp-proto/tests/java_parity.rs` makes 20,000 packets: well-formed, cut short, with random bytes changed, and with
+every stat number 0–255. It reads them with both this code and the pup's own Java parser (`parity/Parity.java`,
+built against `build/WhiteBagPuppy.jar`) and checks that every field matches, including which packets both refuse.
+It also compares the first 100,000 bytes of both RC4 keystreams.
+
+The code is ported from RealmShark (MIT, <https://github.com/X-com/RealmShark>), which the Puppy library builds on.
+The library uses the same keys and the same numbers for all 166 packet types.
+
+## Changes from the Java version
+
+- **TCP:** sequence numbers wrap at 2^32 (the Java stalled there). A resent segment that overlaps data already
+  read is trimmed instead of stalling the stream. A lost segment is skipped after a while, and the cipher is found
+  again.
+- **Cipher search:** the search for the cipher position makes one pass over the keystream, instead of copying the
+  cipher state twice at every position.
+- **Errors:** a broken packet is an error the caller handles, not an exception.
+
+## Running it
+
+```
+cd rust
+cargo test --release                                     # everything (the Java comparison needs ../build/WhiteBagPuppy.jar)
+cargo run --release -p wbp-sniff                         # watch live (Npcap on Windows; run as administrator)
+cargo run --release -p wbp-sniff -- --record play.pcap   # watch and keep a recording
+cargo run --release -p wbp-sniff -- --replay play.pcap   # read a recording
+```
+
+GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (the `wbp-sniff-windows` artifact).
+
+## What's next
+
+1. Item names and tiers from the game files.
+2. The rest of the packets the pup reads.
+3. Bag, UPE and death logic, ported with the Java tests.
+4. Posting: cards and webhooks.
+5. The window.
