@@ -20,6 +20,8 @@ public final class AllTests {
         runningBehindNote();
         healthChip();
         biscuitLinks();
+        upeTierFixes();
+        sharpPictures();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -223,5 +225,38 @@ public final class AllTests {
         expectEq("https://femcore.gay/pup/post?code=ab-1&kind=upe", BiscuitLinks.upeUrl(s), "UPE posts go through the /pup link");
         expectEq("https://discord.com/api/webhooks/1/x", BiscuitLinks.withGear("https://discord.com/api/webhooks/1/x", null),
                 "plain webhooks get nothing extra");
+    }
+
+    /** UPE tier fixes (Boundless Vessel is tier 5): each entry in TIER_FIXES reads back as its tier. */
+    static void upeTierFixes() {
+        System.out.println("UPE tier fixes");
+        Contest.loadTierFixes(null);
+        expectEq(5, Contest.fixFor(-1, "Boundless Vessel"), "Boundless Vessel is tier 5");
+        int bad = 0;
+        for (String part : Contest.TIER_FIXES.split(";")) {
+            int eq = part.lastIndexOf('=');
+            if (eq <= 0) continue;
+            Integer got = Contest.fixFor(-1, part.substring(0, eq).trim());
+            if (got == null || got != Integer.parseInt(part.substring(eq + 1).trim())) bad++;
+        }
+        expectEq(0, bad, "every tier fix reads back");
+    }
+
+    /**
+     * Sharp post pictures (2.34.24-2.34.26): whole-number blocks, then a 1px black outline including the corners, and
+     * every item in a post drawn at the same scale. A made-up 8x8 sprite (a 4x4 square), no game art.
+     */
+    static void sharpPictures() {
+        System.out.println("Sharp pictures");
+        java.awt.image.BufferedImage sprite = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 2; y < 6; y++) for (int x = 2; x < 6; x++) sprite.setRGB(x, y, 0xFFE53935);
+        java.awt.image.BufferedImage t = LootImage.thinOutlined(sprite, 3);
+        expect(t.getWidth() == 26 && t.getHeight() == 26, "scaled 3x with a 1px border (" + t.getWidth() + "x" + t.getHeight() + ")");
+        expectEq(0xFFE53935, t.getRGB(1 + 4 * 3, 1 + 4 * 3), "the inside keeps its colour");
+        expectEq(0xFF000000, t.getRGB(1 + 2 * 3 - 1, 1 + 4 * 3), "a 1px black outline at the edge");
+        expectEq(0xFF000000, t.getRGB(1 + 2 * 3 - 1, 1 + 2 * 3 - 1), "the outline wraps the corners too");
+        expectEq(0, t.getRGB(1 + 2 * 3 - 2, 1 + 4 * 3) >>> 24, "nothing past the outline");
+        java.awt.image.BufferedImage icon = LootImage.gameIcon(sprite, 56, null);
+        expect(icon.getWidth() == 4 * 6 + 2, "post icons scale by the whole sprite cell: 6x for an 8x8 cell in a 56px box (" + icon.getWidth() + ")");
     }
 }
