@@ -8,7 +8,8 @@ game-traffic core, and a small program that uses it to log bags.
 | `wbp-proto` | The game's RC4 cipher, packet framing, finding the cipher position when joining a connection part way through (from its tick packets), and readers for all 34 packets the pup uses: UPDATE, NEWTICK, MAPINFO, CREATE_SUCCESS, chat, notifications, deaths, damage, trades, the vault, the forge, reward chests, quests, parties, shots, and the client's HELLO and MOVE. |
 | `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings, with the login blanked. |
 | `wbp-items` | Item names and badges (UT, ST, T12, Potion...) from the game's own `resources.assets`: reads its XML text assets straight out of the Unity file, then names each item by the pup's `ItemInfo` rules. Nothing is written to disk. |
-| `wbp-sniff` | Logs the area you enter, your character, and every loot bag with its items by name. It can also record a session or replay one. |
+| `wbp-core` | The pup's game logic: loot bags (each held 900 ms while its items arrive, a full bag and its overflow as one post, the bag colours to post), item rarity from enchantment data, UPE upgrades (held 2.5 s before they count, swaps and different copies ignored, starting over after a gap), deaths (yours, and the game's notices for guildmates) and which account each game connection belongs to. Time is passed in, so a session replays exactly. |
+| `wbp-sniff` | Logs the area you enter, your character, every loot bag with its items by name and rarity, UPE upgrades and deaths, for each game account. It can also record a session or replay one. |
 
 ## The Java version is the reference
 
@@ -25,6 +26,15 @@ on the prompts in the real session.
 
 The code is ported from RealmShark (MIT, <https://github.com/X-com/RealmShark>), which the Puppy library builds on.
 The library uses the same keys and the same numbers for all 166 packet types.
+
+## The game logic matches the Java
+
+`wbp-core/tests/java_tests.rs` is the pup's own Java tests for bags and UPE upgrades (`AllTests.java`), ported with the
+same game messages and checks. `wbp-core/tests/java_parity.rs` feeds the same made-up inputs to this code and to the
+pup's Java (`parity/CoreParity.java`): 20,000 enchantment entries (broken Base64 included), 5,000 map and player
+names, 6,000 death notices (text and the game's JSON) and a 6,000-step script of slot and rarity changes for the
+upgrade watcher. The bag tracker's Java runs on timers, so its rules are checked as scenarios
+(`wbp-core/tests/bags.rs`), as are more router cases (`wbp-core/tests/router.rs`).
 
 ## Items match the Java
 
@@ -76,6 +86,5 @@ GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (
 
 ## What's next
 
-1. Bag, UPE and death logic, ported with the Java tests.
-2. Posting: cards and webhooks (with item sprites from the game files).
-3. The window.
+1. Posting: cards and webhooks (with item sprites from the game files).
+2. The window.

@@ -1,5 +1,6 @@
-//! White Bag Puppy (Rust), first step: watches the game and logs where you are, your character and every loot bag
-//! that drops, with its items. No window yet.
+//! White Bag Puppy (Rust), so far: watches the game and logs where you are, your character, every loot bag that drops
+//! with its items (a full bag and its overflow as one), your UPE upgrades, and deaths (yours and your guild's). Each
+//! game account's packets are kept apart. No window yet.
 //!
 //!     wbp-sniff                       watch live (needs Npcap on Windows, libpcap elsewhere; run as admin/root)
 //!     wbp-sniff --record play.pcap    watch live and keep a recording of the game traffic
@@ -21,104 +22,127 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
+use wbp_core::bags::{BagKind, BagTracker, Delivery};
+use wbp_core::deaths;
+use wbp_core::enchant::Rarity;
+use wbp_core::router::{Routed, Router};
+use wbp_core::upgrades::MyUpgrades;
 use wbp_items::Items;
 use wbp_net::live::Pcap;
 use wbp_net::pcapfile;
 use wbp_net::scrub::Scrubber;
 use wbp_net::wire;
 use wbp_net::{NetEvent, Tracker};
-use wbp_proto::packets::{ObjectStatus, Packet, StatValue};
+use wbp_proto::packets::Packet;
 use wbp_proto::stream::Event;
 
-/// The bags the pup knows (object type, name), as `BagType` in the Java.
-const BAGS: [(u16, &str); 14] = [
-    (1292, "White"),
-    (1296, "Boosted White"),
-    (1708, "Red"),
-    (1728, "Boosted Red"),
-    (1295, "Orange"),
-    (1727, "Boosted Orange"),
-    (1294, "Gold"),
-    (1724, "Boosted Gold"),
-    (1288, "Egg Basket"),
-    (1723, "Boosted Egg Basket"),
-    (1291, "Blue"),
-    (1726, "Boosted Blue"),
-    (1289, "Cyan"),
-    (1725, "Boosted Cyan"),
-];
+/// One of the pup's accounts: its bags, its character's upgrades, and where it is.
+struct Pup {
+    bags: BagTracker,
+    me: MyUpgrades,
+    name: String,
+}
 
-/// Inventory slots are stats 8 to 15 (an item's object type, -1 for empty).
-const INVENTORY: std::ops::RangeInclusive<u8> = 8..=15;
-
-struct Bag {
-    name: &'static str,
-    items: [i32; 8],
+impl Pup {
+    fn new() -> Pup {
+        let mut bags = BagTracker::new();
+        bags.watched = BagKind::ALL.into(); // the logger shows every bag
+        Pup {
+            bags,
+            me: MyUpgrades::new(),
+            name: String::new(),
+        }
+    }
 }
 
 #[derive(Default)]
 struct Game {
-    area: String,
-    bags: HashMap<i32, Bag>,
+    router: Router,
+    pups: Vec<Pup>,
+    /// each connection's game server
+    servers: HashMap<u32, String>,
     packets: u64,
     /// the game's items, once read (in the background, so watching starts straight away)
     items: Arc<OnceLock<Items>>,
 }
 
-fn items_of(status: &ObjectStatus, items: &mut [i32; 8]) -> bool {
-    let mut changed = false;
-    for st in &status.stats {
-        if INVENTORY.contains(&st.id) {
-            if let StatValue::Int(v) = st.value {
-                let slot = (st.id - 8) as usize;
-                changed |= items[slot] != v;
-                items[slot] = v;
-            }
+impl Game {
+    fn new(items: Arc<OnceLock<Items>>) -> Game {
+        Game {
+            pups: vec![Pup::new()],
+            items,
+            ..Default::default()
         }
     }
-    changed
-}
 
-fn show_items(items: &[i32; 8], known: Option<&Items>) -> String {
-    let ids: Vec<String> = items
-        .iter()
-        .filter(|&&i| i > 0)
-        .map(|&i| match known {
+    /// "[account 2] " when more than one game account has turned up.
+    fn who(&self, a: usize) -> String {
+        if self.pups.len() > 1 {
+            format!("[account {}] ", a + 1)
+        } else {
+            String::new()
+        }
+    }
+
+    fn item(&self, id: i32, rarity: Rarity) -> String {
+        let r = if rarity == Rarity::None {
+            String::new()
+        } else {
+            format!(" ({})", rarity.label())
+        };
+        match self.items.get() {
             Some(k) => {
-                let info = k.info(i);
+                let info = k.info(id);
+                let shiny = if k.is_shiny(id) { " ✨" } else { "" };
                 if info.badge.is_empty() {
-                    info.name
+                    format!("{}{shiny}{r}", info.name)
                 } else {
-                    format!("{} [{}]", info.name, info.badge)
+                    format!("{} [{}]{shiny}{r}", info.name, info.badge)
                 }
             }
-            None => i.to_string(),
-        })
-        .collect();
-    if ids.is_empty() {
-        "empty".into()
-    } else {
-        ids.join(", ")
-    }
-}
-
-impl Game {
-    fn packet(&mut self, incoming: bool, kind: u8, payload: &[u8]) {
-        self.packets += 1;
-        if !incoming {
-            return;
+            None => format!("{id}{r}"),
         }
+    }
+
+    fn packet(&mut self, conn: u32, incoming: bool, kind: u8, payload: &[u8], now: i64) {
+        self.packets += 1;
         let p = match Packet::decode(kind, payload) {
+            Ok(Packet::Other(_)) => return,
             Ok(p) => p,
             Err(e) => {
-                eprintln!("  couldn't read a type {kind} packet: {e}");
+                if incoming {
+                    eprintln!("  couldn't read a type {kind} packet: {e}");
+                }
                 return;
             }
         };
+        let ip = self.servers.get(&conn).cloned().unwrap_or_default();
+        for r in self.router.packet(conn, &ip, p) {
+            match r {
+                Routed::NewAccount(_) => self.pups.push(Pup::new()),
+                Routed::Playing(a) => {
+                    if self.pups.len() > 1 || a > 0 {
+                        let label = self.router.accounts[a].label.clone().unwrap_or_default();
+                        println!("Now playing on account {} {label}", a + 1);
+                    }
+                }
+                Routed::Log(l) => eprintln!("({l})"),
+                Routed::Packet {
+                    account, packet, ..
+                } => self.handle(account, &packet, now),
+            }
+        }
+        self.poll(now);
+    }
+
+    fn handle(&mut self, a: usize, p: &Packet, now: i64) {
+        let who = self.who(a);
+        let pup = &mut self.pups[a];
+        let mut bags = Vec::new();
+        let mut ups = Vec::new();
         match p {
             Packet::MapInfo(m) => {
-                self.bags.clear();
-                self.area = m.name.clone();
+                pup.bags.map_info(m);
                 let (mods, grade) = m.modifier_parts();
                 let mods: Vec<String> = mods
                     .into_iter()
@@ -126,8 +150,8 @@ impl Game {
                     .filter(|s| !s.is_empty())
                     .collect();
                 println!(
-                    "Entered {}{}{}",
-                    m.name,
+                    "{who}Entered {}{}{}",
+                    pup.bags.map_name(),
                     if mods.is_empty() {
                         String::new()
                     } else {
@@ -137,64 +161,120 @@ impl Game {
                 );
             }
             Packet::CreateSuccess(c) => {
-                println!("Playing character #{} (object {})", c.char_id, c.object_id)
+                pup.bags.create_success(c);
+                pup.me.create_success(c);
+                println!(
+                    "{who}Playing character #{} (object {})",
+                    c.char_id, c.object_id
+                );
             }
             Packet::Update(u) => {
-                for o in &u.new_objects {
-                    if let Some(&(_, name)) = BAGS.iter().find(|(t, _)| *t == o.kind) {
-                        let mut items = [-1; 8];
-                        items_of(&o.status, &mut items);
-                        println!(
-                            "{name} bag in {} at ({:.1}, {:.1}): {}",
-                            self.area,
-                            o.status.pos.x,
-                            o.status.pos.y,
-                            show_items(&items, self.items.get())
-                        );
-                        self.bags.insert(o.status.id, Bag { name, items });
+                bags = pup.bags.update(u, now);
+                ups = pup.me.update(u, now);
+                if pup.name.is_empty() {
+                    if let Some(n) = self.router.accounts[a].label.clone() {
+                        pup.name = n;
                     }
-                }
-                for gone in &u.drops {
-                    self.bags.remove(gone);
                 }
             }
             Packet::NewTick(t) => {
-                for s in &t.statuses {
-                    if let Some(bag) = self.bags.get_mut(&s.id) {
-                        if items_of(s, &mut bag.items) {
-                            println!(
-                                "  {} bag now: {}",
-                                bag.name,
-                                show_items(&bag.items, self.items.get())
-                            );
-                        }
+                bags = pup.bags.new_tick(t, now);
+                ups = pup.me.new_tick(t, now);
+            }
+            Packet::Death(d) => {
+                let d = deaths::my_death(d, pup.me.char_id);
+                let bonuses = if d.bonuses.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", d.bonuses.join(", "))
+                };
+                println!(
+                    "{who}Your character #{} died, killed by {}: {} fame{bonuses}",
+                    d.char_id, d.killed_by, d.total_fame
+                );
+            }
+            Packet::Notification(n) => {
+                if let Some(d) = deaths::death_notice(n) {
+                    if !d.name.eq_ignore_ascii_case(&pup.name) {
+                        let level = if d.level > 0 {
+                            format!(" at level {}", d.level)
+                        } else {
+                            String::new()
+                        };
+                        println!("{who}{} died{level}, killed by {}", d.name, d.killer);
                     }
                 }
             }
-            _ => {} // packets this logger doesn't show
+            _ => {}
+        }
+        for u in ups {
+            println!(
+                "{who}Upgrade: {} in slot {} went {} -> {}",
+                self.item(u.item, Rarity::None),
+                u.slot,
+                if u.from == Rarity::None {
+                    "plain"
+                } else {
+                    u.from.label()
+                },
+                u.to.label()
+            );
+        }
+        self.show_bags(a, bags);
+    }
+
+    /// Bags whose wait is over.
+    fn poll(&mut self, now: i64) {
+        for a in 0..self.pups.len() {
+            let bags = self.pups[a].bags.poll(now);
+            self.show_bags(a, bags);
+        }
+    }
+
+    fn show_bags(&self, a: usize, bags: Vec<Delivery>) {
+        let who = self.who(a);
+        for d in bags {
+            let items: Vec<String> = d
+                .drop
+                .items()
+                .iter()
+                .map(|(id, r)| self.item(*id, *r))
+                .collect();
+            println!(
+                "{who}{} bag in {} at ({:.1}, {:.1}): {}",
+                d.drop.kind.name(),
+                d.drop.map_name,
+                d.drop.x,
+                d.drop.y,
+                if items.is_empty() {
+                    "empty".to_string()
+                } else {
+                    items.join(", ")
+                }
+            );
         }
     }
 }
 
-fn run(events: &mut Vec<NetEvent>, game: &mut Game) {
+fn run(events: &mut Vec<NetEvent>, game: &mut Game, now: i64) {
     for e in events.drain(..) {
         match e {
             NetEvent::Opened {
                 conn,
                 fresh,
                 server,
-            } => eprintln!(
-                "[connection {conn}] to {}.{}.{}.{} ({})",
-                server[0],
-                server[1],
-                server[2],
-                server[3],
-                if fresh {
-                    "from its start"
-                } else {
-                    "already going: finding the cipher"
-                }
-            ),
+            } => {
+                let ip = format!("{}.{}.{}.{}", server[0], server[1], server[2], server[3]);
+                eprintln!(
+                    "[connection {conn}] to {ip} ({})",
+                    if fresh {
+                        "from its start"
+                    } else {
+                        "already going: finding the cipher"
+                    }
+                );
+                game.servers.insert(conn, ip);
+            }
             NetEvent::Stream {
                 conn,
                 incoming,
@@ -217,10 +297,16 @@ fn run(events: &mut Vec<NetEvent>, game: &mut Game) {
                 if incoming { "server" } else { "client" },
                 gap.missing
             ),
-            NetEvent::Closed { conn } => eprintln!("[connection {conn}] closed"),
+            NetEvent::Closed { conn } => {
+                eprintln!("[connection {conn}] closed");
+                game.router.closed(conn);
+                game.servers.remove(&conn);
+            }
             NetEvent::Packet {
-                incoming, frame, ..
-            } => game.packet(incoming, frame.kind, &frame.payload),
+                conn,
+                incoming,
+                frame,
+            } => game.packet(conn, incoming, frame.kind, &frame.payload, now),
         }
     }
 }
@@ -246,12 +332,12 @@ fn main() {
         return;
     }
 
-    let mut game = Game::default();
+    let mut game = Game::new(Arc::new(OnceLock::new()));
     let scrubbing = args.iter().any(|a| a == "--scrub");
     match game_file.filter(|_| !scrubbing) {
         Some(path) => {
             let cell = game.items.clone();
-            std::thread::spawn(move || {
+            let load = std::thread::spawn(move || {
                 let t = Instant::now();
                 match Items::from_game(&path) {
                     Ok(items) => {
@@ -268,7 +354,12 @@ fn main() {
                     ),
                 }
             });
+            // a recording isn't live: read the game files first, so its bags get their item names
+            if opt("--replay").is_some() {
+                let _ = load.join();
+            }
         }
+        None if scrubbing => {}
         None => eprintln!(
             "(game files not found, so items show as numbers: give their place with --game)"
         ),
@@ -318,9 +409,10 @@ fn main() {
         while let Some(r) = rec.next_record().unwrap_or_else(|e| fail(&e.to_string())) {
             if let Ok(seg) = wire::segment(link, &r.data) {
                 tracker.segment(&seg, |e| events.push(e));
-                run(&mut events, &mut game);
+                run(&mut events, &mut game, (r.ts_us / 1000) as i64);
             }
         }
+        game.poll(i64::MAX); // the last bags, whose wait the recording ended in
         eprintln!(
             "Read {} game packets in {:.2?}",
             game.packets,
@@ -385,7 +477,7 @@ fn main() {
             }
         }
         tracker.segment(&seg, |e| events.push(e));
-        run(&mut events, &mut game);
+        run(&mut events, &mut game, (c.ts_us / 1000) as i64);
     }
     stop.store(true, Ordering::Relaxed);
 }

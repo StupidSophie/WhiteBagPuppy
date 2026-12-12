@@ -7,5 +7,6 @@ description = "White Bag Puppy (Rust): watches the game and logs areas, characte
 
 [dependencies]
 wbp-items = { path = "../wbp-items" }
+wbp-core = { path = "../wbp-core" }
 wbp-proto = { path = "../wbp-proto" }
 wbp-net = { path = "../wbp-net" }

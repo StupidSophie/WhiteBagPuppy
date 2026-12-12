@@ -67,6 +67,20 @@ impl Items {
         info::item_info(id, self.object(id))
     }
 
+    /// A shiny item: "SHINY" in its labels, or a name (or internal name) ending " Shiny" (as the pup's
+    /// `LootBook.isShiny`).
+    pub fn is_shiny(&self, id: i32) -> bool {
+        let Some(o) = self.object(id) else {
+            return false;
+        };
+        let labelled = o
+            .labels
+            .to_uppercase()
+            .split(|c: char| c == ',' || c == ';' || c.is_ascii_whitespace())
+            .any(|l| l.trim() == "SHINY");
+        labelled || self.info(id).name.ends_with(" Shiny") || o.id_name.ends_with(" Shiny")
+    }
+
     /// The ids of every item (objects with a slot), in order.
     pub fn item_ids(&self) -> Vec<i32> {
         let mut ids: Vec<i32> = self
