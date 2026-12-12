@@ -723,25 +723,38 @@ fn sprites_command(pup: &str, game_file: Option<PathBuf>) {
             atlas: 0,
         };
         let ours = piece_from(&mut f, s, whole).unwrap_or_else(|e| fail(&e.to_string()));
-        let mut differ = 0u64;
-        let mut first = None;
+        let (mut opaque, mut partly) = (0u64, 0u64);
+        let mut examples = Vec::new();
         for (k, (a, b)) in ours.rgba.chunks(4).zip(theirs.chunks(4)).enumerate() {
             // a see-through pixel's colour doesn't show
             if a != b && !(a[3] == 0 && b[3] == 0) {
-                differ += 1;
-                first.get_or_insert(k);
+                if a[3] == 255 && b[3] == 255 {
+                    opaque += 1;
+                } else {
+                    partly += 1;
+                }
+                if examples.len() < 3 {
+                    examples.push(format!(
+                        "({}, {}) here {:?}, pup's {:?}",
+                        k as u32 % w,
+                        k as u32 / w,
+                        a,
+                        b
+                    ));
+                }
             }
         }
-        match first {
-            None => eprintln!(
+        if opaque + partly == 0 {
+            eprintln!(
                 "{name}: every pixel the same as the pup's ({w}x{h}, {:.2?})",
                 t.elapsed()
-            ),
-            Some(k) => eprintln!(
-                "{name}: {differ} pixels DIFFERENT (first at {}, {})",
-                k as u32 % w,
-                k as u32 / w
-            ),
+            );
+        } else {
+            eprintln!(
+                "{name}: {} pixels DIFFERENT ({opaque} solid, {partly} partly see-through), e.g. {}",
+                opaque + partly,
+                examples.join("; ")
+            );
         }
     }
     // a few to look at

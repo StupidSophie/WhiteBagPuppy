@@ -266,6 +266,46 @@ pub fn read_piece(path: &Path, s: &SheetImage, r: Rect) -> io::Result<Sprite> {
     piece_from(&mut f, s, r)
 }
 
+/// The JDK's `div8table` (Java2D's AlphaMath): `p / a` in 0-255 terms, as Java2D builds it in fixed point.
+fn div8() -> &'static [[u8; 256]; 256] {
+    static T: std::sync::OnceLock<Box<[[u8; 256]; 256]>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut t = Box::new([[0u8; 256]; 256]);
+        for i in 1..256u32 {
+            let inc = ((0xffu32 << 24) + i / 2) / i;
+            let mut val: u32 = 1 << 23;
+            for j in 0..i {
+                t[i as usize][j as usize] = (val >> 24) as u8;
+                val = val.wrapping_add(inc);
+            }
+            for j in i..256 {
+                t[i as usize][j as usize] = 255;
+            }
+        }
+        t
+    })
+}
+
+/// A pixel as the Java pup's extractor leaves it: it reads the sheet as premultiplied and draws it back, so a
+/// partly see-through pixel's colour goes `c * a` (Java's float maths, rounded) then back through Java2D's divide
+/// table, losing a little; a see-through pixel becomes 0. Checked against Java for every alpha and colour value.
+pub fn java_round_trip(px: &mut [u8]) {
+    let a = px[3];
+    if a == 255 {
+        return;
+    }
+    if a == 0 {
+        px.copy_from_slice(&[0, 0, 0, 0]);
+        return;
+    }
+    let na = a as f32 * (1.0f32 / 255.0);
+    let row = &div8()[a as usize];
+    for c in &mut px[..3] {
+        let p = (*c as f32 * na + 0.5) as usize;
+        *c = row[p.min(255)];
+    }
+}
+
 pub fn piece_from<R: Read + Seek>(f: &mut R, s: &SheetImage, r: Rect) -> io::Result<Sprite> {
     let mut out = Sprite::new(r.w as u32, r.h as u32);
     let (sw, sh) = (s.width as i64, s.height as i64);
@@ -289,5 +329,33 @@ pub fn piece_from<R: Read + Seek>(f: &mut R, s: &SheetImage, r: Rect) -> io::Res
         let at = ((y * r.w as i64 + (x0 - r.x as i64)) * 4) as usize;
         out.rgba[at..at + row.len()].copy_from_slice(&row);
     }
+    for px in out.rgba.chunks_mut(4) {
+        java_round_trip(px);
+    }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn like_the_java_extractor() {
+        // (alpha, colour) -> colour, from the Java pup's own conversion
+        for (a, c, want) in [
+            (22u8, 122u8, 127u8),
+            (138, 47, 46),
+            (2, 64, 128),
+            (104, 2, 2),
+            (17, 8, 15),
+            (254, 250, 250),
+            (1, 200, 255),
+            (255, 37, 37),
+        ] {
+            let mut px = [c, c, c, a];
+            super::java_round_trip(&mut px);
+            assert_eq!(px, [want, want, want, a], "alpha {a}, colour {c}");
+        }
+        let mut px = [9, 9, 9, 0];
+        super::java_round_trip(&mut px);
+        assert_eq!(px, [0, 0, 0, 0]);
+    }
 }
