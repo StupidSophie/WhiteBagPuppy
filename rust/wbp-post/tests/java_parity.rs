@@ -44,7 +44,14 @@ fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../wbp-items/tests/data/xml")
 }
 
+/// The Java side, compiled once for all the tests here (they run at the same time: compiling for each one let a test
+/// start Java while another was still writing the class file).
 fn harness() -> Option<(PathBuf, PathBuf)> {
+    static ONCE: std::sync::OnceLock<Option<(PathBuf, PathBuf)>> = std::sync::OnceLock::new();
+    ONCE.get_or_init(compile_harness).clone()
+}
+
+fn compile_harness() -> Option<(PathBuf, PathBuf)> {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let jar = std::env::var_os("WBP_JAR")
         .map(PathBuf::from)
