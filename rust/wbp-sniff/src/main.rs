@@ -399,6 +399,14 @@ fn items_command(args: &[String], game_file: Option<PathBuf>) {
             .filter(|v| !v.starts_with("--"))
             .cloned()
     };
+    let compare = after("--compare-xml");
+    if let Some(dir) = &compare {
+        if !std::path::Path::new(dir).is_dir() {
+            fail(&format!(
+                "there's no folder {dir}: give the assets\\xml folder inside your White Bag Puppy folder"
+            ));
+        }
+    }
     let path = game_file.unwrap_or_else(|| {
         fail("the game files weren't found where the game installs: give their place with --game")
     });
@@ -432,7 +440,7 @@ fn items_command(args: &[String], game_file: Option<PathBuf>) {
         std::fs::write(&to, &ours).unwrap_or_else(|e| fail(&format!("can't write {to}: {e}")));
         eprintln!("Wrote every item to {to}");
     }
-    let Some(dir) = after("--compare-xml") else {
+    let Some(dir) = compare else {
         return;
     };
     // the Java writes each XML text asset as <name>.xml, numbering repeated names (name2, name3...)

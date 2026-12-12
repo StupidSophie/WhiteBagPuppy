@@ -92,8 +92,10 @@ impl Items {
 pub fn find_game() -> Option<PathBuf> {
     let mut tries = Vec::new();
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        let base = PathBuf::from(local).join("RealmOfTheMadGod/Production");
-        tries.push(base.join("RotMG Exalt_Data/resources.assets"));
+        let base = PathBuf::from(local)
+            .join("RealmOfTheMadGod")
+            .join("Production");
+        tries.push(base.join("RotMG Exalt_Data").join("resources.assets"));
     }
     if let Some(home) = std::env::var_os("HOME") {
         tries.push(PathBuf::from(home).join(
