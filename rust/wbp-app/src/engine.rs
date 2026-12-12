@@ -41,11 +41,17 @@ pub struct PostConfig {
     pub save: Option<PathBuf>,
     /// the bag colours posted
     pub kinds: HashSet<BagKind>,
+    /// only post a bag with an item at least this rare: 0 any, 1 uncommon ... 4 divine, 5 ([`SHINY_ONLY`]) only bags
+    /// with a shiny item, from every bag colour ("discord.minRarity")
+    pub min_rarity: u8,
     /// what the posts say they're from
     pub user_agent: String,
     /// where posts wait while Biscuit is restarting
     pub outbox: PathBuf,
 }
+
+/// [`PostConfig::min_rarity`]: only bags with a shiny item.
+pub const SHINY_ONLY: u8 = 5;
 
 impl PostConfig {
     /// White bags, as the pup posts by default.
@@ -158,7 +164,11 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(sink: Sink) -> Engine {
-        let items = Arc::new(OnceLock::new());
+        Engine::with_game_files(sink, Arc::new(OnceLock::new()))
+    }
+
+    /// With the game files kept in `items` (shared with a window that shows sprites).
+    pub fn with_game_files(sink: Sink, items: Arc<OnceLock<GameFiles>>) -> Engine {
         Engine {
             sink,
             tracker: Tracker::new(),
@@ -723,7 +733,32 @@ impl Engine {
     /// Posts (or saves) a bag of a colour being posted, on the posting thread.
     fn post(&self, d: &Delivery) {
         let Some(p) = &self.posting else { return };
-        if !p.cfg.kinds.contains(&d.drop.kind) {
+        let items = d.drop.items();
+        let shiny = |id: i32| self.items.get().is_some_and(|g| g.items.is_shiny(id));
+        let min = p.cfg.min_rarity;
+        // "Shiny only" takes a shiny from a bag of any colour
+        let any_shiny = items.iter().any(|(id, _)| shiny(*id));
+        if !p.cfg.kinds.contains(&d.drop.kind) && !(min == SHINY_ONLY && any_shiny) {
+            return;
+        }
+        let rare_enough = match min {
+            0 => true,
+            SHINY_ONLY => any_shiny,
+            m => items
+                .iter()
+                .any(|(_, r)| *r != Rarity::None && *r as u8 >= m),
+        };
+        if !rare_enough {
+            if p.cfg.url.is_some() {
+                self.note(if min == SHINY_ONLY {
+                    "*sniffs* no shiny item in it, so it stays off Discord.".to_string()
+                } else {
+                    format!(
+                        "*sniffs* nothing {} or better in it, so it stays off Discord.",
+                        Rarity::ALL[min.min(4) as usize].label()
+                    )
+                });
+            }
             return;
         }
         let (drop, items, sink) = (d.drop.clone(), self.items.clone(), self.sink.clone());

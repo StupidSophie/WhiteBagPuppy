@@ -400,6 +400,40 @@ fn java_date(secs: i64) -> String {
     )
 }
 
+/// This run's best items from the run file's lines (name, points, why), most points first: the lines after the last
+/// "==" (a new run), each item once with its points added up.
+pub fn best_of(lines: &[String]) -> Vec<[String; 3]> {
+    let mut by: Vec<(String, [String; 3])> = Vec::new();
+    for l in lines {
+        if l.starts_with("==") {
+            by.clear();
+            continue;
+        }
+        let f: Vec<&str> = l.split('|').collect();
+        if f.len() < 7 {
+            continue;
+        }
+        let key = if f.len() >= 9 && !f[8].is_empty() {
+            f[8].to_string()
+        } else {
+            item_key(f[2])
+        };
+        let Some(pts) = strict_int(f[5]) else { break };
+        match by.iter_mut().find(|(k, _)| *k == key) {
+            None => by.push((key, [f[2].to_string(), pts.to_string(), f[6].to_string()])),
+            Some((_, b)) => {
+                b[1] = (strict_int(&b[1]).unwrap_or(0) + pts).to_string();
+                if pts > 0 {
+                    b[0] = f[2].to_string(); // the upgraded copy's name (the shiny, say)
+                }
+            }
+        }
+    }
+    let mut out: Vec<[String; 3]> = by.into_iter().map(|(_, b)| b).collect();
+    out.sort_by_key(|b| -strict_int(&b[1]).unwrap_or(0));
+    out
+}
+
 /// The contest: its settings, its run file and this run's items.
 pub struct Contest {
     /// The pup's settings, which keep the contest's character and total (`contest.*`).
@@ -1550,35 +1584,7 @@ impl Contest {
 
     /// This run's items (since the last "started" line), each once: {name, points in all, map}, best first.
     pub fn best(&self) -> Vec<[String; 3]> {
-        let mut by: Vec<(String, [String; 3])> = Vec::new();
-        for l in self.read_lines() {
-            if l.starts_with("==") {
-                by.clear();
-                continue;
-            }
-            let f: Vec<&str> = l.split('|').collect();
-            if f.len() < 7 {
-                continue;
-            }
-            let key = if f.len() >= 9 && !f[8].is_empty() {
-                f[8].to_string()
-            } else {
-                item_key(f[2])
-            };
-            let Some(pts) = strict_int(f[5]) else { break };
-            match by.iter_mut().find(|(k, _)| *k == key) {
-                None => by.push((key, [f[2].to_string(), pts.to_string(), f[6].to_string()])),
-                Some((_, b)) => {
-                    b[1] = (strict_int(&b[1]).unwrap_or(0) + pts).to_string();
-                    if pts > 0 {
-                        b[0] = f[2].to_string(); // the upgraded copy's name (the shiny, say)
-                    }
-                }
-            }
-        }
-        let mut out: Vec<[String; 3]> = by.into_iter().map(|(_, b)| b).collect();
-        out.sort_by_key(|b| -strict_int(&b[1]).unwrap_or(0));
-        out
+        best_of(&self.read_lines())
     }
 
     /// The total post's text: total, items and best drops (the pup's own count).

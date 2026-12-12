@@ -269,3 +269,45 @@ fn a_second_account_is_named() {
     let one = wbp_app::Account { index: 0, of: 1 };
     assert_eq!(one.to_string(), "");
 }
+
+#[test]
+fn only_bags_rare_enough_are_posted() {
+    use wbp_core::enchant::Rarity;
+    let dir = std::env::temp_dir().join(format!("wbp-app-rare-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (mut e, seen) = engine();
+    e.set_posting(PostConfig {
+        url: Some("https://discord.com/api/webhooks/0/not-sent".into()),
+        save: Some(dir.clone()),
+        kinds: PostConfig::default_kinds(),
+        min_rarity: Rarity::Rare as u8,
+        outbox: dir.join("outbox"),
+        ..Default::default()
+    });
+    e.decoded(1, map("Nexus"), 0);
+    // no enchantment data: every item is plain, so nothing is rare enough
+    e.decoded(1, bag(900, BagKind::White, &[0xc06]), 1000);
+    e.poll(1000 + COLLECT_MS + 1);
+    let said: Vec<String> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|ev| match ev {
+            Event::Note(n) => Some(n.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        said.iter()
+            .any(|n| n == "*sniffs* nothing Rare or better in it, so it stays off Discord."),
+        "{said:?}"
+    );
+    e.finish();
+    let posts = std::fs::read_dir(&dir).map_or(0, |d| {
+        d.flatten()
+            .filter(|f| f.file_name().to_string_lossy().ends_with(".json"))
+            .count()
+    });
+    assert_eq!(posts, 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
