@@ -11,7 +11,8 @@
 //!                                     also check the game files read the same as the Java pup's copy of them
 //!     wbp-sniff --webhook <Discord webhook or Biscuit link>   post bags (white ones, or --bags red,orange,... or all;
 //!                                     --mention <your Discord id> to be pinged)
-//!                                     deaths (yours and your guild's) go there too, or to --deaths <link>; --no-deaths
+//!                                     deaths (yours and your guild's) go there too, or to --deaths <link>; --no-deaths;
+//!                                     --screenshot puts a picture of the game under bag posts (Windows)
 //!     wbp-sniff --save-posts posts    save each bag's post (its message and pictures) to a folder instead, to look at
 //!     wbp-sniff --sprites <WhiteBagPuppy folder>
 //!                                     check the sprites read from the game files match the Java pup's copies
@@ -100,6 +101,8 @@ struct Posting {
     /// the links, as the pup's settings ("webhook.url", "deaths.url")
     settings: HashMap<String, String>,
     deaths: bool,
+    /// a picture of the game under bag posts (live only)
+    screenshot: bool,
     url: Option<String>,
     mention: Option<String>,
     save: Option<PathBuf>,
@@ -443,11 +446,30 @@ impl Game {
             p.save.clone(),
             p.saved.clone(),
         );
+        let shoot = p.screenshot;
         let job = move |poster: &wbp_post::send::Poster| {
             let dropped_at = drop.seen_ms / 1000;
             let extras = wbp_post::message::Extras::default();
-            let (json, files) =
-                wbp_post::bag_post(&drop, dropped_at, items.get(), mention.as_deref(), &extras);
+            // the game as it is now, straight after the bag
+            let shot = if shoot {
+                match wbp_post::shot::capture() {
+                    Ok(j) => Some(j),
+                    Err(why) => {
+                        eprintln!("(*tilts head* no game picture this time: {why}.)");
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            let (json, files) = wbp_post::bag_post(
+                &drop,
+                dropped_at,
+                items.get(),
+                mention.as_deref(),
+                &extras,
+                shot,
+            );
             let what = format!("{} bag", drop.kind.name());
             if let Some(dir) = save {
                 let n = saved.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
@@ -803,6 +825,7 @@ fn posting(args: &[String], opt: &dyn Fn(&str) -> Option<String>) -> Option<Post
     Some(Posting {
         settings,
         deaths: !args.iter().any(|a| a == "--no-deaths"),
+        screenshot: args.iter().any(|a| a == "--screenshot") && opt("--replay").is_none(),
         url,
         mention: opt("--mention"),
         save,
