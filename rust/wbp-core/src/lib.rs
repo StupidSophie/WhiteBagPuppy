@@ -8,5 +8,6 @@
 pub mod bags;
 pub mod deaths;
 pub mod enchant;
+pub mod players;
 pub mod router;
 pub mod upgrades;

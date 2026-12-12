@@ -391,3 +391,55 @@ fn bag_posts_match_java() {
     );
     compare("bags", &inputs, &rust);
 }
+
+#[test]
+fn post_links_match_java() {
+    let links = [
+        "",
+        "https://discord.com/api/webhooks/1/x",
+        "https://discord.com/api/webhooks/2/y",
+        "https://femcore.gay/pup/post?code=ab-1",
+        "https://femcore.gay/pup/post?code=ab-1&kind=bags",
+        " https://femcore.gay/pup/post?code=cd-2 ",
+        "junk",
+    ];
+    let keys = ["webhook.url", "deaths.url", "badges.url", "contest.webhook"];
+    let mut r = Rng(0x0057_0011);
+    let mut inputs = Vec::new();
+    let mut rust = Vec::new();
+    for _ in 0..3000 {
+        let mut settings = std::collections::HashMap::new();
+        let mut words = Vec::new();
+        for k in keys {
+            if r.chance(60) {
+                let v = r.pick(&links).to_string();
+                words.push(hex(v.as_bytes()));
+                settings.insert(k.to_string(), v);
+            } else {
+                words.push("-".into());
+            }
+        }
+        if r.chance(20) {
+            settings.insert("biscuit.preferWebhooks".into(), "true".into());
+            words.push(hex(b"true"));
+        } else {
+            words.push("-".into());
+        }
+        let own = r.pick(&links).to_string();
+        let kind = r.pick(&["deaths", "badges", "bags", ""]);
+        words.push(hex(own.as_bytes()));
+        words.push(if kind.is_empty() {
+            "-".into()
+        } else {
+            hex(kind.as_bytes())
+        });
+        inputs.push(words.join(" "));
+        rust.push(hex(wbp_post::links::post_url(
+            &settings,
+            &own,
+            (!kind.is_empty()).then_some(kind),
+        )
+        .as_bytes()));
+    }
+    compare("posturl", &inputs, &rust);
+}

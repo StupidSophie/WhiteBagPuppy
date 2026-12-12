@@ -19,6 +19,9 @@ import java.util.List;
  *                  (text as hex, - for none; flags bag/loot/icon as 0/1; items "id:entry,..." with entries as hex)
  *   multipart <file>  each line "boundary json files" (files "name:hex,..."): the body, as hex
  *   icons <file>   each line "box w h argbhex": LootImage.gameIcon(sprite, box, no glow) as "w h argbhex"
+ *   deaths <file>  each line a death: "n url gearQuery name classType level baseFame totalFame killer stats lastHits gear data test
+ *                  sprites" (text as hex, - for none; gear "a,b,c,d"; data "hex,hex,..." or -; sprites "id=w.h.argb;...")
+ *                  through WhiteBagNotifier.postDeath: "url json" (hex), writing death-n.png if it has a picture
  *   cards <file>   each line a card: "n bagType bagSprite items", items "id:name:badge:rgb:enchant:sprite;..."
  *                  (sprites "w.h.argbhex" or -); writes card-n.png, bag-n.png, icon-n.png beside the file
  */
@@ -45,7 +48,7 @@ public class PostParity {
     }
 
     public static void main(String[] a) throws Exception {
-        if (a[0].equals("bags")) {
+        if (a[0].equals("bags") || a[0].equals("deaths")) {
             // the game files, as the pup reads them
             Method m = assets.AssetExtractor.class.getDeclaredMethod("extractAssetsFromXML");
             m.setAccessible(true);
@@ -92,6 +95,58 @@ public class PostParity {
                 java.awt.image.BufferedImage img = image(p[1] + "." + p[2] + "." + p[3]);
                 java.awt.image.BufferedImage out = LootImage.gameIcon(img, Integer.parseInt(p[0]), null);
                 return out == null ? "null" : out.getWidth() + " " + out.getHeight() + " " + argb(out);
+            }
+            case "posturl": {
+                // settings: webhook.url deaths.url badges.url contest.webhook biscuit.preferWebhooks, then own and kind
+                Object pup = notifier();
+                Field sf = WhiteBagNotifier.class.getDeclaredField("settings");
+                sf.setAccessible(true);
+                java.util.Properties s = new java.util.Properties();
+                String[] keys = {"webhook.url", "deaths.url", "badges.url", "contest.webhook", "biscuit.preferWebhooks"};
+                for (int k = 0; k < keys.length; k++) if (!p[k].equals("-")) s.setProperty(keys[k], unhex(p[k]));
+                sf.set(pup, s);
+                Method m = WhiteBagNotifier.class.getDeclaredMethod("postUrl", String.class, String.class);
+                m.setAccessible(true);
+                return hex((String) m.invoke(pup, unhex(p[5]), unhex(p[6])));
+            }
+            case "deaths": {
+                final java.util.Map<Integer, java.awt.image.BufferedImage> sprites = new java.util.HashMap<>();
+                if (!p[14].isEmpty()) for (String sp : p[14].split(";")) {
+                    String[] kv = sp.split("=", 2);
+                    sprites.put(Integer.parseInt(kv[0]), image(kv[1]));
+                }
+                LootImage.sprites = sprites::get;
+                String[] gs = p[11].split(",");
+                int[] gear = new int[gs.length];
+                for (int k = 0; k < gs.length; k++) gear[k] = Integer.parseInt(gs[k]);
+                String[] data = null;
+                if (!p[12].equals("-")) {
+                    String[] hs = p[12].split(",", -1);
+                    data = new String[hs.length];
+                    for (int k = 0; k < hs.length; k++) data[k] = unhex(hs[k]);
+                }
+                final String[] got = new String[3];
+                final byte[][] pic = new byte[1][];
+                DiscordWebhook capture = new DiscordWebhook(m -> { }) {
+                    @Override
+                    public void sendJson(String url, String json, java.util.Map<String, byte[]> files, String what) {
+                        got[0] = url;
+                        got[1] = json;
+                        got[2] = what;
+                        pic[0] = files.get("death.png");
+                    }
+                };
+                Object pup = notifier();
+                Field wf = WhiteBagNotifier.class.getDeclaredField("webhook");
+                wf.setAccessible(true);
+                wf.set(pup, capture);
+                Method pd = WhiteBagNotifier.class.getDeclaredMethod("postDeath", String.class, String.class, String.class, int.class, int.class,
+                        int.class, int.class, String.class, String.class, String.class, int[].class, String[].class, boolean.class);
+                pd.setAccessible(true);
+                pd.invoke(pup, unhex(p[1]), unhex(p[2]), unhex(p[3]), Integer.parseInt(p[4]), Integer.parseInt(p[5]), Integer.parseInt(p[6]),
+                        Integer.parseInt(p[7]), unhex(p[8]), unhex(p[9]), unhex(p[10]), gear, data, p[13].equals("1"));
+                if (pic[0] != null) Files.write(Paths.get(cardsDir).resolve("death-" + p[0] + ".png"), pic[0]);
+                return hex(got[0]) + " " + hex(got[1]) + " " + got[2];
             }
             case "cards": {
                 java.nio.file.Path dir = Paths.get(cardsDir);
@@ -144,6 +199,17 @@ public class PostParity {
     }
 
     static String cardsDir = ".";
+    static Object notifier;
+
+    /** The pup's main class without running its constructor (no window): only for its post-making methods. */
+    static Object notifier() throws Exception {
+        if (notifier != null) return notifier;
+        Field f = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        Object unsafe = f.get(null);
+        notifier = unsafe.getClass().getMethod("allocateInstance", Class.class).invoke(unsafe, WhiteBagNotifier.class);
+        return notifier;
+    }
 
     /** A sprite from "w.h.argbhex". */
     static java.awt.image.BufferedImage image(String s) {

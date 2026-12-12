@@ -160,6 +160,44 @@ pub fn death_gear(
     b
 }
 
+/// Where a kind of post goes (the pup's `postUrl`): its own saved link if it's a good one, else the bag link; but
+/// the /pup link wins (unless someone asked for their webhooks), and a Biscuit link says the kind. With no kind, a
+/// Biscuit link's `&kind=` is taken off.
+pub fn post_url(settings: &HashMap<String, String>, own: &str, kind: Option<&str>) -> String {
+    use crate::message::is_valid_url;
+    let biscuit = biscuit_link_in(settings);
+    let trim = |s: &str| s.trim_matches(|c: char| c <= ' ').to_string();
+    let mut mine = trim(own);
+    if !is_valid_url(&mine) {
+        mine = trim(
+            settings
+                .get("webhook.url")
+                .map(String::as_str)
+                .unwrap_or(""),
+        );
+    }
+    let webhooks_first = settings.get("biscuit.preferWebhooks").map(String::as_str) == Some("true");
+    let u = match &biscuit {
+        Some(b) if !is_biscuit_link(&mine) && !webhooks_first => b.clone(),
+        _ => mine,
+    };
+    match kind {
+        None if is_biscuit_link(&u) => match u.rfind("&kind=") {
+            Some(at)
+                if u[at + 6..]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                    && at + 6 < u.len() =>
+            {
+                u[..at].to_string()
+            }
+            _ => u,
+        },
+        None => u,
+        Some(k) => for_kind(&u, k),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

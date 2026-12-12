@@ -372,6 +372,72 @@ pub fn game_icon(src: &Sprite, fit: u32) -> Option<Sprite> {
     Some(thin_outlined(&body, k))
 }
 
+/// A box blur of radius `r` on premultiplied pixels (Java's 9x9 `ConvolveOp` for r = 4): edge pixels within `r` of
+/// the border are left as they were (EDGE_NO_OP).
+fn box_blur(pm: &[[f32; 4]], w: usize, h: usize, r: usize) -> Vec<[f32; 4]> {
+    let mut out = pm.to_vec();
+    let k = ((2 * r + 1) * (2 * r + 1)) as f32;
+    for y in r..h.saturating_sub(r) {
+        for x in r..w.saturating_sub(r) {
+            let mut sum = [0f32; 4];
+            for yy in y - r..=y + r {
+                for xx in x - r..=x + r {
+                    let p = pm[yy * w + xx];
+                    for c in 0..4 {
+                        sum[c] += p[c];
+                    }
+                }
+            }
+            out[y * w + x] = sum.map(|v| (v / k).round().clamp(0.0, 255.0));
+        }
+    }
+    out
+}
+
+/// A sprite made the game's way with a soft glow in a colour around it (the Java's `gameIcon` with a glow, for
+/// enchanted gear on death cards): 10 pixels of room, the shape in the colour blurred twice, drawn twice under it.
+pub fn game_icon_glow(src: &Sprite, fit: u32, glow: u32) -> Option<Sprite> {
+    let body = game_icon(src, fit)?;
+    let pad = 10usize;
+    let (w, h) = (body.w as usize + pad * 2, body.h as usize + pad * 2);
+    let mut mask = vec![[0f32; 4]; w * h];
+    let (r, g, b) = ((glow >> 16) & 255, (glow >> 8) & 255, glow & 255);
+    for y in 0..body.h as usize {
+        for x in 0..body.w as usize {
+            if body.argb(x as i32, y as i32) >> 24 > 0 {
+                mask[(y + pad) * w + x + pad] = [r as f32, g as f32, b as f32, 255.0];
+            }
+        }
+    }
+    let blurred = box_blur(&box_blur(&mask, w, h, 4), w, h, 4);
+    let mut out = Pixmap::new(w as u32, h as u32)?;
+    let mut glow_pm = Pixmap::new(w as u32, h as u32)?;
+    for (k, p) in blurred.iter().enumerate() {
+        let a = p[3] as u8;
+        let c = |v: f32| (v as u8).min(a);
+        glow_pm.pixels_mut()[k] =
+            tiny_skia::PremultipliedColorU8::from_rgba(c(p[0]), c(p[1]), c(p[2]), a).unwrap();
+    }
+    // twice: a stronger glow, like the game's
+    for _ in 0..2 {
+        out.draw_pixmap(
+            0,
+            0,
+            glow_pm.as_ref(),
+            &PixmapPaint::default(),
+            Transform::identity(),
+            None,
+        );
+    }
+    draw_sprite(&mut out, &body, pad as i32, pad as i32);
+    let mut s = Sprite::new(w as u32, h as u32);
+    for (k, p) in out.pixels().iter().enumerate() {
+        let c = p.demultiply();
+        s.rgba[k * 4..k * 4 + 4].copy_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
+    }
+    Some(s)
+}
+
 /// Draws a sprite with its top left at (x, y), as Java's `drawImage` (blended over what's there).
 fn draw_sprite(pm: &mut Pixmap, s: &Sprite, x: i32, y: i32) {
     let Some(mut img) = Pixmap::new(s.w, s.h) else {
@@ -613,6 +679,50 @@ pub fn loot_png(items: &[CardItem]) -> Option<Vec<u8>> {
         let x = PAD + (k % PER_ROW) * (SLOT + GAP);
         let y = PAD + (k / PER_ROW) * (SLOT + GAP);
         slot(&mut pm, x, y, c, icons[k as usize].as_ref());
+    }
+    png(&pm)
+}
+
+/// A slim death card (death.png): the character, then its equipment like a bag card; enchanted gear glows in its
+/// enchantment's colour. None when there are no pictures at all.
+pub fn death_png(class: Option<&Sprite>, gear: &[CardItem]) -> Option<Vec<u8>> {
+    let who = class.and_then(|s| game_icon(s, SLOT as u32));
+    let icons: Vec<Option<Sprite>> = gear
+        .iter()
+        .map(|c| {
+            c.sprite.and_then(|s| match c.item.enchant {
+                Enchant::None => game_icon(s, (SLOT - 32) as u32),
+                e => game_icon_glow(s, (SLOT - 32) as u32, enchant_color(e)),
+            })
+        })
+        .collect();
+    if who.is_none() && icons.iter().all(Option::is_none) {
+        return None;
+    }
+    let n = gear.len() as i32;
+    let lead = if who.is_some() { SLOT + GAP } else { 0 };
+    let mut w = PAD * 2 + lead + n * SLOT + (n - 1).max(0) * GAP;
+    let h = PAD * 2 + SLOT;
+    if n == 0 {
+        w = PAD * 2 + SLOT;
+    }
+    let mut pm = card(w as u32, h as u32);
+    if let Some(c) = &who {
+        draw_sprite(
+            &mut pm,
+            c,
+            PAD + (SLOT - c.w as i32) / 2,
+            PAD + (SLOT - c.h as i32) / 2,
+        );
+    }
+    for (k, c) in gear.iter().enumerate() {
+        slot(
+            &mut pm,
+            PAD + lead + k as i32 * (SLOT + GAP),
+            PAD,
+            c,
+            icons[k].as_ref(),
+        );
     }
     png(&pm)
 }

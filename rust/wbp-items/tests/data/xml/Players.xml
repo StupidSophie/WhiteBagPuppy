@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Objects>
+  <Object type="0x030e" id="Wizard">
+    <Class>Player</Class>
+    <Texture><File>players</File><Index>16</Index></Texture>
+  </Object>
+  <Object type="0x0310" id="Priest">
+    <Class>Player</Class>
+    <DisplayId>Priest</DisplayId>
+  </Object>
+</Objects>

@@ -11,6 +11,7 @@
 //!                                     also check the game files read the same as the Java pup's copy of them
 //!     wbp-sniff --webhook <Discord webhook or Biscuit link>   post bags (white ones, or --bags red,orange,... or all;
 //!                                     --mention <your Discord id> to be pinged)
+//!                                     deaths (yours and your guild's) go there too, or to --deaths <link>; --no-deaths
 //!     wbp-sniff --save-posts posts    save each bag's post (its message and pictures) to a folder instead, to look at
 //!     wbp-sniff --sprites <WhiteBagPuppy folder>
 //!                                     check the sprites read from the game files match the Java pup's copies
@@ -31,6 +32,7 @@ use std::time::Instant;
 use wbp_core::bags::{BagKind, BagTracker, Delivery};
 use wbp_core::deaths;
 use wbp_core::enchant::Rarity;
+use wbp_core::players::{stat, Me, Players};
 use wbp_core::router::{Routed, Router};
 use wbp_core::upgrades::MyUpgrades;
 use wbp_items::{GameFiles, Items};
@@ -47,9 +49,24 @@ struct Pup {
     bags: BagTracker,
     me: MyUpgrades,
     name: String,
+    /// your character's stats, and the other players in view (for death posts)
+    you: Me,
+    players: Players,
 }
 
 impl Pup {
+    /// With the game files (once read) saying which objects are players.
+    fn with_files(files: &Arc<OnceLock<GameFiles>>) -> Pup {
+        let mut p = Pup::new();
+        let files = files.clone();
+        p.players.is_player =
+            Box::new(move |t| match files.get().and_then(|g| g.items.object(t)) {
+                Some(o) if !o.class.is_empty() => o.class.eq_ignore_ascii_case("Player"),
+                _ => wbp_core::players::CLASSES.contains(&t),
+            });
+        p
+    }
+
     fn new() -> Pup {
         let mut bags = BagTracker::new();
         bags.watched = BagKind::ALL.into(); // the logger shows every bag
@@ -57,6 +74,8 @@ impl Pup {
             bags,
             me: MyUpgrades::new(),
             name: String::new(),
+            you: Me::new(),
+            players: Players::new(),
         }
     }
 }
@@ -72,10 +91,15 @@ struct Game {
     items: Arc<OnceLock<GameFiles>>,
     /// where bags are posted, if anywhere
     posting: Option<Posting>,
+    /// deaths already posted (name -> when), so the same death isn't posted twice
+    deaths_posted: HashMap<String, i64>,
 }
 
 /// Posting bags: to a webhook or Biscuit link, or saved to a folder to look at.
 struct Posting {
+    /// the links, as the pup's settings ("webhook.url", "deaths.url")
+    settings: HashMap<String, String>,
+    deaths: bool,
     url: Option<String>,
     mention: Option<String>,
     save: Option<PathBuf>,
@@ -88,7 +112,7 @@ struct Posting {
 impl Game {
     fn new(items: Arc<OnceLock<GameFiles>>) -> Game {
         Game {
-            pups: vec![Pup::new()],
+            pups: vec![Pup::with_files(&items)],
             items,
             ..Default::default()
         }
@@ -138,7 +162,7 @@ impl Game {
         let ip = self.servers.get(&conn).cloned().unwrap_or_default();
         for r in self.router.packet(conn, &ip, p) {
             match r {
-                Routed::NewAccount(_) => self.pups.push(Pup::new()),
+                Routed::NewAccount(_) => self.pups.push(Pup::with_files(&self.items)),
                 Routed::Playing(a) => {
                     if self.pups.len() > 1 || a > 0 {
                         let label = self.router.accounts[a].label.clone().unwrap_or_default();
@@ -182,6 +206,8 @@ impl Game {
             Packet::CreateSuccess(c) => {
                 pup.bags.create_success(c);
                 pup.me.create_success(c);
+                pup.you.create_success(c);
+                pup.players.create_success(c);
                 println!(
                     "{who}Playing character #{} (object {})",
                     c.char_id, c.object_id
@@ -190,6 +216,8 @@ impl Game {
             Packet::Update(u) => {
                 bags = pup.bags.update(u, now);
                 ups = pup.me.update(u, now);
+                pup.you.update(u);
+                pup.players.update(u, now);
                 if pup.name.is_empty() {
                     if let Some(n) = self.router.accounts[a].label.clone() {
                         pup.name = n;
@@ -199,6 +227,8 @@ impl Game {
             Packet::NewTick(t) => {
                 bags = pup.bags.new_tick(t, now);
                 ups = pup.me.new_tick(t, now);
+                pup.you.new_tick(t);
+                pup.players.new_tick(t);
             }
             Packet::Death(d) => {
                 let d = deaths::my_death(d, pup.me.char_id);
@@ -211,16 +241,62 @@ impl Game {
                     "{who}Your character #{} died, killed by {}: {} fame{bonuses}",
                     d.char_id, d.killed_by, d.total_fame
                 );
+                // the post: what killed it and its fame, with the character as it was
+                let live = pup.you.me.clone();
+                let name = live
+                    .as_ref()
+                    .map(|t| t.name())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "Your character".into());
+                let death = wbp_post::death::Death {
+                    name,
+                    class_type: live.as_ref().map_or(-1, |t| t.object_type),
+                    level: live.as_ref().and_then(|t| t.int(stat::LEVEL)).unwrap_or(-1),
+                    base_fame: live.as_ref().and_then(|t| t.int(stat::FAME)).unwrap_or(-1),
+                    total_fame: d.total_fame,
+                    killer: d.killed_by.clone(),
+                    gear: live.as_ref().map_or([-1; 4], |t| t.gear()),
+                    gear_data: live.as_ref().and_then(|t| t.gear_data()),
+                    ..Default::default()
+                };
+                self.post_death(death, d.char_id, true);
             }
             Packet::Notification(n) => {
                 if let Some(d) = deaths::death_notice(n) {
-                    if !d.name.eq_ignore_ascii_case(&pup.name) {
+                    let me = pup.you.name();
+                    let me = if me.is_empty() { pup.name.clone() } else { me };
+                    // in view: if they're not in your guild, it's not a guild death
+                    let seen = pup.players.find(&d.name, now).cloned();
+                    let guild = pup.you.guild();
+                    let other_guild = seen.as_ref().is_some_and(|t| {
+                        !guild.is_empty() && !guild.eq_ignore_ascii_case(t.text(stat::GUILD).trim())
+                    });
+                    if !d.name.eq_ignore_ascii_case(&me)
+                        && !other_guild
+                        && self.first_death(&d.name, now)
+                    {
                         let level = if d.level > 0 {
                             format!(" at level {}", d.level)
                         } else {
                             String::new()
                         };
                         println!("{who}{} died{level}, killed by {}", d.name, d.killer);
+                        let death = wbp_post::death::Death {
+                            name: d.name.clone(),
+                            class_type: seen.as_ref().map_or(-1, |t| t.object_type),
+                            level: if d.level > 0 {
+                                d.level
+                            } else {
+                                seen.as_ref().and_then(|t| t.int(stat::LEVEL)).unwrap_or(-1)
+                            },
+                            base_fame: seen.as_ref().and_then(|t| t.int(stat::FAME)).unwrap_or(-1),
+                            total_fame: -1,
+                            killer: d.killer.clone(),
+                            gear: seen.as_ref().map_or([-1; 4], |t| t.gear()),
+                            gear_data: seen.as_ref().and_then(|t| t.gear_data()),
+                            ..Default::default()
+                        };
+                        self.post_death(death, -1, false);
                     }
                 }
             }
@@ -248,6 +324,110 @@ impl Game {
             let bags = self.pups[a].bags.poll(now);
             self.show_bags(a, bags);
         }
+    }
+
+    /// True the first time a death is seen in the last 90 s (the same person can die again soon, on a new character).
+    fn first_death(&mut self, name: &str, now: i64) -> bool {
+        self.deaths_posted.retain(|_, at| now - *at <= 90_000);
+        let key = name.to_lowercase();
+        if self.deaths_posted.contains_key(&key) {
+            return false;
+        }
+        self.deaths_posted.insert(key, now);
+        true
+    }
+
+    /// Posts (or saves) a death, on the posting thread. `mine`: your own (with its gear for Biscuit's /upe board).
+    fn post_death(&self, d: wbp_post::death::Death, char_id: i32, mine: bool) {
+        let Some(p) = &self.posting else { return };
+        if !p.deaths {
+            return;
+        }
+        let url = wbp_post::links::post_url(
+            &p.settings,
+            p.settings
+                .get("deaths.url")
+                .map(String::as_str)
+                .unwrap_or(""),
+            Some("deaths"),
+        );
+        let (items, save, saved) = (self.items.clone(), p.save.clone(), p.saved.clone());
+        let job = move |poster: &wbp_post::send::Poster| {
+            let game = items.get();
+            let post = wbp_post::death::death_items(&d, game.map(|g| &g.items));
+            let class_name = game
+                .and_then(|g| g.items.object(d.class_type))
+                .map(|o| {
+                    if o.display.is_empty() {
+                        o.id_name.clone()
+                    } else {
+                        o.display.clone()
+                    }
+                })
+                .unwrap_or_default();
+            let sprites: Vec<_> = post
+                .iter()
+                .map(|i| game.and_then(|g| g.sprite(i.id)))
+                .collect();
+            let class = game.and_then(|g| {
+                if d.class_type > 0 {
+                    g.sprite(d.class_type)
+                } else {
+                    None
+                }
+            });
+            let cards: Vec<wbp_post::card::CardItem> = post
+                .iter()
+                .zip(&sprites)
+                .map(|(i, s)| wbp_post::card::CardItem {
+                    item: i,
+                    rarity: game.map_or(wbp_items::Rarity::None, |g| g.items.info(i.id).rarity),
+                    sprite: s.as_deref(),
+                })
+                .collect();
+            let pic = wbp_post::card::death_png(class.as_deref(), &cards);
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|t| t.as_secs())
+                .unwrap_or(0) as i64;
+            let json = wbp_post::death::death_json(
+                &d,
+                now,
+                (now as usize).wrapping_mul(2654435761) >> 7,
+                pic.is_some(),
+            );
+            let gear_query = if mine {
+                let cls = (!class_name.is_empty()).then_some(class_name.as_str());
+                wbp_post::links::death_gear(&url, &d.name, char_id, cls, &d.gear)
+            } else {
+                String::new()
+            };
+            let target = wbp_post::death::death_target(&url, &d, &class_name, &gear_query);
+            let files: Vec<(String, Vec<u8>)> = pic
+                .into_iter()
+                .map(|p| ("death.png".to_string(), p))
+                .collect();
+            if let Some(dir) = save {
+                let n = saved.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                let base = format!(
+                    "{n:03} death {}",
+                    d.name
+                        .replace(|c: char| !c.is_alphanumeric() && c != ' ', "_")
+                );
+                let _ = std::fs::write(dir.join(format!("{base}.json")), &json);
+                for (name, data) in &files {
+                    let _ = std::fs::write(dir.join(format!("{base} {name}")), data);
+                }
+                eprintln!(
+                    "(saved the death post to {})",
+                    dir.join(format!("{base}.json")).display()
+                );
+            }
+            if wbp_post::message::is_valid_url(&url) {
+                poster.post(&target, &json, &files, "death");
+            }
+        };
+        let _ = p.jobs.send(Box::new(job));
     }
 
     /// Posts (or saves) a bag of a colour being posted, on the posting thread.
@@ -613,7 +793,16 @@ fn posting(args: &[String], opt: &dyn Fn(&str) -> Option<String>) -> Option<Post
     );
     let _ = args;
     let (jobs, thread) = poster.spawn();
+    let mut settings = HashMap::new();
+    if let Some(u) = &url {
+        settings.insert("webhook.url".to_string(), u.clone());
+    }
+    if let Some(u) = opt("--deaths") {
+        settings.insert("deaths.url".to_string(), wbp_post::message::with_scheme(&u));
+    }
     Some(Posting {
+        settings,
+        deaths: !args.iter().any(|a| a == "--no-deaths"),
         url,
         mention: opt("--mention"),
         save,

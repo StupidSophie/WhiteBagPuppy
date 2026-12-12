@@ -4,6 +4,7 @@
 //! Ported from the pup's `DiscordWebhook` and `LootImage`, and checked against them (`tests/java_parity.rs`).
 
 pub mod card;
+pub mod death;
 pub mod links;
 pub mod message;
 pub mod send;
