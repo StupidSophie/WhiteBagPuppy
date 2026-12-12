@@ -19,7 +19,8 @@ import java.util.Properties;
  * 2 = 5, 1 = 1, a UT with no tier 7; then uncommon +1, rare +2, legendary +3, divine +5, shiny +4. ST items are a flat 7
  * instead of their tier (12 from the Shatters). A white bag from Oryx's Sanctuary or Moonlight Village +3, Umi or the
  * Shatters +5. Neo Reality Reactor +10, Neo Laser Rifle +5, other Neo weapons and armor +3; Neo rings and cores don't
- * count. A Forge craft is 5 with Concentrated Soul Fire, 0 without (plus the item's own points the first time).
+ * count. A Forge craft of a UT is 5 with Concentrated Soul Fire, 0 without (plus the item's own points the first time);
+ * forging an ST scores nothing (December 2026).
  * All of them can be changed in the settings (contest.points.*).
  *
  * <p>The dismantling tier comes from the item's power tier in the game files (POWERTIER_S = tier 5, A = 4, B = 3,
@@ -226,6 +227,9 @@ final class Contest {
         if (enchant == null) enchant = Enchant.NONE;
         String how = soulFire ? "forged with Concentrated Soul Fire" : "forged";
         if (!counts(item)) return null; // the UPE is UT and ST only: tiered gear you forge doesn't count
+        // forging an ST doesn't count (December 2026): no points for the item or the Soul Fire, and it isn't noted as
+        // had, so the same ST dropping later still scores. Biscuit shows it crossed out.
+        if ("ST".equals(item.rarity)) return item.name + ": " + how + ", but forging an ST doesn't count for the UPE (0)";
         if (classType > 0 && !canEquip(classType, item.id)) return item.name + ": " + how + ", but can't be equipped by "
                 + (AboutMe.objectName(classType, "").isEmpty() ? "your class" : "a " + AboutMe.objectName(classType, "")) + " (0)";
         long at = System.currentTimeMillis() / 1000;
@@ -372,7 +376,8 @@ final class Contest {
         }
         Have f = have().get("forged:" + scoreKey(it));
         int plain = num("contest.points.forgeCraft", 0), soul = num("contest.points.soulFireCraft", 5), had = f == null ? 0 : f.mod;
-        out.add("Forging it: " + (plain > had ? "+" + (plain - had) : "0") + " (" + (soul > had ? "+" + (soul - had) : "0") + " with Concentrated Soul Fire)"
+        if ("ST".equals(it.rarity)) out.add("Forging it: 0 (forging an ST doesn't count for the UPE; it still scores if one drops)");
+        else out.add("Forging it: " + (plain > had ? "+" + (plain - had) : "0") + " (" + (soul > had ? "+" + (soul - had) : "0") + " with Concentrated Soul Fire)"
                 + (h == null ? ", plus its points above" : ""));
         return out;
     }
