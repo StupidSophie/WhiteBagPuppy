@@ -11,6 +11,7 @@ game-traffic core, and a small program that uses it to log bags.
 | `wbp-core` | The pup's game logic: loot bags (each held 900 ms while its items arrive, a full bag and its overflow as one post, the bag colours to post), item rarity from enchantment data, UPE upgrades (held 2.5 s before they count, swaps and different copies ignored, starting over after a gap), deaths (yours, and the game's notices for guildmates) and which account each game connection belongs to. Time is passed in, so a session replays exactly. |
 | `wbp-upe` | The UPE contest: one character's run, scoring UT and ST drops (dismantling tier, modification, shiny, dungeon and Neo bonuses, reskins, class checks), Forge crafts and upgrades, in the same run file as the Java pup (`upe-contest.txt`), repairs of older runs included; and what a run does with each bag, craft, upgrade and death. |
 | `wbp-post` | Posts: the message for a loot bag (Discord's webhook format, which Biscuit takes too), the link rules (Biscuit links, `&kind=`, Biscuit's moves), the pictures (the items' card, the bag and its icon, with sprites from the game files), and sending: one retry, Discord's "slow down", and an outbox for when Biscuit is restarting. |
+| `wbp-app` | The engine the window and the logger share: captured frames in, what happened out as events (areas, characters, bags with their items, upgrades, deaths, the UPE), with posting on its own thread and the game files read in the background. |
 | `wbp-sniff` | Logs the area you enter, your character, every loot bag with its items by name and rarity, UPE upgrades and deaths, for each game account. It can also record a session or replay one. |
 
 ## The Java version is the reference
@@ -104,6 +105,10 @@ cargo run --release -p wbp-sniff -- --webhook <link>    # post white bags (--bag
 cargo run --release -p wbp-sniff -- --save-posts posts  # save each bag's post to a folder instead
 cargo run --release -p wbp-sniff -- --upe-pick --webhook <link>   # a UPE run on the character you're on
 ```
+
+`wbp-sniff` prints the engine's events (`wbp-app`): notes about connections, the game files and posting to stderr,
+the game to stdout. `wbp-app/tests/engine.rs` checks the events from the real session and from made-up bags, deaths
+and posts.
 
 GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (the `wbp-sniff-windows` artifact).
 

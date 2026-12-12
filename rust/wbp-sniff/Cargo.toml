@@ -11,5 +11,6 @@ wbp-items = { path = "../wbp-items" }
 wbp-core = { path = "../wbp-core" }
 wbp-post = { path = "../wbp-post" }
 wbp-upe = { path = "../wbp-upe" }
+wbp-app = { path = "../wbp-app" }
 wbp-proto = { path = "../wbp-proto" }
 wbp-net = { path = "../wbp-net" }

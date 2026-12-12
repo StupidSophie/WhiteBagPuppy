@@ -1,0 +1,271 @@
+//! The engine reports what happens as events: the real recorded session, and made-up bags, deaths and posts.
+
+use std::sync::{Arc, Mutex};
+
+use wbp_app::{Engine, Event, PostConfig};
+use wbp_core::bags::{BagKind, COLLECT_MS};
+use wbp_core::deaths::PLAYER_DEATH;
+use wbp_net::pcapfile;
+use wbp_proto::game::Notification;
+use wbp_proto::packets::{
+    CreateSuccess, MapInfo, Object, ObjectStatus, Packet, Pos, Stat, StatValue, Update,
+};
+
+/// An engine whose events are kept.
+fn engine() -> (Engine, Arc<Mutex<Vec<Event>>>) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let keep = seen.clone();
+    let e = Engine::new(Arc::new(move |ev| keep.lock().unwrap().push(ev)));
+    (e, seen)
+}
+
+#[test]
+fn the_real_session_as_events() {
+    let (mut e, seen) = engine();
+    let file = std::fs::File::open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../wbp-net/tests/data/play.pcap"
+    ))
+    .unwrap();
+    let mut rec = pcapfile::Reader::new(std::io::BufReader::new(file)).unwrap();
+    let link = rec.link_type;
+    while let Some(r) = rec.next_record().unwrap() {
+        e.frame(link, &r.data, r.ts_us);
+    }
+    e.finish();
+    assert_eq!(e.packets(), 4371);
+    let seen = seen.lock().unwrap();
+    let areas: Vec<String> = seen
+        .iter()
+        .filter_map(|ev| match ev {
+            Event::Entered { map, .. } => Some(map.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        areas,
+        [
+            "Vault",
+            "Nexus",
+            "Nexus",
+            "Realm of the Mad God",
+            "Pirate Cave",
+            "Realm of the Mad God"
+        ]
+    );
+    let cave = seen
+        .iter()
+        .find_map(|ev| match ev {
+            Event::Entered {
+                map,
+                modifiers,
+                grade,
+                ..
+            } if map == "Pirate Cave" => Some((modifiers.clone(), grade.clone())),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(
+        cave,
+        (
+            vec!["ELITEBOSS_3".to_string(), "WEAK_2".to_string()],
+            Some("B".to_string())
+        )
+    );
+    let chars: Vec<i32> = seen
+        .iter()
+        .filter_map(|ev| match ev {
+            Event::Character { char_id, .. } => Some(*char_id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(chars, [23, 23, 19, 19, 19, 19]);
+    let opened = seen
+        .iter()
+        .filter(|ev| matches!(ev, Event::Opened { .. }))
+        .count();
+    assert_eq!(opened, 8);
+    assert!(seen.iter().any(|ev| matches!(ev, Event::Synced { .. })));
+    // one account all along, so lines don't name it
+    assert!(seen.iter().all(|ev| !matches!(ev, Event::Playing { .. })));
+    assert_eq!(
+        seen.iter()
+            .find(|ev| matches!(ev, Event::Character { .. }))
+            .unwrap()
+            .line()
+            .unwrap(),
+        "Playing character #23 (object 585)"
+    );
+}
+
+fn map(name: &str) -> Packet {
+    Packet::MapInfo(MapInfo {
+        width: 0,
+        height: 0,
+        name: name.into(),
+        display_name: String::new(),
+        realm_name: String::new(),
+        seed: 0,
+        background: 0,
+        difficulty: 0.0,
+        allow_teleport: false,
+        no_save: false,
+        show_displays: false,
+        max_players: 0,
+        game_opened_time: 0,
+        version: String::new(),
+        unknown1: 0,
+        view_distance: 0,
+        unknown2: false,
+        unknown_int: 0,
+        modifiers: String::new(),
+        bg_color: 0,
+        realm_score: None,
+    })
+}
+
+fn bag(id: i32, kind: BagKind, items: &[i32]) -> Packet {
+    Packet::Update(Update {
+        pos: Pos::default(),
+        level_type: 0,
+        tiles: vec![],
+        new_objects: vec![Object {
+            kind: kind.object_type() as u16,
+            status: ObjectStatus {
+                id,
+                pos: Pos { x: 10.25, y: 20.5 },
+                stats: items
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &i)| Stat {
+                        id: 8 + k as u8,
+                        value: StatValue::Int(i),
+                        extra: 0,
+                    })
+                    .collect(),
+            },
+        }],
+        drops: vec![],
+    })
+}
+
+fn notice(text: &str) -> Packet {
+    Packet::Notification(Notification {
+        effect: PLAYER_DEATH,
+        message: Some(text.into()),
+        ..Default::default()
+    })
+}
+
+#[test]
+fn bags_come_out_once_their_wait_is_over_and_are_saved_when_posting() {
+    let dir = std::env::temp_dir().join(format!("wbp-app-posts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (mut e, seen) = engine();
+    e.set_posting(PostConfig {
+        save: Some(dir.clone()),
+        kinds: PostConfig::default_kinds(),
+        deaths: true,
+        outbox: dir.join("outbox"),
+        ..Default::default()
+    });
+    e.decoded(1, map("Nexus"), 0);
+    e.decoded(
+        1,
+        Packet::CreateSuccess(CreateSuccess {
+            object_id: 77,
+            char_id: 5,
+            text: String::new(),
+        }),
+        0,
+    );
+    e.decoded(1, bag(900, BagKind::White, &[0xc06, -1, 0xa1e]), 1000);
+    e.decoded(1, bag(901, BagKind::Gold, &[0xa1e]), 1000);
+    let bags = |seen: &Mutex<Vec<Event>>| {
+        seen.lock()
+            .unwrap()
+            .iter()
+            .filter(|ev| matches!(ev, Event::Bag { .. }))
+            .count()
+    };
+    assert_eq!(bags(&seen), 0, "a bag waits while its items arrive");
+    e.poll(1000 + COLLECT_MS + 1);
+    assert_eq!(bags(&seen), 2);
+    {
+        let seen = seen.lock().unwrap();
+        let white = seen
+            .iter()
+            .find_map(|ev| match ev {
+                Event::Bag { drop, items, .. } if drop.kind == BagKind::White => {
+                    Some((drop.clone(), items.clone()))
+                }
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(white.0.map_name, "Nexus");
+        assert_eq!(
+            white.1.iter().map(|i| i.id).collect::<Vec<_>>(),
+            [0xc06, 0xa1e]
+        );
+        // no game files here: items show by number
+        assert!(white.1.iter().all(|i| i.name.is_none()));
+        let line = Event::Bag {
+            account: wbp_app::Account { index: 0, of: 1 },
+            drop: white.0.clone(),
+            items: white.1.clone(),
+        }
+        .line()
+        .unwrap();
+        assert_eq!(line, "White bag in Nexus at (10.2, 20.5): 3078, 2590");
+    }
+    // a guildmate's death, said once in 90 s
+    e.decoded(
+        1,
+        notice("Bob died at level 12, killed by Oryx the Mad God."),
+        2000,
+    );
+    e.decoded(
+        1,
+        notice("Bob died at level 12, killed by Oryx the Mad God."),
+        3000,
+    );
+    e.finish();
+    let seen = seen.lock().unwrap();
+    let deaths: Vec<String> = seen
+        .iter()
+        .filter(|ev| matches!(ev, Event::GuildDeath { .. }))
+        .map(|ev| ev.line().unwrap())
+        .collect();
+    assert_eq!(deaths, ["Bob died at level 12, killed by Oryx the Mad God"]);
+    // only the white bag is posted (white bags by default; not the gold one), and the death
+    let mut files: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|f| f.ok())
+        .map(|f| f.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".json"))
+        .collect();
+    files.sort();
+    assert_eq!(files.len(), 2, "{files:?}");
+    assert!(files.iter().any(|f| f.ends_with("White.json")), "{files:?}");
+    assert!(files.iter().any(|f| f.contains("death Bob")), "{files:?}");
+    assert!(seen
+        .iter()
+        .any(|ev| matches!(ev, Event::Note(n) if n.starts_with("(saved the White bag post"))));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_second_account_is_named() {
+    let a = wbp_app::Account { index: 1, of: 2 };
+    let ev = Event::Character {
+        account: a,
+        char_id: 3,
+        object_id: 9,
+    };
+    assert_eq!(
+        ev.line().unwrap(),
+        "[account 2] Playing character #3 (object 9)"
+    );
+    let one = wbp_app::Account { index: 0, of: 1 };
+    assert_eq!(one.to_string(), "");
+}

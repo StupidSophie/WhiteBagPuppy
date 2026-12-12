@@ -1,0 +1,289 @@
+//! What the engine reports. Each event is something that happened in the game, or a note about the connection, the
+//! game files or posting; [`Event::line`] gives the line the logger prints for it.
+
+use std::fmt;
+
+use wbp_core::bags::BagDrop;
+use wbp_core::enchant::Rarity;
+
+/// Which game account an event is about, and how many have turned up so far (the account is only named once there's
+/// more than one).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Account {
+    /// from 0
+    pub index: usize,
+    /// accounts seen so far
+    pub of: usize,
+}
+
+impl fmt::Display for Account {
+    /// "[account 2] " when more than one game account has turned up, otherwise nothing.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.of > 1 {
+            write!(f, "[account {}] ", self.index + 1)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// An item as shown: its name and badge from the game files (none if they aren't read yet), whether it's shiny, and
+/// the rarity it rolled.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ItemLine {
+    pub id: i32,
+    /// None while the game files aren't read
+    pub name: Option<String>,
+    /// "UT", "ST", "T12"...; empty when none
+    pub badge: String,
+    pub shiny: bool,
+    pub rarity: Rarity,
+}
+
+impl fmt::Display for ItemLine {
+    /// "Name [UT] ✨ (Legendary)", or the id when the game files aren't read.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let r = if self.rarity == Rarity::None {
+            String::new()
+        } else {
+            format!(" ({})", self.rarity.label())
+        };
+        match &self.name {
+            Some(name) => {
+                let shiny = if self.shiny { " ✨" } else { "" };
+                if self.badge.is_empty() {
+                    write!(f, "{name}{shiny}{r}")
+                } else {
+                    write!(f, "{name} [{}]{shiny}{r}", self.badge)
+                }
+            }
+            None => write!(f, "{}{r}", self.id),
+        }
+    }
+}
+
+/// Something the engine saw or did.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    /// A game connection opened: `fresh` from its start, otherwise already going (its cipher is being found).
+    Opened {
+        conn: u32,
+        server: String,
+        fresh: bool,
+    },
+    /// One side of a connection is in step with the cipher.
+    Synced {
+        conn: u32,
+        incoming: bool,
+        offset: usize,
+        tick: i32,
+    },
+    /// Bytes lost on one side of a connection (it's found again after).
+    Lost {
+        conn: u32,
+        incoming: bool,
+        bytes: u32,
+    },
+    Closed {
+        conn: u32,
+    },
+    /// The game files are read: how many items, and the sprite sheets found.
+    GameFiles {
+        items: usize,
+        sheets: Vec<String>,
+    },
+    /// A note: something that couldn't be read, a post sent or saved, the game files' progress...
+    Note(String),
+    /// Now playing on this account (said when there's more than one, or it isn't the first).
+    Playing {
+        account: Account,
+        label: String,
+    },
+    /// Entered an area: its name, the dungeon's modifiers and its grade, if any.
+    Entered {
+        account: Account,
+        map: String,
+        modifiers: Vec<String>,
+        grade: Option<String>,
+    },
+    /// A character loaded.
+    Character {
+        account: Account,
+        char_id: i32,
+        object_id: i32,
+    },
+    /// A loot bag (a full bag and its overflow as one), with its items.
+    Bag {
+        account: Account,
+        drop: BagDrop,
+        items: Vec<ItemLine>,
+    },
+    /// An item you carry went up in rarity.
+    Upgrade {
+        account: Account,
+        item: ItemLine,
+        slot: usize,
+        from: Rarity,
+        to: Rarity,
+    },
+    /// Your character died.
+    Died {
+        account: Account,
+        char_id: i32,
+        killed_by: String,
+        total_fame: i32,
+        bonuses: Vec<String>,
+    },
+    /// A guildmate (or someone not known to be outside your guild) died.
+    GuildDeath {
+        account: Account,
+        name: String,
+        /// -1 when not given
+        level: i32,
+        killer: String,
+    },
+    /// The UPE contest: what it did (scores, a new run, why something didn't count...).
+    Upe(String),
+    /// The UPE character died: the run's final total.
+    UpeTotal {
+        points: i32,
+    },
+}
+
+impl Event {
+    /// Notes about connections, the game files and posting, as opposed to what happened in the game (the logger
+    /// prints these to stderr).
+    pub fn is_note(&self) -> bool {
+        matches!(
+            self,
+            Event::Opened { .. }
+                | Event::Synced { .. }
+                | Event::Lost { .. }
+                | Event::Closed { .. }
+                | Event::GameFiles { .. }
+                | Event::Note(_)
+        )
+    }
+
+    /// The line the logger prints (none for events it doesn't print).
+    pub fn line(&self) -> Option<String> {
+        let side = |incoming: bool| if incoming { "server" } else { "client" };
+        Some(match self {
+            Event::Opened {
+                conn,
+                server,
+                fresh,
+            } => format!(
+                "[connection {conn}] to {server} ({})",
+                if *fresh {
+                    "from its start"
+                } else {
+                    "already going: finding the cipher"
+                }
+            ),
+            Event::Synced {
+                conn,
+                incoming,
+                offset,
+                tick,
+            } => format!(
+                "[connection {conn}] {} side in step (keystream offset {offset}, tick {tick})",
+                side(*incoming)
+            ),
+            Event::Lost {
+                conn,
+                incoming,
+                bytes,
+            } => format!("[connection {conn}] {} lost {bytes} bytes", side(*incoming)),
+            Event::Closed { conn } => format!("[connection {conn}] closed"),
+            Event::GameFiles { .. } => return None,
+            Event::Note(n) => n.clone(),
+            Event::Playing { account, label } => {
+                format!("Now playing on account {} {label}", account.index + 1)
+            }
+            Event::Entered {
+                account,
+                map,
+                modifiers,
+                grade,
+            } => format!(
+                "{account}Entered {map}{}{}",
+                if modifiers.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (modifiers: {})", modifiers.join("; "))
+                },
+                grade.as_ref().map(|g| format!(" grade {g}")).unwrap_or_default()
+            ),
+            Event::Character {
+                account,
+                char_id,
+                object_id,
+            } => format!("{account}Playing character #{char_id} (object {object_id})"),
+            Event::Bag {
+                account,
+                drop,
+                items,
+            } => format!(
+                "{account}{} bag in {} at ({:.1}, {:.1}): {}",
+                drop.kind.name(),
+                drop.map_name,
+                drop.x,
+                drop.y,
+                if items.is_empty() {
+                    "empty".to_string()
+                } else {
+                    items
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                }
+            ),
+            Event::Upgrade {
+                account,
+                item,
+                slot,
+                from,
+                to,
+            } => format!(
+                "{account}Upgrade: {item} in slot {slot} went {} -> {}",
+                if *from == Rarity::None {
+                    "plain"
+                } else {
+                    from.label()
+                },
+                to.label()
+            ),
+            Event::Died {
+                account,
+                char_id,
+                killed_by,
+                total_fame,
+                bonuses,
+            } => format!(
+                "{account}Your character #{char_id} died, killed by {killed_by}: {total_fame} fame{}",
+                if bonuses.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", bonuses.join(", "))
+                }
+            ),
+            Event::GuildDeath {
+                account,
+                name,
+                level,
+                killer,
+            } => format!(
+                "{account}{name} died{}, killed by {killer}",
+                if *level > 0 {
+                    format!(" at level {level}")
+                } else {
+                    String::new()
+                }
+            ),
+            Event::Upe(l) => format!("({l})"),
+            Event::UpeTotal { points } => format!("(Final UPE total: {points} points.)"),
+        })
+    }
+}

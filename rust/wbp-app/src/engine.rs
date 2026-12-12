@@ -1,0 +1,1067 @@
+//! The pup's engine: captured frames in, [`Event`]s out. It keeps each game account apart, follows bags, upgrades,
+//! Forge crafts and deaths, runs the UPE contest, and posts (or saves) what's set to be posted, on its own thread.
+//! Time is passed in, so a recording replays exactly.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
+
+use wbp_core::bags::{BagKind, BagTracker, Delivery};
+use wbp_core::deaths;
+use wbp_core::enchant::Rarity;
+use wbp_core::players::{stat, Me, Players};
+use wbp_core::router::{Routed, Router};
+use wbp_core::upgrades::MyUpgrades;
+use wbp_items::GameFiles;
+use wbp_net::{wire, NetEvent, Tracker};
+use wbp_proto::packets::Packet;
+use wbp_proto::stream::Event as StreamEvent;
+
+use crate::event::{Account, Event, ItemLine};
+
+/// Where events go. Called from the thread feeding the engine, and from the posting and game-file threads.
+pub type Sink = Arc<dyn Fn(Event) + Send + Sync>;
+
+/// What to post, and where.
+#[derive(Debug, Clone, Default)]
+pub struct PostConfig {
+    /// the Discord webhook or Biscuit link bags go to
+    pub url: Option<String>,
+    /// where deaths go, if not `url`
+    pub deaths_url: Option<String>,
+    /// post deaths (yours and your guild's)
+    pub deaths: bool,
+    /// a picture of the game under bag posts (Windows; live only)
+    pub screenshot: bool,
+    /// your Discord id, to be pinged
+    pub mention: Option<String>,
+    /// also save each post (its message and pictures) to this folder
+    pub save: Option<PathBuf>,
+    /// the bag colours posted
+    pub kinds: HashSet<BagKind>,
+    /// what the posts say they're from
+    pub user_agent: String,
+    /// where posts wait while Biscuit is restarting
+    pub outbox: PathBuf,
+}
+
+impl PostConfig {
+    /// White bags, as the pup posts by default.
+    pub fn default_kinds() -> HashSet<BagKind> {
+        BagKind::ALL
+            .into_iter()
+            .filter(|k| k.default_on())
+            .collect()
+    }
+}
+
+/// The UPE contest's files, and whether the character being played becomes the UPE character.
+#[derive(Debug, Clone)]
+pub struct UpeConfig {
+    pub props: wbp_upe::Props,
+    /// where its settings are kept
+    pub props_file: PathBuf,
+    /// the run (as the Java pup's `upe-contest.txt`)
+    pub run_file: PathBuf,
+    pub pick: bool,
+}
+
+/// One of the pup's accounts: its bags, its character's upgrades, and where it is.
+struct Pup {
+    bags: BagTracker,
+    me: MyUpgrades,
+    name: String,
+    /// your character's stats, and the other players in view (for death posts)
+    you: Me,
+    players: Players,
+    /// a Forge request sent: Soul Fire offered, the item asked for, your slots before
+    forge_ask: Option<(bool, i32, Vec<i32>)>,
+    /// a craft made, waiting for its rarity: item, slot, Soul Fire, slots before, next check, checks so far
+    forge_wait: Option<(i32, i32, bool, Vec<i32>, i64, u32)>,
+}
+
+impl Pup {
+    /// With the game files (once read) saying which objects are players.
+    fn with_files(files: &Arc<OnceLock<GameFiles>>) -> Pup {
+        let mut bags = BagTracker::new();
+        bags.watched = BagKind::ALL.into(); // every bag is reported; posting picks the colours
+        let mut p = Pup {
+            bags,
+            me: MyUpgrades::new(),
+            name: String::new(),
+            you: Me::new(),
+            players: Players::new(),
+            forge_ask: None,
+            forge_wait: None,
+        };
+        let files = files.clone();
+        p.players.is_player =
+            Box::new(move |t| match files.get().and_then(|g| g.items.object(t)) {
+                Some(o) if !o.class.is_empty() => o.class.eq_ignore_ascii_case("Player"),
+                _ => wbp_core::players::CLASSES.contains(&t),
+            });
+        p
+    }
+}
+
+/// The UPE contest: its settings and run.
+struct Upe {
+    contest: Option<wbp_upe::Contest>,
+    props: wbp_upe::Props,
+    props_file: PathBuf,
+    run_file: PathBuf,
+    /// make the character being played the UPE character once it loads
+    pick: bool,
+}
+
+impl Upe {
+    fn save(&self) {
+        let p = self.contest.as_ref().map_or(&self.props, |c| &c.p);
+        let text: String = p
+            .iter()
+            .map(|(k, v)| format!("{k}={}\n", v.replace('\n', " ")))
+            .collect();
+        let _ = std::fs::write(&self.props_file, text);
+    }
+}
+
+/// Posting: the settings, and the thread that sends.
+struct Posting {
+    cfg: PostConfig,
+    /// the links, as the pup's settings ("webhook.url", "deaths.url")
+    settings: HashMap<String, String>,
+    jobs: std::sync::mpsc::Sender<wbp_post::send::Job>,
+    thread: std::thread::JoinHandle<()>,
+    saved: Arc<AtomicUsize>,
+}
+
+/// The engine.
+pub struct Engine {
+    sink: Sink,
+    tracker: Tracker,
+    net: Vec<NetEvent>,
+    router: Router,
+    pups: Vec<Pup>,
+    /// each connection's game server
+    servers: HashMap<u32, String>,
+    packets: u64,
+    /// the game's items and sprites, once read (in the background, so watching starts straight away)
+    items: Arc<OnceLock<GameFiles>>,
+    posting: Option<Posting>,
+    /// deaths already posted (name -> when), so the same death isn't posted twice
+    deaths_posted: HashMap<String, i64>,
+    upe: Option<Upe>,
+}
+
+impl Engine {
+    pub fn new(sink: Sink) -> Engine {
+        let items = Arc::new(OnceLock::new());
+        Engine {
+            sink,
+            tracker: Tracker::new(),
+            net: Vec::new(),
+            router: Router::default(),
+            pups: vec![Pup::with_files(&items)],
+            servers: HashMap::new(),
+            packets: 0,
+            items,
+            posting: None,
+            deaths_posted: HashMap::new(),
+            upe: None,
+        }
+    }
+
+    fn emit(&self, e: Event) {
+        (self.sink)(e)
+    }
+
+    fn note(&self, s: impl Into<String>) {
+        self.emit(Event::Note(s.into()))
+    }
+
+    /// Game packets read so far.
+    pub fn packets(&self) -> u64 {
+        self.packets
+    }
+
+    /// The game's items and sprites, once read.
+    pub fn game_files(&self) -> Option<&GameFiles> {
+        self.items.get()
+    }
+
+    /// The shared cell the game files go in (for pages that show sprites).
+    pub fn game_files_cell(&self) -> Arc<OnceLock<GameFiles>> {
+        self.items.clone()
+    }
+
+    /// Game accounts seen so far.
+    pub fn accounts(&self) -> usize {
+        self.pups.len()
+    }
+
+    /// Reads the game files on a thread of their own, so watching starts straight away; `wait` waits for them (a
+    /// recording isn't live, so its bags should get their item names).
+    pub fn load_game_files(&self, path: PathBuf, wait: bool) {
+        let (cell, sink) = (self.items.clone(), self.sink.clone());
+        let load = std::thread::spawn(move || {
+            let t = Instant::now();
+            match GameFiles::open(&path) {
+                Ok(game) => {
+                    let items = game.items.item_ids().len();
+                    let sheets: Vec<String> = game
+                        .sprites
+                        .atlases()
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect();
+                    sink(Event::Note(format!(
+                        "(read {items} items and the sprite sheets {sheets:?} from the game files in {:.2?})",
+                        t.elapsed()
+                    )));
+                    let _ = cell.set(game);
+                    sink(Event::GameFiles { items, sheets });
+                }
+                Err(e) => sink(Event::Note(format!(
+                    "(couldn't read the game files at {}: {e}; items show as numbers)",
+                    path.display()
+                ))),
+            }
+        });
+        if wait {
+            let _ = load.join();
+        }
+    }
+
+    /// Starts posting (on a thread of its own).
+    pub fn set_posting(&mut self, cfg: PostConfig) {
+        if let Some(d) = &cfg.save {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let sink = self.sink.clone();
+        let log: wbp_post::send::Log =
+            Arc::new(move |s: String| sink(Event::Note(format!("({s})"))));
+        let poster =
+            wbp_post::send::Poster::new(wbp_post::send::http(&cfg.user_agent), log, &cfg.outbox);
+        let (jobs, thread) = poster.spawn();
+        let mut settings = HashMap::new();
+        if let Some(u) = &cfg.url {
+            settings.insert("webhook.url".to_string(), u.clone());
+        }
+        if let Some(u) = &cfg.deaths_url {
+            settings.insert("deaths.url".to_string(), u.clone());
+        }
+        self.posting = Some(Posting {
+            cfg,
+            settings,
+            jobs,
+            thread,
+            saved: Arc::new(AtomicUsize::new(0)),
+        });
+    }
+
+    /// Turns the UPE contest on (its settings saved straight away).
+    pub fn set_upe(&mut self, cfg: UpeConfig) {
+        let upe = Upe {
+            contest: None,
+            props: cfg.props,
+            props_file: cfg.props_file,
+            run_file: cfg.run_file,
+            pick: cfg.pick,
+        };
+        upe.save();
+        self.upe = Some(upe);
+    }
+
+    /// The UPE contest, if it's on and the game files are read.
+    pub fn contest(&mut self) -> Option<&mut wbp_upe::Contest> {
+        let upe = self.upe.as_mut()?;
+        if upe.contest.is_none() {
+            let g = self.items.get()?;
+            let c =
+                wbp_upe::Contest::new(upe.props.clone(), &upe.run_file, Arc::new(g.items.clone()));
+            upe.contest = Some(c);
+        }
+        upe.contest.as_mut()
+    }
+
+    /// One captured frame (`link_type` as pcap's), at `ts_us` microseconds.
+    pub fn frame(&mut self, link_type: u32, data: &[u8], ts_us: u64) {
+        let Ok(seg) = wire::segment(link_type, data) else {
+            return;
+        };
+        let mut net = std::mem::take(&mut self.net);
+        self.tracker.segment(&seg, |e| net.push(e));
+        let now = (ts_us / 1000) as i64;
+        for e in net.drain(..) {
+            self.net_event(e, now);
+        }
+        self.net = net;
+    }
+
+    /// What the connection tracker found.
+    pub fn net_event(&mut self, e: NetEvent, now: i64) {
+        match e {
+            NetEvent::Opened {
+                conn,
+                fresh,
+                server,
+            } => {
+                let ip = format!("{}.{}.{}.{}", server[0], server[1], server[2], server[3]);
+                self.emit(Event::Opened {
+                    conn,
+                    server: ip.clone(),
+                    fresh,
+                });
+                self.servers.insert(conn, ip);
+            }
+            NetEvent::Stream {
+                conn,
+                incoming,
+                event,
+            } => match event {
+                StreamEvent::Synced { offset, tick } => self.emit(Event::Synced {
+                    conn,
+                    incoming,
+                    offset,
+                    tick,
+                }),
+                other => self.note(format!(
+                    "[connection {conn}] {} side: {other:?}",
+                    if incoming { "server" } else { "client" }
+                )),
+            },
+            NetEvent::Gap {
+                conn,
+                incoming,
+                gap,
+            } => self.emit(Event::Lost {
+                conn,
+                incoming,
+                bytes: gap.missing,
+            }),
+            NetEvent::Closed { conn } => {
+                self.emit(Event::Closed { conn });
+                self.router.closed(conn);
+                self.servers.remove(&conn);
+            }
+            NetEvent::Packet {
+                conn,
+                incoming,
+                frame,
+            } => self.packet(conn, incoming, frame.kind, &frame.payload, now),
+        }
+    }
+
+    /// One game packet on a connection.
+    pub fn packet(&mut self, conn: u32, incoming: bool, kind: u8, payload: &[u8], now: i64) {
+        self.packets += 1;
+        let p = match Packet::decode(kind, payload) {
+            Ok(Packet::Other(_)) => return,
+            Ok(p) => p,
+            Err(e) => {
+                if incoming {
+                    self.note(format!("  couldn't read a type {kind} packet: {e}"));
+                }
+                return;
+            }
+        };
+        self.decoded(conn, p, now);
+    }
+
+    /// A packet already read (as [`Engine::packet`] does after reading it).
+    pub fn decoded(&mut self, conn: u32, p: Packet, now: i64) {
+        let ip = self.servers.get(&conn).cloned().unwrap_or_default();
+        for r in self.router.packet(conn, &ip, p) {
+            match r {
+                Routed::NewAccount(_) => self.pups.push(Pup::with_files(&self.items)),
+                Routed::Playing(a) => {
+                    if self.pups.len() > 1 || a > 0 {
+                        let label = self.router.accounts[a].label.clone().unwrap_or_default();
+                        let account = self.account(a);
+                        self.emit(Event::Playing { account, label });
+                    }
+                }
+                Routed::Log(l) => self.note(format!("({l})")),
+                Routed::Packet {
+                    account, packet, ..
+                } => self.handle(account, &packet, now),
+            }
+        }
+        self.poll(now);
+    }
+
+    fn account(&self, a: usize) -> Account {
+        Account {
+            index: a,
+            of: self.pups.len(),
+        }
+    }
+
+    /// An item as shown, with its name once the game files are read.
+    pub fn item(&self, id: i32, rarity: Rarity) -> ItemLine {
+        match self.items.get().map(|g| &g.items) {
+            Some(k) => {
+                let info = k.info(id);
+                ItemLine {
+                    id,
+                    name: Some(info.name),
+                    badge: info.badge,
+                    shiny: k.is_shiny(id),
+                    rarity,
+                }
+            }
+            None => ItemLine {
+                id,
+                name: None,
+                badge: String::new(),
+                shiny: false,
+                rarity,
+            },
+        }
+    }
+
+    fn handle(&mut self, a: usize, p: &Packet, now: i64) {
+        let account = self.account(a);
+        let pup = &mut self.pups[a];
+        let mut bags = Vec::new();
+        let mut ups = Vec::new();
+        match p {
+            Packet::MapInfo(m) => {
+                pup.bags.map_info(m);
+                let (mods, grade) = m.modifier_parts();
+                let modifiers: Vec<String> = mods
+                    .into_iter()
+                    .flatten()
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                let map = pup.bags.map_name().to_string();
+                self.emit(Event::Entered {
+                    account,
+                    map,
+                    modifiers,
+                    grade,
+                });
+            }
+            Packet::CreateSuccess(c) => {
+                pup.bags.create_success(c);
+                pup.me.create_success(c);
+                pup.you.create_success(c);
+                pup.players.create_success(c);
+                self.emit(Event::Character {
+                    account,
+                    char_id: c.char_id,
+                    object_id: c.object_id,
+                });
+            }
+            Packet::Update(u) => {
+                bags = pup.bags.update(u, now);
+                ups = pup.me.update(u, now);
+                pup.you.update(u);
+                pup.players.update(u, now);
+                if pup.name.is_empty() {
+                    if let Some(n) = self.router.accounts[a].label.clone() {
+                        pup.name = n;
+                    }
+                }
+                self.upe_pick(a);
+            }
+            Packet::NewTick(t) => {
+                bags = pup.bags.new_tick(t, now);
+                ups = pup.me.new_tick(t, now);
+                pup.you.new_tick(t);
+                pup.players.new_tick(t);
+            }
+            Packet::ForgeRequest(f) => {
+                if let Some(g) = self.items.get() {
+                    let offered: Vec<i32> =
+                        f.dismantled_items.iter().map(|s| s.object_type).collect();
+                    let soul = wbp_upe::flow::uses_soul_fire(&g.items, &offered);
+                    let before = pup
+                        .you
+                        .me
+                        .as_ref()
+                        .map(wbp_upe::flow::slot_items)
+                        .unwrap_or_default();
+                    pup.forge_ask = Some((soul, f.result_item_type, before));
+                }
+            }
+            Packet::ForgeResult(r) => {
+                if let (true, Some((soul, wants, before)), Some(g)) =
+                    (r.success, pup.forge_ask.take(), self.items.get())
+                {
+                    let results: Vec<(i32, i32)> = r
+                        .results
+                        .iter()
+                        .map(|s| (s.slot_id, s.object_type))
+                        .collect();
+                    let item = wbp_upe::flow::forged_item(&g.items, wants, &results);
+                    if item > 0 {
+                        // its rarity comes a moment later, in the character's stats
+                        let slot = wbp_upe::flow::forged_slot(item, &results);
+                        pup.forge_wait = Some((item, slot, soul, before, now + 1500, 0));
+                    }
+                }
+            }
+            Packet::Death(d) => {
+                let d = deaths::my_death(d, pup.me.char_id);
+                // the post: what killed it and its fame, with the character as it was
+                let live = pup.you.me.clone();
+                self.emit(Event::Died {
+                    account,
+                    char_id: d.char_id,
+                    killed_by: d.killed_by.clone(),
+                    total_fame: d.total_fame,
+                    bonuses: d.bonuses.clone(),
+                });
+                let name = live
+                    .as_ref()
+                    .map(|t| t.name())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "Your character".into());
+                let death = wbp_post::death::Death {
+                    name,
+                    class_type: live.as_ref().map_or(-1, |t| t.object_type),
+                    level: live.as_ref().and_then(|t| t.int(stat::LEVEL)).unwrap_or(-1),
+                    base_fame: live.as_ref().and_then(|t| t.int(stat::FAME)).unwrap_or(-1),
+                    total_fame: d.total_fame,
+                    killer: d.killed_by.clone(),
+                    gear: live.as_ref().map_or([-1; 4], |t| t.gear()),
+                    gear_data: live.as_ref().and_then(|t| t.gear_data()),
+                    ..Default::default()
+                };
+                self.post_death(death, d.char_id, true);
+                let playing = self.pups[a].you.char_id;
+                self.upe_died(d.char_id, playing, &d.killed_by);
+            }
+            Packet::Notification(n) => {
+                if let Some(d) = deaths::death_notice(n) {
+                    let me = pup.you.name();
+                    let me = if me.is_empty() { pup.name.clone() } else { me };
+                    // in view: if they're not in your guild, it's not a guild death
+                    let seen = pup.players.find(&d.name, now).cloned();
+                    let guild = pup.you.guild();
+                    let other_guild = seen.as_ref().is_some_and(|t| {
+                        !guild.is_empty() && !guild.eq_ignore_ascii_case(t.text(stat::GUILD).trim())
+                    });
+                    if !d.name.eq_ignore_ascii_case(&me)
+                        && !other_guild
+                        && self.first_death(&d.name, now)
+                    {
+                        self.emit(Event::GuildDeath {
+                            account,
+                            name: d.name.clone(),
+                            level: d.level,
+                            killer: d.killer.clone(),
+                        });
+                        let death = wbp_post::death::Death {
+                            name: d.name.clone(),
+                            class_type: seen.as_ref().map_or(-1, |t| t.object_type),
+                            level: if d.level > 0 {
+                                d.level
+                            } else {
+                                seen.as_ref().and_then(|t| t.int(stat::LEVEL)).unwrap_or(-1)
+                            },
+                            base_fame: seen.as_ref().and_then(|t| t.int(stat::FAME)).unwrap_or(-1),
+                            total_fame: -1,
+                            killer: d.killer.clone(),
+                            gear: seen.as_ref().map_or([-1; 4], |t| t.gear()),
+                            gear_data: seen.as_ref().and_then(|t| t.gear_data()),
+                            ..Default::default()
+                        };
+                        self.post_death(death, -1, false);
+                    }
+                }
+            }
+            _ => {}
+        }
+        self.forge_check(a, now);
+        for u in &ups {
+            self.upe_upgrade(a, u.item, u.to);
+        }
+        for u in ups {
+            let item = self.item(u.item, Rarity::None);
+            self.emit(Event::Upgrade {
+                account,
+                item,
+                slot: u.slot,
+                from: u.from,
+                to: u.to,
+            });
+        }
+        self.show_bags(a, bags);
+    }
+
+    /// Bags whose wait is over (call now and then when no packets come; `i64::MAX` at the end of a recording).
+    pub fn poll(&mut self, now: i64) {
+        for a in 0..self.pups.len() {
+            let bags = self.pups[a].bags.poll(now);
+            self.show_bags(a, bags);
+        }
+    }
+
+    /// The last bags, and waits for the posts still being made.
+    pub fn finish(&mut self) {
+        self.poll(i64::MAX);
+        if let Some(p) = self.posting.take() {
+            drop(p.jobs);
+            let _ = p.thread.join();
+        }
+    }
+
+    /// True the first time a death is seen in the last 90 s (the same person can die again soon, on a new character).
+    fn first_death(&mut self, name: &str, now: i64) -> bool {
+        self.deaths_posted.retain(|_, at| now - *at <= 90_000);
+        let key = name.to_lowercase();
+        if self.deaths_posted.contains_key(&key) {
+            return false;
+        }
+        self.deaths_posted.insert(key, now);
+        true
+    }
+
+    /// Posts (or saves) a death, on the posting thread. `mine`: your own (with its gear for Biscuit's /upe board).
+    fn post_death(&self, d: wbp_post::death::Death, char_id: i32, mine: bool) {
+        let Some(p) = &self.posting else { return };
+        if !p.cfg.deaths {
+            return;
+        }
+        let url = wbp_post::links::post_url(
+            &p.settings,
+            p.settings
+                .get("deaths.url")
+                .map(String::as_str)
+                .unwrap_or(""),
+            Some("deaths"),
+        );
+        let (items, save, saved, sink) = (
+            self.items.clone(),
+            p.cfg.save.clone(),
+            p.saved.clone(),
+            self.sink.clone(),
+        );
+        let job = move |poster: &wbp_post::send::Poster| {
+            let game = items.get();
+            let post = wbp_post::death::death_items(&d, game.map(|g| &g.items));
+            let class_name = game
+                .and_then(|g| g.items.object(d.class_type))
+                .map(|o| {
+                    if o.display.is_empty() {
+                        o.id_name.clone()
+                    } else {
+                        o.display.clone()
+                    }
+                })
+                .unwrap_or_default();
+            let sprites: Vec<_> = post
+                .iter()
+                .map(|i| game.and_then(|g| g.sprite(i.id)))
+                .collect();
+            let class = game.and_then(|g| {
+                if d.class_type > 0 {
+                    g.sprite(d.class_type)
+                } else {
+                    None
+                }
+            });
+            let cards: Vec<wbp_post::card::CardItem> = post
+                .iter()
+                .zip(&sprites)
+                .map(|(i, s)| wbp_post::card::CardItem {
+                    item: i,
+                    rarity: game.map_or(wbp_items::Rarity::None, |g| g.items.info(i.id).rarity),
+                    sprite: s.as_deref(),
+                })
+                .collect();
+            let pic = wbp_post::card::death_png(class.as_deref(), &cards);
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|t| t.as_secs())
+                .unwrap_or(0) as i64;
+            let json = wbp_post::death::death_json(
+                &d,
+                now,
+                (now as usize).wrapping_mul(2654435761) >> 7,
+                pic.is_some(),
+            );
+            let gear_query = if mine {
+                let cls = (!class_name.is_empty()).then_some(class_name.as_str());
+                wbp_post::links::death_gear(&url, &d.name, char_id, cls, &d.gear)
+            } else {
+                String::new()
+            };
+            let target = wbp_post::death::death_target(&url, &d, &class_name, &gear_query);
+            let files: Vec<(String, Vec<u8>)> = pic
+                .into_iter()
+                .map(|p| ("death.png".to_string(), p))
+                .collect();
+            if let Some(dir) = save {
+                let n = saved.fetch_add(1, Ordering::Relaxed) + 1;
+                let base = format!(
+                    "{n:03} death {}",
+                    d.name
+                        .replace(|c: char| !c.is_alphanumeric() && c != ' ', "_")
+                );
+                let _ = std::fs::write(dir.join(format!("{base}.json")), &json);
+                for (name, data) in &files {
+                    let _ = std::fs::write(dir.join(format!("{base} {name}")), data);
+                }
+                sink(Event::Note(format!(
+                    "(saved the death post to {})",
+                    dir.join(format!("{base}.json")).display()
+                )));
+            }
+            if wbp_post::message::is_valid_url(&url) {
+                poster.post(&target, &json, &files, "death");
+            }
+        };
+        let _ = p.jobs.send(Box::new(job));
+    }
+
+    /// Posts (or saves) a bag of a colour being posted, on the posting thread.
+    fn post(&self, d: &Delivery) {
+        let Some(p) = &self.posting else { return };
+        if !p.cfg.kinds.contains(&d.drop.kind) {
+            return;
+        }
+        let (drop, items, sink) = (d.drop.clone(), self.items.clone(), self.sink.clone());
+        let (url, mention, save, saved) = (
+            p.cfg.url.clone(),
+            p.cfg.mention.clone(),
+            p.cfg.save.clone(),
+            p.saved.clone(),
+        );
+        let shoot = p.cfg.screenshot;
+        let job = move |poster: &wbp_post::send::Poster| {
+            let dropped_at = drop.seen_ms / 1000;
+            let extras = wbp_post::message::Extras::default();
+            // the game as it is now, straight after the bag
+            let shot = if shoot {
+                match wbp_post::shot::capture() {
+                    Ok(j) => Some(j),
+                    Err(why) => {
+                        sink(Event::Note(format!(
+                            "(*tilts head* no game picture this time: {why}.)"
+                        )));
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            let (json, files) = wbp_post::bag_post(
+                &drop,
+                dropped_at,
+                items.get(),
+                mention.as_deref(),
+                &extras,
+                shot,
+            );
+            let what = format!("{} bag", drop.kind.name());
+            if let Some(dir) = save {
+                let n = saved.fetch_add(1, Ordering::Relaxed) + 1;
+                let base = format!("{n:03} {}", drop.kind.name());
+                let _ = std::fs::write(dir.join(format!("{base}.json")), &json);
+                for (name, data) in &files {
+                    let _ = std::fs::write(dir.join(format!("{base} {name}")), data);
+                }
+                sink(Event::Note(format!(
+                    "(saved the {what} post to {})",
+                    dir.join(format!("{base}.json")).display()
+                )));
+            }
+            if let Some(url) = url {
+                poster.post(&url, &json, &files, &what);
+            }
+        };
+        let _ = p.jobs.send(Box::new(job));
+    }
+
+    fn save_upe(&self) {
+        if let Some(u) = &self.upe {
+            u.save();
+        }
+    }
+
+    /// The character you're on becomes the UPE character (once, when asked to).
+    fn upe_pick(&mut self, a: usize) {
+        if !self.upe.as_ref().is_some_and(|u| u.pick) {
+            return;
+        }
+        let you = &self.pups[a].you;
+        let (Some(t), char_id) = (you.me.clone(), you.char_id) else {
+            return;
+        };
+        let name = t.name();
+        if name.is_empty() || char_id < 0 {
+            return;
+        }
+        let account = self.router.accounts[a].key.clone().unwrap_or_default();
+        let Some(c) = self.contest() else { return };
+        let cls = wbp_upe::contest::object_name(c.items(), t.object_type);
+        let mut said = None;
+        if c.char_id() != char_id {
+            c.pick(&account, char_id, &name, &cls);
+            said = Some(format!("UPE: a new run for {}", c.who()));
+        }
+        if let Some(s) = said {
+            self.emit(Event::Upe(s));
+        }
+        self.upe.as_mut().unwrap().pick = false;
+        self.save_upe();
+    }
+
+    /// Where UPE posts go: the contest's webhook, else the Biscuit link (kind=upe); "" when only saving them.
+    fn upe_url(&self) -> Option<String> {
+        let p = self.posting.as_ref()?;
+        let mut settings: HashMap<String, String> = p.settings.clone();
+        if let Some(w) = self.upe.as_ref().and_then(|u| {
+            u.contest
+                .as_ref()
+                .map_or(u.props.get("contest.webhook"), |c| {
+                    c.p.get("contest.webhook")
+                })
+        }) {
+            settings.insert("contest.webhook".into(), w.clone());
+        }
+        let url = wbp_post::links::upe_url(&settings);
+        (!url.is_empty() || p.cfg.save.is_some()).then_some(url)
+    }
+
+    /// The UPE link with what the character wears (for Biscuit's /upe board), or none.
+    fn upe_target(&self, a: usize) -> Option<String> {
+        let url = self.upe_url()?;
+        let you = &self.pups[a].you;
+        let Some(t) = &you.me else { return Some(url) };
+        let rarity = t.gear_data().map(|data| {
+            let gear = t.gear();
+            [0, 1, 2, 3].map(|i| {
+                if gear[i] <= 0 {
+                    return 0;
+                }
+                match wbp_core::enchant::slots(data.get(i).map(String::as_str)) {
+                    Some(s) if !s.is_empty() && s.len() <= 4 => s.len() as i32,
+                    _ => 0,
+                }
+            })
+        });
+        let cls = self
+            .items
+            .get()
+            .map(|g| wbp_upe::contest::object_name(&g.items, t.object_type))
+            .unwrap_or_default();
+        let cls = (t.object_type > 0 && !cls.is_empty()).then_some(cls.as_str());
+        Some(wbp_post::links::with_gear(
+            &url,
+            &t.name(),
+            &t.gear(),
+            rarity.as_ref(),
+            you.char_id,
+            cls,
+        ))
+    }
+
+    fn send_json(
+        &self,
+        url: String,
+        json: String,
+        files: Vec<(String, Vec<u8>)>,
+        what: &'static str,
+    ) {
+        let Some(p) = &self.posting else { return };
+        let (save, saved) = (p.cfg.save.clone(), p.saved.clone());
+        let _ = p
+            .jobs
+            .send(Box::new(move |poster: &wbp_post::send::Poster| {
+                if let Some(dir) = save {
+                    let n = saved.fetch_add(1, Ordering::Relaxed) + 1;
+                    let _ = std::fs::write(dir.join(format!("{n:03} {what}.json")), &json);
+                    for (name, data) in &files {
+                        let _ = std::fs::write(dir.join(format!("{n:03} {what} {name}")), data);
+                    }
+                }
+                if wbp_post::message::is_valid_url(&url) {
+                    poster.post(&url, &json, &files, what);
+                }
+            }));
+    }
+
+    fn upe_lines(&self, log: &[String]) {
+        for l in log {
+            self.emit(Event::Upe(l.clone()));
+        }
+    }
+
+    /// A bag, for the UPE.
+    fn upe_bag(&mut self, a: usize, d: &Delivery) {
+        let you = &self.pups[a].you;
+        let (class, playing) = (you.me.as_ref().map_or(-1, |t| t.object_type), you.char_id);
+        let names: Vec<String> = match self.items.get() {
+            Some(g) => d
+                .drop
+                .items()
+                .iter()
+                .map(|(id, _)| g.items.info(*id).name)
+                .collect(),
+            None => return,
+        };
+        let Some(c) = self.contest() else { return };
+        // (the boss that died just before isn't tracked yet: no Umi bonus)
+        let o = wbp_upe::flow::bag(c, &d.drop, None, class, playing, &names);
+        self.upe_lines(&o.log);
+        if !o.log.is_empty() {
+            self.save_upe();
+        }
+        let (Some((note, detail)), Some(url)) = (o.bag_post, self.upe_target(a)) else {
+            return;
+        };
+        let Some(p) = &self.posting else { return };
+        let (drop, items, shoot, save, saved) = (
+            d.drop.clone(),
+            self.items.clone(),
+            p.cfg.screenshot,
+            p.cfg.save.clone(),
+            p.saved.clone(),
+        );
+        let _ = p
+            .jobs
+            .send(Box::new(move |poster: &wbp_post::send::Poster| {
+                let extras = wbp_post::message::Extras {
+                    note: Some(note),
+                    detail: Some(detail),
+                    ..Default::default()
+                };
+                let shot = if shoot {
+                    wbp_post::shot::capture().ok()
+                } else {
+                    None
+                };
+                let (json, files) = wbp_post::bag_post(
+                    &drop,
+                    drop.seen_ms / 1000,
+                    items.get(),
+                    None,
+                    &extras,
+                    shot,
+                );
+                if let Some(dir) = save {
+                    let n = saved.fetch_add(1, Ordering::Relaxed) + 1;
+                    let _ = std::fs::write(
+                        dir.join(format!("{n:03} UPE {} bag.json", drop.kind.name())),
+                        &json,
+                    );
+                    for (name, data) in &files {
+                        let _ = std::fs::write(
+                            dir.join(format!("{n:03} UPE {} bag {name}", drop.kind.name())),
+                            data,
+                        );
+                    }
+                }
+                if wbp_post::message::is_valid_url(&url) {
+                    poster.post(&url, &json, &files, "UPE bag");
+                }
+            }));
+    }
+
+    /// An item you're carrying went up in rarity: the UPE adds the difference.
+    fn upe_upgrade(&mut self, a: usize, item: i32, to: Rarity) {
+        let you = &self.pups[a].you;
+        let (class, playing) = (you.me.as_ref().map_or(-1, |t| t.object_type), you.char_id);
+        let Some(c) = self.contest() else { return };
+        let it = wbp_upe::It::of(c.items(), item, Rarity::None);
+        let o = wbp_upe::flow::upgrade(c, &it, class, playing, to);
+        self.upe_lines(&o.log);
+        if let Some(json) = o.json {
+            self.save_upe();
+            if let Some(url) = self.upe_target(a) {
+                self.send_json(url, json, vec![], "upgrade post");
+            }
+        }
+    }
+
+    /// A Forge craft waiting for its rarity: checks it, and counts it once it's known (or after 8 tries).
+    fn forge_check(&mut self, a: usize, now: i64) {
+        let pup = &mut self.pups[a];
+        let Some((item, slot, soul, before, due, tries)) = pup.forge_wait.clone() else {
+            return;
+        };
+        if now < due {
+            return;
+        }
+        let e = wbp_upe::flow::forged_enchant(item, Some(&before), pup.you.me.as_ref(), slot);
+        if e == Rarity::None && tries + 1 < 8 {
+            pup.forge_wait = Some((item, slot, soul, before, now + 1000, tries + 1));
+            return;
+        }
+        pup.forge_wait = None;
+        let (class, playing) = (
+            pup.you.me.as_ref().map_or(-1, |t| t.object_type),
+            pup.you.char_id,
+        );
+        let Some(c) = self.contest() else { return };
+        let it = wbp_upe::It::of(c.items(), item, e);
+        let o = wbp_upe::flow::craft(c, &it, class, playing, soul);
+        self.upe_lines(&o.log);
+        if !o.log.is_empty() {
+            self.save_upe();
+        }
+        if let (Some(json), Some(url)) = (o.json, self.upe_target(a)) {
+            self.send_json(url, json, vec![], "forge post");
+        }
+    }
+
+    /// Your character died: if it's the UPE character, the run is over and its total is posted (with a picture).
+    fn upe_died(&mut self, char_id: i32, playing: i32, killed_by: &str) {
+        let Some(c) = self.contest() else { return };
+        let (log, over) = wbp_upe::flow::died(c, char_id, playing, killed_by, "");
+        self.upe_lines(&log);
+        if !over {
+            return;
+        }
+        self.save_upe();
+        let c = self.upe.as_ref().unwrap().contest.as_ref().unwrap();
+        self.emit(Event::UpeTotal { points: c.total() });
+        let Some(url) = self.upe_url() else { return };
+        let shot = wbp_post::shot::capture().ok();
+        let json = c.summary_json(true, shot.is_some());
+        let files = shot
+            .map(|s| vec![("game.jpg".to_string(), s)])
+            .unwrap_or_default();
+        self.send_json(url, json, files, "contest total");
+    }
+
+    fn show_bags(&mut self, a: usize, bags: Vec<Delivery>) {
+        let account = self.account(a);
+        for d in bags {
+            self.post(&d);
+            self.upe_bag(a, &d);
+            let items = d
+                .drop
+                .items()
+                .iter()
+                .map(|(id, r)| self.item(*id, *r))
+                .collect();
+            self.emit(Event::Bag {
+                account,
+                drop: d.drop,
+                items,
+            });
+        }
+    }
+}
+
+/// The settings file the UPE keeps: "key=value" lines.
+pub fn load_props(file: &Path) -> wbp_upe::Props {
+    let mut p = wbp_upe::Props::new();
+    if let Ok(t) = std::fs::read_to_string(file) {
+        for l in t.lines() {
+            if let Some((k, v)) = l.split_once('=') {
+                if !k.starts_with('#') {
+                    p.insert(k.trim().to_string(), v.to_string());
+                }
+            }
+        }
+    }
+    p
+}

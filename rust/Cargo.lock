@@ -666,6 +666,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
+name = "wbp-app"
+version = "0.1.0"
+dependencies = [
+ "wbp-core",
+ "wbp-items",
+ "wbp-net",
+ "wbp-post",
+ "wbp-proto",
+ "wbp-upe",
+]
+
+[[package]]
 name = "wbp-core"
 version = "0.1.0"
 dependencies = [
@@ -714,6 +726,7 @@ name = "wbp-sniff"
 version = "0.1.0"
 dependencies = [
  "png",
+ "wbp-app",
  "wbp-core",
  "wbp-items",
  "wbp-net",
