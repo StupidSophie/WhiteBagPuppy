@@ -4,6 +4,10 @@
 //!     wbp-sniff                       watch live (needs Npcap on Windows, libpcap elsewhere; run as admin/root)
 //!     wbp-sniff --record play.pcap    watch live and keep a recording of the game traffic
 //!     wbp-sniff --replay play.pcap    read a recording instead
+//!     wbp-sniff --scrub old.pcap new.pcap   blank the login in a recording made before recordings did that
+//!
+//! Recordings have the login in each HELLO blanked and the PC's own addresses replaced (see `wbp_net::scrub`), so
+//! they're safe to share.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,6 +16,7 @@ use std::time::Instant;
 
 use wbp_net::live::Pcap;
 use wbp_net::pcapfile;
+use wbp_net::scrub::Scrubber;
 use wbp_net::wire;
 use wbp_net::{NetEvent, Tracker};
 use wbp_proto::packets::{ObjectStatus, Packet, StatValue};
@@ -209,6 +214,38 @@ fn main() {
     let mut events = Vec::new();
     let started = Instant::now();
 
+    if let Some(from) = opt("--scrub") {
+        let to = args
+            .iter()
+            .position(|a| a == "--scrub")
+            .and_then(|k| args.get(k + 2))
+            .unwrap_or_else(|| {
+                fail("--scrub needs two files: the recording, and where to write it")
+            });
+        let file =
+            std::fs::File::open(&from).unwrap_or_else(|e| fail(&format!("can't open {from}: {e}")));
+        let mut rec = pcapfile::Reader::new(std::io::BufReader::new(file))
+            .unwrap_or_else(|e| fail(&e.to_string()));
+        let out =
+            std::fs::File::create(to).unwrap_or_else(|e| fail(&format!("can't write {to}: {e}")));
+        let mut w = pcapfile::Writer::new(std::io::BufWriter::new(out), rec.link_type)
+            .unwrap_or_else(|e| fail(&e.to_string()));
+        let mut scrub = Scrubber::new(rec.link_type);
+        while let Some(r) = rec.next_record().unwrap_or_else(|e| fail(&e.to_string())) {
+            for (ts, f) in scrub.push(r.ts_us, &r.data) {
+                w.write(ts, &f).unwrap_or_else(|e| fail(&e.to_string()));
+            }
+        }
+        for (ts, f) in scrub.finish() {
+            w.write(ts, &f).unwrap_or_else(|e| fail(&e.to_string()));
+        }
+        eprintln!(
+            "Wrote {to}: the login blanked in {} HELLO packets",
+            scrub.hellos
+        );
+        return;
+    }
+
     if let Some(path) = opt("--replay") {
         let file =
             std::fs::File::open(&path).unwrap_or_else(|e| fail(&format!("can't open {path}: {e}")));
@@ -245,9 +282,10 @@ fn main() {
         "Watching {} interfaces for the game. Play, and bags show up here.",
         devices.len() - failed.len()
     );
-    // written straight to the file (no buffer), so the recording is whole even if the pup is closed mid-way
+    // written straight to the file (no buffer), so the recording is whole even if the pup is closed mid-way; only
+    // the frames of a connection's first moment wait, until its HELLO has been blanked
     let record_path = opt("--record");
-    let mut record: Option<pcapfile::Writer<std::fs::File>> = None;
+    let mut record: Option<(pcapfile::Writer<std::fs::File>, Scrubber)> = None;
     let mut chosen: Option<usize> = None;
     for c in rx {
         let Ok(seg) = wire::segment(c.link_type, &c.data) else {
@@ -273,11 +311,15 @@ fn main() {
             if record.is_none() {
                 let f = std::fs::File::create(path)
                     .unwrap_or_else(|e| fail(&format!("can't write {path}: {e}")));
-                record = Some(
+                record = Some((
                     pcapfile::Writer::new(f, c.link_type).unwrap_or_else(|e| fail(&e.to_string())),
-                );
+                    Scrubber::new(c.link_type),
+                ));
             }
-            let _ = record.as_mut().unwrap().write(c.ts_us, &c.data);
+            let (w, scrub) = record.as_mut().unwrap();
+            for (ts, f) in scrub.push(c.ts_us, &c.data) {
+                let _ = w.write(ts, &f);
+            }
         }
         tracker.segment(&seg, |e| events.push(e));
         run(&mut events, &mut game);

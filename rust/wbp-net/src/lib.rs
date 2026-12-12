@@ -4,6 +4,7 @@
 pub mod conn;
 pub mod live;
 pub mod pcapfile;
+pub mod scrub;
 pub mod tcp;
 pub mod wire;
 

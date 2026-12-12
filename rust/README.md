@@ -6,7 +6,7 @@ game-traffic core, and a small program that uses it to log bags.
 | Crate | What it does |
 |---|---|
 | `wbp-proto` | The game's RC4 cipher, packet framing, finding the cipher position when joining a connection part way through (from its tick packets), and readers for the packets the pup uses so far: UPDATE, NEWTICK, MAPINFO and CREATE_SUCCESS. |
-| `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings. |
+| `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings, with the login blanked. |
 | `wbp-sniff` | Logs the area you enter, your character, and every loot bag with its items. It can also record a session or replay one. |
 
 ## The Java version is the reference
@@ -18,6 +18,13 @@ It also compares the first 100,000 bytes of both RC4 keystreams.
 
 The code is ported from RealmShark (MIT, <https://github.com/X-com/RealmShark>), which the Puppy library builds on.
 The library uses the same keys and the same numbers for all 166 packet types.
+
+## Recordings are safe to share
+
+The first packet of every game connection (HELLO) carries the account's login token. `--record` holds a new
+connection's frames back until its HELLO is complete, blanks every long token-like string in it to `x` (same
+lengths, so the stream and cipher still line up), and replaces the PC's IP and hardware addresses. Recordings made
+before this can be cleaned with `--scrub`.
 
 ## A real session
 
@@ -43,6 +50,7 @@ cargo test --release                                     # everything (the Java 
 cargo run --release -p wbp-sniff                         # watch live (Npcap on Windows; run as administrator)
 cargo run --release -p wbp-sniff -- --record play.pcap   # watch and keep a recording
 cargo run --release -p wbp-sniff -- --replay play.pcap   # read a recording
+cargo run --release -p wbp-sniff -- --scrub old.pcap new.pcap   # blank the login in an older recording
 ```
 
 GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (the `wbp-sniff-windows` artifact).
