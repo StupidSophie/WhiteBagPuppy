@@ -18,7 +18,10 @@ public class BagDrop {
     public final String bagName;
     public final String emoji;
     public final int color;
-    public final String mapName;
+    /** The map it dropped in: "" when the pup didn't see you arrive, unless guessed from its items (see mapGuessed). */
+    public volatile String mapName;
+    /** True if mapName was worked out from the items (the pup didn't see you arrive there). */
+    public volatile boolean mapGuessed;
     public final String playerName;
     /** When the bag was seen, in Unix seconds. */
     public final long droppedAt = System.currentTimeMillis() / 1000L;

@@ -54,6 +54,8 @@ public class BagTracker {
     volatile java.util.function.Consumer<BagDrop> onAnyBag;
     private volatile Set<BagType> watched = EnumSet.of(BagType.WHITE, BagType.BOOSTED_WHITE);
     private String mapName = "";
+    /** Where the bags probably are when the pup didn't see you arrive (2.34.34): from an item that drops in one place only. */
+    private volatile String guessedMap = "";
     private String playerName = "";
     private int myObjectId = -1;
 
@@ -86,6 +88,7 @@ public class BagTracker {
     private synchronized void onMapInfo(Packet packet) {
         MapInfoPacket p = (MapInfoPacket) packet;
         mapName = cleanName(p.name, p.displayName);
+        guessedMap = ""; // a real area change: no more guessing
         seenBags.clear();
         pending.clear();
         recentBags.clear();
@@ -123,6 +126,27 @@ public class BagTracker {
                 if (pending.containsKey(id)) flush(id); // bag left view, report what we have
             }
         }
+    }
+
+    /**
+     * The one place every item in the bag that has a home can drop in (from the Loot Book), or "". Items with no home
+     * (potions, tiered gear) don't say anything; items from different places that share none give "".
+     */
+    static String guessMap(BagDrop drop) {
+        java.util.Set<String> common = null;
+        try {
+            for (ItemInfo it : drop.items()) {
+                if (it == null || it.name == null) continue;
+                LootBook.Item book = LootBook.byName(it.name);
+                if (book == null || book.places.isEmpty()) continue;
+                java.util.Set<String> here = new java.util.LinkedHashSet<>(book.places);
+                if (common == null) common = here;
+                else common.retainAll(here);
+            }
+        } catch (Exception e) {
+            return "";
+        }
+        return common != null && common.size() == 1 ? common.iterator().next() : "";
     }
 
     /** Two bags that appeared together side by side, at least one of them full: a bag and its overflow. */
@@ -197,6 +221,15 @@ public class BagTracker {
     }
 
     private void deliver(BagDrop drop) {
+        if (drop.mapName == null || drop.mapName.isEmpty()) {
+            // the pup didn't see you arrive (started, or listening again, mid-dungeon): guess the place from the items
+            String g = guessMap(drop);
+            if (!g.isEmpty()) guessedMap = g;
+            if (!guessedMap.isEmpty()) {
+                drop.mapName = guessedMap;
+                drop.mapGuessed = true;
+            }
+        }
         try {
             java.util.function.Consumer<BagDrop> any = onAnyBag;
             if (any != null) any.accept(drop);

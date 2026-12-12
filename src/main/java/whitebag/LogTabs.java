@@ -328,7 +328,7 @@ final class LogTabs {
             g.drawString(drop.bagName + " bag", tx, top + 15);
             g.setFont(Cute.font(Font.PLAIN, 12));
             g.setColor(Pixel.MUTED);
-            String where = (drop.mapName.isEmpty() ? "Somewhere" : drop.mapName) + " at " + clock(drop.droppedAt * 1000L)
+            String where = (drop.mapName.isEmpty() ? "Somewhere" : drop.mapName + (drop.mapGuessed ? " (guessed)" : "")) + " at " + clock(drop.droppedAt * 1000L)
                     + (drop.playerName.isEmpty() ? "" : ", on " + drop.playerName);
             g.drawString(where, tx, top + 33);
             int y = top + 44;
