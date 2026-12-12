@@ -5,15 +5,23 @@
 //!     wbp-sniff --record play.pcap    watch live and keep a recording of the game traffic
 //!     wbp-sniff --replay play.pcap    read a recording instead
 //!     wbp-sniff --scrub old.pcap new.pcap   blank the login in a recording made before recordings did that
+//!     wbp-sniff --items [list.txt]    read the game's items, and write them all to a list
+//!     wbp-sniff --items list.txt --compare-xml <WhiteBagPuppy>\assets\xml
+//!                                     also check the game files read the same as the Java pup's copy of them
+//!
+//! Item names come from the game's own files (`resources.assets`), found where the game installs, or given with
+//! `--game <file or folder>`.
 //!
 //! Recordings have the login in each HELLO blanked and the PC's own addresses replaced (see `wbp_net::scrub`), so
 //! they're safe to share.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
+use wbp_items::Items;
 use wbp_net::live::Pcap;
 use wbp_net::pcapfile;
 use wbp_net::scrub::Scrubber;
@@ -53,6 +61,8 @@ struct Game {
     area: String,
     bags: HashMap<i32, Bag>,
     packets: u64,
+    /// the game's items, once read (in the background, so watching starts straight away)
+    items: Arc<OnceLock<Items>>,
 }
 
 fn items_of(status: &ObjectStatus, items: &mut [i32; 8]) -> bool {
@@ -69,11 +79,21 @@ fn items_of(status: &ObjectStatus, items: &mut [i32; 8]) -> bool {
     changed
 }
 
-fn show_items(items: &[i32; 8]) -> String {
+fn show_items(items: &[i32; 8], known: Option<&Items>) -> String {
     let ids: Vec<String> = items
         .iter()
         .filter(|&&i| i > 0)
-        .map(|i| i.to_string())
+        .map(|&i| match known {
+            Some(k) => {
+                let info = k.info(i);
+                if info.badge.is_empty() {
+                    info.name
+                } else {
+                    format!("{} [{}]", info.name, info.badge)
+                }
+            }
+            None => i.to_string(),
+        })
         .collect();
     if ids.is_empty() {
         "empty".into()
@@ -129,7 +149,7 @@ impl Game {
                             self.area,
                             o.status.pos.x,
                             o.status.pos.y,
-                            show_items(&items)
+                            show_items(&items, self.items.get())
                         );
                         self.bags.insert(o.status.id, Bag { name, items });
                     }
@@ -142,7 +162,11 @@ impl Game {
                 for s in &t.statuses {
                     if let Some(bag) = self.bags.get_mut(&s.id) {
                         if items_of(s, &mut bag.items) {
-                            println!("  {} bag now: {}", bag.name, show_items(&bag.items));
+                            println!(
+                                "  {} bag now: {}",
+                                bag.name,
+                                show_items(&bag.items, self.items.get())
+                            );
                         }
                     }
                 }
@@ -209,7 +233,45 @@ fn main() {
             .and_then(|k| args.get(k + 1))
             .cloned()
     };
+    let game_file = match opt("--game") {
+        Some(p) => Some(
+            wbp_items::game_file(std::path::Path::new(&p))
+                .unwrap_or_else(|| fail(&format!("no resources.assets at or under {p}"))),
+        ),
+        None => wbp_items::find_game(),
+    };
+
+    if args.iter().any(|a| a == "--items") {
+        items_command(&args, game_file);
+        return;
+    }
+
     let mut game = Game::default();
+    match game_file {
+        Some(path) => {
+            let cell = game.items.clone();
+            std::thread::spawn(move || {
+                let t = Instant::now();
+                match Items::from_game(&path) {
+                    Ok(items) => {
+                        eprintln!(
+                            "(read {} items from the game files in {:.2?})",
+                            items.item_ids().len(),
+                            t.elapsed()
+                        );
+                        let _ = cell.set(items);
+                    }
+                    Err(e) => eprintln!(
+                        "(couldn't read the game files at {}: {e}; items show as numbers)",
+                        path.display()
+                    ),
+                }
+            });
+        }
+        None => eprintln!(
+            "(game files not found, so items show as numbers: give their place with --game)"
+        ),
+    }
     let mut tracker = Tracker::new();
     let mut events = Vec::new();
     let started = Instant::now();
@@ -325,6 +387,97 @@ fn main() {
         run(&mut events, &mut game);
     }
     stop.store(true, Ordering::Relaxed);
+}
+
+/// `--items`: reads the game's items, says how long it took, and writes them all to a list; with `--compare-xml`,
+/// checks the game files read the same as the Java pup's extracted copy of them.
+fn items_command(args: &[String], game_file: Option<PathBuf>) {
+    let after = |name: &str| {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|k| args.get(k + 1))
+            .filter(|v| !v.starts_with("--"))
+            .cloned()
+    };
+    let path = game_file.unwrap_or_else(|| {
+        fail("the game files weren't found where the game installs: give their place with --game")
+    });
+    eprintln!("Game files: {}", path.display());
+    let t = Instant::now();
+    let texts = wbp_items::unity::text_assets(&path).unwrap_or_else(|e| fail(&e.to_string()));
+    let read = t.elapsed();
+    let xml: Vec<_> = texts
+        .iter()
+        .filter(|a| wbp_items::unity::is_xml(a))
+        .collect();
+    let items = Items::from_xml(xml.iter().map(|a| &a.data[..]));
+    eprintln!(
+        "Read {} text files ({} XML) in {read:.2?}, and {} objects ({} items) from them in {:.2?}",
+        texts.len(),
+        xml.len(),
+        items.len(),
+        items.item_ids().len(),
+        t.elapsed() - read
+    );
+    let list = |items: &Items| {
+        let mut out = String::new();
+        for id in items.item_ids() {
+            let i = items.info(id);
+            out += &format!("{id}\t{}\t{}\n", i.name, i.badge);
+        }
+        out
+    };
+    let ours = list(&items);
+    if let Some(to) = after("--items") {
+        std::fs::write(&to, &ours).unwrap_or_else(|e| fail(&format!("can't write {to}: {e}")));
+        eprintln!("Wrote every item to {to}");
+    }
+    let Some(dir) = after("--compare-xml") else {
+        return;
+    };
+    // the Java writes each XML text asset as <name>.xml, numbering repeated names (name2, name3...)
+    let mut seen = std::collections::HashSet::new();
+    let (mut same, mut differ, mut missing) = (0, Vec::new(), Vec::new());
+    for a in &xml {
+        let mut name = a.name.clone();
+        let mut n = 1;
+        while !seen.insert(name.clone()) {
+            n += 1;
+            name = format!("{}{n}", a.name);
+        }
+        match std::fs::read(std::path::Path::new(&dir).join(format!("{name}.xml"))) {
+            Ok(d) if d == a.data => same += 1,
+            Ok(_) => differ.push(name),
+            Err(_) => missing.push(name),
+        }
+    }
+    eprintln!(
+        "Compared with {dir}: {same} files the same, {} different, {} not there",
+        differ.len(),
+        missing.len()
+    );
+    for n in differ.iter().take(10) {
+        eprintln!("  different: {n}.xml");
+    }
+    for n in missing.iter().take(10) {
+        eprintln!("  not there: {n}.xml");
+    }
+    let theirs =
+        Items::from_xml_dir(std::path::Path::new(&dir)).unwrap_or_else(|e| fail(&e.to_string()));
+    let theirs = list(&theirs);
+    if theirs == ours {
+        eprintln!("Every item's name and badge is the same from both.");
+    } else {
+        let (a, b): (Vec<_>, Vec<_>) = (ours.lines().collect(), theirs.lines().collect());
+        eprintln!(
+            "Item lists differ ({} items from the game, {} from the folder):",
+            a.len(),
+            b.len()
+        );
+        for (x, y) in a.iter().zip(&b).filter(|(x, y)| x != y).take(10) {
+            eprintln!("  game:   {x}\n  folder: {y}");
+        }
+    }
 }
 
 fn fail(msg: &str) -> ! {

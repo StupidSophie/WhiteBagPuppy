@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Objects>
+  <Object type="0xc01" id="Small Exalted Oryx Cloth"><Class>Equipment</Class><DisplayId>{textiles.Small_Exalted_Oryx_Cloth}</DisplayId><SlotType>26</SlotType></Object>
+  <Object type="0xc02" id="{textiles.Other_Key}"><Class>Equipment</Class><DisplayId>{textiles.Large_Royal_Cloth}</DisplayId><SlotType>26</SlotType></Object>
+  <Object type="0xc03" id="Bunny Egg"><Class>Equipment</Class><SlotType>26</SlotType></Object>
+  <Object type="0xc04" id="Wizard Skin Thing"><Class>Equipment</Class><SlotType>26</SlotType></Object>
+  <Object type="0xc05" id="Sword Rune"><Class>Equipment</Class><SlotType>26</SlotType></Object>
+  <Object type="0xc06" id="Essence of Stuff"><Class>Equipment</Class><SlotType>26</SlotType></Object>
+  <Object type="0xc07" id="Plain Name"><Class>Equipment</Class><DisplayId></DisplayId><SlotType>26</SlotType></Object>
+  <Object type="1292" id="Loot Bag"><Class>Container</Class><DisplayId>White Bag</DisplayId></Object>
+  <Object type="0x701" id="Some Monster"><Class>Character</Class><Labels>UT</Labels></Object>
+</Objects>

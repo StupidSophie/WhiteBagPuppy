@@ -1,0 +1,248 @@
+//! The game's object XML: each `<Object type="0x..." id="...">` with the fields the pup uses.
+//!
+//! As the Java's `AssetExtractor` (names, class, labels) and `ItemXml` (tier, rarity, slot, potion, consumable,
+//! soulbound): only an object's direct children are read, and their text is trimmed.
+
+use quick_xml::events::Event;
+use quick_xml::Reader;
+
+/// One game object (an item, a monster, a bag...).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Object {
+    /// The number the game sends for it (`type`).
+    pub id: i32,
+    /// Its internal name (`id`), such as "AoOSkull".
+    pub id_name: String,
+    /// The name the game shows (`DisplayId`), such as "Demon Lord's Skull"; sometimes a text key in braces.
+    pub display: String,
+    pub class: String,
+    pub group: String,
+    pub labels: String,
+    pub tier: String,
+    pub rarity: String,
+    /// Which slot it goes in, if it's an item (`SlotType`): the pup treats objects with one as items.
+    pub slot_type: Option<String>,
+    pub potion: bool,
+    pub consumable: bool,
+    pub soulbound: bool,
+}
+
+impl Object {
+    pub fn is_item(&self) -> bool {
+        self.slot_type.is_some()
+    }
+
+    /// The slot as a number, -1 if it isn't one (as the Java).
+    pub fn slot(&self) -> i32 {
+        self.slot_type
+            .as_deref()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(-1)
+    }
+}
+
+/// Java's `Integer.decode`: decimal, `0x`/`#` hex, or a leading 0 for octal, with an optional sign.
+pub fn decode_int(s: &str) -> Option<i32> {
+    let (neg, rest) = match s.as_bytes().first()? {
+        b'-' => (true, &s[1..]),
+        b'+' => (false, &s[1..]),
+        _ => (false, s),
+    };
+    let (radix, digits) =
+        if let Some(h) = rest.strip_prefix("0x").or_else(|| rest.strip_prefix("0X")) {
+            (16, h)
+        } else if let Some(h) = rest.strip_prefix('#') {
+            (16, h)
+        } else if rest.len() > 1 && rest.starts_with('0') {
+            (8, &rest[1..])
+        } else {
+            (10, rest)
+        };
+    if digits.is_empty() || digits.starts_with(['-', '+']) {
+        return None;
+    }
+    let v = i64::from_str_radix(digits, radix).ok()?;
+    let v = if neg { -v } else { v };
+    i32::try_from(v).ok()
+}
+
+/// An object being read, and the child element whose text is being collected.
+struct Open {
+    obj: Object,
+    has_type: bool,
+    depth: usize,
+    child: Option<(String, String)>,
+    seen: Vec<String>,
+}
+
+fn set(o: &mut Open, tag: &str, text: &str) {
+    // the first of each child counts (as ItemXml's child()); a repeated one is ignored
+    if o.seen.iter().any(|s| s == tag) {
+        return;
+    }
+    o.seen.push(tag.to_string());
+    let t = text.trim().to_string();
+    let obj = &mut o.obj;
+    match tag {
+        "DisplayId" => obj.display = t,
+        "Class" => obj.class = t,
+        "Group" => obj.group = t,
+        "Labels" => obj.labels = t,
+        "Tier" => obj.tier = t,
+        "Rarity" => obj.rarity = t,
+        "SlotType" => obj.slot_type = Some(t),
+        "Potion" => obj.potion = true,
+        "Consumable" => obj.consumable = true,
+        "Soulbound" => obj.soulbound = true,
+        _ => {}
+    }
+}
+
+/// Every `<Object>` in an XML file, at any depth, in order. A file that isn't well-formed gives what was read
+/// before the fault (the Java drops such a file whole: such files aren't in the game).
+pub fn objects(xml: &[u8]) -> Vec<Object> {
+    let mut r = Reader::from_reader(xml);
+    r.config_mut().trim_text(false);
+    let mut out = Vec::new();
+    let mut stack: Vec<Open> = Vec::new();
+    let mut depth = 0usize;
+    let mut buf = Vec::new();
+    // a fault in the XML ends the read: what came before it counts
+    while let Ok(ev) = r.read_event_into(&mut buf) {
+        match ev {
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                let empty = matches!(ev, Event::Empty(_));
+                let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                depth += 1;
+                if let Some(top) = stack.last_mut() {
+                    if depth == top.depth + 1 {
+                        top.child = Some((name.clone(), String::new()));
+                        if empty {
+                            let (tag, text) = top.child.take().unwrap();
+                            set(top, &tag, &text);
+                        }
+                    }
+                }
+                if name == "Object" {
+                    let mut o = Open {
+                        obj: Object::default(),
+                        has_type: false,
+                        depth,
+                        child: None,
+                        seen: Vec::new(),
+                    };
+                    for a in e.attributes().flatten() {
+                        let v = a
+                            .unescape_value()
+                            .map(|v| v.into_owned())
+                            .unwrap_or_default();
+                        match a.key.as_ref() {
+                            b"id" => o.obj.id_name = v,
+                            b"type" => {
+                                if let Some(id) = decode_int(v.trim()) {
+                                    o.obj.id = id;
+                                    o.has_type = true;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    if empty {
+                        if o.has_type {
+                            out.push(o.obj);
+                        }
+                    } else {
+                        stack.push(o);
+                    }
+                }
+                if empty {
+                    depth -= 1;
+                }
+            }
+            Event::Text(t) => {
+                if let Some((_, text)) = stack.last_mut().and_then(|o| o.child.as_mut()) {
+                    text.push_str(&t.unescape().map(|c| c.into_owned()).unwrap_or_default());
+                }
+            }
+            Event::CData(t) => {
+                if let Some((_, text)) = stack.last_mut().and_then(|o| o.child.as_mut()) {
+                    text.push_str(&String::from_utf8_lossy(&t));
+                }
+            }
+            Event::End(_) => {
+                if let Some(top) = stack.last_mut() {
+                    if depth == top.depth {
+                        let o = stack.pop().unwrap();
+                        if o.has_type {
+                            out.push(o.obj);
+                        }
+                    } else if depth == top.depth + 1 {
+                        if let Some((tag, text)) = top.child.take() {
+                            set(top, &tag, &text);
+                        }
+                    }
+                }
+                depth = depth.saturating_sub(1);
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn java_integer_decode() {
+        assert_eq!(decode_int("0x0a2a"), Some(0xa2a));
+        assert_eq!(decode_int("#FF"), Some(255));
+        assert_eq!(decode_int("2591"), Some(2591));
+        assert_eq!(decode_int("017"), Some(15));
+        assert_eq!(decode_int("0"), Some(0));
+        assert_eq!(decode_int("-0x10"), Some(-16));
+        assert_eq!(decode_int(""), None);
+        assert_eq!(decode_int("0x"), None);
+        assert_eq!(decode_int("12ab"), None);
+        assert_eq!(decode_int("0x100000000"), None);
+    }
+
+    #[test]
+    fn reads_objects_and_their_children() {
+        let xml = br#"<?xml version="1.0"?>
+<Objects>
+  <Object type="0xc1d" id="AoOSkull">
+    <Class>Equipment</Class>
+    <DisplayId> Demon Lord&apos;s Skull </DisplayId>
+    <SlotType>11</SlotType>
+    <Labels>UT, SKULL</Labels>
+    <Soulbound/>
+    <Projectile><Damage>10</Damage><Tier>99</Tier></Projectile>
+    <Tier>4</Tier>
+    <Tier>5</Tier>
+  </Object>
+  <Object type="0x0a1f" id="Potion of Life"><SlotType>10</SlotType><Potion/><Consumable/></Object>
+  <Object id="no type"><SlotType>1</SlotType></Object>
+  <Object type="0x12" id="Empty"/>
+  <Ground type="0x5" id="Grass"/>
+</Objects>"#;
+        let o = objects(xml);
+        assert_eq!(o.len(), 3);
+        assert_eq!(o[0].id, 0xc1d);
+        assert_eq!(o[0].id_name, "AoOSkull");
+        assert_eq!(o[0].display, "Demon Lord's Skull");
+        assert_eq!(o[0].slot(), 11);
+        assert_eq!(o[0].labels, "UT, SKULL");
+        assert_eq!(
+            o[0].tier, "4",
+            "the object's own Tier (the first), not its projectile's"
+        );
+        assert!(o[0].soulbound && !o[0].potion);
+        assert!(o[1].potion && o[1].consumable && o[1].is_item());
+        assert_eq!(o[2].id_name, "Empty");
+        assert!(!o[2].is_item());
+    }
+}

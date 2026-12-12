@@ -7,7 +7,8 @@ game-traffic core, and a small program that uses it to log bags.
 |---|---|
 | `wbp-proto` | The game's RC4 cipher, packet framing, finding the cipher position when joining a connection part way through (from its tick packets), and readers for the packets the pup uses so far: UPDATE, NEWTICK, MAPINFO and CREATE_SUCCESS. |
 | `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings, with the login blanked. |
-| `wbp-sniff` | Logs the area you enter, your character, and every loot bag with its items. It can also record a session or replay one. |
+| `wbp-items` | Item names and badges (UT, ST, T12, Potion...) from the game's own `resources.assets`: reads its XML text assets straight out of the Unity file, then names each item by the pup's `ItemInfo` rules. Nothing is written to disk. |
+| `wbp-sniff` | Logs the area you enter, your character, and every loot bag with its items by name. It can also record a session or replay one. |
 
 ## The Java version is the reference
 
@@ -18,6 +19,16 @@ It also compares the first 100,000 bytes of both RC4 keystreams.
 
 The code is ported from RealmShark (MIT, <https://github.com/X-com/RealmShark>), which the Puppy library builds on.
 The library uses the same keys and the same numbers for all 166 packet types.
+
+## Items match the Java
+
+`wbp-items/tests/java_parity.rs` names every item in `wbp-items/tests/data/xml` with both this code and the pup's
+`ItemInfo.of` (`parity/ItemParity.java`) and compares name, badge and colour. The fixture covers tiers in labels
+and only in the XML, UT/ST/Legendary, potions, treats, keys, shards, materials, text keys as names, the Beehemoth
+armours and unknown ids. With `WBP_GAME_XML` set to the Java pup's `assets/xml`, it compares every item in the game.
+
+`wbp-sniff --items list.txt --compare-xml <pup folder>/assets/xml` checks on a real PC that the Unity reader gives
+the same XML files as the Java extracted, and the same item list.
 
 ## Recordings are safe to share
 
@@ -51,14 +62,14 @@ cargo run --release -p wbp-sniff                         # watch live (Npcap on 
 cargo run --release -p wbp-sniff -- --record play.pcap   # watch and keep a recording
 cargo run --release -p wbp-sniff -- --replay play.pcap   # read a recording
 cargo run --release -p wbp-sniff -- --scrub old.pcap new.pcap   # blank the login in an older recording
+cargo run --release -p wbp-sniff -- --items items.txt   # read the game's items (--game <path> if not found)
 ```
 
 GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (the `wbp-sniff-windows` artifact).
 
 ## What's next
 
-1. Item names and tiers from the game files.
-2. The rest of the packets the pup reads.
-3. Bag, UPE and death logic, ported with the Java tests.
-4. Posting: cards and webhooks.
-5. The window.
+1. The rest of the packets the pup reads.
+2. Bag, UPE and death logic, ported with the Java tests.
+3. Posting: cards and webhooks (with item sprites from the game files).
+4. The window.

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Objects>
+  <Object type="0xc1d" id="AoOSkull">
+    <Class>Equipment</Class>
+    <DisplayId>Demon Lord&apos;s Skull</DisplayId>
+    <SlotType>11</SlotType>
+    <Labels>UT,SKULL</Labels>
+    <Soulbound/>
+  </Object>
+  <Object type="0xa13" id="Staff of the Cosmic Whole">
+    <Class>Equipment</Class>
+    <SlotType>17</SlotType>
+    <Tier>12</Tier>
+    <Projectile><MinDamage>65</MinDamage><MaxDamage>120</MaxDamage></Projectile>
+  </Object>
+  <Object type="0xa14" id="Old Dagger">
+    <Class>Equipment</Class>
+    <SlotType>2</SlotType>
+    <Tier>07</Tier>
+  </Object>
+  <Object type="0xa15" id="Set Bow">
+    <Class>Equipment</Class>
+    <SlotType>3</SlotType>
+    <Labels>st, BOW</Labels>
+    <Tier>10</Tier>
+  </Object>
+  <Object type="0xa16" id="Shiny Ring">
+    <Class>Equipment</Class>
+    <SlotType>9</SlotType>
+    <Labels>T4 T6</Labels>
+  </Object>
+  <Object type="0xa17" id="Legend Sword">
+    <Class>Equipment</Class>
+    <SlotType>1</SlotType>
+    <Labels>UT,LEGENDARY</Labels>
+  </Object>
+  <Object type="0xa18" id="Rare Thing">
+    <Class>Equipment</Class>
+    <SlotType>6</SlotType>
+    <Rarity>RARE</Rarity>
+  </Object>
+  <Object type="0xa19" id="Divine Thing">
+    <Class>Equipment</Class>
+    <SlotType>6</SlotType>
+    <Rarity>divine</Rarity>
+  </Object>
+  <Object type="0xa1a" id="Odd Tier">
+    <Class>Equipment</Class>
+    <SlotType>6</SlotType>
+    <Tier>UT</Tier>
+  </Object>
+  <Object type="0x10D4" id="Beehemoth Armor A">
+    <Class>Equipment</Class>
+    <DisplayId>Beehemoth Armor</DisplayId>
+    <SlotType>7</SlotType>
+    <Labels>UT</Labels>
+  </Object>
+  <Object type="0x449D" id="Beehemoth Armor D">
+    <Class>Equipment</Class>
+    <DisplayId>Beehemoth Armor</DisplayId>
+    <SlotType>7</SlotType>
+    <Labels>UT</Labels>
+  </Object>
+  <Object type="0xb01" id="Plain Untiered Thing">
+    <Class>Equipment</Class>
+    <SlotType>5</SlotType>
+  </Object>
+  <Object type="0xb02" id="ut lower">
+    <Class>Equipment</Class>
+    <SlotType>4</SlotType>
+    <Labels>ut</Labels>
+  </Object>
+</Objects>

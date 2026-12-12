@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Objects>
+  <Object type="0xa1f" id="Potion of Life"><Class>Equipment</Class><SlotType>10</SlotType><Potion/><Consumable/><Tier>5</Tier></Object>
+  <Object type="0xa20" id="Greater Potion of Mana"><Class>Equipment</Class><SlotType>10</SlotType><Consumable/><Labels>UT</Labels></Object>
+  <Object type="0xa21" id="Pumpkin Pie"><Class>Equipment</Class><SlotType>10</SlotType><Potion/></Object>
+  <Object type="0xa22" id="Piercing Draft"><Class>Equipment</Class><SlotType>4</SlotType><Potion/></Object>
+  <Object type="0xa23" id="Candy Corn"><Class>Equipment</Class><SlotType>10</SlotType><Consumable/><Labels>UT</Labels></Object>
+  <Object type="0xa24" id="Tomb of the Ancients Key"><Class>Equipment</Class><SlotType>10</SlotType><Consumable/></Object>
+  <Object type="0xa25" id="Shard of Something"><Class>Equipment</Class><SlotType>10</SlotType><Consumable/></Object>
+  <Object type="0xa26" id="Mystery Box Thing"><Class>Equipment</Class><SlotType>10</SlotType></Object>
+  <Object type="0xa27" id="Wine Flask"><Class>Equipment</Class><SlotType>1</SlotType><Labels>T3</Labels></Object>
+</Objects>

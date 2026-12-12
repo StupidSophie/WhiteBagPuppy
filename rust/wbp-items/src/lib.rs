@@ -1,0 +1,134 @@
+//! Item names and tiers from Realm of the Mad God's own files.
+//!
+//! The game keeps its object list as XML text assets inside `resources.assets` (a Unity file). [`unity`] reads them
+//! out, [`xml`] reads each object, and [`info`] gives an item its name and badge (UT, ST, T12, Potion...) by White
+//! Bag Puppy's rules. Unlike the Java, nothing is written to disk: reading the game's file takes well under a second.
+
+pub mod info;
+pub mod unity;
+pub mod xml;
+
+use std::collections::HashMap;
+use std::io;
+use std::path::{Path, PathBuf};
+
+pub use info::{ItemInfo, Rarity};
+pub use xml::Object;
+
+/// Every game object, by its id.
+#[derive(Debug, Default, Clone)]
+pub struct Items {
+    objects: HashMap<i32, Object>,
+    /// XML files read
+    pub files: usize,
+}
+
+impl Items {
+    /// The objects in these XML files; for an id in more than one, the last one counts.
+    pub fn from_xml<'a>(files: impl IntoIterator<Item = &'a [u8]>) -> Items {
+        let mut items = Items::default();
+        for f in files {
+            items.files += 1;
+            for o in xml::objects(f) {
+                items.objects.insert(o.id, o);
+            }
+        }
+        items
+    }
+
+    /// The objects in the game's `resources.assets`.
+    pub fn from_game(assets: &Path) -> io::Result<Items> {
+        let texts = unity::text_assets(assets)?;
+        Ok(Items::from_xml(
+            texts
+                .iter()
+                .filter(|t| unity::is_xml(t))
+                .map(|t| &t.data[..]),
+        ))
+    }
+
+    /// The objects in a folder of XML files (such as the Java pup's `assets/xml`), in name order.
+    pub fn from_xml_dir(dir: &Path) -> io::Result<Items> {
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("xml")))
+            .collect();
+        paths.sort();
+        let data: Vec<Vec<u8>> = paths.iter().map(std::fs::read).collect::<io::Result<_>>()?;
+        Ok(Items::from_xml(data.iter().map(|d| &d[..])))
+    }
+
+    pub fn object(&self, id: i32) -> Option<&Object> {
+        self.objects.get(&id)
+    }
+
+    /// An item's name and badge. An id the game files don't have gets "Item #id".
+    pub fn info(&self, id: i32) -> ItemInfo {
+        info::item_info(id, self.object(id))
+    }
+
+    /// The ids of every item (objects with a slot), in order.
+    pub fn item_ids(&self) -> Vec<i32> {
+        let mut ids: Vec<i32> = self
+            .objects
+            .values()
+            .filter(|o| o.is_item())
+            .map(|o| o.id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    pub fn len(&self) -> usize {
+        self.objects.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.objects.is_empty()
+    }
+}
+
+/// Where the game keeps `resources.assets` on this computer, if it's there.
+pub fn find_game() -> Option<PathBuf> {
+    let mut tries = Vec::new();
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let base = PathBuf::from(local).join("RealmOfTheMadGod/Production");
+        tries.push(base.join("RotMG Exalt_Data/resources.assets"));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        tries.push(PathBuf::from(home).join(
+            ".local/share/RealmOfTheMadGod/Production/RotMGExalt.app/Contents/Resources/Data/resources.assets",
+        ));
+    }
+    tries.into_iter().find(|p| p.is_file())
+}
+
+/// `resources.assets` from a path someone gave: the file itself, or a folder it's somewhere inside (up to 5 deep,
+/// as the Java's folder chooser).
+pub fn game_file(path: &Path) -> Option<PathBuf> {
+    if path.is_file() {
+        return Some(path.to_path_buf());
+    }
+    fn walk(dir: &Path, depth: usize) -> Option<PathBuf> {
+        let mut entries: Vec<_> = std::fs::read_dir(dir).ok()?.flatten().collect();
+        entries.sort_by_key(|e| e.file_name());
+        for e in &entries {
+            let p = e.path();
+            if p.is_file()
+                && e.file_name()
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case("resources.assets")
+            {
+                return Some(p);
+            }
+        }
+        if depth == 0 {
+            return None;
+        }
+        entries
+            .iter()
+            .filter(|e| e.path().is_dir())
+            .find_map(|e| walk(&e.path(), depth - 1))
+    }
+    walk(path, 5)
+}
