@@ -161,7 +161,6 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "wbp-items",
  "wbp-proto",
 ]
 

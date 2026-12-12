@@ -176,8 +176,8 @@ impl BagDrop {
                 if let StatValue::Text(t) = &s.value {
                     // one entry per bag slot: the item's enchantment slots, which set its rarity
                     let parts = entries(t);
-                    for i in 0..SLOTS {
-                        self.enchants[i] = parts.get(i).map_or(Rarity::None, |p| Rarity::of(p));
+                    for (i, e) in self.enchants.iter_mut().enumerate() {
+                        *e = parts.get(i).map_or(Rarity::None, |p| Rarity::of(p));
                     }
                 }
             }

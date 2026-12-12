@@ -110,8 +110,10 @@ fn shorts(entry: &str) -> Option<Vec<i16>> {
     }
     let body = &b[3..b.len().min(3 + 8)];
     Some(
-        body.chunks_exact(2)
-            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+        body.as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| i16::from_le_bytes(*c))
             .collect(),
     )
 }
@@ -158,8 +160,8 @@ pub fn unlocked_slots(entry: Option<&str>) -> i32 {
         return -1;
     }
     let mut n = 0;
-    for c in b[3..size].chunks_exact(2) {
-        match i16::from_le_bytes([c[0], c[1]]) {
+    for c in b[3..size].as_chunks::<2>().0 {
+        match i16::from_le_bytes(*c) {
             -3 => break,
             -2 => continue,
             id if id < -3 => return -1,
