@@ -23,6 +23,7 @@ public final class AllTests {
         upeTierFixes();
         sharpPictures();
         noStForging();
+        noAgentsOfOryx();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -241,6 +242,15 @@ public final class AllTests {
             if (got == null || got != Integer.parseInt(part.substring(eq + 1).trim())) bad++;
         }
         expectEq(0, bad, "every tier fix reads back");
+    }
+
+    /** Agents of Oryx items count for nothing (2.34.33); other UTs still do. Made-up ids, no game data. */
+    static void noAgentsOfOryx() {
+        System.out.println("No Agents of Oryx");
+        expectEq(32, Contest.AGENTS_OF_ORYX.size(), "32 Agents of Oryx items");
+        expectEq(false, Contest.counts(new ItemInfo(990002, "Predator Bow", "UT", null)), "Predator Bow doesn't count");
+        expectEq(false, Contest.counts(new ItemInfo(990003, "Ring of Wrath", "ST", null)), "Ring of Wrath doesn't count");
+        expectEq(true, Contest.counts(new ItemInfo(990004, "Made-up UT Bow", "UT", null)), "other UT items still count");
     }
 
     /** Forging an ST scores nothing (2.34.32): no points, and the item isn't noted as had. A made-up item, no game data. */

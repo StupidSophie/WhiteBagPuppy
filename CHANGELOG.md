@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.33
+
+- **Changed (UPE):** Agents of Oryx items don't count any more, dropped or forged, matching Biscuit.
+
 ## 2.34.32
 
 - **Changed (UPE):** forging ST items no longer scores, matching Biscuit. Forged UT items still count as before.
