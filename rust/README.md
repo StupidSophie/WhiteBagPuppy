@@ -19,6 +19,13 @@ It also compares the first 100,000 bytes of both RC4 keystreams.
 The code is ported from RealmShark (MIT, <https://github.com/X-com/RealmShark>), which the Puppy library builds on.
 The library uses the same keys and the same numbers for all 166 packet types.
 
+## A real session
+
+`wbp-net/tests/real_session.rs` replays a real recording (`wbp-net/tests/data/play.pcap`, made with
+`wbp-sniff --record` on Windows): 8 connections through the vault, nexus, realm and a Pirate Cave, 4,371 packets.
+It checks every area and character, that the cipher is found on a connection that was already open, and that no
+packet fails to decode. The login fields of each HELLO are blanked in the file, with the same lengths.
+
 ## Changes from the Java version
 
 - **TCP:** sequence numbers wrap at 2^32 (the Java stalled there). A resent segment that overlaps data already
