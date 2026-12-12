@@ -23,6 +23,12 @@ pub struct UiState {
     pub webhook: String,
     pub ping: String,
     pub deaths_url: String,
+    /// the UPE link, as typed
+    pub upe_webhook: String,
+    /// asking whether to start a new UPE run over one with points
+    pub confirm_pick: bool,
+    /// a line under the UPE buttons, and when it was said
+    pub upe_said: Option<(String, std::time::Instant)>,
     /// a line under Settings' Save button, and when it was said
     pub saved: Option<(String, std::time::Instant)>,
     /// each row of cards' height last frame, so the cards in a row come out the same height
@@ -35,6 +41,7 @@ impl UiState {
             webhook: s.get_or("webhook.url", "").to_string(),
             ping: s.get_or("ping.userId", "").to_string(),
             deaths_url: s.get_or("deaths.url", "").to_string(),
+            upe_webhook: s.get_or("contest.webhook", "").to_string(),
             ..Default::default()
         }
     }
@@ -573,6 +580,153 @@ fn item_chip(
 
 fn upe(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
+    let w = ui.available_width();
+    widgets::card(ui, &pal, w, true, |ui| upe_controls(app, ui));
+    ui.add_space(18.0);
+    upe_run(app, ui);
+}
+
+/// The contest's switches, its link and its buttons (the Java's `ContestPage`).
+fn upe_controls(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    widgets::card_title(ui, &pal, &mut app.pics, "upe", "UPE contest");
+    widgets::hint(
+        ui,
+        &pal,
+        "UT and ST items score on your UPE character; its posts go to Biscuit's UPE channel.",
+    );
+    ui.add_space(8.0);
+    let mut changed = false;
+    for (key, label) in [
+        ("contest.on", "Contest mode (UPE: UT and ST items only)"),
+        ("contest.only", "Contest only (pause my normal bag posts)"),
+    ] {
+        let mut on = app.settings.flag(key, false);
+        if widgets::switch(ui, &pal, &mut on, label) {
+            app.settings.set(key, on.to_string());
+            changed = true;
+        }
+    }
+    ui.add_space(6.0);
+    ui.label(
+        RichText::new("UPE posts go to")
+            .font(draw::bold(13.0))
+            .color(pal.ink),
+    );
+    ui.horizontal(|ui| {
+        ui.add(
+            egui::TextEdit::singleline(&mut app.ui_state.upe_webhook)
+                .hint_text("Your /pup link, or empty to use the one in Bag posts")
+                .desired_width((ui.available_width() - 110.0).max(120.0))
+                .margin(egui::Margin::symmetric(10, 7)),
+        );
+        if widgets::big_button(ui, &pal, "Save").clicked() {
+            let u = app.ui_state.upe_webhook.trim().to_string();
+            let u = if u.is_empty() {
+                u
+            } else {
+                wbp_post::message::with_scheme(&u)
+            };
+            app.ui_state.upe_webhook = u.clone();
+            app.settings.set("contest.webhook", u);
+            changed = true;
+            app.ui_state.upe_said = Some(("*boop* saved!".into(), std::time::Instant::now()));
+        }
+    });
+    if changed {
+        app.save_settings();
+        app.posting_changed();
+    }
+    let on = app.settings.flag("contest.on", false);
+    if on && !app.settings.flag("rust.posting", false) {
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(
+                "This pup isn't counting the run: turn on \"Post from this pup\" on Settings (and the contest off in the \
+                 Java pup), so only one pup counts it.",
+            )
+            .color(pal.pink_ink),
+        );
+    }
+    ui.add_space(10.0);
+    let counting = on && app.is_watching() && crate::live::upe_config(&app.settings).is_some();
+    let s = &app.settings;
+    let run_id: i32 = s
+        .get("contest.charId")
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(-1);
+    let total: i32 = s
+        .get("contest.total")
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(0);
+    let who = format!(
+        "{} {}",
+        s.get_or("contest.class", ""),
+        s.get_or("contest.name", "")
+    )
+    .trim()
+    .to_string();
+    let here = app.state.here().and_then(|w| w.char_id);
+    if app.ui_state.confirm_pick {
+        ui.label(
+            RichText::new(format!(
+                "Start a new contest run on this character? Your current {} has {total} points, which will be reset to 0.",
+                if who.is_empty() { "character".to_string() } else { who.clone() }
+            ))
+            .color(pal.ink),
+        );
+        ui.horizontal(|ui| {
+            if widgets::big_button(ui, &pal, "Start a new run").clicked() {
+                app.ui_state.confirm_pick = false;
+                pick(app);
+            }
+            if widgets::chips(ui, &pal, &["Keep my run"], 1).is_some() {
+                app.ui_state.confirm_pick = false;
+            }
+        });
+    } else {
+        ui.horizontal(|ui| {
+            if widgets::big_button(ui, &pal, "Use the character I'm on now").clicked() {
+                if !counting {
+                    app.ui_state.upe_said = Some((
+                        "Turn contest mode on and start watching first.".into(),
+                        std::time::Instant::now(),
+                    ));
+                } else if run_id >= 0 && total > 0 && here != Some(run_id) {
+                    app.ui_state.confirm_pick = true;
+                } else {
+                    pick(app);
+                }
+            }
+            if widgets::big_button(ui, &pal, "Post my contest total").clicked() {
+                let said = if counting && app.ask(crate::live::Cmd::UpePostTotal) {
+                    "*runs off to Discord with your total*"
+                } else {
+                    "Turn contest mode on and start watching first."
+                };
+                app.ui_state.upe_said = Some((said.into(), std::time::Instant::now()));
+            }
+        });
+    }
+    if let Some((line, at)) = &app.ui_state.upe_said {
+        if at.elapsed().as_secs() < 10 {
+            ui.label(RichText::new(line).color(pal.mint_ink));
+        }
+    }
+}
+
+fn pick(app: &mut PupApp) {
+    let said = if app.ask(crate::live::Cmd::UpePick) {
+        "*sniffs* the character you're on is the UPE character (or will be once it loads)."
+    } else {
+        "Start watching first."
+    };
+    app.ui_state.upe_said = Some((said.into(), std::time::Instant::now()));
+}
+
+/// The run: who, its points and items, its best drops, and what it did this session.
+fn upe_run(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
     let s = &app.settings;
     let on = s.flag("contest.on", false);
     let char_id: i32 = s
@@ -607,10 +761,10 @@ fn upe(app: &mut PupApp, ui: &mut egui::Ui) {
     let w = ui.available_width();
     let session: Vec<String> = app.state.upe.iter().take(50).cloned().collect();
     let pics = &mut app.pics;
-    widgets::card(ui, &pal, w, true, |ui| {
-        widgets::card_title(ui, &pal, pics, "upe", "This run");
+    widgets::card(ui, &pal, w, false, |ui| {
+        widgets::card_title(ui, &pal, pics, "loot", "This run");
         if !on {
-            widgets::hint(ui, &pal, "The UPE contest is off. Turn it on in the Java pup's UPE page; its run shows here.");
+            widgets::hint(ui, &pal, "Contest mode is off.");
             return;
         }
         widgets::hint(
@@ -618,7 +772,7 @@ fn upe(app: &mut PupApp, ui: &mut egui::Ui) {
             &pal,
             &if char_id < 0 {
                 if died_to.is_empty() {
-                    "No UPE character picked yet.".to_string()
+                    "No UPE character picked yet: load in on it and press \"Use the character I'm on now\".".to_string()
                 } else {
                     format!("The last run ended: killed by {died_to}.")
                 }
@@ -674,11 +828,8 @@ fn upe(app: &mut PupApp, ui: &mut egui::Ui) {
                 });
             }
         }
-    });
-    if !session.is_empty() {
-        ui.add_space(16.0);
-        let w = ui.available_width();
-        widgets::card(ui, &pal, w, false, |ui| {
+        if !session.is_empty() {
+            ui.add_space(12.0);
             ui.label(
                 RichText::new("This session")
                     .font(draw::bold(13.0))
@@ -687,8 +838,8 @@ fn upe(app: &mut PupApp, ui: &mut egui::Ui) {
             for l in &session {
                 ui.label(RichText::new(l).font(draw::text(12.5)).color(pal.ink));
             }
-        });
-    }
+        }
+    });
 }
 
 fn settings(app: &mut PupApp, ui: &mut egui::Ui) {

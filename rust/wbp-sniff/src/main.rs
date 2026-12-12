@@ -98,7 +98,7 @@ fn main() {
         let pick = args.iter().any(|a| a == "--upe-pick");
         game.set_upe(UpeConfig {
             props,
-            props_file,
+            props_file: Some(props_file),
             run_file: PathBuf::from("upe-contest.txt"),
             pick,
         });

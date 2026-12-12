@@ -311,3 +311,114 @@ fn only_bags_rare_enough_are_posted() {
     assert_eq!(posts, 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The UPE contest in the engine, its settings reported instead of written (as the window keeps them): picking the
+/// character you're on, and a UT drop that scores.
+#[test]
+fn the_upe_reports_its_settings() {
+    use std::collections::BTreeMap;
+    use std::sync::OnceLock;
+    let dir = std::env::temp_dir().join(format!("wbp-app-upe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let files = Arc::new(OnceLock::new());
+    let items = wbp_items::Items::from_xml_dir(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../wbp-upe/tests/data/xml"
+    )))
+    .unwrap();
+    let _ = files.set(wbp_items::GameFiles {
+        items,
+        sprites: wbp_items::sprites::Sprites::new(std::path::Path::new(""), &[], &[]),
+        texts: 0,
+    });
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let keep = seen.clone();
+    let mut e = Engine::with_game_files(Arc::new(move |ev| keep.lock().unwrap().push(ev)), files);
+    let mut props = BTreeMap::new();
+    props.insert("contest.on".to_string(), "true".to_string());
+    props.insert("theme.dark".to_string(), "true".to_string());
+    e.set_upe(wbp_app::UpeConfig {
+        props,
+        props_file: None,
+        run_file: dir.join("upe-contest.txt"),
+        pick: false,
+    });
+    // nothing has changed yet
+    assert!(seen
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|ev| !matches!(ev, Event::UpeSettings(_))));
+    e.decoded(1, map("Realm of the Mad God"), 0);
+    e.decoded(
+        1,
+        Packet::CreateSuccess(CreateSuccess {
+            object_id: 77,
+            char_id: 7,
+            text: String::new(),
+        }),
+        0,
+    );
+    e.decoded(
+        1,
+        Packet::Update(Update {
+            pos: Pos::default(),
+            level_type: 0,
+            tiles: vec![],
+            new_objects: vec![Object {
+                kind: 0x030e,
+                status: ObjectStatus {
+                    id: 77,
+                    pos: Pos::default(),
+                    stats: vec![Stat {
+                        id: wbp_core::players::stat::NAME,
+                        value: StatValue::Text("Sophie".into()),
+                        extra: 0,
+                    }],
+                },
+            }],
+            drops: vec![],
+        }),
+        100,
+    );
+    assert!(
+        e.upe_pick_now(),
+        "the character's known, so it's picked now"
+    );
+    let changes = |seen: &Mutex<Vec<Event>>| -> BTreeMap<String, Option<String>> {
+        let mut all = BTreeMap::new();
+        for ev in seen.lock().unwrap().iter() {
+            if let Event::UpeSettings(m) = ev {
+                all.extend(m.clone());
+            }
+        }
+        all
+    };
+    let c = changes(&seen);
+    assert_eq!(
+        c.get("contest.charId"),
+        Some(&Some("7".to_string())),
+        "{c:?}"
+    );
+    assert_eq!(c.get("contest.name"), Some(&Some("Sophie".to_string())));
+    assert!(
+        c.keys().all(|k| k.starts_with("contest.")),
+        "only the contest's keys: {c:?}"
+    );
+    // a UT staff the wizard can use drops
+    e.decoded(1, bag(900, BagKind::White, &[0x1001]), 1000);
+    e.poll(1000 + COLLECT_MS + 1);
+    let c = changes(&seen);
+    let total: i32 = c
+        .get("contest.total")
+        .cloned()
+        .flatten()
+        .and_then(|t| t.parse().ok())
+        .unwrap_or(0);
+    assert!(total > 0, "{c:?}");
+    assert!(std::fs::read_to_string(dir.join("upe-contest.txt"))
+        .unwrap()
+        .contains("Staff of Tiers"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

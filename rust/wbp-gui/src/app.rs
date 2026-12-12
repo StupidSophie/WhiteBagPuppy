@@ -32,6 +32,7 @@ pub struct Options {
 /// The engine thread while watching.
 struct Feed {
     rx: Receiver<Msg>,
+    cmds: std::sync::mpsc::Sender<live::Cmd>,
     stop: Arc<AtomicBool>,
 }
 
@@ -109,15 +110,19 @@ impl PupApp {
             Some(p) => Source::Replay(p.clone()),
             None => Source::Live,
         };
+        if self.replay.is_some() {
+            // a recording starts over from its beginning
+            self.state = State::default();
+        }
         self.state.watch = Some(Watch::Starting);
-        let rx = live::start(
+        let (rx, cmds) = live::start(
             source,
             &self.settings,
             self.files.clone(),
             self.ctx.clone(),
             stop.clone(),
         );
-        self.feed = Some(Feed { rx, stop });
+        self.feed = Some(Feed { rx, cmds, stop });
     }
 
     pub fn stop_watching(&mut self) {
@@ -125,15 +130,34 @@ impl PupApp {
             f.stop.store(true, Ordering::Relaxed);
             // what it said before stopping
             while let Ok(m) = f.rx.try_recv() {
-                self.state.apply(m);
+                self.take(m);
             }
         }
         self.state.apply(Msg::Asleep("Press Start watching".into()));
     }
 
+    /// One message from the engine: the UPE's settings go into the shared settings (and are saved), the rest into
+    /// what the window shows.
+    fn take(&mut self, m: Msg) {
+        if let Msg::Event(wbp_app::Event::UpeSettings(changed)) = &m {
+            live::merge_upe(&mut self.settings, changed);
+            self.save_settings();
+            return;
+        }
+        self.state.apply(m);
+    }
+
+    /// Asks the engine to do something (if it's watching). False if it isn't.
+    pub fn ask(&mut self, c: live::Cmd) -> bool {
+        match &self.feed {
+            Some(f) => f.cmds.send(c).is_ok(),
+            None => false,
+        }
+    }
+
     /// Posting settings changed: the engine takes them when it starts, so a pup that's watching starts again.
     pub fn posting_changed(&mut self) {
-        if self.feed.is_some() && self.replay.is_none() {
+        if self.feed.is_some() {
             self.stop_watching();
             self.start_watching();
         }
@@ -283,10 +307,13 @@ pub fn style(ctx: &egui::Context, pal: &Palette) {
 
 impl eframe::App for PupApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        if let Some(f) = &self.feed {
-            while let Ok(m) = f.rx.try_recv() {
-                self.state.apply(m);
-            }
+        let msgs: Vec<Msg> = self
+            .feed
+            .as_ref()
+            .map(|f| f.rx.try_iter().collect())
+            .unwrap_or_default();
+        for m in msgs {
+            self.take(m);
         }
         self.frames += 1;
         let ctx = ui.ctx().clone();

@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use wbp_app::{Engine, Event, PostConfig, Settings};
+use wbp_app::{Engine, Event, PostConfig, Settings, UpeConfig};
 use wbp_core::bags::BagKind;
 
 /// What the engine thread tells the window.
@@ -22,6 +22,41 @@ pub enum Msg {
     Asleep(String),
     /// A recording has been read to its end: this many game packets.
     Replayed(u64),
+}
+
+/// What the window asks the engine to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cmd {
+    /// "Use the character I'm on now"
+    UpePick,
+    /// "Post my contest total"
+    UpePostTotal,
+}
+
+/// The UPE contest, from the shared settings: when it's on and this pup does the posting (so the Java pup and this
+/// one don't both count the same bags into `upe-contest.txt`). Its settings come back as `Event::UpeSettings`.
+pub fn upe_config(s: &Settings) -> Option<UpeConfig> {
+    if !s.flag("contest.on", false) || !s.flag("rust.posting", false) {
+        return None;
+    }
+    let dir = s.path.parent().map(PathBuf::from).unwrap_or_default();
+    Some(UpeConfig {
+        props: s.map.clone(),
+        props_file: None,
+        run_file: dir.join("upe-contest.txt"),
+        pick: false,
+    })
+}
+
+/// The contest's settings the engine changed, into the shared settings (its own keys only: a "contest." key or
+/// nothing).
+pub fn merge_upe(s: &mut Settings, changed: &std::collections::BTreeMap<String, Option<String>>) {
+    for (k, v) in changed.iter().filter(|(k, _)| k.starts_with("contest.")) {
+        match v {
+            Some(v) => s.set(k, v.clone()),
+            None => s.remove(k),
+        }
+    }
 }
 
 /// Where the game traffic comes from.
@@ -91,22 +126,34 @@ pub fn start(
     files: Arc<OnceLock<wbp_items::GameFiles>>,
     ctx: egui::Context,
     stop: Arc<AtomicBool>,
-) -> Receiver<Msg> {
+) -> (Receiver<Msg>, Sender<Cmd>) {
     let (tx, rx) = std::sync::mpsc::channel();
+    let (cmd_tx, cmd_rx) = std::sync::mpsc::channel();
     let posting = post_config(settings);
+    let upe = upe_config(settings);
     std::thread::Builder::new()
         .name("engine".into())
-        .spawn(move || run(source, posting, files, ctx, tx, stop))
+        .spawn(move || run(source, (posting, upe), files, ctx, tx, cmd_rx, stop))
         .expect("the engine thread");
-    rx
+    (rx, cmd_tx)
+}
+
+fn command(engine: &mut Engine, c: Cmd) {
+    match c {
+        Cmd::UpePick => {
+            engine.upe_pick_now();
+        }
+        Cmd::UpePostTotal => engine.upe_post_total(),
+    }
 }
 
 fn run(
     source: Source,
-    posting: Option<PostConfig>,
+    (posting, upe): (Option<PostConfig>, Option<UpeConfig>),
     files: Arc<OnceLock<wbp_items::GameFiles>>,
     ctx: egui::Context,
     tx: Sender<Msg>,
+    cmds: Receiver<Cmd>,
     stop: Arc<AtomicBool>,
 ) {
     let say = {
@@ -133,9 +180,23 @@ fn run(
     if let Some(p) = posting {
         engine.set_posting(p);
     }
+    if let Some(u) = upe {
+        engine.set_upe(u);
+    }
     match source {
-        Source::Replay(path) => replay_file(&mut engine, &path, &say),
-        Source::Live => live(&mut engine, &say, &stop),
+        Source::Replay(path) => {
+            replay_file(&mut engine, &path, &say);
+            // the recording's read: still take the window's asks until it stops watching
+            while !stop.load(Ordering::Relaxed) {
+                match cmds.recv_timeout(Duration::from_millis(300)) {
+                    Ok(c) => command(&mut engine, c),
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            engine.finish();
+        }
+        Source::Live => live(&mut engine, &say, &cmds, &stop),
     }
 }
 
@@ -160,11 +221,11 @@ fn replay_file(engine: &mut Engine, path: &std::path::Path, say: &impl Fn(Msg)) 
     while let Ok(Some(r)) = rec.next_record() {
         engine.frame(link, &r.data, r.ts_us);
     }
-    engine.finish();
+    engine.poll(i64::MAX);
     say(Msg::Replayed(engine.packets()));
 }
 
-fn live(engine: &mut Engine, say: &impl Fn(Msg), stop: &Arc<AtomicBool>) {
+fn live(engine: &mut Engine, say: &impl Fn(Msg), cmds: &Receiver<Cmd>, stop: &Arc<AtomicBool>) {
     let pcap = match wbp_net::live::Pcap::load() {
         Ok(p) => Arc::new(p),
         Err(e) => return say(Msg::Asleep(e)),
@@ -194,6 +255,9 @@ fn live(engine: &mut Engine, say: &impl Fn(Msg), stop: &Arc<AtomicBool>) {
     // packets)
     let mut last: Option<(i64, Instant)> = None;
     while !stop.load(Ordering::Relaxed) {
+        while let Ok(c) = cmds.try_recv() {
+            command(engine, c);
+        }
         match rx.recv_timeout(Duration::from_millis(300)) {
             Ok(c) => {
                 if wbp_net::wire::segment(c.link_type, &c.data).is_err() {
@@ -234,6 +298,24 @@ mod tests {
     fn bag_keys_are_the_javas() {
         assert_eq!(bag_key(BagKind::White), "notify.white");
         assert_eq!(bag_key(BagKind::BoostedWhite), "notify.boosted_white");
+    }
+
+    #[test]
+    fn the_upe_runs_only_when_this_pup_posts_and_keeps_its_own_keys() {
+        let mut s = Settings::default();
+        s.set("contest.on", "true");
+        assert!(upe_config(&s).is_none(), "the Java pup may be counting it");
+        s.set("rust.posting", "true");
+        assert!(upe_config(&s).unwrap().props_file.is_none());
+        let mut changed = std::collections::BTreeMap::new();
+        changed.insert("contest.total".to_string(), Some("60".to_string()));
+        changed.insert("contest.diedTo".to_string(), None);
+        changed.insert("theme.dark".to_string(), Some("true".to_string()));
+        s.set("contest.diedTo", "Oryx");
+        merge_upe(&mut s, &changed);
+        assert_eq!(s.get("contest.total"), Some("60"));
+        assert_eq!(s.get("contest.diedTo"), None);
+        assert_eq!(s.get("theme.dark"), None);
     }
 
     #[test]

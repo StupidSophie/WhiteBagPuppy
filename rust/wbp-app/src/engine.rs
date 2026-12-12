@@ -67,8 +67,9 @@ impl PostConfig {
 #[derive(Debug, Clone)]
 pub struct UpeConfig {
     pub props: wbp_upe::Props,
-    /// where its settings are kept
-    pub props_file: PathBuf,
+    /// where its settings are kept; none: they're reported as [`Event::UpeSettings`] instead (the window keeps them
+    /// in the settings it shares with the Java pup)
+    pub props_file: Option<PathBuf>,
     /// the run (as the Java pup's `upe-contest.txt`)
     pub run_file: PathBuf,
     pub pick: bool,
@@ -116,22 +117,12 @@ impl Pup {
 struct Upe {
     contest: Option<wbp_upe::Contest>,
     props: wbp_upe::Props,
-    props_file: PathBuf,
+    props_file: Option<PathBuf>,
     run_file: PathBuf,
     /// make the character being played the UPE character once it loads
     pick: bool,
-}
-
-impl Upe {
-    /// Its settings, written as the Java pup writes its settings file.
-    fn save(&self) {
-        let p = self.contest.as_ref().map_or(&self.props, |c| &c.p);
-        let _ = crate::Settings {
-            path: self.props_file.clone(),
-            map: p.clone(),
-        }
-        .save();
-    }
+    /// the contest's settings as last saved (to report only what changed)
+    saved: wbp_upe::Props,
 }
 
 /// Posting: the settings, and the thread that sends.
@@ -160,6 +151,8 @@ pub struct Engine {
     /// deaths already posted (name -> when), so the same death isn't posted twice
     deaths_posted: HashMap<String, i64>,
     upe: Option<Upe>,
+    /// the account played last
+    last_account: usize,
 }
 
 impl Engine {
@@ -181,6 +174,7 @@ impl Engine {
             posting: None,
             deaths_posted: HashMap::new(),
             upe: None,
+            last_account: 0,
         }
     }
 
@@ -276,13 +270,57 @@ impl Engine {
     pub fn set_upe(&mut self, cfg: UpeConfig) {
         let upe = Upe {
             contest: None,
+            saved: cfg.props.clone(),
             props: cfg.props,
             props_file: cfg.props_file,
             run_file: cfg.run_file,
             pick: cfg.pick,
         };
-        upe.save();
         self.upe = Some(upe);
+        self.save_upe();
+    }
+
+    /// The account played last.
+    pub fn playing(&self) -> usize {
+        self.last_account
+    }
+
+    /// "Use the character I'm on now": the character being played becomes the UPE character, now if it's known,
+    /// else once it loads. True if it was picked now.
+    pub fn upe_pick_now(&mut self) -> bool {
+        let Some(u) = self.upe.as_mut() else {
+            return false;
+        };
+        u.pick = true;
+        let a = self.last_account;
+        self.upe_pick(a);
+        let waiting = self.upe.as_ref().is_some_and(|u| u.pick);
+        if waiting {
+            self.emit(Event::Upe(
+                "UPE: the character you're on becomes the UPE character once it loads (change area once if you're already in game)".into(),
+            ));
+        }
+        !waiting
+    }
+
+    /// "Post my contest total": the run's total, to the UPE link (with a picture of the game where it can).
+    pub fn upe_post_total(&mut self) {
+        let Some(url) = self.upe_url() else {
+            self.note("(UPE: nowhere to post the total: turn posting on, and add a link)");
+            return;
+        };
+        let Some(c) = self.contest() else { return };
+        let total = c.total();
+        let c = self.upe.as_ref().unwrap().contest.as_ref().unwrap();
+        let shot = wbp_post::shot::capture().ok();
+        let json = c.summary_json(false, shot.is_some());
+        let files = shot
+            .map(|s| vec![("game.jpg".to_string(), s)])
+            .unwrap_or_default();
+        self.send_json(url, json, files, "contest total");
+        self.emit(Event::Upe(format!(
+            "UPE: posted the total ({total} points)"
+        )));
     }
 
     /// The UPE contest, if it's on and the game files are read.
@@ -434,6 +472,7 @@ impl Engine {
     }
 
     fn handle(&mut self, a: usize, p: &Packet, now: i64) {
+        self.last_account = a;
         let account = self.account(a);
         let pup = &mut self.pups[a];
         let mut bags = Vec::new();
@@ -741,6 +780,17 @@ impl Engine {
         if !p.cfg.kinds.contains(&d.drop.kind) && !(min == SHINY_ONLY && any_shiny) {
             return;
         }
+        // "Contest only": bag posts take a break while there's a UPE character
+        if self.upe.as_ref().is_some_and(|u| {
+            let p = u.contest.as_ref().map_or(&u.props, |c| &c.p);
+            p.get("contest.only").map(String::as_str) == Some("true")
+                && p.get("contest.on").map(String::as_str) == Some("true")
+                && p.get("contest.charId")
+                    .and_then(|v| v.trim().parse::<i32>().ok())
+                    .is_some_and(|id| id >= 0)
+        }) {
+            return;
+        }
         let rare_enough = match min {
             0 => true,
             SHINY_ONLY => any_shiny,
@@ -814,9 +864,35 @@ impl Engine {
         let _ = p.jobs.send(Box::new(job));
     }
 
-    fn save_upe(&self) {
-        if let Some(u) = &self.upe {
-            u.save();
+    /// The contest's settings: written to its file, or (with none) what changed reported to the window.
+    fn save_upe(&mut self) {
+        let Some(u) = self.upe.as_mut() else { return };
+        let p = u.contest.as_ref().map_or(&u.props, |c| &c.p).clone();
+        match &u.props_file {
+            Some(f) => {
+                let _ = crate::Settings {
+                    path: f.clone(),
+                    map: p,
+                }
+                .save();
+            }
+            None => {
+                let changed: std::collections::BTreeMap<String, Option<String>> = p
+                    .iter()
+                    .filter(|(k, v)| k.starts_with("contest.") && u.saved.get(*k) != Some(*v))
+                    .map(|(k, v)| (k.clone(), Some(v.clone())))
+                    .chain(
+                        u.saved
+                            .keys()
+                            .filter(|k| k.starts_with("contest.") && !p.contains_key(*k))
+                            .map(|k| (k.clone(), None)),
+                    )
+                    .collect();
+                u.saved = p;
+                if !changed.is_empty() {
+                    self.emit(Event::UpeSettings(changed));
+                }
+            }
         }
     }
 

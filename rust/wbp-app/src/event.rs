@@ -148,6 +148,9 @@ pub enum Event {
     UpeTotal {
         points: i32,
     },
+    /// The UPE contest's settings that changed ("contest.total"...; none: removed), for the window to keep in the
+    /// settings it shares with the Java pup.
+    UpeSettings(std::collections::BTreeMap<String, Option<String>>),
 }
 
 impl Event {
@@ -196,7 +199,7 @@ impl Event {
                 bytes,
             } => format!("[connection {conn}] {} lost {bytes} bytes", side(*incoming)),
             Event::Closed { conn } => format!("[connection {conn}] closed"),
-            Event::GameFiles { .. } => return None,
+            Event::GameFiles { .. } | Event::UpeSettings(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {
                 format!("Now playing on account {} {label}", account.index + 1)

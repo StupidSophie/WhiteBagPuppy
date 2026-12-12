@@ -97,7 +97,10 @@ escaped in two parts (`\uD83D` alone) reads as U+FFFD, as Rust's text can't hold
 `white-bag-puppy` opens the window. It shares `whitebag-notifier.properties` with the Java pup (the folder it's
 started in, or `--settings <file>`), so the bags you sniff for, the rarity filter, the links, dark mode, the main
 colour, "Start watching when the app opens" and the last page all carry over both ways. It reads the UPE run from the
-same settings and `upe-contest.txt`, but doesn't run the contest yet.
+same settings and `upe-contest.txt`, and runs the contest itself once **Post from this pup** is on: the UPE page has
+contest mode, "Contest only", the UPE link, "Use the character I'm on now" (asking first before it resets a run with
+points) and "Post my contest total". The engine keeps the contest's settings in the window's shared settings (it
+reports the `contest.*` keys it changes, and the window saves them), so the window is the only one writing the file.
 
 It doesn't post until **Post from this pup** is on (Settings; `rust.posting=true`), so it and the Java pup don't both
 post the same bags while both are around. Changing where or what it posts restarts watching, as the engine takes its
@@ -148,5 +151,5 @@ GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` a
 ## What's next
 
 1. The window's other pages (Fights, Me, Chat), with badges, collection and recaps alongside the pages that show them.
-2. The UPE contest running in the window, saving into the shared settings.
+2. The UPE page's mini window, undo and test post.
 3. The pup's sounds, the tray, and starting with Windows.
