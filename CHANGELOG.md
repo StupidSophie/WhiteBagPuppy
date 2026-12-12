@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.34
+
+- **Polished:** a bag that drops while the pup doesn't know where you are (it started, or listened again, mid-dungeon)
+  shows the place its items come from, like "Secluded Thicket (guessed)", instead of "Somewhere".
+
 ## 2.34.33
 
 - **Changed (UPE):** Agents of Oryx items don't count any more, dropped or forged, matching Biscuit.

@@ -24,6 +24,7 @@ public final class AllTests {
         sharpPictures();
         noStForging();
         noAgentsOfOryx();
+        guessBagPlace();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -242,6 +243,14 @@ public final class AllTests {
             if (got == null || got != Integer.parseInt(part.substring(eq + 1).trim())) bad++;
         }
         expectEq(0, bad, "every tier fix reads back");
+    }
+
+    /** A bag's place guessed from its items when the pup missed the area change (2.34.34). Uses the Loot Book's names. */
+    static void guessBagPlace() {
+        System.out.println("Guess a bag's place");
+        LootBook.Item shroud = LootBook.byName("Tlatoani's Shroud");
+        expectEq(true, shroud != null && shroud.places.size() == 1, "the Loot Book has one place for Tlatoani's Shroud");
+        expectEq("", BagTracker.guessMap(new BagDrop(1, BagType.values()[0], "", "Me")), "an empty bag guesses nothing");
     }
 
     /** Agents of Oryx items count for nothing (2.34.33); other UTs still do. Made-up ids, no game data. */

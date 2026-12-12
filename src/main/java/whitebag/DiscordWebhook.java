@@ -197,7 +197,7 @@ public class DiscordWebhook {
         sb.append("\"description\":").append(str(desc.toString().trim())).append(",");
         sb.append("\"color\":").append(drop.color).append(",");
         sb.append("\"fields\":[");
-        sb.append(field("\uD83D\uDCCD Where", nonEmpty(drop.mapName, "somewhere~"), true)).append(",");
+        sb.append(field("\uD83D\uDCCD Where", nonEmpty(drop.mapName.isEmpty() ? "" : drop.mapName + (drop.mapGuessed ? " (guessed)" : ""), "somewhere~"), true)).append(",");
         sb.append(field("\uD83D\uDC36 Good pup", nonEmpty(drop.playerName, "you!"), true)).append(",");
         // Discord timestamp markup: shown in each viewer's own time zone, plus a live "x minutes ago".
         sb.append(field("\u23F0 When", "<t:" + drop.droppedAt + ":f> (<t:" + drop.droppedAt + ":R>)", false));
