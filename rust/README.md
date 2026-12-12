@@ -81,6 +81,16 @@ before this can be cleaned with `--scrub`.
 It checks every area and character, that the cipher is found on a connection that was already open, and that every
 packet the pup reads, in both directions (17 types in this session), decodes and uses all its bytes. The login fields of each HELLO are blanked in the file, with the same lengths.
 
+## Settings are the Java pup's
+
+`wbp-app` reads and writes `whitebag-notifier.properties` the way the Java pup does (`java.util.Properties`, as
+Java 25 writes it), keeping every key, so either pup opens the other's settings. `wbp-app/tests/settings.rs` reads
+3,000 made-up files (comments, continued lines, every separator, escapes good and broken, Latin-1, and UTF-8 and
+UTF-16 with a byte-order mark, as Notepad saves them) with both this code and Java (`parity/PropsParity.java`), and
+writes 1,500 sets of settings with both, byte for byte apart from the date line. One difference: half of a character
+escaped in two parts (`\uD83D` alone) reads as U+FFFD, as Rust's text can't hold half a character. The UPE's
+`upe.properties` is written the same way.
+
 ## Changes from the Java version
 
 - **TCP:** sequence numbers wrap at 2^32 (the Java stalled there). A resent segment that overlaps data already
@@ -89,6 +99,8 @@ packet the pup reads, in both directions (17 types in this session), decodes and
 - **Cipher search:** the search for the cipher position makes one pass over the keystream, instead of copying the
   cipher state twice at every position.
 - **Errors:** a broken packet is an error the caller handles, not an exception.
+- **Settings:** written to a new file first and then put in place, so a pup closed mid-write doesn't leave half a file;
+  the date line at the top is in UTC.
 
 ## Running it
 

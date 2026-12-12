@@ -3,6 +3,8 @@
 
 pub mod engine;
 pub mod event;
+pub mod settings;
 
 pub use engine::{Engine, PostConfig, Sink, UpeConfig};
 pub use event::{Account, Event, ItemLine};
+pub use settings::Settings;

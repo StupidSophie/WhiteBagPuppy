@@ -117,13 +117,14 @@ struct Upe {
 }
 
 impl Upe {
+    /// Its settings, written as the Java pup writes its settings file.
     fn save(&self) {
         let p = self.contest.as_ref().map_or(&self.props, |c| &c.p);
-        let text: String = p
-            .iter()
-            .map(|(k, v)| format!("{k}={}\n", v.replace('\n', " ")))
-            .collect();
-        let _ = std::fs::write(&self.props_file, text);
+        let _ = crate::Settings {
+            path: self.props_file.clone(),
+            map: p.clone(),
+        }
+        .save();
     }
 }
 
@@ -1051,17 +1052,7 @@ impl Engine {
     }
 }
 
-/// The settings file the UPE keeps: "key=value" lines.
+/// The settings file the UPE keeps, read as Java's `Properties` (older "key=value" files read the same).
 pub fn load_props(file: &Path) -> wbp_upe::Props {
-    let mut p = wbp_upe::Props::new();
-    if let Ok(t) = std::fs::read_to_string(file) {
-        for l in t.lines() {
-            if let Some((k, v)) = l.split_once('=') {
-                if !k.starts_with('#') {
-                    p.insert(k.trim().to_string(), v.to_string());
-                }
-            }
-        }
-    }
-    p
+    crate::Settings::load(file).0.map
 }
