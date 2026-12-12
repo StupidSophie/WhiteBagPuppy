@@ -439,6 +439,11 @@ impl Contest {
         c
     }
 
+    /// The game files the contest reads its items from.
+    pub fn items(&self) -> &Items {
+        &self.items
+    }
+
     /// The built-in tier fixes plus `contest.tiers` from the settings ("Esben's Wedding Ring=5; Some Item=4").
     pub fn load_tier_fixes(&mut self) {
         let extra = self.p.get("contest.tiers").cloned().unwrap_or_default();
@@ -1722,7 +1727,7 @@ pub fn blueprint_lines(bps: &[String]) -> String {
 }
 
 /// JSON strings with the pup's escaping (as `DiscordWebhook.str`).
-mod wbp_post_json {
+pub mod wbp_post_json {
     pub fn json_str(s: &str) -> String {
         let mut out = String::from("\"");
         for c in s.chars() {
@@ -1740,3 +1745,5 @@ mod wbp_post_json {
         out
     }
 }
+
+pub use wbp_post_json::json_str;

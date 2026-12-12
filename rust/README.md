@@ -9,6 +9,7 @@ game-traffic core, and a small program that uses it to log bags.
 | `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings, with the login blanked. |
 | `wbp-items` | Item names and badges (UT, ST, T12, Potion...) and sprites from the game's own `resources.assets`: reads its XML text assets and sprite sheets straight out of the Unity file, names each item by the pup's `ItemInfo` rules, and cuts a sprite by reading only its rows. Nothing is written to disk. |
 | `wbp-core` | The pup's game logic: loot bags (each held 900 ms while its items arrive, a full bag and its overflow as one post, the bag colours to post), item rarity from enchantment data, UPE upgrades (held 2.5 s before they count, swaps and different copies ignored, starting over after a gap), deaths (yours, and the game's notices for guildmates) and which account each game connection belongs to. Time is passed in, so a session replays exactly. |
+| `wbp-upe` | The UPE contest: one character's run, scoring UT and ST drops (dismantling tier, modification, shiny, dungeon and Neo bonuses, reskins, class checks), Forge crafts and upgrades, in the same run file as the Java pup (`upe-contest.txt`), repairs of older runs included; and what a run does with each bag, craft, upgrade and death. |
 | `wbp-post` | Posts: the message for a loot bag (Discord's webhook format, which Biscuit takes too), the link rules (Biscuit links, `&kind=`, Biscuit's moves), the pictures (the items' card, the bag and its icon, with sprites from the game files), and sending: one retry, Discord's "slow down", and an outbox for when Biscuit is restarting. |
 | `wbp-sniff` | Logs the area you enter, your character, every loot bag with its items by name and rarity, UPE upgrades and deaths, for each game account. It can also record a session or replay one. |
 
@@ -36,6 +37,14 @@ pup's Java (`parity/CoreParity.java`): 20,000 enchantment entries (broken Base64
 names, 6,000 death notices (text and the game's JSON) and a 6,000-step script of slot and rarity changes for the
 upgrade watcher. The bag tracker's Java runs on timers, so its rules are checked as scenarios
 (`wbp-core/tests/bags.rs`), as are more router cases (`wbp-core/tests/router.rs`).
+
+## The UPE contest matches the Java
+
+`wbp-upe/tests/java_parity.rs` runs the same script through this code and the pup's `Contest`
+(`parity/ContestParity.java`): 30 runs of bags, crafts, upgrades, restarts, deaths and summaries (2,096 steps), and
+40 run files in older pups' formats loaded and repaired, compared step by step with the run file itself. One
+difference on purpose: a run file whose oldest 7-field lines are owed points stops loading in the Java; this loads
+it and makes them up. `wbp-upe/tests/flow.rs` covers the diary lines, the UPE posts and finding what the Forge made.
 
 ## Posts match the Java
 
@@ -93,10 +102,11 @@ cargo run --release -p wbp-sniff -- --items items.txt   # read the game's items 
 cargo run --release -p wbp-sniff -- --sprites <pup folder>   # check sprites against the Java pup's assets
 cargo run --release -p wbp-sniff -- --webhook <link>    # post white bags (--bags red,... or all; --mention <id>)
 cargo run --release -p wbp-sniff -- --save-posts posts  # save each bag's post to a folder instead
+cargo run --release -p wbp-sniff -- --upe-pick --webhook <link>   # a UPE run on the character you're on
 ```
 
 GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (the `wbp-sniff-windows` artifact).
 
 ## What's next
 
-1. The other posts (deaths, UPE, badges, recaps) and the game screenshot, then the window.
+1. The window (egui, the plushie look), with badges, collection and recaps alongside the pages that show them.

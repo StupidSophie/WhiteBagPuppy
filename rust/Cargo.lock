@@ -719,6 +719,7 @@ dependencies = [
  "wbp-net",
  "wbp-post",
  "wbp-proto",
+ "wbp-upe",
 ]
 
 [[package]]
