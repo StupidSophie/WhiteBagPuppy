@@ -65,7 +65,7 @@ pub fn fit(p: Picture, max_w: u32) -> Picture {
                     n += 1;
                 }
             }
-            out.push(((r / n) << 16 | (g / n) << 8 | b / n) as u32);
+            out.push(((r / n) << 16 | (g / n) << 8 | (b / n)) as u32);
         }
     }
     Picture { w, h, rgb: out }
