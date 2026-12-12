@@ -12,6 +12,7 @@ game-traffic core, and a small program that uses it to log bags.
 | `wbp-upe` | The UPE contest: one character's run, scoring UT and ST drops (dismantling tier, modification, shiny, dungeon and Neo bonuses, reskins, class checks), Forge crafts and upgrades, in the same run file as the Java pup (`upe-contest.txt`), repairs of older runs included; and what a run does with each bag, craft, upgrade and death. |
 | `wbp-post` | Posts: the message for a loot bag (Discord's webhook format, which Biscuit takes too), the link rules (Biscuit links, `&kind=`, Biscuit's moves), the pictures (the items' card, the bag and its icon, with sprites from the game files), and sending: one retry, Discord's "slow down", and an outbox for when Biscuit is restarting. |
 | `wbp-app` | The engine the window and the logger share: captured frames in, what happened out as events (areas, characters, bags with their items, upgrades, deaths, the UPE), with posting on its own thread and the game files read in the background. |
+| `wbp-gui` | The window (`white-bag-puppy`), in egui with the Java pup's Plushie look: Nunito and Fredoka from the pup's jar, the colours from `Pixel.java` (dark mode and the five main colours too), the sidebar, the pixel pup (in the month's hat), and the pages: Home (the bags to sniff for, the pup's card, the diary), Loot, UPE and Settings. |
 | `wbp-sniff` | Logs the area you enter, your character, every loot bag with its items by name and rarity, UPE upgrades and deaths, for each game account. It can also record a session or replay one. |
 
 ## The Java version is the reference
@@ -91,6 +92,25 @@ writes 1,500 sets of settings with both, byte for byte apart from the date line.
 escaped in two parts (`\uD83D` alone) reads as U+FFFD, as Rust's text can't hold half a character. The UPE's
 `upe.properties` is written the same way.
 
+## The window
+
+`white-bag-puppy` opens the window. It shares `whitebag-notifier.properties` with the Java pup (the folder it's
+started in, or `--settings <file>`), so the bags you sniff for, the rarity filter, the links, dark mode, the main
+colour, "Start watching when the app opens" and the last page all carry over both ways. It reads the UPE run from the
+same settings and `upe-contest.txt`, but doesn't run the contest yet.
+
+It doesn't post until **Post from this pup** is on (Settings; `rust.posting=true`), so it and the Java pup don't both
+post the same bags while both are around. Changing where or what it posts restarts watching, as the engine takes its
+posting settings when it starts.
+
+```
+cargo run --release -p wbp-gui                                   # the window (Npcap on Windows; run as administrator)
+cargo run --release -p wbp-gui -- --replay play.pcap             # show a recording instead
+cargo run --release -p wbp-gui -- --page loot --screenshot a.png # a picture of a page once it has settled, then close
+```
+
+`--screenshot` runs fine headless (`xvfb-run`), which is how the look was checked against the Java pup's.
+
 ## Changes from the Java version
 
 - **TCP:** sequence numbers wrap at 2^32 (the Java stalled there). A resent segment that overlaps data already
@@ -122,8 +142,11 @@ cargo run --release -p wbp-sniff -- --upe-pick --webhook <link>   # a UPE run on
 the game to stdout. `wbp-app/tests/engine.rs` checks the events from the real session and from made-up bags, deaths
 and posts.
 
-GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (the `wbp-sniff-windows` artifact).
+GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` and the window's
+`white-bag-puppy.exe` (the `wbp-sniff-windows` and `white-bag-puppy-windows` artifacts).
 
 ## What's next
 
-1. The window (egui, the plushie look), with badges, collection and recaps alongside the pages that show them.
+1. The window's other pages (Fights, Me, Chat), with badges, collection and recaps alongside the pages that show them.
+2. The UPE contest running in the window, saving into the shared settings.
+3. The pup's sounds, the tray, and starting with Windows.

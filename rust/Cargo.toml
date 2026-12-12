@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["wbp-proto", "wbp-net", "wbp-items", "wbp-core", "wbp-upe", "wbp-post", "wbp-app", "wbp-sniff"]
+members = ["wbp-proto", "wbp-net", "wbp-items", "wbp-core", "wbp-upe", "wbp-post", "wbp-app", "wbp-sniff", "wbp-gui"]
 
 [workspace.package]
 edition = "2021"

@@ -1,0 +1,883 @@
+//! The pages, as the Java pup lays them out: Home (the bags to sniff for and the pup's own card, three number tiles
+//! and the pup diary), with Settings as Home's second page; Loot (every bag this session, with its items); and UPE
+//! (the contest's run, read from the shared settings and run file).
+
+use eframe::egui::{self, Align2, Color32, Pos2, Rect, RichText, Sense, Vec2};
+use wbp_app::Settings;
+use wbp_core::bags::BagKind;
+use wbp_core::enchant::Rarity;
+
+use crate::app::PupApp;
+use crate::draw;
+use crate::icons::bag_colour;
+use crate::live::bag_key;
+use crate::sidebar::Page;
+use crate::state::{BagRow, Watch};
+use crate::theme::{rgb, Accent, Palette};
+use crate::widgets::{self, Tone};
+
+/// What the pages remember between frames.
+#[derive(Debug, Default)]
+pub struct UiState {
+    /// the boxes on Settings, as typed
+    pub webhook: String,
+    pub ping: String,
+    pub deaths_url: String,
+    /// a line under Settings' Save button, and when it was said
+    pub saved: Option<(String, std::time::Instant)>,
+    /// each row of cards' height last frame, so the cards in a row come out the same height
+    pub row_heights: std::collections::HashMap<&'static str, f32>,
+}
+
+impl UiState {
+    pub fn from(s: &Settings) -> UiState {
+        UiState {
+            webhook: s.get_or("webhook.url", "").to_string(),
+            ping: s.get_or("ping.userId", "").to_string(),
+            deaths_url: s.get_or("deaths.url", "").to_string(),
+            ..Default::default()
+        }
+    }
+}
+
+/// "Good morning, Sophie" (the hour's greeting, with the character's name once known).
+pub fn greeting(hour: u32, name: Option<&str>) -> String {
+    let hi = match hour {
+        0..=4 => "Hi, night owl",
+        5..=11 => "Good morning",
+        12..=17 => "Good afternoon",
+        _ => "Good evening",
+    };
+    match name.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("{hi}, {n}"),
+        None => format!("{hi}!"),
+    }
+}
+
+/// "White, Boosted White and Red" (`applyWatched`'s list).
+pub fn and_list(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// The bags in the order the Java's grid shows them: the plain ones, then the boosted ones.
+const BAG_ORDER: [BagKind; 14] = [
+    BagKind::White,
+    BagKind::Red,
+    BagKind::Orange,
+    BagKind::Gold,
+    BagKind::Egg,
+    BagKind::Cyan,
+    BagKind::Blue,
+    BagKind::BoostedWhite,
+    BagKind::BoostedRed,
+    BagKind::BoostedOrange,
+    BagKind::BoostedGold,
+    BagKind::BoostedEgg,
+    BagKind::BoostedCyan,
+    BagKind::BoostedBlue,
+];
+
+const RARITIES: [&str; 6] = [
+    "Any",
+    "Uncommon",
+    "Rare",
+    "Legendary",
+    "Divine",
+    "Shiny only",
+];
+
+/// A rarity's colour (`Enchant`'s).
+pub fn rarity_colour(r: Rarity) -> Color32 {
+    rgb(match r {
+        Rarity::None => 0xC9BBC3,
+        Rarity::Uncommon => 0x4FC46A,
+        Rarity::Rare => 0x4D9BFF,
+        Rarity::Legendary => 0xB063FF,
+        Rarity::Divine => 0xF0B10A,
+    })
+}
+
+pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    let hour = chrono::Timelike::hour(&chrono::Local::now());
+    let switch: &[&str] = &["Watch", "Settings"];
+    let picked = match app.page {
+        Page::Home => widgets::header(
+            ui,
+            &pal,
+            Some(&greeting(hour, None)),
+            &[("Who's a good ", false), ("pup", true), ("?", false)],
+            Some((switch, 0)),
+        ),
+        Page::Settings => {
+            widgets::header(ui, &pal, None, &[("Settings", false)], Some((switch, 1)))
+        }
+        Page::Loot => widgets::header(ui, &pal, None, &[("Loot", false)], None),
+        Page::Upe => widgets::header(ui, &pal, None, &[("UPE", false)], None),
+    };
+    if let Some(i) = picked {
+        app.go(if i == 0 { Page::Home } else { Page::Settings });
+    }
+    ui.add_space(6.0);
+    match app.page {
+        Page::Home => home(app, ui),
+        Page::Loot => loot(app, ui),
+        Page::Upe => upe(app, ui),
+        Page::Settings => settings(app, ui),
+    }
+}
+
+/// Cards side by side (each its share of the width), or one under another on a narrow page; the cards in a row come
+/// out the same height.
+fn row(
+    app: &mut PupApp,
+    ui: &mut egui::Ui,
+    key: &'static str,
+    shares: &[f32],
+    mut each: impl FnMut(&mut PupApp, &mut egui::Ui, usize),
+) {
+    let gap = 18.0;
+    let w = ui.available_width();
+    let pal = app.pal;
+    if w < 760.0 {
+        for i in 0..shares.len() {
+            widgets::card(ui, &pal, w, true, |ui| each(app, ui, i));
+            ui.add_space(8.0);
+        }
+        return;
+    }
+    let total: f32 = shares.iter().sum();
+    let room = w - gap * (shares.len() as f32 - 1.0);
+    let min_h = app.ui_state.row_heights.get(key).copied().unwrap_or(0.0);
+    let mut tallest: f32 = 0.0;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        for (i, share) in shares.iter().enumerate() {
+            ui.vertical(|ui| {
+                let h = widgets::card(ui, &pal, room * share / total, true, |ui| {
+                    each(app, ui, i);
+                    let used = ui.min_rect().height();
+                    let gap = min_h - used - ui.spacing().item_spacing.y;
+                    if gap > 0.0 {
+                        ui.add_space(gap);
+                    }
+                    used
+                });
+                tallest = tallest.max(h);
+            });
+        }
+    });
+    app.ui_state.row_heights.insert(key, tallest);
+}
+
+fn home(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    row(app, ui, "home", &[1.55, 1.0], |app, ui, i| {
+        if i == 0 {
+            bags_card(app, ui)
+        } else {
+            pup_card(app, ui)
+        }
+    });
+    ui.add_space(18.0);
+
+    // three number tiles on a card
+    let w = ui.available_width();
+    let bags = app.state.bags.len();
+    let white = app
+        .state
+        .bags
+        .iter()
+        .filter(|b| b.drop.kind.colour() == BagKind::White)
+        .count();
+    let upgrades = app.state.upgrades;
+    let pics = &mut app.pics;
+    widgets::card(ui, &pal, w, false, |ui| {
+        let tile_w = (ui.available_width() - 2.0 * 12.0) / 3.0;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            widgets::number_tile(
+                ui,
+                &pal,
+                pics,
+                Tone::Pink,
+                "bone",
+                (&white.to_string(), "white bags found"),
+                tile_w,
+            );
+            widgets::number_tile(
+                ui,
+                &pal,
+                pics,
+                Tone::Peach,
+                "loot",
+                (&bags.to_string(), "bags this session"),
+                tile_w,
+            );
+            widgets::number_tile(
+                ui,
+                &pal,
+                pics,
+                Tone::Mint,
+                "heart",
+                (&upgrades.to_string(), "upgrades seen"),
+                tile_w,
+            );
+        });
+    });
+    ui.add_space(14.0);
+
+    // the pup diary
+    ui.label(
+        RichText::new("pup diary")
+            .font(draw::heavy(18.0))
+            .color(pal.ink),
+    );
+    ui.add_space(4.0);
+    let w = ui.available_width();
+    let diary = &app.state.diary;
+    widgets::card(ui, &pal, w, false, |ui| {
+        if diary.is_empty() {
+            widgets::hint(
+                ui,
+                &pal,
+                "Nothing yet. The pup writes down what it sees here.",
+            );
+        }
+        egui::ScrollArea::vertical()
+            .max_height(260.0)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for (at, line) in diary.iter().take(200) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(at).font(draw::text(12.0)).color(pal.muted));
+                        ui.label(RichText::new(line).font(draw::text(12.5)).color(pal.ink));
+                    });
+                }
+            });
+    });
+}
+
+fn bags_card(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    widgets::card_title(ui, &pal, &mut app.pics, "loot", "Bags to sniff for");
+    let on: Vec<BagKind> = BagKind::ALL
+        .into_iter()
+        .filter(|k| app.settings.flag(&bag_key(*k), k.default_on()))
+        .collect();
+    let names: Vec<&str> = on.iter().map(|k| k.name()).collect();
+    widgets::hint(
+        ui,
+        &pal,
+        &if names.is_empty() {
+            "Not watching any bags. Pick at least one.".to_string()
+        } else {
+            format!("Watching for {} bags.", and_list(&names))
+        },
+    );
+    ui.add_space(10.0);
+    // 7 across, fewer on a narrow card
+    let per_row = (((ui.available_width() + 10.0) / 66.0).floor() as usize).clamp(3, 7);
+    let mut changed = false;
+    let files = app.files.clone();
+    for chunk in BAG_ORDER.chunks(per_row) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            for &k in chunk {
+                let key = bag_key(k);
+                let is_on = app.settings.flag(&key, k.default_on());
+                let boosted = k != k.colour();
+                let sprite = files.get().and_then(|g| g.sprite(k.object_type()));
+                if widgets::bag_slot(
+                    ui,
+                    &pal,
+                    &mut app.pics,
+                    (bag_colour(k), boosted),
+                    sprite.as_deref(),
+                    is_on,
+                    &format!("{} bag", k.name()),
+                ) {
+                    app.settings.set(&key, (!is_on).to_string());
+                    changed = true;
+                }
+            }
+        });
+        ui.add_space(6.0);
+    }
+    ui.add_space(8.0);
+    ui.label(
+        RichText::new("Post to Discord only when an item is at least")
+            .font(draw::bold(13.0))
+            .color(pal.ink),
+    );
+    ui.add_space(2.0);
+    let min = app
+        .settings
+        .get("discord.minRarity")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|v| *v <= 5)
+        .unwrap_or(0);
+    if let Some(i) = widgets::chips(ui, &pal, &RARITIES, min) {
+        app.settings.set("discord.minRarity", i.to_string());
+        changed = true;
+    }
+    if changed {
+        app.save_settings();
+        app.posting_changed();
+    }
+}
+
+fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    let watch = app.state.watch();
+    let awake = matches!(watch, Watch::Watching { .. } | Watch::Replayed { .. });
+    ui.vertical_centered(|ui| {
+        ui.add_space(4.0);
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(120.0, 120.0), Sense::hover());
+        let month = chrono::Datelike::month(&chrono::Local::now());
+        let mood = if awake {
+            (
+                crate::pup_art::Face::Happy,
+                crate::pup_art::Ears::Up,
+                crate::pup_art::Tail::Up,
+            )
+        } else {
+            (
+                crate::pup_art::Face::Closed,
+                crate::pup_art::Ears::Down,
+                crate::pup_art::Tail::Down,
+            )
+        };
+        app.pics.pup(ui, mood, month, rect);
+        if !awake {
+            // z z z
+            let p = ui.painter();
+            for (k, s) in [(0.0, 11.0), (1.0, 14.0), (2.0, 17.0)] {
+                p.text(
+                    Pos2::new(rect.right() + 2.0 + k * 9.0, rect.top() + 34.0 - k * 12.0),
+                    Align2::CENTER_CENTER,
+                    "z",
+                    draw::heavy(s),
+                    pal.lav,
+                );
+            }
+        }
+        ui.add_space(8.0);
+        let (title, line) = match &watch {
+            Watch::Watching { .. } => ("The pup is awake", crate::sidebar::status(&app.state).1),
+            Watch::Replayed { packets } => (
+                "The pup read a recording",
+                format!("{packets} game packets"),
+            ),
+            Watch::Starting => (
+                "The pup is waking up",
+                "Finding the game's traffic…".to_string(),
+            ),
+            Watch::Asleep(why) => ("The pup is asleep", why.clone()),
+        };
+        ui.label(RichText::new(title).font(draw::heavy(18.0)).color(pal.ink));
+        ui.label(RichText::new(line).font(draw::text(12.5)).color(pal.muted));
+        ui.add_space(12.0);
+        let watching = app.is_watching();
+        if widgets::big_button(
+            ui,
+            &pal,
+            if watching {
+                "Stop watching"
+            } else {
+                "Start watching"
+            },
+        )
+        .clicked()
+        {
+            if watching {
+                app.stop_watching();
+            } else {
+                app.start_watching();
+            }
+        }
+        ui.add_space(12.0);
+    });
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        let mut auto = app.settings.flag("autostart", false);
+        if widgets::switch(ui, &pal, &mut auto, "Start watching when the app opens") {
+            app.settings.set("autostart", auto.to_string());
+            app.save_settings();
+        }
+        let mut dark = app.settings.flag("theme.dark", false);
+        if widgets::switch(ui, &pal, &mut dark, "Dark mode") {
+            app.settings.set("theme.dark", dark.to_string());
+            app.save_settings();
+            app.restyle(ui.ctx());
+        }
+    });
+}
+
+fn loot(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    let w = ui.available_width();
+    let files = app.files.clone();
+    let bags: Vec<BagRow> = app.state.bags.iter().take(200).cloned().collect();
+    let accounts = app.state.accounts.len();
+    let pics = &mut app.pics;
+    widgets::card(ui, &pal, w, true, |ui| {
+        widgets::card_title(ui, &pal, pics, "loot", "Bags this session");
+        if bags.is_empty() {
+            widgets::hint(
+                ui,
+                &pal,
+                "No bags yet. Play, and every bag that drops shows up here, newest first.",
+            );
+            return;
+        }
+        widgets::hint(
+            ui,
+            &pal,
+            &format!(
+                "{} bag{}, newest first.",
+                bags.len(),
+                if bags.len() == 1 { "" } else { "s" }
+            ),
+        );
+        ui.add_space(8.0);
+        for b in &bags {
+            bag_row(ui, &pal, pics, &files, b, accounts > 1);
+            ui.add_space(6.0);
+        }
+    });
+}
+
+fn bag_row(
+    ui: &mut egui::Ui,
+    pal: &Palette,
+    pics: &mut draw::Pictures,
+    files: &std::sync::Arc<std::sync::OnceLock<wbp_items::GameFiles>>,
+    b: &BagRow,
+    name_account: bool,
+) {
+    let w = ui.available_width();
+    egui::Frame::NONE
+        .fill(pal.lav_soft)
+        .corner_radius(draw::rr(16.0))
+        .inner_margin(egui::Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            ui.set_width(w - 24.0);
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(36.0), Sense::hover());
+                let k = b.drop.kind;
+                match files.get().and_then(|g| g.sprite(k.object_type())) {
+                    Some(sp) => pics.sprite(ui, k.object_type(), &sp, r, 255),
+                    None => pics.bag(ui, bag_colour(k), r, 255),
+                }
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("{} bag", k.name()))
+                                .font(draw::heavy(15.0))
+                                .color(pal.ink),
+                        );
+                        let mut where_ = format!("{} · {}", b.drop.map_name, b.at);
+                        if name_account {
+                            where_ = format!("account {} · {where_}", b.account + 1);
+                        }
+                        ui.label(
+                            RichText::new(where_)
+                                .font(draw::text(12.0))
+                                .color(pal.muted),
+                        );
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
+                        if b.items.is_empty() {
+                            ui.label(RichText::new("empty").color(pal.muted));
+                        }
+                        for it in &b.items {
+                            item_chip(ui, pal, pics, files, it);
+                        }
+                    });
+                });
+            });
+        });
+}
+
+/// An item: its sprite (when the game files are read), its name, its badge, and its rarity's colour.
+fn item_chip(
+    ui: &mut egui::Ui,
+    pal: &Palette,
+    pics: &mut draw::Pictures,
+    files: &std::sync::Arc<std::sync::OnceLock<wbp_items::GameFiles>>,
+    it: &wbp_app::ItemLine,
+) {
+    let name = it.name.clone().unwrap_or_else(|| format!("item {}", it.id));
+    let mut text = name;
+    if !it.badge.is_empty() {
+        text = format!("{text} [{}]", it.badge);
+    }
+    if it.shiny {
+        text.push_str(" ✨");
+    }
+    if it.rarity != Rarity::None {
+        text = format!("{text} · {}", it.rarity.label());
+    }
+    let font = draw::bold(12.0);
+    let tw = ui
+        .painter()
+        .layout_no_wrap(text.clone(), font.clone(), pal.ink)
+        .size()
+        .x;
+    let sprite = files.get().and_then(|g| g.sprite(it.id));
+    let icon_w = if sprite.is_some() { 22.0 } else { 0.0 };
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(tw + 20.0 + icon_w, 26.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, draw::rr(13.0), pal.sheet);
+    let edge = if it.rarity == Rarity::None {
+        pal.line
+    } else {
+        rarity_colour(it.rarity)
+    };
+    p.rect_stroke(
+        rect.shrink(0.75),
+        draw::rr(13.0),
+        egui::Stroke::new(1.5, edge),
+        egui::StrokeKind::Middle,
+    );
+    let mut x = rect.left() + 10.0;
+    if let Some(sp) = sprite {
+        pics.sprite(
+            ui,
+            it.id,
+            &sp,
+            Rect::from_center_size(Pos2::new(x + 9.0, rect.center().y), Vec2::splat(18.0)),
+            255,
+        );
+        x += icon_w;
+    }
+    ui.painter().text(
+        Pos2::new(x, rect.center().y),
+        Align2::LEFT_CENTER,
+        text,
+        font,
+        if it.rarity == Rarity::None {
+            pal.ink
+        } else {
+            rarity_colour(it.rarity)
+        },
+    );
+}
+
+fn upe(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    let s = &app.settings;
+    let on = s.flag("contest.on", false);
+    let char_id: i32 = s
+        .get("contest.charId")
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(-1);
+    let total = s.get_or("contest.total", "0").trim().to_string();
+    let items = s.get_or("contest.items", "0").trim().to_string();
+    let who = format!(
+        "{} {}",
+        s.get_or("contest.class", ""),
+        s.get_or("contest.name", "")
+    )
+    .trim()
+    .to_string();
+    let died_to = s.get_or("contest.diedTo", "").trim().to_string();
+    let run_file = app
+        .settings
+        .path
+        .parent()
+        .map(|d| d.join("upe-contest.txt"))
+        .unwrap_or_else(|| "upe-contest.txt".into());
+    let lines: Vec<String> = std::fs::read(&run_file)
+        .map(|b| {
+            String::from_utf8_lossy(&b)
+                .lines()
+                .map(String::from)
+                .collect()
+        })
+        .unwrap_or_default();
+    let best = wbp_upe::contest::best_of(&lines);
+    let w = ui.available_width();
+    let session: Vec<String> = app.state.upe.iter().take(50).cloned().collect();
+    let pics = &mut app.pics;
+    widgets::card(ui, &pal, w, true, |ui| {
+        widgets::card_title(ui, &pal, pics, "upe", "This run");
+        if !on {
+            widgets::hint(ui, &pal, "The UPE contest is off. Turn it on in the Java pup's UPE page; its run shows here.");
+            return;
+        }
+        widgets::hint(
+            ui,
+            &pal,
+            &if char_id < 0 {
+                if died_to.is_empty() {
+                    "No UPE character picked yet.".to_string()
+                } else {
+                    format!("The last run ended: killed by {died_to}.")
+                }
+            } else if who.is_empty() {
+                format!("Character #{char_id}")
+            } else {
+                format!("{who} (#{char_id})")
+            },
+        );
+        ui.add_space(10.0);
+        let tile_w = (ui.available_width() - 12.0) / 2.0;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            widgets::number_tile(
+                ui,
+                &pal,
+                pics,
+                Tone::Peach,
+                "upe",
+                (&total, "UPE points"),
+                tile_w,
+            );
+            widgets::number_tile(
+                ui,
+                &pal,
+                pics,
+                Tone::Lavender,
+                "loot",
+                (&items, "items counted"),
+                tile_w,
+            );
+        });
+        ui.add_space(12.0);
+        if best.is_empty() {
+            widgets::hint(ui, &pal, "Nothing has scored on this run yet.");
+        } else {
+            ui.label(
+                RichText::new("Best drops")
+                    .font(draw::bold(13.0))
+                    .color(pal.ink),
+            );
+            for b in best.iter().take(12) {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(format!("{} pts", b[1]))
+                            .font(draw::heavy(14.0))
+                            .color(pal.peach_ink),
+                    );
+                    ui.label(RichText::new(&b[0]).color(pal.ink));
+                    if !b[2].is_empty() {
+                        ui.label(RichText::new(&b[2]).font(draw::text(12.0)).color(pal.muted));
+                    }
+                });
+            }
+        }
+    });
+    if !session.is_empty() {
+        ui.add_space(16.0);
+        let w = ui.available_width();
+        widgets::card(ui, &pal, w, false, |ui| {
+            ui.label(
+                RichText::new("This session")
+                    .font(draw::bold(13.0))
+                    .color(pal.ink),
+            );
+            for l in &session {
+                ui.label(RichText::new(l).font(draw::text(12.5)).color(pal.ink));
+            }
+        });
+    }
+}
+
+fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    row(app, ui, "settings", &[1.3, 1.0], |app, ui, i| {
+        if i == 0 {
+            discord_card(app, ui)
+        } else {
+            look_card(app, ui)
+        }
+    });
+    ui.add_space(18.0);
+    let w = ui.available_width();
+    let file = app.settings.path.display().to_string();
+    let items = app.state.items_known;
+    let problem = app.settings_problem.clone();
+    let pics = &mut app.pics;
+    widgets::card(ui, &pal, w, false, |ui| {
+        widgets::card_title(ui, &pal, pics, "me", "About this pup");
+        widgets::hint(
+            ui,
+            &pal,
+            &format!(
+                "White Bag Puppy in Rust {}. Settings are shared with the Java pup: {file}.",
+                env!("CARGO_PKG_VERSION")
+            ),
+        );
+        widgets::hint(
+            ui,
+            &pal,
+            &match items {
+                Some(n) => format!("Read {n} items from the game files."),
+                None => "The game files haven't been read (yet): items show by number.".to_string(),
+            },
+        );
+        if let Some(p) = problem {
+            ui.label(RichText::new(p).color(pal.pink_ink));
+        }
+    });
+}
+
+fn field(ui: &mut egui::Ui, pal: &Palette, label: &str, text: &mut String, hint: &str) -> bool {
+    ui.label(RichText::new(label).font(draw::bold(13.0)).color(pal.ink));
+    let r = ui.add(
+        egui::TextEdit::singleline(text)
+            .hint_text(hint)
+            .desired_width(f32::INFINITY)
+            .margin(egui::Margin::symmetric(10, 7)),
+    );
+    ui.add_space(6.0);
+    r.changed()
+}
+
+fn discord_card(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    widgets::card_title(ui, &pal, &mut app.pics, "chat", "Discord");
+    widgets::hint(
+        ui,
+        &pal,
+        "Where bags and deaths are posted: a Discord webhook, or your Biscuit link (/pup link).",
+    );
+    ui.add_space(8.0);
+    field(
+        ui,
+        &pal,
+        "Bags go to",
+        &mut app.ui_state.webhook,
+        "https://discord.com/api/webhooks/...",
+    );
+    field(
+        ui,
+        &pal,
+        "Deaths go to (empty: the same place)",
+        &mut app.ui_state.deaths_url,
+        "https://discord.com/api/webhooks/...",
+    );
+    field(
+        ui,
+        &pal,
+        "Ping me (your Discord user ID)",
+        &mut app.ui_state.ping,
+        "123456789012345678",
+    );
+    ui.horizontal(|ui| {
+        if widgets::big_button(ui, &pal, "Save").clicked() {
+            app.save_links();
+        }
+        if let Some((line, at)) = &app.ui_state.saved {
+            if at.elapsed().as_secs() < 8 {
+                ui.label(RichText::new(line).color(pal.mint_ink));
+            }
+        }
+    });
+    ui.add_space(10.0);
+    let mut flags = [
+        (
+            "rust.posting",
+            false,
+            "Post from this pup (off while the Java pup does the posting)",
+        ),
+        ("deaths.on", true, "Post guildmates' deaths"),
+        (
+            "screenshot",
+            false,
+            "Add a picture of the game to bag posts",
+        ),
+    ];
+    let mut changed = false;
+    for (key, default, label) in flags.iter_mut() {
+        let mut on = app.settings.flag(key, *default);
+        if widgets::switch(ui, &pal, &mut on, label) {
+            app.settings.set(key, on.to_string());
+            changed = true;
+        }
+    }
+    if changed {
+        app.save_settings();
+        app.posting_changed();
+    }
+}
+
+fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    widgets::card_title(ui, &pal, &mut app.pics, "heart", "The pup's look");
+    widgets::hint(ui, &pal, "The Plushie look, in the main colour you like.");
+    ui.add_space(8.0);
+    let mut dark = app.settings.flag("theme.dark", false);
+    if widgets::switch(ui, &pal, &mut dark, "Dark mode") {
+        app.settings.set("theme.dark", dark.to_string());
+        app.save_settings();
+        app.restyle(ui.ctx());
+    }
+    ui.add_space(10.0);
+    ui.label(
+        RichText::new("Main colour")
+            .font(draw::bold(13.0))
+            .color(pal.ink),
+    );
+    ui.add_space(4.0);
+    ui.horizontal_wrapped(|ui| {
+        for a in Accent::ALL {
+            let on = pal.accent == a;
+            let (r, resp) = ui.allocate_exact_size(Vec2::new(86.0, 64.0), Sense::click());
+            let p = ui.painter();
+            p.rect_filled(
+                r,
+                draw::rr(16.0),
+                if on { pal.primary_soft } else { pal.lav_soft },
+            );
+            if on {
+                p.rect_stroke(
+                    r.shrink(1.0),
+                    draw::rr(15.0),
+                    egui::Stroke::new(2.0, pal.primary),
+                    egui::StrokeKind::Middle,
+                );
+            }
+            p.circle_filled(Pos2::new(r.center().x, r.top() + 22.0), 12.0, a.swatch());
+            p.text(
+                Pos2::new(r.center().x, r.bottom() - 9.0),
+                Align2::CENTER_BOTTOM,
+                a.label(),
+                draw::bold(12.0),
+                if on { pal.ink } else { pal.muted },
+            );
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if resp.clicked() && !on {
+                app.settings.set("theme.accent", a.key());
+                app.save_settings();
+                app.restyle(ui.ctx());
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_as_the_java_says_them() {
+        assert_eq!(greeting(3, None), "Hi, night owl!");
+        assert_eq!(greeting(13, Some(" Sophie ")), "Good afternoon, Sophie");
+        assert_eq!(and_list(&["White"]), "White");
+        assert_eq!(
+            and_list(&["White", "Boosted White", "Red"]),
+            "White, Boosted White and Red"
+        );
+    }
+}

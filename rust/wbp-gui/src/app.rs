@@ -1,0 +1,352 @@
+//! The window: the sidebar down the left, and the page (its title, then its cards) on the soft lilac page. Watching
+//! starts with "Start watching" (or straight away with "Start watching when the app opens", as the Java pup).
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
+
+use eframe::egui::{self, Rect, Vec2};
+use wbp_app::Settings;
+
+use crate::draw::{self, Pictures};
+use crate::live::{self, Msg, Source};
+use crate::pages;
+use crate::sidebar::{self, Page};
+use crate::state::{State, Watch};
+use crate::theme::{Accent, Palette};
+
+/// How the window was started.
+#[derive(Debug, Clone, Default)]
+pub struct Options {
+    pub replay: Option<PathBuf>,
+    /// save a picture of the window here once it has settled, then close (for checking the look)
+    pub screenshot: Option<PathBuf>,
+    /// open on this page
+    pub page: Option<Page>,
+    /// the settings file
+    pub settings: PathBuf,
+}
+
+/// The engine thread while watching.
+struct Feed {
+    rx: Receiver<Msg>,
+    stop: Arc<AtomicBool>,
+}
+
+pub struct PupApp {
+    pub settings: Settings,
+    pub pal: Palette,
+    pub page: Page,
+    pub state: State,
+    feed: Option<Feed>,
+    replay: Option<PathBuf>,
+    ctx: egui::Context,
+    /// the game's items and sprites, once the engine has read them
+    pub files: Arc<OnceLock<wbp_items::GameFiles>>,
+    pub pics: Pictures,
+    /// bags already seen on the Loot page
+    loot_seen: usize,
+    started: Instant,
+    frames: u64,
+    screenshot: Option<PathBuf>,
+    asked_for_shot: bool,
+    /// why the settings couldn't all be read
+    pub settings_problem: Option<String>,
+    pub ui_state: pages::UiState,
+}
+
+impl PupApp {
+    pub fn new(cc: &eframe::CreationContext<'_>, opts: Options) -> PupApp {
+        let (settings, problem) = Settings::load(&opts.settings);
+        let pal = Palette::new(
+            settings.flag("theme.dark", false),
+            Accent::of(settings.get("theme.accent")),
+        );
+        draw::install_fonts(&cc.egui_ctx);
+        style(&cc.egui_ctx, &pal);
+        let page = opts
+            .page
+            .unwrap_or_else(|| Page::of(settings.get_or("ui.tab", "home")));
+        let ui_state = pages::UiState::from(&settings);
+        let mut app = PupApp {
+            settings,
+            pal,
+            page,
+            state: State::default(),
+            feed: None,
+            replay: opts.replay,
+            ctx: cc.egui_ctx.clone(),
+            files: Arc::new(OnceLock::new()),
+            pics: Pictures::default(),
+            loot_seen: 0,
+            started: Instant::now(),
+            frames: 0,
+            screenshot: opts.screenshot,
+            asked_for_shot: false,
+            settings_problem: problem,
+            ui_state,
+        };
+        if app.replay.is_some() || app.settings.flag("autostart", false) {
+            app.start_watching();
+        } else {
+            app.state.watch = Some(Watch::Asleep("Press Start watching".into()));
+        }
+        app
+    }
+
+    pub fn is_watching(&self) -> bool {
+        self.feed.is_some()
+    }
+
+    pub fn start_watching(&mut self) {
+        if self.feed.is_some() {
+            return;
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let source = match &self.replay {
+            Some(p) => Source::Replay(p.clone()),
+            None => Source::Live,
+        };
+        self.state.watch = Some(Watch::Starting);
+        let rx = live::start(
+            source,
+            &self.settings,
+            self.files.clone(),
+            self.ctx.clone(),
+            stop.clone(),
+        );
+        self.feed = Some(Feed { rx, stop });
+    }
+
+    pub fn stop_watching(&mut self) {
+        if let Some(f) = self.feed.take() {
+            f.stop.store(true, Ordering::Relaxed);
+            // what it said before stopping
+            while let Ok(m) = f.rx.try_recv() {
+                self.state.apply(m);
+            }
+        }
+        self.state.apply(Msg::Asleep("Press Start watching".into()));
+    }
+
+    /// Posting settings changed: the engine takes them when it starts, so a pup that's watching starts again.
+    pub fn posting_changed(&mut self) {
+        if self.feed.is_some() && self.replay.is_none() {
+            self.stop_watching();
+            self.start_watching();
+        }
+    }
+
+    /// Saves the links typed on Settings (with https:// added where it was left off, as the Java pup does).
+    pub fn save_links(&mut self) {
+        let ping = self.ui_state.ping.trim().to_string();
+        for (key, value) in [
+            ("webhook.url", self.ui_state.webhook.trim().to_string()),
+            ("deaths.url", self.ui_state.deaths_url.trim().to_string()),
+        ] {
+            let v = if value.is_empty() {
+                value
+            } else {
+                wbp_post::message::with_scheme(&value)
+            };
+            self.settings.set(key, v);
+        }
+        self.settings.set("ping.userId", ping.clone());
+        self.ui_state.webhook = self.settings.get_or("webhook.url", "").to_string();
+        self.ui_state.deaths_url = self.settings.get_or("deaths.url", "").to_string();
+        let url = self.ui_state.webhook.clone();
+        let line = if !url.is_empty() && !wbp_post::message::is_valid_url(&url) {
+            "*tilts head* that isn't a Discord webhook or a Biscuit link (type /pup link in Discord for one)."
+        } else if !ping.is_empty() && !ping.chars().all(|c| c.is_ascii_digit()) {
+            "*tilts head* the ping user ID should be a number like 123456789012345678."
+        } else {
+            "*boop* saved!"
+        };
+        self.ui_state.saved = Some((line.to_string(), Instant::now()));
+        self.save_settings();
+        self.posting_changed();
+    }
+
+    /// Shows a page (and remembers it, as the Java's "ui.tab").
+    pub fn go(&mut self, p: Page) {
+        self.page = p;
+        self.settings.set("ui.tab", p.key());
+        self.save_settings();
+    }
+
+    /// The colours changed (dark mode or the main colour, on Settings): no restart needed.
+    pub fn restyle(&mut self, ctx: &egui::Context) {
+        self.pal = Palette::new(
+            self.settings.flag("theme.dark", false),
+            Accent::of(self.settings.get("theme.accent")),
+        );
+        style(ctx, &self.pal);
+    }
+
+    pub fn save_settings(&mut self) {
+        if let Err(e) = self.settings.save() {
+            self.state.apply(Msg::Event(wbp_app::Event::Note(format!(
+                "couldn't save the settings: {e}"
+            ))));
+        }
+    }
+
+    fn screenshot(&mut self, ctx: &egui::Context) {
+        let Some(path) = self.screenshot.clone() else {
+            return;
+        };
+        // settled: watching (or asleep) and a moment gone, and a few frames drawn
+        let settled = !matches!(self.state.watch(), Watch::Starting)
+            && self.started.elapsed().as_millis() > 1500;
+        if !self.asked_for_shot && settled && self.frames > 10 {
+            self.asked_for_shot = true;
+            let c = ctx.clone();
+            ctx.request_screenshot(move |img| {
+                let [w, h] = img.resolution();
+                let rgba: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_array()).collect();
+                if let Err(e) = write_png(&path, w as u32, h as u32, &rgba) {
+                    eprintln!("couldn't save the screenshot: {e}");
+                }
+                c.send_viewport_cmd(egui::ViewportCommand::Close);
+                c.request_repaint();
+            });
+        }
+        ctx.request_repaint();
+    }
+}
+
+fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> std::io::Result<()> {
+    let f = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let mut e = png::Encoder::new(f, w, h);
+    e.set_color(png::ColorType::Rgba);
+    e.set_depth(png::BitDepth::Eight);
+    let mut w = e.write_header().map_err(std::io::Error::other)?;
+    w.write_image_data(rgba).map_err(std::io::Error::other)
+}
+
+/// egui's own widgets in the pup's colours.
+pub fn style(ctx: &egui::Context, pal: &Palette) {
+    let mut v = if pal.dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    v.panel_fill = pal.page;
+    v.window_fill = pal.sheet;
+    v.extreme_bg_color = pal.lav_soft;
+    v.faint_bg_color = pal.lav_soft;
+    v.override_text_color = Some(pal.ink);
+    v.hyperlink_color = pal.primary_deep;
+    v.selection.bg_fill = pal.primary_soft;
+    v.selection.stroke = egui::Stroke::new(1.0, pal.primary_deep);
+    v.text_cursor.stroke = egui::Stroke::new(2.0, pal.pink_ink);
+    v.window_stroke = egui::Stroke::new(1.0, pal.card_edge);
+    v.window_corner_radius = draw::rr(18.0);
+    v.menu_corner_radius = draw::rr(12.0);
+    let w = &mut v.widgets;
+    for (s, fill) in [
+        (&mut w.noninteractive, pal.sheet),
+        (&mut w.inactive, pal.lav_soft),
+        (&mut w.hovered, pal.primary_soft),
+        (&mut w.active, pal.primary_soft),
+        (&mut w.open, pal.primary_soft),
+    ] {
+        s.bg_fill = fill;
+        s.weak_bg_fill = fill;
+        s.corner_radius = draw::rr(10.0);
+        s.fg_stroke.color = pal.ink;
+    }
+    w.noninteractive.bg_stroke = egui::Stroke::new(1.0, pal.line);
+    w.inactive.bg_stroke = egui::Stroke::new(1.2, pal.line);
+    w.hovered.bg_stroke = egui::Stroke::new(1.2, pal.primary);
+    // a box you're typing in has a pink edge, as the Java's
+    w.active.bg_stroke = egui::Stroke::new(2.0, pal.pink);
+    ctx.set_visuals(v);
+    ctx.global_style_mut(|s| {
+        s.spacing.item_spacing = Vec2::new(8.0, 6.0);
+        s.spacing.button_padding = Vec2::new(12.0, 6.0);
+        s.spacing.interact_size.y = 26.0;
+        s.text_styles
+            .insert(egui::TextStyle::Body, draw::text(13.0));
+        s.text_styles
+            .insert(egui::TextStyle::Button, draw::bold(13.0));
+        s.text_styles
+            .insert(egui::TextStyle::Small, draw::text(11.0));
+        s.text_styles
+            .insert(egui::TextStyle::Heading, draw::heavy(22.0));
+        s.text_styles
+            .insert(egui::TextStyle::Monospace, egui::FontId::monospace(12.0));
+    });
+}
+
+impl eframe::App for PupApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if let Some(f) = &self.feed {
+            while let Ok(m) = f.rx.try_recv() {
+                self.state.apply(m);
+            }
+        }
+        self.frames += 1;
+        let ctx = ui.ctx().clone();
+        if self.page == Page::Loot {
+            self.loot_seen = self.state.bags.len();
+        }
+        let whole = ui.max_rect();
+        let compact = whole.width() < 940.0;
+        let side_w = if compact {
+            sidebar::W_COMPACT
+        } else {
+            sidebar::W
+        };
+        let side = Rect::from_min_size(whole.min, Vec2::new(side_w, whole.height()));
+        let now = chrono::Local::now();
+        let t = self.started.elapsed().as_millis();
+        let look = sidebar::Look {
+            pal: &self.pal,
+            compact,
+            unread: [0, self.state.bags.len().saturating_sub(self.loot_seen), 0],
+            month: chrono::Datelike::month(&now),
+            // a blink every 4 s
+            blink: t % 4000 < 160,
+        };
+        if let Some(p) = sidebar::show(ui, side, self.page, &self.state, &mut self.pics, &look) {
+            self.go(p);
+        }
+
+        // the page: its title, then its cards, scrolling when the window is smaller than they are
+        let area = Rect::from_min_max(whole.min + Vec2::new(side_w, 0.0), whole.max);
+        ui.painter().rect_filled(area, 0.0, self.pal.page);
+        let mut page_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(area)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(&mut page_ui, |ui| {
+                egui::Frame::NONE
+                    .inner_margin(egui::Margin {
+                        left: 14,
+                        right: 26,
+                        top: 18,
+                        bottom: 20,
+                    })
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        pages::show(self, ui);
+                    });
+            });
+
+        self.screenshot(&ctx);
+        // the pup blinks, and the status keeps up
+        ctx.request_repaint_after(std::time::Duration::from_millis(350));
+    }
+
+    fn on_exit(&mut self) {
+        if let Some(f) = &self.feed {
+            f.stop.store(true, Ordering::Relaxed);
+        }
+    }
+}

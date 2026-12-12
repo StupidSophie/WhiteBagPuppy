@@ -1,0 +1,178 @@
+//! What the window knows: whether the pup is watching, where each account is, the bags, upgrades and deaths seen, the
+//! UPE's lines, and the diary (every line the engine reported, as the Java's "pup diary").
+
+use std::collections::VecDeque;
+
+use wbp_app::{Event, ItemLine};
+use wbp_core::bags::BagDrop;
+
+use crate::live::Msg;
+
+/// Is the pup watching?
+#[derive(Debug, Clone, PartialEq)]
+pub enum Watch {
+    Starting,
+    Watching {
+        interfaces: usize,
+    },
+    Asleep(String),
+    /// a recording, read to its end
+    Replayed {
+        packets: u64,
+    },
+}
+
+/// A bag, as the Loot page lists it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BagRow {
+    pub account: usize,
+    pub drop: BagDrop,
+    pub items: Vec<ItemLine>,
+    /// when it came out (wall clock, "HH:MM")
+    pub at: String,
+}
+
+/// Where an account is.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Whereabouts {
+    pub map: String,
+    pub modifiers: Vec<String>,
+    pub grade: Option<String>,
+    pub char_id: Option<i32>,
+    /// the account's label from the game (its name), once known
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct State {
+    pub watch: Option<Watch>,
+    /// the network interface the game's traffic is on
+    pub traffic: Option<String>,
+    pub accounts: Vec<Whereabouts>,
+    /// the account being played
+    pub playing: usize,
+    /// newest first
+    pub bags: VecDeque<BagRow>,
+    pub diary: VecDeque<(String, String)>,
+    pub upe: VecDeque<String>,
+    pub upe_total: Option<i32>,
+    pub items_known: Option<usize>,
+    pub deaths: u32,
+    pub upgrades: u32,
+    pub connections: u32,
+}
+
+const KEEP: usize = 500;
+
+/// The wall clock, local time, as "HH:MM".
+pub fn clock() -> String {
+    chrono::Local::now().format("%H:%M").to_string()
+}
+
+impl State {
+    pub fn watch(&self) -> Watch {
+        self.watch.clone().unwrap_or(Watch::Starting)
+    }
+
+    pub fn watching(&self) -> bool {
+        matches!(self.watch(), Watch::Watching { .. })
+    }
+
+    fn whereabouts(&mut self, a: usize) -> &mut Whereabouts {
+        if self.accounts.len() <= a {
+            self.accounts.resize_with(a + 1, Whereabouts::default);
+        }
+        &mut self.accounts[a]
+    }
+
+    /// Where the account being played is.
+    pub fn here(&self) -> Option<&Whereabouts> {
+        self.accounts.get(self.playing)
+    }
+
+    fn note(&mut self, line: String) {
+        self.diary.push_front((clock(), line));
+        self.diary.truncate(KEEP);
+    }
+
+    pub fn apply(&mut self, m: Msg) {
+        match m {
+            Msg::Watching(n) => {
+                self.watch = Some(Watch::Watching { interfaces: n });
+                self.note(format!("Watching {n} network interfaces for the game."));
+            }
+            Msg::Traffic(d) => {
+                self.note(format!("Game traffic on {d}"));
+                self.traffic = Some(d);
+            }
+            Msg::Asleep(why) => {
+                self.note(format!("Not watching: {why}"));
+                self.watch = Some(Watch::Asleep(why));
+            }
+            Msg::Replayed(packets) => {
+                self.note(format!("Read the recording: {packets} game packets."));
+                self.watch = Some(Watch::Replayed { packets });
+            }
+            Msg::Event(e) => self.event(e),
+        }
+    }
+
+    fn event(&mut self, e: Event) {
+        if let Some(line) = e.line() {
+            // connection chatter stays out of the diary
+            if !matches!(
+                e,
+                Event::Opened { .. }
+                    | Event::Synced { .. }
+                    | Event::Lost { .. }
+                    | Event::Closed { .. }
+            ) {
+                self.note(line);
+            }
+        }
+        match e {
+            Event::Opened { .. } => self.connections += 1,
+            Event::GameFiles { items, .. } => self.items_known = Some(items),
+            Event::Playing { account, label } => {
+                self.playing = account.index;
+                self.whereabouts(account.index).label = Some(label);
+            }
+            Event::Entered {
+                account,
+                map,
+                modifiers,
+                grade,
+            } => {
+                self.playing = account.index;
+                let w = self.whereabouts(account.index);
+                w.map = map;
+                w.modifiers = modifiers;
+                w.grade = grade;
+            }
+            Event::Character {
+                account, char_id, ..
+            } => self.whereabouts(account.index).char_id = Some(char_id),
+            Event::Bag {
+                account,
+                drop,
+                items,
+            } => {
+                self.bags.push_front(BagRow {
+                    account: account.index,
+                    drop,
+                    items,
+                    at: clock(),
+                });
+                self.bags.truncate(KEEP);
+            }
+            Event::Upgrade { .. } => self.upgrades += 1,
+            Event::Died { .. } | Event::GuildDeath { .. } => self.deaths += 1,
+            Event::Upe(l) => {
+                self.upe.push_front(l);
+                self.upe.truncate(KEEP);
+            }
+            Event::UpeTotal { points } => self.upe_total = Some(points),
+            _ => {}
+        }
+    }
+}

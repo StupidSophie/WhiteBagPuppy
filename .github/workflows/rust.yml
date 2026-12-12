@@ -36,8 +36,12 @@ jobs:
         working-directory: rust
         run: |
           cargo test --release
-          cargo build --release -p wbp-sniff
+          cargo build --release -p wbp-sniff -p wbp-gui
       - uses: actions/upload-artifact@v4
         with:
           name: wbp-sniff-windows
           path: rust/target/release/wbp-sniff.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: white-bag-puppy-windows
+          path: rust/target/release/white-bag-puppy.exe
