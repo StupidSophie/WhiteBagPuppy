@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Objects>
+  <Object type="0x1001" id="Staff of Tiers"><Class>Equipment</Class><SlotType>17</SlotType><Labels>UT,POWERTIER_A</Labels></Object>
+  <Object type="0x1002" id="Dagger of Tiers"><Class>Equipment</Class><SlotType>2</SlotType><Labels>UT,POWERTIER_S</Labels></Object>
+  <Object type="0x1003" id="Plain UT Ring"><Class>Equipment</Class><SlotType>9</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x1004" id="Oryx Thing"><Class>Equipment</Class><SlotType>14</SlotType><Labels>UT,POWERTIER_SS</Labels></Object>
+  <Object type="0x1005" id="Low Wand"><Class>Equipment</Class><SlotType>17</SlotType><Labels>UT,POWERTIER_D</Labels></Object>
+  <Object type="0x1006" id="Mid Robe"><Class>Equipment</Class><SlotType>14</SlotType><Labels>UT,POWERTIER_B,POWERTIER_C</Labels></Object>
+  <Object type="0x1007" id="Esben's Wedding Ring"><Class>Equipment</Class><SlotType>9</SlotType><Labels>UT,POWERTIER_B</Labels></Object>
+  <Object type="0x1008" id="AoOSkull"><Class>Equipment</Class><DisplayId>Demon Lord's Skull</DisplayId><SlotType>11</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x1009" id="Set Staff"><Class>Equipment</Class><SlotType>17</SlotType><Labels>ST</Labels></Object>
+  <Object type="0x100a" id="Boundless Vessel"><Class>Equipment</Class><SlotType>11</SlotType><Labels>ST</Labels></Object>
+  <Object type="0x100b" id="Staff of Tiers Shiny"><Class>Equipment</Class><DisplayId>Staff of Tiers</DisplayId><SlotType>17</SlotType><Labels>UT,POWERTIER_A,SHINY</Labels></Object>
+  <Object type="0x100c" id="Neo Reality Reactor"><Class>Equipment</Class><SlotType>9</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x100d" id="Neo Laser Rifle"><Class>Equipment</Class><SlotType>17</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x100e" id="Neo Wizard Robe"><Class>Equipment</Class><SlotType>14</SlotType><Labels>UT,POWERTIER_C</Labels></Object>
+  <Object type="0x100f" id="Neo Ring of Power"><Class>Equipment</Class><SlotType>9</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x1010" id="Alien Core of Time"><Class>Equipment</Class><SlotType>9</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x1011" id="Loaded Core"><Class>Equipment</Class><SlotType>9</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x1012" id="Ancient Stone Sword"><Class>Equipment</Class><SlotType>1</SlotType><Labels>UT,POWERTIER_B</Labels></Object>
+  <Object type="0x1013" id="Acidic Slasher"><Class>Equipment</Class><SlotType>1</SlotType><Labels>UT,POWERTIER_B</Labels></Object>
+  <Object type="0x1014" id="Advent Seal"><Class>Equipment</Class><SlotType>12</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x1015" id="Sword of Tiers"><Class>Equipment</Class><SlotType>1</SlotType><Tier>12</Tier></Object>
+  <Object type="0x1016" id="Divinity Blueprint"><Class>Equipment</Class><SlotType>10</SlotType></Object>
+  <Object type="0x1017" id="Blueprint_Cosmic"><Class>Equipment</Class><DisplayId>Cosmic Plans</DisplayId><SlotType>10</SlotType></Object>
+  <Object type="0x1018" id="Moonlit Epic Quest Chest"><Class>Equipment</Class><SlotType>10</SlotType></Object>
+  <Object type="0x1019" id="Killbilly Warrior Set Token"><Class>Equipment</Class><SlotType>10</SlotType></Object>
+  <Object type="0x101a" id="WizSTToken"><Class>Equipment</Class><DisplayId>Wizard Set Prize</DisplayId><SlotType>10</SlotType></Object>
+  <Object type="0x101b" id="Arctic Bow"><Class>Equipment</Class><SlotType>3</SlotType><Labels>UT</Labels></Object>
+  <Object type="0x101c" id="Coral Bow"><Class>Equipment</Class><SlotType>3</SlotType><Labels>UT,POWERTIER_C</Labels></Object>
+  <Object type="0x101d" id="Glow Wand"><Class>Equipment</Class><SlotType>17</SlotType><Labels>UT,POWERTIER_B,SHINY</Labels></Object>
+  <Object type="0x101e" id="Concentrated Soul Fire"><Class>Equipment</Class><SlotType>10</SlotType></Object>
+</Objects>

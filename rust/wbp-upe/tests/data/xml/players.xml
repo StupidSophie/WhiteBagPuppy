@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Objects>
+  <Object type="0x030e" id="Wizard"><Class>Player</Class><SlotTypes>17, 11, 14, 9, 0, 0, 0, 0</SlotTypes>
+    <MaxHitPoints max="670">100</MaxHitPoints><Attack max="75">12</Attack></Object>
+  <Object type="0x0300" id="Rogue"><Class>Player</Class><DisplayId>Rogue</DisplayId><SlotTypes>2, 13, 6, 9, 0, 0</SlotTypes></Object>
+</Objects>

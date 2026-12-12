@@ -28,7 +28,24 @@ pub struct Object {
     /// Its pictures (`<Texture>` and `<AnimatedTexture>`, in order): the sprite sheet's name and the index in it.
     /// The first is how the game draws it at rest.
     pub textures: Vec<(String, i32)>,
+    /// A class's equipment slot types (`<SlotTypes>`, as written), for which items it can wear.
+    pub slot_types: Option<String>,
+    /// A class's stat caps (the `max` of MaxHitPoints, MaxMagicPoints, Attack, Defense, Speed, Dexterity, HpRegen,
+    /// MpRegen), 0 where not given.
+    pub max_stats: [i32; 8],
 }
+
+/// The tags whose `max` is a class's stat cap, in the pup's order (HP, MP, ATT, DEF, SPD, DEX, VIT, WIS).
+pub const MAX_STAT_TAGS: [&str; 8] = [
+    "MaxHitPoints",
+    "MaxMagicPoints",
+    "Attack",
+    "Defense",
+    "Speed",
+    "Dexterity",
+    "HpRegen",
+    "MpRegen",
+];
 
 impl Object {
     pub fn is_item(&self) -> bool {
@@ -114,6 +131,7 @@ fn set(o: &mut Open, tag: &str, text: &str) {
         "Potion" => obj.potion = true,
         "Consumable" => obj.consumable = true,
         "Soulbound" => obj.soulbound = true,
+        "SlotTypes" => obj.slot_types = Some(t),
         _ => {}
     }
 }
@@ -136,6 +154,19 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                 depth += 1;
                 if let Some(top) = stack.last_mut() {
                     if depth == top.depth + 1 {
+                        // a stat cap is an attribute: <MaxHitPoints max="750">
+                        if let Some(k) = MAX_STAT_TAGS.iter().position(|t| *t == name) {
+                            if !top.seen.iter().any(|s| s == &name) {
+                                let max = e
+                                    .attributes()
+                                    .flatten()
+                                    .find(|a| a.key.as_ref() == b"max")
+                                    .and_then(|a| {
+                                        a.unescape_value().ok().and_then(|v| v.trim().parse().ok())
+                                    });
+                                top.obj.max_stats[k] = max.unwrap_or(0);
+                            }
+                        }
                         top.child = Some((name.clone(), String::new()));
                         if empty {
                             let (tag, text) = top.child.take().unwrap();
@@ -283,10 +314,14 @@ mod tests {
   <Object type="0x0a1f" id="Potion of Life"><SlotType>10</SlotType><Potion/><Consumable/></Object>
   <Object id="no type"><SlotType>1</SlotType></Object>
   <Object type="0x12" id="Empty"/>
+  <Object type="0x30e" id="Wizard"><Class>Player</Class><SlotTypes>17, 11, 14, 9, 0, 0</SlotTypes>
+    <MaxHitPoints max="670">100</MaxHitPoints><Attack max="75">12</Attack><MpRegen max="60">10</MpRegen></Object>
   <Ground type="0x5" id="Grass"/>
 </Objects>"#;
         let o = objects(xml);
-        assert_eq!(o.len(), 3);
+        assert_eq!(o.len(), 4);
+        assert_eq!(o[3].slot_types.as_deref(), Some("17, 11, 14, 9, 0, 0"));
+        assert_eq!(o[3].max_stats, [670, 0, 75, 0, 0, 0, 0, 60]);
         assert_eq!(o[0].id, 0xc1d);
         assert_eq!(o[0].id_name, "AoOSkull");
         assert_eq!(o[0].display, "Demon Lord's Skull");

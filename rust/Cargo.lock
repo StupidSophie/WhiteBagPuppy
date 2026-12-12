@@ -722,6 +722,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wbp-upe"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "wbp-core",
+ "wbp-items",
+]
+
+[[package]]
 name = "webpki-roots"
 version = "0.26.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
