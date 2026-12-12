@@ -49,12 +49,8 @@ final class Contest {
     private static volatile Map<String, Integer> tierFixes = new HashMap<>();
     static final String TIER_FIXES = "Boundless Vessel=5; Esben's Shaman Attire=5; Esben's Wedding Ring=5; Skullish Remains of Esben=5; Amulet of Restoration=5; Ring of Decades=5; The Forgotten Ring=5; "
             + "Yellow Beehemoth Armor=2; Red Beehemoth Armor=2; Blue Beehemoth Armor=2; Green Beehemoth Armor=2; "
-            // all of Agents of Oryx (weapons, abilities, armors, rings): tier 4 (30 rare + 40 common), UT or ST
-            + "Bounty Hunter's Dagger=4; Predator Bow=4; Oppressor's Staff=4; Tyrant's Wand=4; Henchman's Claymore=4; Blade of the Assailant=4; "
-            + "Cloak of the Darkened Sun=4; Mad Javelin=4; Cursed Spire Spell=4; Tome of the Tarnished Gods=4; Helm of Exalted Might=4; Brutal Buckler=4; "
-            + "Seal of the Battle God=4; Tyrant's Toxin=4; Demon Lord's Skull=4; Blacklight Artifice=4; Orb of Conquest=4; Prism of Shattered Light=4; "
-            + "Siege Scepter=4; Rage Claws=4; Amaterasu=4; Chief's War Horn=4; Mechanical Mace=4; Blitz Sheath=4; "
-            + "Squadron Sheathing=4; Judge's Robe=4; Aegis Armor=4; Mayhem Medallion=4; Ring of Wrath=4; Autarch Amulet=4; Hawkmaster Sigil=4; Elder Heartwood Staff=4; Wandering Souls Spell=3"
+            // (the Agents of Oryx used to be here, tier 4: they don't count for the UPE any more, 2.34.33)
+            + "Elder Heartwood Staff=4; Wandering Souls Spell=3"
             // RealmEye Dismantling Values for UTs the game gives no tier (15/40 = 5, 30/40 = 4, 15/30 = 3, 15 = 1)
             + "; Overclocking Amulet=5; Kogbold Cower Shield=5; Laser Pointer=5; Scepter of Rust=5; Solar Flare Igniter=5; Steam Pipe=5; Beekeeper's Flamethrower=5; Swarmlord's Sigil=5; Crystalline Sigil=5; Crystallized Worm Spellblade=5; Sinister Syringes=5; Icebreaker Maul=5; Rusted Mechanism=5; Draconic Insignia=4; Adamantine Helm=4; Spirit's Bane=4; Morning Square=4; Sunken Fire Opal Ring=4; Sweetener Ring=4; Seismic Flail=4; Shard Launcher=4; Occult Bow=3; Silken Sigil=3; Spider Silk Bow=3; Sigil of the Rubber Duck=1";
 
@@ -575,7 +571,23 @@ final class Contest {
                 && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("neo ") && !itemKey(it.name).equals("neo reality reactor")
                 && neoRingOrCore(it.id)) // Neo rings and cores score nothing (only the Neo Reality Reactor counts)
                 && !(it.name != null && it.name.toLowerCase(Locale.ROOT).startsWith("alien core")) // nor do Alien Cores (2.32.11)
-                && !(it.name != null && REACTOR_PARTS.contains(itemKey(it.name))); // nor the reactor parts (2.33.4)
+                && !(it.name != null && REACTOR_PARTS.contains(itemKey(it.name))) // nor the reactor parts (2.33.4)
+                && !(it.name != null && AGENTS_OF_ORYX.contains(itemKey(it.name))); // nor the Agents of Oryx (2.34.33)
+    }
+
+    /**
+     * Agents of Oryx (the game's AOO label, without the Legion Elite gear, which still counts): nothing for the UPE,
+     * dropped or forged (2.34.33, December 2026). Same list as Biscuit's AGENTS_OF_ORYX.
+     */
+    static final java.util.Set<String> AGENTS_OF_ORYX = new java.util.HashSet<>();
+
+    static {
+        for (String n : new String[]{"Aegis Armor", "Amaterasu", "Autarch Amulet", "Blacklight Artifice", "Blade of the Assailant", "Blitz Sheath",
+                "Bounty Hunter's Dagger", "Brutal Buckler", "Chief's War Horn", "Cloak of the Darkened Sun", "Cursed Spire Spell",
+                "Demon Lord's Skull", "Hawkmaster Sigil", "Helm of Exalted Might", "Henchman's Claymore", "Judge's Robe", "Mad Javelin",
+                "Mayhem Medallion", "Mechanical Mace", "Nightmatter Circlet", "Oppressor's Staff", "Orb of Conquest", "Predator Bow",
+                "Prism of Shattered Light", "Rage Claws", "Ring of Wrath", "Seal of the Battle God", "Siege Scepter", "Squadron Sheathing",
+                "Tome of the Tarnished Gods", "Tyrant's Toxin", "Tyrant's Wand"}) AGENTS_OF_ORYX.add(itemKey(n));
     }
 
     /** One scored item. */
