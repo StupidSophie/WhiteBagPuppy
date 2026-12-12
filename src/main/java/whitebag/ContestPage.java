@@ -333,8 +333,8 @@ final class ContestPage extends MoreTabs.Page {
                 + " (an ST from the Shatters already has it in its " + r[0] + "). "
                 + "Neo Reality Reactor is +" + r[2] + " extra, Neo Laser Rifle +" + r[3] + ", and every other Neo weapon and armor +" + r[4]
                 + "; Neo rings and cores, Alien Cores, Locked Reactor, Loaded Core and Entropy Reactor don't count. "
-                + "Forging a wearable item with Concentrated Soul Fire is worth " + r[5] + (r[6] > 0 ? " (" + r[6] + " without)" : " (nothing without it)")
-                + ", once per item, and a forged UT or ST also scores its own points like a drop. "
+                + "Forging a wearable UT with Concentrated Soul Fire is worth " + r[5] + (r[6] > 0 ? " (" + r[6] + " without)" : " (nothing without it)")
+                + ", once per item, and a forged UT also scores its own points like a drop. Forging an ST doesn't count (it still scores if one drops). "
                 + "A better modification later adds the difference, and your first shiny copy adds +" + c.shinyBonus() + ".";
     }
 

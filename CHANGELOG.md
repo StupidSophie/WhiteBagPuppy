@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.32
+
+- **Changed (UPE):** forging ST items no longer scores, matching Biscuit. Forged UT items still count as before.
+
 ## 2.34.31
 
 - **New:** the pup's cards have soft paw prints all over them. That's bag and UPE posts, death posts, recaps and

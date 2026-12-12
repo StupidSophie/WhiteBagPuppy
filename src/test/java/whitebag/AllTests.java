@@ -22,6 +22,7 @@ public final class AllTests {
         biscuitLinks();
         upeTierFixes();
         sharpPictures();
+        noStForging();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -240,6 +241,17 @@ public final class AllTests {
             if (got == null || got != Integer.parseInt(part.substring(eq + 1).trim())) bad++;
         }
         expectEq(0, bad, "every tier fix reads back");
+    }
+
+    /** Forging an ST scores nothing (2.34.32): no points, and the item isn't noted as had. A made-up item, no game data. */
+    static void noStForging() throws Exception {
+        System.out.println("No ST forging");
+        java.io.File f = java.io.File.createTempFile("upe", ".txt");
+        f.deleteOnExit();
+        Contest c = new Contest(new java.util.Properties(), f.getPath());
+        String line = c.craft(new ItemInfo(990001, "Made-up ST Sword", "ST", null), -1, true);
+        expectEq(true, line != null && line.endsWith("doesn't count for the UPE (0)"), "the ST forge says it doesn't count");
+        expectEq(0, c.total(), "an ST forge adds nothing");
     }
 
     /**
