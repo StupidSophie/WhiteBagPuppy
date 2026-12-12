@@ -4,9 +4,11 @@
 //! Ported from RealmShark (MIT, <https://github.com/X-com/RealmShark>) and the Puppy library White Bag Puppy builds
 //! on, with the Java version kept as the reference: `tests/java_parity.rs` checks both read the same bytes the same way.
 
+pub mod game;
 pub mod packets;
 pub mod rc4;
 pub mod reader;
+pub mod show;
 pub mod stream;
 
 pub use packets::Packet;

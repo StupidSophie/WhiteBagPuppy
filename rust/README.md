@@ -5,17 +5,23 @@ game-traffic core, and a small program that uses it to log bags.
 
 | Crate | What it does |
 |---|---|
-| `wbp-proto` | The game's RC4 cipher, packet framing, finding the cipher position when joining a connection part way through (from its tick packets), and readers for the packets the pup uses so far: UPDATE, NEWTICK, MAPINFO and CREATE_SUCCESS. |
+| `wbp-proto` | The game's RC4 cipher, packet framing, finding the cipher position when joining a connection part way through (from its tick packets), and readers for all 34 packets the pup uses: UPDATE, NEWTICK, MAPINFO, CREATE_SUCCESS, chat, notifications, deaths, damage, trades, the vault, the forge, reward chests, quests, parties, shots, and the client's HELLO and MOVE. |
 | `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings, with the login blanked. |
 | `wbp-items` | Item names and badges (UT, ST, T12, Potion...) from the game's own `resources.assets`: reads its XML text assets straight out of the Unity file, then names each item by the pup's `ItemInfo` rules. Nothing is written to disk. |
 | `wbp-sniff` | Logs the area you enter, your character, and every loot bag with its items by name. It can also record a session or replay one. |
 
 ## The Java version is the reference
 
-`wbp-proto/tests/java_parity.rs` makes 20,000 packets: well-formed, cut short, with random bytes changed, and with
-every stat number 0–255. It reads them with both this code and the pup's own Java parser (`parity/Parity.java`,
-built against `build/WhiteBagPuppy.jar`) and checks that every field matches, including which packets both refuse.
-It also compares the first 100,000 bytes of both RC4 keystreams.
+`wbp-proto/tests/java_parity.rs` makes 20,000 packets of the first four types and 40,000 of the other 29: well-formed,
+cut short, with random bytes changed, with lists of impossible lengths, and with every stat number 0–255. It reads
+them with both this code and the pup's own Java parser (`parity/Parity.java`, built against
+`build/WhiteBagPuppy.jar`) and checks that every field matches, by its Java name, including which packets both
+refuse and how many bytes each used. It also compares the first 100,000 bytes of both RC4 keystreams. Text is read
+the way Java reads it, broken UTF-8 included (checked on a million random byte strings).
+
+One packet reads differently on purpose: CLAIM_REWARDS_INFO_PROMPT, whose layout the game has changed. The Java
+library reads the old one and fails on every real prompt (the pup only logs them); this reads the current one, checked
+on the prompts in the real session.
 
 The code is ported from RealmShark (MIT, <https://github.com/X-com/RealmShark>), which the Puppy library builds on.
 The library uses the same keys and the same numbers for all 166 packet types.
@@ -33,16 +39,17 @@ the same XML files as the Java extracted, and the same item list.
 ## Recordings are safe to share
 
 The first packet of every game connection (HELLO) carries the account's login token. `--record` holds a new
-connection's frames back until its HELLO is complete, blanks every long token-like string in it to `x` (same
-lengths, so the stream and cipher still line up), and replaces the PC's IP and hardware addresses. Recordings made
+connection's frames back until its HELLO is complete, blanks the text of its long fields (token, hash, keys) to `x`,
+keeping every length so the packet still reads and the stream and cipher still line up, and replaces the PC's IP and
+hardware addresses. Recordings made
 before this can be cleaned with `--scrub`.
 
 ## A real session
 
 `wbp-net/tests/real_session.rs` replays a real recording (`wbp-net/tests/data/play.pcap`, made with
 `wbp-sniff --record` on Windows): 8 connections through the vault, nexus, realm and a Pirate Cave, 4,371 packets.
-It checks every area and character, that the cipher is found on a connection that was already open, and that no
-packet fails to decode. The login fields of each HELLO are blanked in the file, with the same lengths.
+It checks every area and character, that the cipher is found on a connection that was already open, and that every
+packet the pup reads, in both directions (17 types in this session), decodes and uses all its bytes. The login fields of each HELLO are blanked in the file, with the same lengths.
 
 ## Changes from the Java version
 
@@ -69,7 +76,6 @@ GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (
 
 ## What's next
 
-1. The rest of the packets the pup reads.
-2. Bag, UPE and death logic, ported with the Java tests.
-3. Posting: cards and webhooks (with item sprites from the game files).
-4. The window.
+1. Bag, UPE and death logic, ported with the Java tests.
+2. Posting: cards and webhooks (with item sprites from the game files).
+3. The window.

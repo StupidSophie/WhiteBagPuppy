@@ -257,7 +257,7 @@ fn replay(pcap: &[u8]) -> Seen {
                         );
                     }
                 }
-                Packet::Other(_) => {}
+                _ => {}
             },
             _ => {}
         });

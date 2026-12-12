@@ -3,14 +3,46 @@
 //! Layouts are RealmShark's (MIT), checked field by field against the Java parser White Bag Puppy ships (see
 //! `tests/java_parity.rs`).
 
+use crate::game;
 use crate::reader::{Reader, Result};
+use crate::show::Show;
 
-/// Packet type numbers (the game's, as in RealmShark's `PacketType`).
+/// Packet type numbers (the game's, as in the Puppy library's `PacketType`).
 pub mod kind {
     pub const NEWTICK: u8 = 10;
     pub const UPDATE: u8 = 42;
     pub const MAPINFO: u8 = 92;
     pub const CREATE_SUCCESS: u8 = 101;
+    pub const QUEST_FETCH_RESPONSE: u8 = 6;
+    pub const SERVERPLAYERSHOOT: u8 = 12;
+    pub const TRADEACCEPTED: u8 = 14;
+    pub const GOTO: u8 = 18;
+    pub const ENEMYHIT: u8 = 25;
+    pub const TRADECHANGED: u8 = 28;
+    pub const PLAYERSHOOT: u8 = 30;
+    pub const TRADEDONE: u8 = 34;
+    pub const TEXT: u8 = 44;
+    pub const DEATH: u8 = 46;
+    pub const CHANGETRADE: u8 = 56;
+    pub const MOVE: u8 = 62;
+    pub const AOE: u8 = 64;
+    pub const GLOBAL_NOTIFICATION: u8 = 66;
+    pub const NOTIFICATION: u8 = 67;
+    pub const HELLO: u8 = 74;
+    pub const DAMAGE: u8 = 75;
+    pub const ACTIVEPETUPDATE: u8 = 76;
+    pub const QUESTOBJID: u8 = 82;
+    pub const TRADESTART: u8 = 86;
+    pub const PLAYERHIT: u8 = 90;
+    pub const EXALTATION_BONUS_CHANGED: u8 = 114;
+    pub const VAULT_UPDATE: u8 = 117;
+    pub const FORGE_REQUEST: u8 = 118;
+    pub const FORGE_RESULT: u8 = 119;
+    pub const CLAIM_REWARDS_INFO_PROMPT: u8 = 170;
+    pub const CLAIM_CHEST_REWARD: u8 = 171;
+    pub const CHEST_REWARD_RESULT: u8 = 172;
+    pub const INCOMING_PARTY_MEMBER_INFO: u8 = 210;
+    pub const PARTY_MEMBER_ADDED: u8 = 212;
 }
 
 /// Stats whose value is a string rather than a compressed int.
@@ -22,14 +54,14 @@ pub fn is_string_stat(id: u8) -> bool {
     STRING_STATS.contains(&id)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Pos {
     pub x: f32,
     pub y: f32,
 }
 
 impl Pos {
-    fn read(r: &mut Reader) -> Result<Pos> {
+    pub fn read(r: &mut Reader) -> Result<Pos> {
         Ok(Pos {
             x: r.f32()?,
             y: r.f32()?,
@@ -170,7 +202,37 @@ pub enum Packet {
     NewTick(NewTick),
     MapInfo(MapInfo),
     CreateSuccess(CreateSuccess),
-    /// A packet the pup doesn't read (yet).
+    QuestFetchResponse(game::QuestFetchResponse),
+    ServerPlayerShoot(game::ServerPlayerShoot),
+    TradeAccepted(game::TradeAccepted),
+    Goto(game::Goto),
+    EnemyHit(game::EnemyHit),
+    TradeChanged(game::TradeChanged),
+    PlayerShoot(game::PlayerShoot),
+    TradeDone(game::TradeDone),
+    Text(game::Text),
+    Death(game::Death),
+    ChangeTrade(game::ChangeTrade),
+    Move(game::Move),
+    Aoe(game::Aoe),
+    GlobalNotification(game::GlobalNotification),
+    Notification(game::Notification),
+    Hello(game::Hello),
+    Damage(game::Damage),
+    ActivePet(game::ActivePet),
+    QuestObjectId(game::QuestObjectId),
+    TradeStart(game::TradeStart),
+    PlayerHit(game::PlayerHit),
+    ExaltationUpdate(game::ExaltationUpdate),
+    VaultContent(game::VaultContent),
+    ForgeRequest(game::ForgeRequest),
+    ForgeResult(game::ForgeResult),
+    ClaimRewardsInfoPrompt(game::ClaimRewardsInfoPrompt),
+    ClaimChestReward(game::ClaimChestReward),
+    ChestRewardResult(game::ChestRewardResult),
+    IncomingPartyMemberInfo(game::IncomingPartyMemberInfo),
+    PartyMemberAdded(game::PartyMemberAdded),
+    /// A packet the pup doesn't read.
     Other(u8),
 }
 
@@ -294,8 +356,88 @@ impl Packet {
                 char_id: r.i32()?,
                 text: r.string()?,
             }),
+            kind::QUEST_FETCH_RESPONSE => {
+                Packet::QuestFetchResponse(game::QuestFetchResponse::read(r)?)
+            }
+            kind::SERVERPLAYERSHOOT => Packet::ServerPlayerShoot(game::ServerPlayerShoot::read(r)?),
+            kind::TRADEACCEPTED => Packet::TradeAccepted(game::TradeAccepted::read(r)?),
+            kind::GOTO => Packet::Goto(game::Goto::read(r)?),
+            kind::ENEMYHIT => Packet::EnemyHit(game::EnemyHit::read(r)?),
+            kind::TRADECHANGED => Packet::TradeChanged(game::TradeChanged::read(r)?),
+            kind::PLAYERSHOOT => Packet::PlayerShoot(game::PlayerShoot::read(r)?),
+            kind::TRADEDONE => Packet::TradeDone(game::TradeDone::read(r)?),
+            kind::TEXT => Packet::Text(game::Text::read(r)?),
+            kind::DEATH => Packet::Death(game::Death::read(r)?),
+            kind::CHANGETRADE => Packet::ChangeTrade(game::ChangeTrade::read(r)?),
+            kind::MOVE => Packet::Move(game::Move::read(r)?),
+            kind::AOE => Packet::Aoe(game::Aoe::read(r)?),
+            kind::GLOBAL_NOTIFICATION => {
+                Packet::GlobalNotification(game::GlobalNotification::read(r)?)
+            }
+            kind::NOTIFICATION => Packet::Notification(game::Notification::read(r)?),
+            kind::HELLO => Packet::Hello(game::Hello::read(r)?),
+            kind::DAMAGE => Packet::Damage(game::Damage::read(r)?),
+            kind::ACTIVEPETUPDATE => Packet::ActivePet(game::ActivePet::read(r)?),
+            kind::QUESTOBJID => Packet::QuestObjectId(game::QuestObjectId::read(r)?),
+            kind::TRADESTART => Packet::TradeStart(game::TradeStart::read(r)?),
+            kind::PLAYERHIT => Packet::PlayerHit(game::PlayerHit::read(r)?),
+            kind::EXALTATION_BONUS_CHANGED => {
+                Packet::ExaltationUpdate(game::ExaltationUpdate::read(r)?)
+            }
+            kind::VAULT_UPDATE => Packet::VaultContent(game::VaultContent::read(r)),
+            kind::FORGE_REQUEST => Packet::ForgeRequest(game::ForgeRequest::read(r)?),
+            kind::FORGE_RESULT => Packet::ForgeResult(game::ForgeResult::read(r)?),
+            kind::CLAIM_REWARDS_INFO_PROMPT => {
+                Packet::ClaimRewardsInfoPrompt(game::ClaimRewardsInfoPrompt::read(r)?)
+            }
+            kind::CLAIM_CHEST_REWARD => Packet::ClaimChestReward(game::ClaimChestReward::read(r)?),
+            kind::CHEST_REWARD_RESULT => {
+                Packet::ChestRewardResult(game::ChestRewardResult::read(r)?)
+            }
+            kind::INCOMING_PARTY_MEMBER_INFO => {
+                Packet::IncomingPartyMemberInfo(game::IncomingPartyMemberInfo::read(r)?)
+            }
+            kind::PARTY_MEMBER_ADDED => Packet::PartyMemberAdded(game::PartyMemberAdded::read(r)?),
             other => Packet::Other(other),
         };
         Ok((p, r.pos()))
+    }
+
+    /// The Java class name and every field, for the packets added after the first four (see [`crate::show`]); none
+    /// for UPDATE, NEWTICK, MAPINFO and CREATE_SUCCESS, which the parity test prints its own way, for
+    /// CLAIM_REWARDS_INFO_PROMPT, which reads the game's newer layout rather than the Java's, and for others.
+    pub fn fields(&self) -> Option<(&'static str, String)> {
+        Some(match self {
+            Packet::QuestFetchResponse(p) => ("QuestFetchResponsePacket", p.show()),
+            Packet::ServerPlayerShoot(p) => ("ServerPlayerShootPacket", p.show()),
+            Packet::TradeAccepted(p) => ("TradeAcceptedPacket", p.show()),
+            Packet::Goto(p) => ("GotoPacket", p.show()),
+            Packet::EnemyHit(p) => ("EnemyHitPacket", p.show()),
+            Packet::TradeChanged(p) => ("TradeChangedPacket", p.show()),
+            Packet::PlayerShoot(p) => ("PlayerShootPacket", p.show()),
+            Packet::TradeDone(p) => ("TradeDonePacket", p.show()),
+            Packet::Text(p) => ("TextPacket", p.show()),
+            Packet::Death(p) => ("DeathPacket", p.show()),
+            Packet::ChangeTrade(p) => ("ChangeTradePacket", p.show()),
+            Packet::Move(p) => ("MovePacket", p.show()),
+            Packet::Aoe(p) => ("AoePacket", p.show()),
+            Packet::GlobalNotification(p) => ("GlobalNotificationPacket", p.show()),
+            Packet::Notification(p) => ("NotificationPacket", p.show()),
+            Packet::Hello(p) => ("HelloPacket", p.show()),
+            Packet::Damage(p) => ("DamagePacket", p.show()),
+            Packet::ActivePet(p) => ("ActivePetPacket", p.show()),
+            Packet::QuestObjectId(p) => ("QuestObjectIdPacket", p.show()),
+            Packet::TradeStart(p) => ("TradeStartPacket", p.show()),
+            Packet::PlayerHit(p) => ("PlayerHitPacket", p.show()),
+            Packet::ExaltationUpdate(p) => ("ExaltationUpdatePacket", p.show()),
+            Packet::VaultContent(p) => ("VaultContentPacket", p.show()),
+            Packet::ForgeRequest(p) => ("ForgeRequestPacket", p.show()),
+            Packet::ForgeResult(p) => ("ForgeResultPacket", p.show()),
+            Packet::ClaimChestReward(p) => ("ClaimChestRewardPacket", p.show()),
+            Packet::ChestRewardResult(p) => ("ChestRewardResultPacket", p.show()),
+            Packet::IncomingPartyMemberInfo(p) => ("IncomingPartyMemberInfoPacket", p.show()),
+            Packet::PartyMemberAdded(p) => ("PartyMemberAddedPacket", p.show()),
+            _ => return None,
+        })
     }
 }

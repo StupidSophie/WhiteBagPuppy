@@ -116,10 +116,44 @@ impl<'a> Reader<'a> {
         Ok(n as usize)
     }
 
+    /// A count written as a signed byte.
+    pub fn len8(&mut self) -> Result<usize> {
+        let at = self.pos;
+        let n = self.i8()?;
+        if n < 0 {
+            return Err(Error::BadLength { at, len: n as i64 });
+        }
+        Ok(n as usize)
+    }
+
+    /// A count written as a signed int.
+    pub fn len32(&mut self) -> Result<usize> {
+        let at = self.pos;
+        let n = self.i32()?;
+        if n < 0 {
+            return Err(Error::BadLength { at, len: n as i64 });
+        }
+        Ok(n as usize)
+    }
+
+    /// `n` items, each read by `item`.
+    pub fn list<T>(
+        &mut self,
+        n: usize,
+        mut item: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<Vec<T>> {
+        // a count can claim more than the packet holds: running out stops it, without reserving room for it all
+        let mut out = Vec::with_capacity(n.min(self.remaining()));
+        for _ in 0..n {
+            out.push(item(self)?);
+        }
+        Ok(out)
+    }
+
     /// A string: a signed short length, then that many bytes (UTF-8).
     pub fn string(&mut self) -> Result<String> {
         let n = self.len16()?;
-        Ok(String::from_utf8_lossy(self.bytes(n)?).into_owned())
+        Ok(java_utf8(self.bytes(n)?))
     }
 
     /// The game's variable-length int: 6 bits and a sign in the first byte, then 7 bits a byte while the top bit is set.
@@ -139,6 +173,109 @@ impl<'a> Reader<'a> {
             value
         })
     }
+}
+
+/// UTF-8 to text the way Java's `new String(bytes, UTF_8)` does it, broken sequences included: Java puts one `\u{FFFD}`
+/// for a broken sequence where Rust's `from_utf8_lossy` can put several, and names and chat go into posts, so they
+/// should read the same as the pup's.
+pub fn java_utf8(src: &[u8]) -> String {
+    if let Ok(s) = std::str::from_utf8(src) {
+        return s.to_string();
+    }
+    const REPL: char = '\u{FFFD}';
+    let cont = |b: u8| b & 0xc0 == 0x80;
+    let mut out = String::with_capacity(src.len());
+    let sl = src.len();
+    let mut sp = 0;
+    while sp < sl {
+        let b1 = src[sp];
+        sp += 1;
+        if b1 < 0x80 {
+            out.push(b1 as char);
+        } else if b1 >> 5 == 0b110 && b1 & 0x1e != 0 {
+            // two bytes
+            if sp < sl {
+                let b2 = src[sp];
+                if !cont(b2) {
+                    out.push(REPL); // b2 is read again as the start of what follows
+                } else {
+                    sp += 1;
+                    out.push(
+                        char::from_u32(((b1 as u32 & 0x1f) << 6) | (b2 as u32 & 0x3f)).unwrap(),
+                    );
+                }
+                continue;
+            }
+            out.push(REPL);
+            break;
+        } else if b1 >> 4 == 0b1110 {
+            // three bytes
+            let malformed3_2 = |b2: u8| (b1 == 0xe0 && b2 & 0xe0 == 0x80) || !cont(b2);
+            if sp + 1 < sl {
+                let (b2, b3) = (src[sp], src[sp + 1]);
+                if malformed3_2(b2) || !cont(b3) {
+                    out.push(REPL);
+                    // Java skips the lead byte, and the second too if it could have belonged
+                    sp += if malformed3_2(b2) { 0 } else { 1 };
+                } else {
+                    let c =
+                        ((b1 as u32 & 0x0f) << 12) | ((b2 as u32 & 0x3f) << 6) | (b3 as u32 & 0x3f);
+                    out.push(char::from_u32(c).unwrap_or(REPL)); // a surrogate is one replacement for all three
+                    sp += 2;
+                }
+                continue;
+            }
+            if sp < sl && malformed3_2(src[sp]) {
+                out.push(REPL);
+                continue;
+            }
+            out.push(REPL);
+            break;
+        } else if b1 >> 3 == 0b11110 {
+            // four bytes
+            let malformed4_2 = |b2: u8| {
+                b1 > 0xf4
+                    || (b1 == 0xf0 && !(0x90..=0xbf).contains(&b2))
+                    || (b1 == 0xf4 && b2 & 0xf0 != 0x80)
+                    || !cont(b2)
+            };
+            if sp + 2 < sl {
+                let (b2, b3, b4) = (src[sp], src[sp + 1], src[sp + 2]);
+                let c = ((b1 as u32 & 0x07) << 18)
+                    | ((b2 as u32 & 0x3f) << 12)
+                    | ((b3 as u32 & 0x3f) << 6)
+                    | (b4 as u32 & 0x3f);
+                if !cont(b2) || !cont(b3) || !cont(b4) || !(0x10000..=0x10ffff).contains(&c) {
+                    out.push(REPL);
+                    sp += if malformed4_2(b2) {
+                        0
+                    } else if !cont(b3) {
+                        1
+                    } else {
+                        2
+                    };
+                } else {
+                    out.push(char::from_u32(c).unwrap());
+                    sp += 3;
+                }
+                continue;
+            }
+            if b1 > 0xf4 || (sp < sl && malformed4_2(src[sp])) {
+                out.push(REPL);
+                continue;
+            }
+            sp += 1;
+            if sp < sl && !cont(src[sp]) {
+                out.push(REPL);
+                continue;
+            }
+            out.push(REPL);
+            break;
+        } else {
+            out.push(REPL);
+        }
+    }
+    out
 }
 
 #[cfg(test)]

@@ -171,7 +171,7 @@ impl Game {
                     }
                 }
             }
-            Packet::Other(_) => {}
+            _ => {} // packets this logger doesn't show
         }
     }
 }
@@ -247,7 +247,8 @@ fn main() {
     }
 
     let mut game = Game::default();
-    match game_file {
+    let scrubbing = args.iter().any(|a| a == "--scrub");
+    match game_file.filter(|_| !scrubbing) {
         Some(path) => {
             let cell = game.items.clone();
             std::thread::spawn(move || {

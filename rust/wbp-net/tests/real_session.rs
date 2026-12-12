@@ -2,15 +2,15 @@
 //! the realm and a Pirate Cave, across 8 game connections. Two connections were already open when the recording
 //! started, so the cipher has to be found from their ticks.
 //!
-//! The login fields of each HELLO (token, hash, key) are blanked to `x` with the same lengths, and the PC's
-//! addresses replaced, so the TCP stream and the cipher are unchanged.
+//! The login fields of each HELLO (token, hash, keys) are blanked to `x` with the same lengths, and the PC's
+//! addresses replaced, so the TCP stream and the cipher are unchanged and every HELLO still reads.
 
 use std::collections::BTreeMap;
 
 use wbp_net::pcapfile;
 use wbp_net::wire;
 use wbp_net::{NetEvent, Tracker};
-use wbp_proto::packets::Packet;
+use wbp_proto::packets::{kind, Packet};
 use wbp_proto::stream::Event;
 
 const RECORDING: &[u8] = include_bytes!("data/play.pcap");
@@ -133,41 +133,100 @@ fn cipher_found_when_joined_part_way() {
     assert!(first.incoming > 0 && first.outgoing > 0);
 }
 
-#[test]
-fn the_login_is_scrubbed() {
-    // in every HELLO, any run of 16+ token-like characters is all `x`
-    const HELLO: u8 = 74;
+/// Every decrypted packet in the recording, both directions: (incoming, type, payload).
+fn all_packets() -> Vec<(bool, u8, Vec<u8>)> {
     let mut rec = pcapfile::Reader::new(RECORDING).unwrap();
     let mut t = Tracker::new();
-    let mut hellos = 0;
+    let mut out = Vec::new();
     while let Some(r) = rec.next_record().unwrap() {
         let Ok(seg) = wire::segment(rec.link_type, &r.data) else {
             continue;
         };
         t.segment(&seg, |e| {
             if let NetEvent::Packet {
-                incoming: false,
-                frame,
-                ..
+                incoming, frame, ..
             } = e
             {
-                if frame.kind != HELLO {
-                    return;
-                }
-                hellos += 1;
-                let token_like = |b: &u8| b.is_ascii_alphanumeric() || b"+/=_-".contains(b);
-                for run in frame.payload.split(|b| !token_like(b)) {
-                    if run.len() >= 16 {
-                        assert!(
-                            run.iter().all(|&b| b == b'x'),
-                            "a login field wasn't blanked"
-                        );
-                    }
-                }
+                out.push((incoming, frame.kind, frame.payload));
             }
         });
     }
+    out
+}
+
+#[test]
+fn the_login_is_scrubbed() {
+    // every HELLO still reads, with its token, hash and key all `x`
+    let mut hellos = 0;
+    for (_, k, payload) in all_packets() {
+        if k != kind::HELLO {
+            continue;
+        }
+        hellos += 1;
+        let Ok(Packet::Hello(h)) = Packet::decode(k, &payload) else {
+            panic!("a HELLO doesn't read after scrubbing");
+        };
+        assert_eq!(h.build_version, "7.3.0.2.0");
+        assert_eq!(h.user_platform, "rotmg");
+        for field in [&h.access_token, &h.client_token, &h.user_token] {
+            assert!(
+                field.len() >= 32 && field.bytes().all(|b| b == b'x'),
+                "a login field wasn't blanked"
+            );
+        }
+    }
     assert_eq!(hellos, 6);
+}
+
+#[test]
+fn every_packet_reads_whole() {
+    // each packet the pup reads, in both directions, decodes and uses all its bytes
+    let mut read: BTreeMap<u8, usize> = BTreeMap::new();
+    for (incoming, k, payload) in all_packets() {
+        match Packet::decode_counted(k, &payload) {
+            Ok((Packet::Other(_), _)) => {}
+            Ok((_, used)) => {
+                assert_eq!(
+                    used,
+                    payload.len(),
+                    "type {k} (incoming {incoming}) left bytes unread"
+                );
+                *read.entry(k).or_default() += 1;
+            }
+            Err(e) => panic!("type {k} (incoming {incoming}) didn't read: {e}"),
+        }
+    }
+    let kinds: Vec<u8> = read.keys().copied().collect();
+    assert_eq!(
+        kinds,
+        [10, 12, 25, 30, 42, 44, 62, 67, 74, 75, 82, 90, 92, 101, 114, 117, 170],
+        "the types this session has"
+    );
+}
+
+#[test]
+fn reward_chest_prompts() {
+    let prompts: Vec<(i32, u8, usize)> = all_packets()
+        .into_iter()
+        .filter(|(_, k, _)| *k == kind::CLAIM_REWARDS_INFO_PROMPT)
+        .map(|(_, k, p)| match Packet::decode(k, &p).unwrap() {
+            Packet::ClaimRewardsInfoPrompt(c) => (c.chest, c.unknown, c.contents.len()),
+            _ => unreachable!(),
+        })
+        .collect();
+    assert_eq!(
+        prompts,
+        [
+            (41283, 2, 8),
+            (41282, 3, 54),
+            (8971, 3, 20),
+            (65491, 2, 3),
+            (8866, 3, 144),
+            (26551, 2, 19),
+            (26235, 2, 12),
+            (41234, 2, 8)
+        ]
+    );
 }
 
 #[test]

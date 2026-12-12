@@ -15,15 +15,26 @@ fn s(out: &mut Vec<u8>, v: &str) {
     out.extend_from_slice(v.as_bytes());
 }
 
+/// A HELLO in the game's layout. The token is 368 characters, so its length's low byte (0x70) is the letter 'p'.
 fn hello() -> Vec<u8> {
     let mut p = Vec::new();
-    s(&mut p, "7.3.0.2.0");
     p.extend_from_slice(&(-2i32).to_be_bytes());
-    s(&mut p, TOKEN);
-    p.extend_from_slice(&0i32.to_be_bytes());
-    s(&mut p, "e828a67c6552a29d76cc3bb4543469d8c5c1e086");
+    s(&mut p, "7.3.0.2.0");
+    s(&mut p, &token());
+    p.extend_from_slice(&0x0ccd_3da3i32.to_be_bytes());
+    p.extend_from_slice(&0i16.to_be_bytes()); // no reconnect key
     s(&mut p, "rotmg");
+    s(&mut p, "rotmg");
+    s(&mut p, "");
+    s(&mut p, "e828a67c6552a29d76cc3bb4543469d8c5c1e086");
+    s(&mut p, "XQpu8CWkMehb5rLVP3DG47FcafExRUvg");
     p
+}
+
+fn token() -> String {
+    let t = TOKEN.repeat(6)[..0x170].to_string();
+    assert_eq!(t.len(), 368);
+    t
 }
 
 /// One direction's packets, encrypted and framed, as one byte stream.

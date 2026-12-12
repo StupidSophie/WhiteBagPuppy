@@ -2,8 +2,9 @@
 //!
 //! The first packet the game client sends on a new connection is a HELLO, and it carries the account's login token
 //! (and a hash and key). The scrubber holds frames back while a new connection's HELLO is still arriving, then
-//! decrypts it, turns every run of 16 or more token-like characters into `x` (same length, so the TCP stream and
-//! the cipher position stay as they were), encrypts it again and lets the frames go, in the order they came.
+//! decrypts it, turns the text of every field of 16 or more characters into `x` (same lengths, so the packet still
+//! reads and the TCP stream and cipher position stay as they were), encrypts it again and lets the frames go, in the
+//! order they came.
 //!
 //! It also sets Ethernet/Linux-capture hardware addresses to zero and the PC's IP to 192.168.1.20, and fixes the
 //! IP and TCP checksums.
@@ -19,7 +20,7 @@ use crate::wire::{self, link};
 pub const HELLO: u8 = 74;
 /// The PC's address in a scrubbed recording.
 pub const CLIENT_IP: [u8; 4] = [192, 168, 1, 20];
-/// Runs this long of letters, digits and `+/=_-` are blanked.
+/// Text fields this long (or longer) are blanked.
 const TOKEN_RUN: usize = 16;
 /// Frames held back at most while waiting for a HELLO; past this the parts that did arrive are blanked whole.
 const MAX_HELD: usize = 4096;
@@ -219,18 +220,42 @@ impl Scrubber {
     }
 }
 
-/// The plain HELLO with every long run of token-like characters turned into `x`.
+/// The plain HELLO with every long text field's contents turned into `x`: each string the game writes as a 2-byte
+/// length and then its text, where the text is 16 or more printable characters (the login token, its hash and key;
+/// the build version and "rotmg" are shorter). Only the text is changed, never a length, so the packet still reads.
+/// A length under 8192 starts with a byte below 0x20, so blanking printable bytes can't reach into one.
+///
+/// Then, in case the game adds a login field written some other way: any run of 24 or more token-like characters
+/// left over, except a first character right after a byte below 0x20 (it could be a length's low byte).
 pub fn blank_tokens(plain: &[u8]) -> Vec<u8> {
-    let token_like = |b: u8| b.is_ascii_alphanumeric() || b"+/=_-".contains(&b);
+    let printable = |b: u8| (0x20..0x7f).contains(&b);
+    let token_like = |b: u8| b.is_ascii_alphanumeric() || b"+/=_-.".contains(&b);
     let mut out = plain.to_vec();
+    let mut p = 0;
+    while p + 2 <= out.len() {
+        let n = u16::from_be_bytes([out[p], out[p + 1]]) as usize;
+        let text = p + 2..p + 2 + n;
+        if n >= TOKEN_RUN
+            && text.end <= out.len()
+            && out[text.clone()].iter().all(|&b| printable(b))
+        {
+            out[text.clone()].fill(b'x');
+            p = text.end;
+        } else {
+            p += 1;
+        }
+    }
     let mut k = 0;
     while k < out.len() {
-        if token_like(out[k]) {
-            let start = k;
+        if token_like(out[k]) && out[k] != b'x' {
+            let mut start = k;
             while k < out.len() && token_like(out[k]) {
                 k += 1;
             }
-            if k - start >= TOKEN_RUN {
+            if start > 0 && out[start - 1] < 0x20 {
+                start += 1;
+            }
+            if k.saturating_sub(start) >= 24 {
                 out[start..k].fill(b'x');
             }
         } else {
@@ -312,12 +337,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn blanks_only_long_runs() {
-        let plain = b"\x00\x097.3.0.2.0\x00\x20ABCDEFGHIJKLMNOPQRSTUVWXYZ012345\x00\x05short";
-        let out = blank_tokens(plain);
-        assert_eq!(&out[2..11], b"7.3.0.2.0");
-        assert!(out[13..45].iter().all(|&b| b == b'x'));
-        assert_eq!(&out[47..], b"short");
+    fn blanks_text_not_lengths() {
+        // a 368-character token: its length's low byte is 0x70, 'p', right before the token's text
+        let token = "A".repeat(304) + &"b.c_d-e".repeat(9) + "Z";
+        assert_eq!(token.len(), 0x170);
+        let mut plain = Vec::new();
+        for f in [
+            "7.3.0.2.0",
+            &token,
+            "rotmg",
+            "0123456789abcdef0123456789abcdef01234567",
+        ] {
+            plain.extend_from_slice(&(f.len() as u16).to_be_bytes());
+            plain.extend_from_slice(f.as_bytes());
+        }
+        let out = blank_tokens(&plain);
+        assert_eq!(out.len(), plain.len());
+        assert_eq!(&out[..11], &plain[..11], "the build version stays");
+        assert_eq!(&out[11..13], &[0x01, 0x70], "the token's length stays");
+        assert!(out[13..13 + 0x170].iter().all(|&b| b == b'x'));
+        assert_eq!(&out[13 + 0x170..13 + 0x170 + 7], b"\x00\x05rotmg");
+        assert!(out[13 + 0x170 + 9..].iter().all(|&b| b == b'x'));
+        // a long token-like run that isn't a counted string, after a byte that could be a length
+        let loose = [
+            &[0x00u8, 0x01][..],
+            b"Kqwertyuiopasdfghjklzxcvbnm123",
+            &[0xff],
+        ]
+        .concat();
+        let out = blank_tokens(&loose);
+        assert_eq!(&out[..3], b"\x00\x01K");
+        assert!(out[3..32].iter().all(|&b| b == b'x'));
     }
 
     #[test]
