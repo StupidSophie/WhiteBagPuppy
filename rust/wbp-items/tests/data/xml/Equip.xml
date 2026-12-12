@@ -70,4 +70,20 @@
     <SlotType>4</SlotType>
     <Labels>ut</Labels>
   </Object>
+  <Object type="0xb03" id="Doom Bow Shiny">
+    <Class>Equipment</Class>
+    <DisplayId>Doom Bow</DisplayId>
+    <SlotType>3</SlotType>
+    <Labels>UT</Labels>
+  </Object>
+  <Object type="0xb04" id="Glow Ring">
+    <Class>Equipment</Class>
+    <SlotType>9</SlotType>
+    <Labels>UT,SHINY</Labels>
+  </Object>
+  <Object type="0xb05" id="Sparkle Shiny">
+    <Class>Equipment</Class>
+    <SlotType>9</SlotType>
+    <Tier>4</Tier>
+  </Object>
 </Objects>

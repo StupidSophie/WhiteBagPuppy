@@ -25,6 +25,9 @@ pub struct Object {
     pub potion: bool,
     pub consumable: bool,
     pub soulbound: bool,
+    /// Its pictures (`<Texture>` and `<AnimatedTexture>`, in order): the sprite sheet's name and the index in it.
+    /// The first is how the game draws it at rest.
+    pub textures: Vec<(String, i32)>,
 }
 
 impl Object {
@@ -66,6 +69,14 @@ pub fn decode_int(s: &str) -> Option<i32> {
     i32::try_from(v).ok()
 }
 
+/// A picture's index as the Java's extractor reads it: hex after "0x", otherwise decimal ("09" is 9, not octal).
+fn texture_index(s: &str) -> Option<i32> {
+    match s.strip_prefix("0x") {
+        Some(h) => decode_int(&format!("0x{h}")),
+        None => s.parse().ok(),
+    }
+}
+
 /// An object being read, and the child element whose text is being collected.
 struct Open {
     obj: Object,
@@ -73,6 +84,15 @@ struct Open {
     depth: usize,
     child: Option<(String, String)>,
     seen: Vec<String>,
+    /// a `<Texture>` being read: its File, its Index, and the element inside it whose text is being collected
+    texture: Option<Texture>,
+}
+
+#[derive(Default)]
+struct Texture {
+    file: Option<String>,
+    index: i32,
+    inner: Option<(String, String)>,
 }
 
 fn set(o: &mut Open, tag: &str, text: &str) {
@@ -120,6 +140,15 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                         if empty {
                             let (tag, text) = top.child.take().unwrap();
                             set(top, &tag, &text);
+                        } else if name == "Texture" || name == "AnimatedTexture" {
+                            top.texture = Some(Texture {
+                                index: -1,
+                                ..Default::default()
+                            });
+                        }
+                    } else if depth == top.depth + 2 {
+                        if let Some(t) = top.texture.as_mut() {
+                            t.inner = (!empty).then(|| (name.clone(), String::new()));
                         }
                     }
                 }
@@ -130,6 +159,7 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                         depth,
                         child: None,
                         seen: Vec::new(),
+                        texture: None,
                     };
                     for a in e.attributes().flatten() {
                         let v = a
@@ -160,8 +190,14 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                 }
             }
             Event::Text(t) => {
-                if let Some((_, text)) = stack.last_mut().and_then(|o| o.child.as_mut()) {
-                    text.push_str(&t.unescape().map(|c| c.into_owned()).unwrap_or_default());
+                let t = t.unescape().map(|c| c.into_owned()).unwrap_or_default();
+                if let Some(top) = stack.last_mut() {
+                    if let Some((_, inner)) = top.texture.as_mut().and_then(|x| x.inner.as_mut()) {
+                        inner.push_str(&t);
+                    }
+                    if let Some((_, text)) = top.child.as_mut() {
+                        text.push_str(&t);
+                    }
                 }
             }
             Event::CData(t) => {
@@ -179,6 +215,22 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                     } else if depth == top.depth + 1 {
                         if let Some((tag, text)) = top.child.take() {
                             set(top, &tag, &text);
+                        }
+                        // as the Java's extractor: a picture counts with both a file and an index
+                        if let Some(t) = top.texture.take() {
+                            if let (Some(file), true) = (t.file, t.index != -1) {
+                                top.obj.textures.push((file, t.index));
+                            }
+                        }
+                    } else if depth == top.depth + 2 {
+                        if let Some(t) = top.texture.as_mut() {
+                            if let Some((tag, text)) = t.inner.take() {
+                                match tag.as_str() {
+                                    "File" => t.file = Some(text.trim().to_string()),
+                                    "Index" => t.index = texture_index(text.trim()).unwrap_or(-1),
+                                    _ => {}
+                                }
+                            }
                         }
                     }
                 }
@@ -221,6 +273,10 @@ mod tests {
     <Labels>UT, SKULL</Labels>
     <Soulbound/>
     <Projectile><Damage>10</Damage><Tier>99</Tier></Projectile>
+    <Texture><File>lofiObj3</File><Index>0x2a1</Index></Texture>
+    <AnimatedTexture><File>chars8x8rEncounters</File><Index>7</Index></AnimatedTexture>
+    <Texture><File>noIndex</File></Texture>
+    <AnimatedTexture><File>petsDivine</File><Index>09</Index></AnimatedTexture>
     <Tier>4</Tier>
     <Tier>5</Tier>
   </Object>

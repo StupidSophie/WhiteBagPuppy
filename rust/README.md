@@ -7,8 +7,9 @@ game-traffic core, and a small program that uses it to log bags.
 |---|---|
 | `wbp-proto` | The game's RC4 cipher, packet framing, finding the cipher position when joining a connection part way through (from its tick packets), and readers for all 34 packets the pup uses: UPDATE, NEWTICK, MAPINFO, CREATE_SUCCESS, chat, notifications, deaths, damage, trades, the vault, the forge, reward chests, quests, parties, shots, and the client's HELLO and MOVE. |
 | `wbp-net` | Capture through Npcap (Windows) or libpcap, loaded when the program starts. Ethernet, loopback and Linux captures down to TCP, TCP put back in order, and one tracker per game connection. Also reads and writes pcap recordings, with the login blanked. |
-| `wbp-items` | Item names and badges (UT, ST, T12, Potion...) from the game's own `resources.assets`: reads its XML text assets straight out of the Unity file, then names each item by the pup's `ItemInfo` rules. Nothing is written to disk. |
+| `wbp-items` | Item names and badges (UT, ST, T12, Potion...) and sprites from the game's own `resources.assets`: reads its XML text assets and sprite sheets straight out of the Unity file, names each item by the pup's `ItemInfo` rules, and cuts a sprite by reading only its rows. Nothing is written to disk. |
 | `wbp-core` | The pup's game logic: loot bags (each held 900 ms while its items arrive, a full bag and its overflow as one post, the bag colours to post), item rarity from enchantment data, UPE upgrades (held 2.5 s before they count, swaps and different copies ignored, starting over after a gap), deaths (yours, and the game's notices for guildmates) and which account each game connection belongs to. Time is passed in, so a session replays exactly. |
+| `wbp-post` | Posts: the message for a loot bag (Discord's webhook format, which Biscuit takes too), the link rules (Biscuit links, `&kind=`, Biscuit's moves), the pictures (the items' card, the bag and its icon, with sprites from the game files), and sending: one retry, Discord's "slow down", and an outbox for when Biscuit is restarting. |
 | `wbp-sniff` | Logs the area you enter, your character, every loot bag with its items by name and rarity, UPE upgrades and deaths, for each game account. It can also record a session or replay one. |
 
 ## The Java version is the reference
@@ -35,6 +36,15 @@ pup's Java (`parity/CoreParity.java`): 20,000 enchantment entries (broken Base64
 names, 6,000 death notices (text and the game's JSON) and a 6,000-step script of slot and rarity changes for the
 upgrade watcher. The bag tracker's Java runs on timers, so its rules are checked as scenarios
 (`wbp-core/tests/bags.rs`), as are more router cases (`wbp-core/tests/router.rs`).
+
+## Posts match the Java
+
+`wbp-post/tests/java_parity.rs` makes the same posts with this code and with the pup's `DiscordWebhook`
+(`parity/PostParity.java`) and compares them byte for byte: 3,000 bag posts (every colour, overflow, rarities,
+shinies, mentions, notes, odd names), 4,000 links, the error hints and the upload bodies. `wbp-post/tests/cards.rs`
+draws pictures with both: sprites made the game's way match pixel for pixel, and whole cards are the same size and
+differ only along anti-aliased edges (under 1% of pixels; side-by-side pictures are kept in the build's temporary
+folder). Sending is tested with a scripted network for every path the Java's `post` takes, and once over real HTTP.
 
 ## Items match the Java
 
@@ -80,11 +90,13 @@ cargo run --release -p wbp-sniff -- --record play.pcap   # watch and keep a reco
 cargo run --release -p wbp-sniff -- --replay play.pcap   # read a recording
 cargo run --release -p wbp-sniff -- --scrub old.pcap new.pcap   # blank the login in an older recording
 cargo run --release -p wbp-sniff -- --items items.txt   # read the game's items (--game <path> if not found)
+cargo run --release -p wbp-sniff -- --sprites <pup folder>   # check sprites against the Java pup's assets
+cargo run --release -p wbp-sniff -- --webhook <link>    # post white bags (--bags red,... or all; --mention <id>)
+cargo run --release -p wbp-sniff -- --save-posts posts  # save each bag's post to a folder instead
 ```
 
 GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` (the `wbp-sniff-windows` artifact).
 
 ## What's next
 
-1. Posting: cards and webhooks (with item sprites from the game files).
-2. The window.
+1. The other posts (deaths, UPE, badges, recaps) and the game screenshot, then the window.

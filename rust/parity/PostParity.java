@@ -1,0 +1,183 @@
+package whitebag;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * The pup's posts as the reference for rust/wbp-post: reads inputs written by wbp-post/tests/java_parity.rs and
+ * prints what the Java makes, one line each. Run in a folder whose assets/xml holds the item fixture.
+ *
+ *   links <file>   each line a link (hex): isValidUrl isDiscordWebhook isBiscuitLink withScheme forKind(badges) isValidDiscordId
+ *   hints <file>   each line "discord code bytes": hint
+ *   bags <file>    each line a bag: "objectId bagType droppedAt mention map player flags note detail newItems items"
+ *                  (text as hex, - for none; flags bag/loot/icon as 0/1; items "id:entry,..." with entries as hex)
+ *   multipart <file>  each line "boundary json files" (files "name:hex,..."): the body, as hex
+ *   icons <file>   each line "box w h argbhex": LootImage.gameIcon(sprite, box, no glow) as "w h argbhex"
+ *   cards <file>   each line a card: "n bagType bagSprite items", items "id:name:badge:rgb:enchant:sprite;..."
+ *                  (sprites "w.h.argbhex" or -); writes card-n.png, bag-n.png, icon-n.png beside the file
+ */
+public class PostParity {
+    static String unhex(String h) {
+        if (h.equals("-")) return null;
+        return new String(bytes(h), StandardCharsets.UTF_8);
+    }
+
+    static byte[] bytes(String h) {
+        byte[] b = new byte[h.length() / 2];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(2 * i, 2 * i + 2), 16);
+        return b;
+    }
+
+    static String hex(String s) {
+        return s == null ? "-" : hex(s.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String hex(byte[] b) {
+        StringBuilder out = new StringBuilder();
+        for (byte x : b) out.append(String.format("%02x", x & 0xff));
+        return out.toString();
+    }
+
+    public static void main(String[] a) throws Exception {
+        if (a[0].equals("bags")) {
+            // the game files, as the pup reads them
+            Method m = assets.AssetExtractor.class.getDeclaredMethod("extractAssetsFromXML");
+            m.setAccessible(true);
+            m.invoke(null);
+            assets.IdToAsset.reloadAssets();
+            ItemXml.ids();
+        }
+        cardsDir = Paths.get(a[1]).toAbsolutePath().getParent().toString();
+        StringBuilder out = new StringBuilder();
+        for (String line : Files.readAllLines(Paths.get(a[1]))) {
+            String r;
+            try {
+                r = one(a[0], line);
+            } catch (Throwable e) {
+                r = "THROWS " + e;
+            }
+            out.append(r).append('\n');
+        }
+        System.out.print(out);
+        System.out.flush();
+        System.exit(0);
+    }
+
+    static String one(String cmd, String line) throws Exception {
+        String[] p = line.split(" ", -1);
+        switch (cmd) {
+            case "links": {
+                String u = unhex(p[0]);
+                return DiscordWebhook.isValidUrl(u) + " " + DiscordWebhook.isDiscordWebhook(u) + " " + DiscordWebhook.isBiscuitLink(u)
+                        + " " + hex(DiscordWebhook.withScheme(u)) + " " + hex(DiscordWebhook.forKind(u, "badges")) + " "
+                        + DiscordWebhook.isValidDiscordId(u) + " " + hex(BiscuitLinks.movedBiscuit(u));
+            }
+            case "hints":
+                return hex(DiscordWebhook.hint(p[0].equals("1"), Integer.parseInt(p[1]), Integer.parseInt(p[2])));
+            case "multipart": {
+                java.util.Map<String, byte[]> files = new java.util.LinkedHashMap<>();
+                if (!p[2].isEmpty()) for (String f : p[2].split(",")) {
+                    String[] nv = f.split(":", 2);
+                    files.put(unhex(nv[0]), bytes(nv[1]));
+                }
+                return hex(DiscordWebhook.multipart(unhex(p[0]), unhex(p[1]), files));
+            }
+            case "icons": {
+                java.awt.image.BufferedImage img = image(p[1] + "." + p[2] + "." + p[3]);
+                java.awt.image.BufferedImage out = LootImage.gameIcon(img, Integer.parseInt(p[0]), null);
+                return out == null ? "null" : out.getWidth() + " " + out.getHeight() + " " + argb(out);
+            }
+            case "cards": {
+                java.nio.file.Path dir = Paths.get(cardsDir);
+                final java.util.Map<Integer, java.awt.image.BufferedImage> sprites = new java.util.HashMap<>();
+                int bagType = Integer.parseInt(p[1]);
+                if (!p[2].equals("-")) sprites.put(bagType, image(p[2]));
+                List<ItemInfo> list = new ArrayList<>();
+                if (!p[3].isEmpty()) for (String it : p[3].split(";")) {
+                    String[] f = it.split(":", -1);
+                    int id = Integer.parseInt(f[0]);
+                    if (!f[5].equals("-")) sprites.put(id, image(f[5]));
+                    ItemInfo info = new ItemInfo(id, unhex(f[1]), unhex(f[2]), new java.awt.Color(Integer.parseInt(f[3], 16)), Enchant.valueOf(f[4]));
+                    list.add(info);
+                }
+                LootImage.sprites = sprites::get;
+                byte[] card = LootImage.lootPng(list), bag = LootImage.bagPng(bagType), icon = LootImage.bagIconPng(bagType);
+                if (card != null) Files.write(dir.resolve("card-" + p[0] + ".png"), card);
+                if (bag != null) Files.write(dir.resolve("bag-" + p[0] + ".png"), bag);
+                if (icon != null) Files.write(dir.resolve("icon-" + p[0] + ".png"), icon);
+                return (card != null) + " " + (bag != null) + " " + (icon != null);
+            }
+            default: {
+                int objectId = Integer.parseInt(p[0]);
+                BagType type = BagType.byObjectType(Integer.parseInt(p[1]));
+                long droppedAt = Long.parseLong(p[2]);
+                String mention = unhex(p[3]);
+                BagDrop d = new BagDrop(objectId, type, unhex(p[4]), unhex(p[5]));
+                Field at = BagDrop.class.getDeclaredField("droppedAt");
+                at.setAccessible(true);
+                at.setLong(d, droppedAt);
+                boolean bag = p[6].charAt(0) == '1', loot = p[6].charAt(1) == '1', icon = p[6].charAt(2) == '1';
+                d.note = unhex(p[7]);
+                d.detail = unhex(p[8]);
+                if (!p[9].equals("-")) {
+                    List<String> fresh = new ArrayList<>();
+                    for (String n : p[9].split(",", -1)) fresh.add(unhex(n));
+                    d.newToCollection = fresh;
+                }
+                // the first 8 items in the bag's slots, the rest from its overflow bag
+                String[] items = p[10].isEmpty() ? new String[0] : p[10].split(",");
+                d.applyStats(stats(Arrays.copyOfRange(items, 0, Math.min(8, items.length))));
+                if (items.length > 8) {
+                    BagDrop over = new BagDrop(objectId + 1, type, "", "");
+                    over.applyStats(stats(Arrays.copyOfRange(items, 8, items.length)));
+                    d.absorb(over);
+                }
+                return DiscordWebhook.bagJson(mention, d, d.items(), bag, loot, icon);
+            }
+        }
+    }
+
+    static String cardsDir = ".";
+
+    /** A sprite from "w.h.argbhex". */
+    static java.awt.image.BufferedImage image(String s) {
+        String[] f = s.split("\\.");
+        int w = Integer.parseInt(f[0]), h = Integer.parseInt(f[1]);
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                img.setRGB(x, y, (int) Long.parseLong(f[2].substring((y * w + x) * 8, (y * w + x) * 8 + 8), 16));
+        return img;
+    }
+
+    static String argb(java.awt.image.BufferedImage img) {
+        StringBuilder s = new StringBuilder();
+        for (int y = 0; y < img.getHeight(); y++)
+            for (int x = 0; x < img.getWidth(); x++) s.append(String.format("%08x", img.getRGB(x, y)));
+        return s.toString();
+    }
+
+    /** Slot stats and the rarity data for up to 8 items ("id:entryhex"). */
+    static packets.data.StatData[] stats(String[] items) {
+        packets.data.StatData[] st = new packets.data.StatData[items.length + 1];
+        StringBuilder unique = new StringBuilder();
+        for (int k = 0; k < items.length; k++) {
+            String[] iv = items[k].split(":", 2);
+            st[k] = new packets.data.StatData();
+            st[k].statTypeNum = 8 + k;
+            st[k].statValue = Integer.parseInt(iv[0]);
+            if (k > 0) unique.append(',');
+            unique.append(unhex(iv[1]));
+        }
+        st[items.length] = new packets.data.StatData();
+        st[items.length].statTypeNum = 80;
+        st[items.length].stringStatValue = unique.toString();
+        return st;
+    }
+}

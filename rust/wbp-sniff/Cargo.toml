@@ -6,7 +6,9 @@ license.workspace = true
 description = "White Bag Puppy (Rust): watches the game and logs areas, characters and the bags that drop"
 
 [dependencies]
+png = "0.17"
 wbp-items = { path = "../wbp-items" }
 wbp-core = { path = "../wbp-core" }
+wbp-post = { path = "../wbp-post" }
 wbp-proto = { path = "../wbp-proto" }
 wbp-net = { path = "../wbp-net" }

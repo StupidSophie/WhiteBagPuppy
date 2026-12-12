@@ -184,6 +184,28 @@ impl BagDrop {
         }
     }
 
+    /// A bag made from a list of items (the first 8 in its slots, the rest as overflow): for a post made again from
+    /// what was saved, or a test.
+    pub fn with_items(
+        object_id: i32,
+        kind: BagKind,
+        map_name: &str,
+        player_name: &str,
+        seen_ms: i64,
+        items: &[(i32, Rarity)],
+    ) -> BagDrop {
+        let mut d = BagDrop::new(object_id, kind, map_name, player_name, seen_ms);
+        for (k, &(id, r)) in items.iter().enumerate() {
+            if k < SLOTS {
+                d.slots[k] = id;
+                d.enchants[k] = r;
+            } else {
+                d.extra.push((id, r));
+            }
+        }
+        d
+    }
+
     /// Items in the bag itself (not counting overflow).
     pub fn filled_slots(&self) -> usize {
         self.slots.iter().filter(|&&id| id > 0).count()

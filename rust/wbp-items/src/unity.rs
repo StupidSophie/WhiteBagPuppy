@@ -10,6 +10,15 @@ use std::path::Path;
 
 /// Unity's class number for a TextAsset.
 const TEXT_ASSET: i32 = 49;
+/// Unity's class number for a Texture2D (a picture).
+const TEXTURE_2D: i32 = 28;
+/// The game's sprite sheets (as `Texture2D.SPRITESHEET_NAMES` in the Java).
+pub const SHEET_NAMES: [&str; 4] = [
+    "characters",
+    "characters_masks",
+    "groundTiles",
+    "mapObjects",
+];
 /// Unity's class number for a MonoBehaviour (its types carry a script id).
 const MONO_BEHAVIOUR: i32 = 114;
 
@@ -301,8 +310,127 @@ fn text_asset<R: Read + Seek>(f: &mut R, o: &Object, big: bool, len: u64) -> io:
     Ok(TextAsset { name, data })
 }
 
-/// Every text asset in an assets file, in the file's order.
-pub fn text_assets_in<R: Read + Seek>(f: &mut R) -> io::Result<Vec<TextAsset>> {
+/// A sprite sheet in the game file: its size, and where its pixels are (4 bytes each, R G B A, rows from the bottom
+/// up as Unity keeps them). The pixels are read only where a sprite needs them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetImage {
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    /// Unity's texture format number (4 for RGBA32)
+    pub format: i32,
+    /// where the first pixel is, from the start of the file
+    pub data_at: u64,
+}
+
+/// What the pup reads from the game file: its text assets and its sprite sheets.
+#[derive(Debug, Clone, Default)]
+pub struct GameData {
+    pub texts: Vec<TextAsset>,
+    pub sheets: Vec<SheetImage>,
+}
+
+/// Reads fields from an object's data, keeping the place in the file (alignment is from the file's start).
+struct At<'a, R> {
+    f: &'a mut R,
+    pos: u64,
+    big: bool,
+    end: u64,
+}
+
+impl<R: Read + Seek> At<'_, R> {
+    fn bytes(&mut self, n: u64) -> io::Result<Vec<u8>> {
+        if self.pos + n > self.end {
+            return Err(bad("a picture's data runs past its object"));
+        }
+        let mut b = vec![0u8; n as usize];
+        self.f.read_exact(&mut b)?;
+        self.pos += n;
+        Ok(b)
+    }
+    fn skip(&mut self, n: u64) -> io::Result<()> {
+        self.f.seek(SeekFrom::Current(n as i64))?;
+        self.pos += n;
+        Ok(())
+    }
+    fn i32(&mut self) -> io::Result<i32> {
+        let b: [u8; 4] = self.bytes(4)?.try_into().unwrap();
+        Ok(if self.big {
+            i32::from_be_bytes(b)
+        } else {
+            i32::from_le_bytes(b)
+        })
+    }
+    fn align(&mut self) -> io::Result<()> {
+        let pad = (4 - self.pos % 4) % 4;
+        self.skip(pad)
+    }
+    fn aligned_string(&mut self) -> io::Result<String> {
+        let n = self.i32()?;
+        if n <= 0 || n as u64 >= self.end - self.pos {
+            return Ok(String::new());
+        }
+        let b = self.bytes(n as u64)?;
+        self.align()?;
+        Ok(String::from_utf8_lossy(&b).into_owned())
+    }
+}
+
+/// A Texture2D's fields up to its pixels, in the layout the Java's `Texture2D` reads (the game's Unity version).
+fn sheet_image<R: Read + Seek>(
+    f: &mut R,
+    o: &Object,
+    big: bool,
+    len: u64,
+) -> io::Result<SheetImage> {
+    f.seek(SeekFrom::Start(o.start))?;
+    let mut r = At {
+        f,
+        pos: o.start,
+        big,
+        end: (o.start + o.size).min(len),
+    };
+    let name = r.aligned_string()?;
+    r.skip(1)?; // is the alpha channel optional
+    r.align()?;
+    let width = r.i32()?;
+    let height = r.i32()?;
+    r.i32()?; // complete image size
+    r.i32()?; // mips stripped
+    let format = r.i32()?;
+    r.i32()?; // mip count
+    r.skip(4)?; // readable, pre-processed, ignore master texture limit, streaming mipmaps
+    r.align()?;
+    r.i32()?; // streaming mipmaps priority
+    r.i32()?; // image count
+    r.i32()?; // texture dimension
+    r.skip(6 * 4)?; // filter mode, aniso, mip bias, wrap modes
+    r.i32()?; // lightmap format
+    r.i32()?; // colour space
+    let blob = r.i32()?; // platform blob
+    if blob < 0 {
+        return Err(bad("a picture's data is broken"));
+    }
+    r.skip(blob as u64)?;
+    r.align()?;
+    let size = r.i32()?;
+    let (w, h) = (width.max(0) as u64, height.max(0) as u64);
+    if size <= 0 || size as u64 != w * h * 4 || r.pos + size as u64 > r.end {
+        return Err(bad(format!(
+            "sprite sheet {name:?} isn't kept in the file as 4-byte pixels ({width}x{height}, {size} bytes, format {format})"
+        )));
+    }
+    Ok(SheetImage {
+        name,
+        width: width as u32,
+        height: height as u32,
+        format,
+        data_at: r.pos,
+    })
+}
+
+/// The text assets and sprite sheets in an assets file, in the file's order.
+pub fn game_data_in<R: Read + Seek>(f: &mut R) -> io::Result<GameData> {
     let len = f.seek(SeekFrom::End(0))?;
     f.seek(SeekFrom::Start(0))?;
     let mut start = vec![0u8; 48.min(len as usize)];
@@ -317,11 +445,27 @@ pub fn text_assets_in<R: Read + Seek>(f: &mut R) -> io::Result<Vec<TextAsset>> {
     let mut meta = vec![0u8; meta_len as usize];
     f.read_exact(&mut meta)?;
     let objs = objects(&meta, &h)?;
-    let mut out = Vec::new();
-    for o in objs.iter().filter(|o| o.class_id == TEXT_ASSET) {
-        out.push(text_asset(f, o, h.big_endian, len)?);
+    let mut out = GameData::default();
+    for o in &objs {
+        match o.class_id {
+            TEXT_ASSET => out.texts.push(text_asset(f, o, h.big_endian, len)?),
+            TEXTURE_2D => {
+                // only the sprite sheets; a picture that can't be read isn't one of them
+                if let Ok(img) = sheet_image(f, o, h.big_endian, len) {
+                    if SHEET_NAMES.contains(&img.name.as_str()) {
+                        out.sheets.push(img);
+                    }
+                }
+            }
+            _ => {}
+        }
     }
     Ok(out)
+}
+
+/// Every text asset in an assets file, in the file's order.
+pub fn text_assets_in<R: Read + Seek>(f: &mut R) -> io::Result<Vec<TextAsset>> {
+    Ok(game_data_in(f)?.texts)
 }
 
 /// Every text asset in the game's `resources.assets`.
@@ -338,15 +482,60 @@ pub fn is_xml(asset: &TextAsset) -> bool {
 /// Writes an assets file holding these text assets and some objects of other kinds (for tests): Unity's layout for
 /// serialized-file version 22.
 pub fn build(assets: &[TextAsset]) -> Vec<u8> {
+    build_with(assets, &[])
+}
+
+/// A picture for [`build_with`]: name, width, height, and its pixels (R G B A, rows from the top).
+pub type TestSheet<'a> = (&'a str, u32, u32, &'a [u8]);
+
+/// The body of a Texture2D as the game's Unity version writes it (the layout `sheet_image` reads), at `start` in
+/// the file (alignment counts from the file's start). Pixels are stored bottom row first.
+fn texture_body(start: usize, name: &str, w: u32, h: u32, top_down: &[u8]) -> Vec<u8> {
+    let mut b: Vec<u8> = Vec::new();
+    let align = |b: &mut Vec<u8>| {
+        while !(start + b.len()).is_multiple_of(4) {
+            b.push(0);
+        }
+    };
+    b.extend_from_slice(&(name.len() as i32).to_le_bytes());
+    b.extend_from_slice(name.as_bytes());
+    align(&mut b);
+    b.push(0);
+    align(&mut b);
+    for v in [w as i32, h as i32, (w * h * 4) as i32, 0, 4, 1] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    b.extend_from_slice(&[0, 0, 0, 0]);
+    align(&mut b);
+    // streaming priority, image count, dimension, 6 texture settings, lightmap format, colour space
+    for v in [0i32, 1, 2, 1, 1, 0, 1, 1, 1, 0, 1] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    b.extend_from_slice(&3i32.to_le_bytes()); // platform blob
+    b.extend_from_slice(&[9, 9, 9]);
+    align(&mut b);
+    b.extend_from_slice(&((w * h * 4) as i32).to_le_bytes());
+    let row = (w * 4) as usize;
+    for y in (0..h as usize).rev() {
+        b.extend_from_slice(&top_down[y * row..(y + 1) * row]);
+    }
+    b.extend_from_slice(&0i64.to_le_bytes()); // streaming info: offset, size, path
+    b.extend_from_slice(&0i32.to_le_bytes());
+    b.extend_from_slice(&0i32.to_le_bytes());
+    b
+}
+
+/// As [`build`], with Texture2D pictures too.
+pub fn build_with(assets: &[TextAsset], sheets: &[TestSheet]) -> Vec<u8> {
     let le32 = |v: &mut Vec<u8>, x: i32| v.extend_from_slice(&x.to_le_bytes());
     let le64 = |v: &mut Vec<u8>, x: i64| v.extend_from_slice(&x.to_le_bytes());
-    // types: a Texture2D (28), a TextAsset, a MonoBehaviour (with its script id)
+    // types: a Texture2D, a TextAsset, a MonoBehaviour (with its script id)
     let mut meta = Vec::new();
     meta.extend_from_slice(b"2021.3.16f1\0");
     le32(&mut meta, 19); // platform
     meta.push(0); // no type trees
     le32(&mut meta, 3);
-    for class in [28, TEXT_ASSET, MONO_BEHAVIOUR] {
+    for class in [TEXTURE_2D, TEXT_ASSET, MONO_BEHAVIOUR] {
         le32(&mut meta, class);
         meta.push(0);
         meta.extend_from_slice(&0i16.to_le_bytes());
@@ -355,15 +544,26 @@ pub fn build(assets: &[TextAsset]) -> Vec<u8> {
         }
         meta.extend_from_slice(&[9; 16]);
     }
-    // object data: a filler object of each other type between the text assets
+    // the object list's size doesn't depend on the data, so the data's start is known first
+    let count = assets.len() * 2 + sheets.len();
+    let mut list_len = 4;
+    for _ in 0..count {
+        while !(48 + meta.len() + list_len).is_multiple_of(4) {
+            list_len += 1;
+        }
+        list_len += 24;
+    }
+    let tail = 4 + 4 + 4 + 1;
+    let data_offset = (48 + meta.len() + list_len + tail).div_ceil(16) * 16;
+    // object data: a filler object between the text assets, then the pictures
     let mut data = Vec::new();
     let mut objs: Vec<(i64, u32, i32)> = Vec::new();
     let mut add = |data: &mut Vec<u8>, body: Vec<u8>, type_id: i32| {
+        objs.push((data.len() as i64, body.len() as u32, type_id));
+        data.extend_from_slice(&body);
         while !data.len().is_multiple_of(8) {
             data.push(0);
         }
-        objs.push((data.len() as i64, body.len() as u32, type_id));
-        data.extend_from_slice(&body);
     };
     for (k, a) in assets.iter().enumerate() {
         add(&mut data, vec![0xee; 37 + k], (k % 2) as i32 * 2);
@@ -377,8 +577,12 @@ pub fn build(assets: &[TextAsset]) -> Vec<u8> {
         body.extend_from_slice(&a.data);
         add(&mut data, body, 1);
     }
+    for (name, w, h, px) in sheets {
+        let start = data_offset + data.len();
+        let body = texture_body(start, name, *w, *h, px);
+        add(&mut data, body, 0);
+    }
     le32(&mut meta, objs.len() as i32);
-    // the object list starts after the header (48) + what's written so far; ids are aligned to 4 from the file's start
     let mut list = Vec::new();
     for (k, (start, size, type_id)) in objs.iter().enumerate() {
         while !(48 + meta.len() + list.len()).is_multiple_of(4) {
@@ -394,7 +598,7 @@ pub fn build(assets: &[TextAsset]) -> Vec<u8> {
     le32(&mut meta, 0); // externals
     le32(&mut meta, 0); // ref types
     meta.push(0); // user information
-    let data_offset = (48 + meta.len()).div_ceil(16) * 16;
+    assert!(48 + meta.len() <= data_offset);
     let file_size = data_offset + data.len();
     let mut f = Vec::with_capacity(file_size);
     f.extend_from_slice(&0u32.to_be_bytes());

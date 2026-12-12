@@ -9,6 +9,12 @@
 //!     wbp-sniff --items [list.txt]    read the game's items, and write them all to a list
 //!     wbp-sniff --items list.txt --compare-xml <WhiteBagPuppy>\assets\xml
 //!                                     also check the game files read the same as the Java pup's copy of them
+//!     wbp-sniff --webhook <Discord webhook or Biscuit link>   post bags (white ones, or --bags red,orange,... or all;
+//!                                     --mention <your Discord id> to be pinged)
+//!     wbp-sniff --save-posts posts    save each bag's post (its message and pictures) to a folder instead, to look at
+//!     wbp-sniff --sprites <WhiteBagPuppy folder>
+//!                                     check the sprites read from the game files match the Java pup's copies
+//!                                     (assets\sprites, assets\flatbuffer), and write a few to sprites-check\
 //!
 //! Item names come from the game's own files (`resources.assets`), found where the game installs, or given with
 //! `--game <file or folder>`.
@@ -27,7 +33,7 @@ use wbp_core::deaths;
 use wbp_core::enchant::Rarity;
 use wbp_core::router::{Routed, Router};
 use wbp_core::upgrades::MyUpgrades;
-use wbp_items::Items;
+use wbp_items::{GameFiles, Items};
 use wbp_net::live::Pcap;
 use wbp_net::pcapfile;
 use wbp_net::scrub::Scrubber;
@@ -62,12 +68,25 @@ struct Game {
     /// each connection's game server
     servers: HashMap<u32, String>,
     packets: u64,
-    /// the game's items, once read (in the background, so watching starts straight away)
-    items: Arc<OnceLock<Items>>,
+    /// the game's items and sprites, once read (in the background, so watching starts straight away)
+    items: Arc<OnceLock<GameFiles>>,
+    /// where bags are posted, if anywhere
+    posting: Option<Posting>,
+}
+
+/// Posting bags: to a webhook or Biscuit link, or saved to a folder to look at.
+struct Posting {
+    url: Option<String>,
+    mention: Option<String>,
+    save: Option<PathBuf>,
+    kinds: std::collections::HashSet<BagKind>,
+    jobs: std::sync::mpsc::Sender<wbp_post::send::Job>,
+    thread: std::thread::JoinHandle<()>,
+    saved: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl Game {
-    fn new(items: Arc<OnceLock<Items>>) -> Game {
+    fn new(items: Arc<OnceLock<GameFiles>>) -> Game {
         Game {
             pups: vec![Pup::new()],
             items,
@@ -90,7 +109,7 @@ impl Game {
         } else {
             format!(" ({})", rarity.label())
         };
-        match self.items.get() {
+        match self.items.get().map(|g| &g.items) {
             Some(k) => {
                 let info = k.info(id);
                 let shiny = if k.is_shiny(id) { " ✨" } else { "" };
@@ -231,9 +250,48 @@ impl Game {
         }
     }
 
+    /// Posts (or saves) a bag of a colour being posted, on the posting thread.
+    fn post(&self, d: &Delivery) {
+        let Some(p) = &self.posting else { return };
+        if !p.kinds.contains(&d.drop.kind) {
+            return;
+        }
+        let (drop, items) = (d.drop.clone(), self.items.clone());
+        let (url, mention, save, saved) = (
+            p.url.clone(),
+            p.mention.clone(),
+            p.save.clone(),
+            p.saved.clone(),
+        );
+        let job = move |poster: &wbp_post::send::Poster| {
+            let dropped_at = drop.seen_ms / 1000;
+            let extras = wbp_post::message::Extras::default();
+            let (json, files) =
+                wbp_post::bag_post(&drop, dropped_at, items.get(), mention.as_deref(), &extras);
+            let what = format!("{} bag", drop.kind.name());
+            if let Some(dir) = save {
+                let n = saved.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                let base = format!("{n:03} {}", drop.kind.name());
+                let _ = std::fs::write(dir.join(format!("{base}.json")), &json);
+                for (name, data) in &files {
+                    let _ = std::fs::write(dir.join(format!("{base} {name}")), data);
+                }
+                eprintln!(
+                    "(saved the {what} post to {})",
+                    dir.join(format!("{base}.json")).display()
+                );
+            }
+            if let Some(url) = url {
+                poster.post(&url, &json, &files, &what);
+            }
+        };
+        let _ = p.jobs.send(Box::new(job));
+    }
+
     fn show_bags(&self, a: usize, bags: Vec<Delivery>) {
         let who = self.who(a);
         for d in bags {
+            self.post(&d);
             let items: Vec<String> = d
                 .drop
                 .items()
@@ -331,6 +389,10 @@ fn main() {
         items_command(&args, game_file);
         return;
     }
+    if let Some(pup) = opt("--sprites") {
+        sprites_command(&pup, game_file);
+        return;
+    }
 
     let mut game = Game::new(Arc::new(OnceLock::new()));
     let scrubbing = args.iter().any(|a| a == "--scrub");
@@ -339,14 +401,15 @@ fn main() {
             let cell = game.items.clone();
             let load = std::thread::spawn(move || {
                 let t = Instant::now();
-                match Items::from_game(&path) {
-                    Ok(items) => {
+                match GameFiles::open(&path) {
+                    Ok(game) => {
                         eprintln!(
-                            "(read {} items from the game files in {:.2?})",
-                            items.item_ids().len(),
+                            "(read {} items and the sprite sheets {:?} from the game files in {:.2?})",
+                            game.items.item_ids().len(),
+                            game.sprites.atlases(),
                             t.elapsed()
                         );
-                        let _ = cell.set(items);
+                        let _ = cell.set(game);
                     }
                     Err(e) => eprintln!(
                         "(couldn't read the game files at {}: {e}; items show as numbers)",
@@ -364,6 +427,7 @@ fn main() {
             "(game files not found, so items show as numbers: give their place with --game)"
         ),
     }
+    game.posting = posting(&args, &opt);
     let mut tracker = Tracker::new();
     let mut events = Vec::new();
     let started = Instant::now();
@@ -413,6 +477,11 @@ fn main() {
             }
         }
         game.poll(i64::MAX); // the last bags, whose wait the recording ended in
+                             // and the posts still being made
+        if let Some(p) = game.posting.take() {
+            drop(p.jobs);
+            let _ = p.thread.join();
+        }
         eprintln!(
             "Read {} game packets in {:.2?}",
             game.packets,
@@ -480,6 +549,235 @@ fn main() {
         run(&mut events, &mut game, (c.ts_us / 1000) as i64);
     }
     stop.store(true, Ordering::Relaxed);
+}
+
+/// `--webhook <link>`, `--mention <id>`, `--bags white,red,...` and `--save-posts <folder>`.
+fn posting(args: &[String], opt: &dyn Fn(&str) -> Option<String>) -> Option<Posting> {
+    let url = opt("--webhook").map(|u| wbp_post::message::with_scheme(&u));
+    let save = opt("--save-posts").map(PathBuf::from);
+    if url.is_none() && save.is_none() {
+        return None;
+    }
+    if let Some(u) = &url {
+        if !wbp_post::message::is_valid_url(u) {
+            fail("that isn't a Discord webhook or a Biscuit link (type /pup link in Discord for one)");
+        }
+    }
+    if let Some(d) = &save {
+        std::fs::create_dir_all(d)
+            .unwrap_or_else(|e| fail(&format!("can't make {}: {e}", d.display())));
+    }
+    // white bags by default, as the pup
+    let kinds: std::collections::HashSet<BagKind> = match opt("--bags") {
+        None => BagKind::ALL
+            .into_iter()
+            .filter(|k| k.default_on())
+            .collect(),
+        Some(list) if list.eq_ignore_ascii_case("all") => BagKind::ALL.into(),
+        Some(list) => {
+            let want: Vec<String> = list.split(',').map(|w| w.trim().to_lowercase()).collect();
+            // "red" takes the boosted red too
+            BagKind::ALL
+                .into_iter()
+                .filter(|k| {
+                    want.iter().any(|w| {
+                        k.colour().name().to_lowercase().starts_with(w.as_str())
+                            || k.name().eq_ignore_ascii_case(w)
+                    })
+                })
+                .collect()
+        }
+    };
+    let log: wbp_post::send::Log = Arc::new(|s: String| eprintln!("({s})"));
+    let user_agent = format!("WhiteBagPuppy/rust-{}", env!("CARGO_PKG_VERSION"));
+    let poster = wbp_post::send::Poster::new(
+        wbp_post::send::http(&user_agent),
+        log,
+        std::path::Path::new("outbox"),
+    );
+    let mut names: Vec<&str> = BagKind::ALL
+        .iter()
+        .filter(|k| kinds.contains(k))
+        .map(|k| k.name())
+        .collect();
+    names.dedup();
+    eprintln!(
+        "Posting {} bags{}{}",
+        names.join(", "),
+        url.as_ref()
+            .map(|_| " to the link given")
+            .unwrap_or_default(),
+        save.as_ref()
+            .map(|d| format!(" (saved to {})", d.display()))
+            .unwrap_or_default()
+    );
+    let _ = args;
+    let (jobs, thread) = poster.spawn();
+    Some(Posting {
+        url,
+        mention: opt("--mention"),
+        save,
+        kinds,
+        jobs,
+        thread,
+        saved: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+    })
+}
+
+/// Reads a PNG as R G B A bytes (none if it can't).
+fn read_png(path: &std::path::Path) -> Option<(u32, u32, Vec<u8>)> {
+    let mut d = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path).ok()?));
+    d.set_transformations(
+        png::Transformations::normalize_to_color8() | png::Transformations::ALPHA,
+    );
+    let mut r = d.read_info().ok()?;
+    let mut buf = vec![0; r.output_buffer_size()];
+    let info = r.next_frame(&mut buf).ok()?;
+    buf.truncate(info.buffer_size());
+    if info.color_type != png::ColorType::Rgba {
+        return None;
+    }
+    Some((info.width, info.height, buf))
+}
+
+fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> std::io::Result<()> {
+    let f = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let mut e = png::Encoder::new(f, w, h);
+    e.set_color(png::ColorType::Rgba);
+    e.set_depth(png::BitDepth::Eight);
+    let mut w = e.write_header().map_err(std::io::Error::other)?;
+    w.write_image_data(rgba).map_err(std::io::Error::other)
+}
+
+/// `--sprites <pup folder>`: the sprites read straight from the game file against the Java pup's extracted copies.
+fn sprites_command(pup: &str, game_file: Option<PathBuf>) {
+    use wbp_items::sprites::{piece_from, Rect};
+    let path = game_file.unwrap_or_else(|| {
+        fail("the game files weren't found where the game installs: give their place with --game")
+    });
+    let pup = std::path::Path::new(pup);
+    let t = Instant::now();
+    let mut f = std::io::BufReader::new(
+        std::fs::File::open(&path).unwrap_or_else(|e| fail(&e.to_string())),
+    );
+    let data = wbp_items::unity::game_data_in(&mut f).unwrap_or_else(|e| fail(&e.to_string()));
+    eprintln!(
+        "Read the game file's list in {:.2?}: {} text files, sprite sheets {:?}",
+        t.elapsed(),
+        data.texts.len(),
+        data.sheets
+            .iter()
+            .map(|s| format!("{} {}x{}", s.name, s.width, s.height))
+            .collect::<Vec<_>>()
+    );
+    // spritesheetf, byte for byte
+    let flat = data.texts.iter().rev().find(|t| t.name == "spritesheetf");
+    match (
+        flat,
+        std::fs::read(pup.join("assets").join("flatbuffer").join("spritesheetf")),
+    ) {
+        (Some(ours), Ok(theirs)) if ours.data == theirs => {
+            let places = wbp_items::sprites::read_spritesheetf(&ours.data);
+            let n: usize = places.values().map(|m| m.len()).sum();
+            eprintln!(
+                "spritesheetf: the same as the pup's ({} bytes, {} sheets, {n} sprites)",
+                theirs.len(),
+                places.len()
+            );
+        }
+        (Some(ours), Ok(theirs)) => eprintln!(
+            "spritesheetf: DIFFERENT ({} bytes here, {} in the pup's)",
+            ours.data.len(),
+            theirs.len()
+        ),
+        (None, _) => eprintln!("spritesheetf: not in the game file"),
+        (_, Err(e)) => eprintln!("spritesheetf: the pup's copy couldn't be read ({e})"),
+    }
+    // every pixel of each atlas
+    for name in wbp_items::unity::SHEET_NAMES {
+        let Some(s) = data.sheets.iter().rev().find(|s| s.name == name) else {
+            eprintln!("{name}: not in the game file");
+            continue;
+        };
+        let png = pup
+            .join("assets")
+            .join("sprites")
+            .join(format!("{name}.png"));
+        let t = Instant::now();
+        let Some((w, h, theirs)) = read_png(&png) else {
+            eprintln!("{name}: the pup's {} couldn't be read", png.display());
+            continue;
+        };
+        if (w, h) != (s.width, s.height) {
+            eprintln!(
+                "{name}: DIFFERENT size ({}x{} here, {w}x{h} in the pup's)",
+                s.width, s.height
+            );
+            continue;
+        }
+        let whole = Rect {
+            x: 0,
+            y: 0,
+            w: w as i32,
+            h: h as i32,
+            atlas: 0,
+        };
+        let ours = piece_from(&mut f, s, whole).unwrap_or_else(|e| fail(&e.to_string()));
+        let mut differ = 0u64;
+        let mut first = None;
+        for (k, (a, b)) in ours.rgba.chunks(4).zip(theirs.chunks(4)).enumerate() {
+            // a see-through pixel's colour doesn't show
+            if a != b && !(a[3] == 0 && b[3] == 0) {
+                differ += 1;
+                first.get_or_insert(k);
+            }
+        }
+        match first {
+            None => eprintln!(
+                "{name}: every pixel the same as the pup's ({w}x{h}, {:.2?})",
+                t.elapsed()
+            ),
+            Some(k) => eprintln!(
+                "{name}: {differ} pixels DIFFERENT (first at {}, {})",
+                k as u32 % w,
+                k as u32 / w
+            ),
+        }
+    }
+    // a few to look at
+    let game = wbp_items::GameFiles::open(&path).unwrap_or_else(|e| fail(&e.to_string()));
+    let out = std::path::Path::new("sprites-check");
+    let _ = std::fs::create_dir_all(out);
+    let mut wrote = 0;
+    let mut ids: Vec<i32> = vec![1292, 1291, 1708];
+    ids.extend(
+        game.items
+            .item_ids()
+            .into_iter()
+            .filter(|&id| game.items.info(id).badge == "UT")
+            .take(12),
+    );
+    for id in ids {
+        if let Some(sp) = game.sprite(id) {
+            let name: String = game
+                .items
+                .info(id)
+                .name
+                .chars()
+                .map(|c| {
+                    if c.is_alphanumeric() || c == ' ' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            if write_png(&out.join(format!("{id} {name}.png")), sp.w, sp.h, &sp.rgba).is_ok() {
+                wrote += 1;
+            }
+        }
+    }
+    eprintln!("Wrote {wrote} sprites to sprites-check\\ to look at");
 }
 
 /// `--items`: reads the game's items, says how long it took, and writes them all to a list; with `--compare-xml`,

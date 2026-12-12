@@ -5,6 +5,7 @@
 //! Bag Puppy's rules. Unlike the Java, nothing is written to disk: reading the game's file takes well under a second.
 
 pub mod info;
+pub mod sprites;
 pub mod unity;
 pub mod xml;
 
@@ -13,6 +14,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub use info::{ItemInfo, Rarity};
+pub use sprites::{Sprite, Sprites};
 pub use xml::Object;
 
 /// Every game object, by its id.
@@ -99,6 +101,46 @@ impl Items {
 
     pub fn is_empty(&self) -> bool {
         self.objects.is_empty()
+    }
+}
+
+/// Everything the pup reads from the game file: its items and its sprites.
+pub struct GameFiles {
+    pub items: Items,
+    pub sprites: Sprites,
+    /// text files read
+    pub texts: usize,
+}
+
+impl GameFiles {
+    /// Reads `resources.assets` once: the object XML, the sprite sheets' places, and spritesheetf.
+    pub fn open(assets: &Path) -> io::Result<GameFiles> {
+        let mut f = std::io::BufReader::with_capacity(1 << 16, std::fs::File::open(assets)?);
+        let data = unity::game_data_in(&mut f)?;
+        let items = Items::from_xml(
+            data.texts
+                .iter()
+                .filter(|t| unity::is_xml(t))
+                .map(|t| &t.data[..]),
+        );
+        let flat = data
+            .texts
+            .iter()
+            .rev()
+            .find(|t| t.name == "spritesheetf")
+            .map(|t| &t.data[..])
+            .unwrap_or_default();
+        let sprites = Sprites::new(assets, &data.sheets, flat);
+        Ok(GameFiles {
+            items,
+            sprites,
+            texts: data.texts.len(),
+        })
+    }
+
+    /// An object's picture (an item, a bag, a character), if the game files have one.
+    pub fn sprite(&self, id: i32) -> Option<std::sync::Arc<Sprite>> {
+        self.sprites.of(self.items.object(id)?)
     }
 }
 
