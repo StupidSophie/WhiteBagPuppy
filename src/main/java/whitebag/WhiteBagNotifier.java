@@ -975,7 +975,7 @@ public class WhiteBagNotifier {
             if (totalFame > 0) c.append(baseFame >= 0 ? " " : "").append("**Total Fame**: ").append(totalFame);
         }
         if (stats != null && !stats.isEmpty()) c.append("\n**Stats**: ").append(stats);
-        if (lastHits != null && !lastHits.isEmpty()) c.append("\n**Last hits**: ").append(lastHits);
+        // no "Last hits" line any more (December 2026): they stay in your own Graveyard (Me > Characters)
         String[] lines = totalFame >= 5000 ? COMFORT_BIG : COMFORT;
         c.append("\n-# ").append(lines[new java.util.Random().nextInt(lines.length)]);
         byte[] pic = LootImage.deathPng(classType, level, items); // the same cards as bag posts, with the character first
