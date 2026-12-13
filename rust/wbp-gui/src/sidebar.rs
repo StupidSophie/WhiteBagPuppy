@@ -110,6 +110,8 @@ pub struct Look<'a> {
     pub month: u32,
     /// blinking now
     pub blink: bool,
+    /// your picture is behind the window: the strip around the sidebar shows it
+    pub backdrop: bool,
 }
 
 /// Draws the sidebar in `area` and returns the page picked, if one was.
@@ -125,7 +127,9 @@ pub fn show(
     let p = plan(area, look.compact);
     let pn = p.panel;
     let painter = ui.painter().clone();
-    painter.rect_filled(area, 0.0, pal.page);
+    if !look.backdrop {
+        painter.rect_filled(area, 0.0, pal.page);
+    }
     draw::shadow(&painter, pn, 30.0, pal);
     painter.rect_filled(pn, draw::rr(30.0), pal.side);
 

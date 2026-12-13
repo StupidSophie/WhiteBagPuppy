@@ -11,6 +11,8 @@ use crate::theme::{rgb, Palette};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Preset {
     Plain,
+    /// `background.png` beside the settings
+    Picture,
     Paws,
     Hearts,
     Stars,
@@ -22,8 +24,9 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub const ALL: [Preset; 9] = [
+    pub const ALL: [Preset; 10] = [
         Preset::Plain,
+        Preset::Picture,
         Preset::Paws,
         Preset::Hearts,
         Preset::Stars,
@@ -38,6 +41,7 @@ impl Preset {
     pub fn key(self) -> &'static str {
         match self {
             Preset::Plain => "PLAIN",
+            Preset::Picture => "PICTURE",
             Preset::Paws => "PAWS",
             Preset::Hearts => "HEARTS",
             Preset::Stars => "STARS",
@@ -52,6 +56,7 @@ impl Preset {
     pub fn label(self) -> &'static str {
         match self {
             Preset::Plain => "Plain",
+            Preset::Picture => "Your picture",
             Preset::Paws => "Paw prints",
             Preset::Hearts => "Hearts",
             Preset::Stars => "Stars",
@@ -63,13 +68,14 @@ impl Preset {
         }
     }
 
-    /// From the setting; anything else (or "PICTURE", not in this pup yet) is Plain.
-    pub fn of(name: Option<&str>) -> Preset {
+    /// From the setting; none set: your picture if there is one, else Plain (as the Java's `Preset.of`).
+    pub fn of(name: Option<&str>, have_picture: bool) -> Preset {
         let n = name.unwrap_or("").trim();
-        Preset::ALL
-            .into_iter()
-            .find(|p| p.key() == n)
-            .unwrap_or(Preset::Plain)
+        match Preset::ALL.into_iter().find(|p| p.key() == n) {
+            Some(p) => p,
+            None if have_picture => Preset::Picture,
+            None => Preset::Plain,
+        }
     }
 
     fn tile_size(self) -> u32 {
@@ -317,7 +323,7 @@ impl Backgrounds {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, pal.page);
         match p {
-            Preset::Plain => {}
+            Preset::Plain | Preset::Picture => {}
             Preset::Sunset => {
                 let top = mix(
                     pal.page,
@@ -453,9 +459,10 @@ mod tests {
 
     #[test]
     fn presets_by_name() {
-        assert_eq!(Preset::of(Some("HEARTS")), Preset::Hearts);
-        assert_eq!(Preset::of(Some("PICTURE")), Preset::Plain);
-        assert_eq!(Preset::of(None), Preset::Plain);
+        assert_eq!(Preset::of(Some("HEARTS"), false), Preset::Hearts);
+        assert_eq!(Preset::of(Some("PICTURE"), true), Preset::Picture);
+        assert_eq!(Preset::of(None, true), Preset::Picture);
+        assert_eq!(Preset::of(None, false), Preset::Plain);
         let pal = Palette::new(false, crate::theme::Accent::Lavender);
         for p in Preset::ALL {
             let (px, rgba) = tile(p, &pal, 1.0);

@@ -107,6 +107,24 @@ pub fn shadow(p: &Painter, rect: Rect, r: f32, pal: &Palette) {
 /// A white card: rounded, a hairline edge and the glow (`Pixel.card`).
 pub fn card_shapes(rect: Rect, pal: &Palette) -> Vec<Shape> {
     let r = (rect.width().min(rect.height()) * 0.22).clamp(10.0, 26.0);
+    if pal.card_alpha < 255 {
+        // over a picture: see-through white, no shadow, a faint white edge
+        let fill = Color32::from_rgba_unmultiplied(
+            pal.sheet.r(),
+            pal.sheet.g(),
+            pal.sheet.b(),
+            pal.card_alpha,
+        );
+        return vec![
+            Shape::rect_filled(rect, rr(r), fill),
+            Shape::rect_stroke(
+                rect.shrink(0.5),
+                rr(r),
+                Stroke::new(1.0, Color32::from_white_alpha(90)),
+                egui::StrokeKind::Middle,
+            ),
+        ];
+    }
     vec![
         shadow_shape(rect, r, pal),
         Shape::rect_filled(rect, rr(r), pal.sheet),

@@ -119,8 +119,9 @@ into its board) and Boss Kills (`dps-log.txt`). **Me** has This character (stats
 inventory) and All characters (`character-items.txt`, and the Graveyard from `deaths.txt`). **Chat** has the chat
 (filtered and searchable) and Players (your party, who left or died near you, everyone in view with their gear).
 Settings has the Java pup's built-in backgrounds (Plain, Paw prints, Hearts, Stars, Clouds, Gingham, Confetti,
-Sunset and Glow, in the app's own colours so they follow dark mode), saved as `background.preset`. Your own picture
-(`background.png`) isn't in this pup yet. The app icon is picked there too (`app.icon`: the Java's twelve, the badge
+Sunset and Glow, in the app's own colours so they follow dark mode), saved as `background.preset`. Your own picture is
+`background.png` beside the settings (PNG, JPEG, BMP or GIF), behind the whole window with the cards see-through over it
+(`background.fit`, `background.position`, `card.opacity`, all on Settings). The app icon is picked there too (`app.icon`: the Java's twelve, the badge
 ones opening with their badges from `badges.txt`), and changes the window's and taskbar's icon at once;
 `white-bag-puppy.exe` itself carries the installer's pup (`installer/pup.ico`). Those files are written beside the settings in the Java pup's formats, so both pups share them. Not ported yet:
 Boss Kills' realm-event merging, Close calls and the last hits before a death.

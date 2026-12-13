@@ -118,6 +118,8 @@ pub struct Palette {
     pub switch_off: Color32,
     /// the ledge under a quiet button
     pub ledge: Color32,
+    /// how solid the cards are (255; less over your own background picture, from "card.opacity")
+    pub card_alpha: u8,
 }
 
 impl Palette {
@@ -164,7 +166,14 @@ impl Palette {
             light_off: c(0xCFC4DD),
             switch_off: c(0xE7E0FB),
             ledge: c(0xDDD3FB),
+            card_alpha: 255,
         }
+    }
+
+    /// See-through cards over a picture: `percent` solid (the Java's `Pixel.setCardOpacity`).
+    pub fn with_card_opacity(mut self, percent: i32) -> Palette {
+        self.card_alpha = (percent.clamp(0, 100) as f32 * 2.55).round() as u8;
+        self
     }
 
     /// The colour of the card shadow's glow.

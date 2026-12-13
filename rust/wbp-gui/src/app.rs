@@ -49,6 +49,8 @@ pub struct PupApp {
     pub pics: Pictures,
     /// the background's textures
     pub backgrounds: crate::backgrounds::Backgrounds,
+    /// your own background picture, if there is one
+    pub picture: crate::picture::Picture,
     /// bags already seen on the Loot page
     loot_seen: usize,
     started: Instant,
@@ -86,6 +88,7 @@ impl PupApp {
             files: Arc::new(OnceLock::new()),
             pics: Pictures::default(),
             backgrounds: Default::default(),
+            picture: Default::default(),
             loot_seen: 0,
             started: Instant::now(),
             frames: 0,
@@ -95,6 +98,9 @@ impl PupApp {
             ui_state,
             started_secs: chrono::Local::now().timestamp(),
         };
+        let dir = live::data_dir(&app.settings);
+        app.picture.find(&cc.egui_ctx, &dir, false);
+        app.restyle(&cc.egui_ctx);
         if app.replay.is_some() || app.settings.flag("autostart", false) {
             app.start_watching();
         } else {
@@ -217,11 +223,29 @@ impl PupApp {
 
     /// The colours changed (dark mode or the main colour, on Settings): no restart needed.
     pub fn restyle(&mut self, ctx: &egui::Context) {
-        self.pal = Palette::new(
+        let mut pal = Palette::new(
             self.settings.flag("theme.dark", false),
             Accent::of(self.settings.get("theme.accent")),
         );
+        if self.background() == crate::backgrounds::Preset::Picture {
+            let pct = self
+                .settings
+                .get("card.opacity")
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(45);
+            pal = pal.with_card_opacity(pct);
+        }
+        self.pal = pal;
         style(ctx, &self.pal);
+    }
+
+    /// The background on show ("background.preset"; your picture only if there is one).
+    pub fn background(&self) -> crate::backgrounds::Preset {
+        use crate::backgrounds::Preset;
+        match Preset::of(self.settings.get("background.preset"), self.picture.have()) {
+            Preset::Picture if !self.picture.have() => Preset::Plain,
+            p => p,
+        }
     }
 
     pub fn save_settings(&mut self) {
@@ -369,15 +393,33 @@ impl eframe::App for PupApp {
             month: chrono::Datelike::month(&now),
             // a blink every 4 s
             blink: t % 4000 < 160,
+            backdrop: self.background() == crate::backgrounds::Preset::Picture,
         };
+        // your picture goes behind the whole window (the sidebar's strip too); patterns behind the pages
+        let preset = self.background();
+        if preset == crate::backgrounds::Preset::Picture {
+            let fit = self
+                .settings
+                .get_or("background.fit", "fill")
+                .trim()
+                .to_lowercase();
+            let pos = self
+                .settings
+                .get_or("background.position", "center")
+                .trim()
+                .to_lowercase();
+            self.picture
+                .paint(ui, whole, &fit, &pos, self.pal.page, self.pal.dark);
+        }
         if let Some(p) = sidebar::show(ui, side, self.page, &self.state, &mut self.pics, &look) {
             self.go(p);
         }
 
         // the page: its title, then its cards, scrolling when the window is smaller than they are
         let area = Rect::from_min_max(whole.min + Vec2::new(side_w, 0.0), whole.max);
-        let preset = crate::backgrounds::Preset::of(self.settings.get("background.preset"));
-        self.backgrounds.paint(ui, preset, &self.pal, area);
+        if preset != crate::backgrounds::Preset::Picture {
+            self.backgrounds.paint(ui, preset, &self.pal, area);
+        }
         let mut page_ui = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(area)

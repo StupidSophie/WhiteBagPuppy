@@ -1041,12 +1041,23 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
             .color(pal.ink),
     );
     ui.add_space(4.0);
-    let now = crate::backgrounds::Preset::of(app.settings.get("background.preset"));
+    use crate::backgrounds::Preset;
+    let now = app.background();
+    let have = app.picture.have();
+    let mut restyle = false;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
-        for p in crate::backgrounds::Preset::ALL {
+        // "Your picture" only when there's a background.png
+        for p in Preset::ALL
+            .into_iter()
+            .filter(|p| *p != Preset::Picture || have)
+        {
             let (r, resp) = ui.allocate_exact_size(Vec2::new(58.0, 46.0), Sense::click());
-            app.backgrounds.preview(ui, p, &pal, r.shrink(3.0));
+            if p == Preset::Picture {
+                app.picture.preview(ui, r.shrink(3.0));
+            } else {
+                app.backgrounds.preview(ui, p, &pal, r.shrink(3.0));
+            }
             let on = p == now;
             ui.painter().rect_stroke(
                 r.shrink(1.5),
@@ -1057,16 +1068,26 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
                 ),
                 egui::StrokeKind::Middle,
             );
-            let resp = resp.on_hover_text(p.label());
+            let tip = if p == Preset::Picture {
+                "Your picture (background.png)"
+            } else {
+                p.label()
+            };
+            let resp = resp.on_hover_text(tip);
             if resp.hovered() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
             }
             if resp.clicked() && !on {
                 app.settings.set("background.preset", p.key());
                 app.save_settings();
+                restyle = true;
             }
         }
     });
+    if restyle {
+        app.restyle(ui.ctx());
+    }
+    picture_options(app, ui);
     ui.add_space(10.0);
     icon_picker(app, ui);
     ui.add_space(10.0);
@@ -1193,6 +1214,86 @@ fn icon_picker(app: &mut PupApp, ui: &mut egui::Ui) {
     });
     if let Some(i) = picked {
         app.set_icon(i);
+    }
+}
+
+/// Your picture: how it fits the window, which part stays in view, and how solid the cards are over it; or how to
+/// add one.
+fn picture_options(app: &mut PupApp, ui: &mut egui::Ui) {
+    use crate::backgrounds::Preset;
+    let pal = app.pal;
+    let dir = crate::live::data_dir(&app.settings);
+    if !app.picture.have() {
+        ui.add_space(4.0);
+        widgets::hint(
+            ui,
+            &pal,
+            "Put a picture called background.png next to the settings to use your own, then press Look again.",
+        );
+        if widgets::chips(ui, &pal, &["Look again"], 1).is_some() {
+            app.picture.find(ui.ctx(), &dir, true);
+            app.restyle(ui.ctx());
+        }
+        return;
+    }
+    if app.background() != Preset::Picture {
+        return;
+    }
+    let mut changed = false;
+    ui.add_space(6.0);
+    let fits = ["fill", "fit", "stretch"];
+    let fit = app
+        .settings
+        .get_or("background.fit", "fill")
+        .trim()
+        .to_lowercase();
+    let at = fits.iter().position(|f| *f == fit).unwrap_or(0);
+    ui.label(
+        RichText::new("Picture")
+            .font(draw::bold(12.5))
+            .color(pal.muted),
+    );
+    if let Some(i) = widgets::chips(ui, &pal, &["Fill the window", "Show it all", "Stretch"], at) {
+        app.settings.set("background.fit", fits[i]);
+        changed = true;
+    }
+    let spots = ["center", "top", "bottom", "left", "right"];
+    let pos = app
+        .settings
+        .get_or("background.position", "center")
+        .trim()
+        .to_lowercase();
+    let at = spots.iter().position(|f| *f == pos).unwrap_or(0);
+    if let Some(i) = widgets::chips(ui, &pal, &["Centre", "Top", "Bottom", "Left", "Right"], at) {
+        app.settings.set("background.position", spots[i]);
+        changed = true;
+    }
+    let mut pct: i32 = app
+        .settings
+        .get("card.opacity")
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(45);
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("Cards")
+                .font(draw::bold(12.5))
+                .color(pal.muted),
+        );
+        if ui
+            .add(egui::Slider::new(&mut pct, 0..=100).suffix("% solid"))
+            .changed()
+        {
+            app.settings.set("card.opacity", pct.to_string());
+            changed = true;
+        }
+    });
+    if widgets::chips(ui, &pal, &["Look again"], 1).is_some() {
+        app.picture.find(ui.ctx(), &dir, true);
+        changed = true;
+    }
+    if changed {
+        app.save_settings();
+        app.restyle(ui.ctx());
     }
 }
 
