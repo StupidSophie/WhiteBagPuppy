@@ -206,6 +206,15 @@ impl PupApp {
         self.save_settings();
     }
 
+    /// Picks the app icon: the window's and the taskbar's change straight away.
+    pub fn set_icon(&mut self, i: crate::app_icon::Icon) {
+        self.settings.set("app.icon", i.key());
+        self.save_settings();
+        let data = Arc::new(icon_data(i));
+        self.ctx
+            .send_viewport_cmd(egui::ViewportCommand::Icon(Some(data)));
+    }
+
     /// The colours changed (dark mode or the main colour, on Settings): no restart needed.
     pub fn restyle(&mut self, ctx: &egui::Context) {
         self.pal = Palette::new(
@@ -244,6 +253,16 @@ impl PupApp {
             });
         }
         ctx.request_repaint();
+    }
+}
+
+/// An app icon for the window and taskbar, 64 pixels square.
+pub fn icon_data(i: crate::app_icon::Icon) -> egui::IconData {
+    let month = chrono::Datelike::month(&chrono::Local::now());
+    egui::IconData {
+        rgba: crate::app_icon::rgba(i, month, 64),
+        width: 64,
+        height: 64,
     }
 }
 

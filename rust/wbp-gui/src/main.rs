@@ -10,6 +10,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod app_icon;
 mod backgrounds;
 mod chat_page;
 mod draw;
@@ -44,22 +45,9 @@ fn main() -> eframe::Result {
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(wbp_app::settings::FILE)),
     };
-    // the window's icon: the pup, awake
-    let px = pup_art::frame(
-        pup_art::Face::Open,
-        pup_art::Ears::Up,
-        pup_art::Tail::Side,
-        None,
-    );
-    let rgba: Vec<u8> = px
-        .iter()
-        .flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8, (c >> 24) as u8])
-        .collect();
-    let icon = egui::IconData {
-        rgba,
-        width: pup_art::W as u32,
-        height: pup_art::H as u32,
-    };
+    // the window's icon: the one picked on Settings ("app.icon", shared with the Java pup)
+    let (settings, _) = wbp_app::Settings::load(&opts.settings);
+    let icon = app::icon_data(app_icon::Icon::of(settings.get("app.icon")));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("White Bag Puppy")

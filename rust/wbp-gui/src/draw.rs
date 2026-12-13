@@ -263,6 +263,7 @@ pub struct Pictures {
     >,
     bags: HashMap<(u32, u32), TextureHandle>,
     sprites: HashMap<i32, TextureHandle>,
+    app_icons: HashMap<(crate::app_icon::Icon, u32, bool), TextureHandle>,
 }
 
 impl Pictures {
@@ -335,6 +336,35 @@ impl Pictures {
             Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
             Color32::from_white_alpha(alpha),
         );
+    }
+
+    /// An app icon, 32 pixels square with crisp pixels; `locked` makes it a pale grey (it needs a badge).
+    pub fn app_icon(
+        &mut self,
+        ui: &egui::Ui,
+        i: crate::app_icon::Icon,
+        month: u32,
+        rect: Rect,
+        locked: bool,
+    ) {
+        let tex = self.app_icons.entry((i, month, locked)).or_insert_with(|| {
+            let mut px = crate::app_icon::rgba(i, month, 32);
+            if locked {
+                for p in px.chunks_mut(4) {
+                    if p[3] != 0 {
+                        let v = ((p[0] as u32 + p[1] as u32 + p[2] as u32) / 12 + 150) as u8;
+                        p.copy_from_slice(&[v, v, v, 0x90]);
+                    }
+                }
+            }
+            ui.ctx().load_texture(
+                format!("app-icon-{}-{locked}", i.key()),
+                egui::ColorImage::from_rgba_unmultiplied([32, 32], &px),
+                TextureOptions::NEAREST,
+            )
+        });
+        let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+        ui.painter().image(tex.id(), rect, uv, Color32::WHITE);
     }
 
     /// The pixel pup, scaled up with crisp pixels into `rect` (whole pixels when there's room).

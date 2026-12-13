@@ -1068,6 +1068,8 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
         }
     });
     ui.add_space(10.0);
+    icon_picker(app, ui);
+    ui.add_space(10.0);
     ui.label(
         RichText::new("Main colour")
             .font(draw::bold(13.0))
@@ -1110,6 +1112,88 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
             }
         }
     });
+}
+
+/// "App icon (window and taskbar)": a tile for each icon, the chosen one in pink; the badge ones stay grey (with a
+/// little padlock) until some account has their badge.
+fn icon_picker(app: &mut PupApp, ui: &mut egui::Ui) {
+    use crate::app_icon::{open, unlocked, Icon};
+    let pal = app.pal;
+    ui.label(
+        RichText::new("App icon (window and taskbar)")
+            .font(draw::bold(13.0))
+            .color(pal.ink),
+    );
+    ui.add_space(4.0);
+    let chosen = Icon::of(app.settings.get("app.icon"));
+    let badges = unlocked(&crate::live::data_dir(&app.settings));
+    let month = chrono::Datelike::month(&chrono::Local::now());
+    let mut picked = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+        for i in Icon::ALL {
+            let can = open(i, &badges);
+            let (r, resp) = ui.allocate_exact_size(Vec2::splat(46.0), Sense::click());
+            let on = i == chosen;
+            let fill = if !can {
+                pal.lav_soft
+            } else if on {
+                pal.pink_soft
+            } else if resp.hovered() {
+                pal.primary_soft
+            } else {
+                pal.sheet
+            };
+            let edge = if on { pal.pink } else { pal.line };
+            ui.painter().rect_filled(r, draw::rr(12.0), fill);
+            ui.painter().rect_stroke(
+                r.shrink(1.0),
+                draw::rr(11.0),
+                egui::Stroke::new(if on { 3.0 } else { 2.0 }, edge),
+                egui::StrokeKind::Middle,
+            );
+            app.pics.app_icon(
+                ui,
+                i,
+                month,
+                Rect::from_center_size(r.center(), Vec2::splat(32.0)),
+                !can,
+            );
+            if !can {
+                // a little padlock in the corner
+                let l = Pos2::new(r.right() - 15.0, r.bottom() - 15.0);
+                let p = ui.painter();
+                p.rect_filled(
+                    Rect::from_min_size(l + Vec2::new(0.0, 4.0), Vec2::new(10.0, 8.0)),
+                    1.0,
+                    pal.ink,
+                );
+                p.rect_stroke(
+                    Rect::from_min_size(l + Vec2::new(2.0, 0.0), Vec2::new(6.0, 6.0)),
+                    2.0,
+                    egui::Stroke::new(1.5, pal.ink),
+                    egui::StrokeKind::Middle,
+                );
+            }
+            let tip = match (can, i.badge()) {
+                (false, Some((_, name))) => {
+                    format!("{}: unlock it with the {name} badge", i.label())
+                }
+                _ if i == Icon::Pup => format!("{} (in this month's hat)", i.label()),
+                _ => i.label().to_string(),
+            };
+            let resp = resp.on_hover_text(tip);
+            if can && resp.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if can && resp.clicked() && !on {
+                picked = Some(i);
+            }
+        }
+    });
+    if let Some(i) = picked {
+        app.set_icon(i);
+    }
 }
 
 #[cfg(test)]

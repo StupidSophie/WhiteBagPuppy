@@ -20,3 +20,6 @@ wbp-app = { path = "../wbp-app" }
 wbp-core = { path = "../wbp-core" }
 wbp-items = { path = "../wbp-items" }
 wbp-net = { path = "../wbp-net" }
+
+[build-dependencies]
+winresource = "0.1"
