@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.35
+
+- **Changed:** death posts no longer list the last hits. They're still in your own Graveyard (Me > Characters).
+
 ## 2.34.34
 
 - **Polished:** a bag that drops while the pup doesn't know where you are (it started, or listened again, mid-dungeon)
