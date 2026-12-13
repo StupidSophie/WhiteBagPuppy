@@ -99,6 +99,8 @@ struct Pup {
     sent: [i64; 3],
     /// you changed since the last snapshot
     me_changed: bool,
+    /// finished runs' boards, worked out once (by when the run started)
+    finished: HashMap<i64, Arc<crate::FightRun>>,
 }
 
 impl Pup {
@@ -118,6 +120,7 @@ impl Pup {
             roster: wbp_core::roster::Roster::new(),
             sent: [i64::MIN; 3],
             me_changed: false,
+            finished: HashMap::new(),
         };
         let files = files.clone();
         p.players.is_player =
@@ -662,16 +665,28 @@ impl Engine {
         if pup.dps.changed && due(pup.sent[0], 500) {
             pup.dps.changed = false;
             pup.sent[0] = now;
-            let runs = pup
+            let of = |r: &wbp_core::dps::Run| crate::FightRun {
+                map: r.map_name.clone(),
+                start_ms: r.start_ms,
+                boards: r.boards(&info),
+            };
+            // only the run in progress is worked out again; finished ones are shared as they were
+            let mut runs: Vec<Arc<crate::FightRun>> = pup
                 .dps
-                .runs()
-                .iter()
-                .map(|r| crate::FightRun {
-                    map: r.map_name.clone(),
-                    start_ms: r.start_ms,
-                    boards: r.boards(&info),
-                })
+                .current()
+                .map(|r| Arc::new(of(r)))
+                .into_iter()
                 .collect();
+            let mut keep = HashMap::new();
+            for r in pup.dps.finished() {
+                let done = pup
+                    .finished
+                    .remove(&r.start_ms)
+                    .unwrap_or_else(|| Arc::new(of(r)));
+                runs.push(done.clone());
+                keep.insert(r.start_ms, done);
+            }
+            pup.finished = keep;
             out.push(Event::Fights { account, runs });
         }
         if pup.roster.changed && due(pup.sent[1], 500) {

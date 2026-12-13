@@ -324,3 +324,62 @@ fn without_game_files_your_damage_is_the_health_nobody_else_explains() {
     assert_eq!(you.damage, 2000);
     assert_eq!(YOU, "\u{0}you");
 }
+
+/// Run with --ignored --nocapture: how long a long realm visit's boards take to work out (the engine does it twice a
+/// second while there's damage).
+#[test]
+#[ignore]
+fn realm_boards_time() {
+    let i = &Info;
+    let mut t = DpsTracker::new();
+    t.map_info(&map("Realm of the Mad God", 1), 0, i);
+    t.create_success(&CreateSuccess {
+        object_id: ME,
+        char_id: 7,
+        text: String::new(),
+    });
+    let mut objs: Vec<(i32, i32, Vec<Stat>)> = vec![(ME, WIZARD, vec![name("Sophie")])];
+    for p in 0..30 {
+        objs.push((
+            1000 + p,
+            WIZARD,
+            vec![name(&format!("Player{p}")), int(8, STAFF)],
+        ));
+    }
+    // 1,500 enemies, 40 of them big
+    for e in 0..1500 {
+        let hp = if e % 37 == 0 { 50_000 } else { 2_000 };
+        objs.push((
+            10_000 + e,
+            if e % 37 == 0 { BOSS_TYPE } else { 0x0100 },
+            vec![int(0, hp), int(1, hp)],
+        ));
+    }
+    t.update(&appear(objs), 0, i);
+    let mut now = 0;
+    for e in 0..1500 {
+        for p in 0..30 {
+            now += 3;
+            t.damage(
+                &Damage {
+                    target_id: 10_000 + e,
+                    effects: vec![],
+                    damage_amount: 100,
+                    damage_properties: false,
+                    bullet_id: 0,
+                    object_id: 1000 + p,
+                },
+                now,
+                i,
+            );
+        }
+        t.got_hit(now);
+    }
+    let start = std::time::Instant::now();
+    let n = 20;
+    let mut boards = 0;
+    for _ in 0..n {
+        boards = t.current().unwrap().boards(i).len();
+    }
+    eprintln!("{boards} boards: {:?} each time", start.elapsed() / n);
+}

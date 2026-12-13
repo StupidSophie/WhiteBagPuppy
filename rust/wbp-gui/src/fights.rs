@@ -184,6 +184,10 @@ pub fn board(ui: &mut egui::Ui, pal: &Palette, pics: &mut Pictures, files: &File
         + HEADS
         + b.rows.len() as f32 * ROWH;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
+    // scrolled out of view: nothing to draw
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
     let mut y = rect.top();
     banner(
         ui,
@@ -554,6 +558,9 @@ fn table(ui: &egui::Ui, pal: &Palette, pics: &mut Pictures, files: &Files, b: &B
     for (i, row) in b.rows.iter().enumerate() {
         let ry = r.top() + HEADS + i as f32 * ROWH;
         let rr = Rect::from_min_size(Pos2::new(r.left(), ry), Vec2::new(w, ROWH - 6.0));
+        if !ui.is_rect_visible(rr) {
+            continue;
+        }
         p.rect_filled(
             rr,
             draw::rr(16.0),
@@ -1143,5 +1150,88 @@ mod tests {
         assert_eq!(ordinal(1), "1st");
         assert_eq!(ordinal(12), "12th");
         assert_eq!(ordinal(23), "23rd");
+    }
+}
+
+#[cfg(test)]
+mod bench {
+    use super::*;
+    use wbp_core::dps::Row;
+
+    fn fake_runs(n: usize) -> Vec<wbp_app::FightRun> {
+        (0..n)
+            .map(|k| wbp_app::FightRun {
+                map: format!("Lost Halls {k}"),
+                start_ms: k as i64,
+                boards: (0..40)
+                    .map(|b| Board {
+                        kind: if b == 39 { Kind::WholeRun } else { Kind::Boss },
+                        title: format!("Marble Colossus {b}"),
+                        max_hp: 5_000_000,
+                        seconds: 95.0,
+                        killed: true,
+                        total: 10_000_000,
+                        keys: "Inc: Katy".into(),
+                        rows: (0..25)
+                            .map(|i| Row {
+                                name: format!("Player number {i}"),
+                                you: i == 3,
+                                damage: 1_000_000 - i * 50_000,
+                                percent: 10.0,
+                                dps: 10_000.0,
+                                taken_dmg: 300,
+                                taken_hits: 3,
+                                class_type: 782,
+                                gear: Some(vec![1, 2, 3, 4]),
+                                gear_data: Some(vec!["".into(); 4]),
+                                ..Default::default()
+                            })
+                            .collect(),
+                        ..Default::default()
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
+    /// Run with --ignored --nocapture: how long one frame of the DPS page takes.
+    #[test]
+    #[ignore]
+    fn dps_frame_time() {
+        let runs = fake_runs(1);
+        let ctx = egui::Context::default();
+        crate::draw::install_fonts(&ctx);
+        let pal = crate::theme::Palette::new(false, crate::theme::Accent::Lavender);
+        let files: Files = Arc::new(OnceLock::new());
+        let mut pics = Pictures::default();
+        let input = || egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 900.0))),
+            ..Default::default()
+        };
+        let mut frame = |clone: bool| {
+            let t = std::time::Instant::now();
+            let out = ctx.run_ui(input(), |ui| {
+                let r = if clone { runs.clone() } else { Vec::new() };
+                let run = if clone { &r[0] } else { &runs[0] };
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    for b in &run.boards {
+                        board(ui, &pal, &mut pics, &files, b);
+                    }
+                });
+            });
+            let _ = ctx.tessellate(out.shapes, out.pixels_per_point);
+            t.elapsed()
+        };
+        for _ in 0..5 {
+            frame(true);
+        }
+        let n = 30;
+        let with: std::time::Duration = (0..n).map(|_| frame(true)).sum();
+        let without: std::time::Duration = (0..n).map(|_| frame(false)).sum();
+        eprintln!(
+            "per frame: {:?} (cloning the runs), {:?} (not)",
+            with / n,
+            without / n
+        );
     }
 }

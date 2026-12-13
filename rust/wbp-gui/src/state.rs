@@ -61,7 +61,7 @@ pub struct State {
     pub upgrades: u32,
     pub connections: u32,
     /// each account's leaderboards (newest run first)
-    pub fights: HashMap<usize, Vec<wbp_app::FightRun>>,
+    pub fights: HashMap<usize, Vec<std::sync::Arc<wbp_app::FightRun>>>,
     /// each account's players in view
     pub players: HashMap<usize, PlayersNow>,
     /// each account's character, as it is now

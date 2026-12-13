@@ -162,7 +162,8 @@ pub enum Event {
     /// This account's damage leaderboards, newest run first (sent at most twice a second while they change).
     Fights {
         account: Account,
-        runs: Vec<FightRun>,
+        /// shared: a finished run's boards are worked out once
+        runs: Vec<std::sync::Arc<FightRun>>,
     },
     /// A chat line.
     Chat {

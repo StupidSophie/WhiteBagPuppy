@@ -380,7 +380,20 @@ impl Run {
     }
 
     fn board_of(&self, f: &Fight, any: bool, info: &dyn GameInfo) -> Option<Board> {
-        let t = f.total();
+        let by = f.by_name();
+        let t = by.iter().map(|(_, v)| v).sum();
+        self.board_from(f, &by, t, any, info)
+    }
+
+    /// A fight's board from its damage by player (`by`, totalling `t`), worked out once by the caller.
+    fn board_from(
+        &self,
+        f: &Fight,
+        by: &[(String, i64)],
+        t: i64,
+        any: bool,
+        info: &dyn GameInfo,
+    ) -> Option<Board> {
         if t <= 0 {
             return None;
         }
@@ -390,7 +403,7 @@ impl Run {
         }
         let guard = f.guarded_by_name();
         let rows = self.rows(
-            &f.by_name(),
+            by,
             t,
             f.seconds(),
             &guard,
@@ -425,12 +438,13 @@ impl Run {
         let mut sorted: Vec<&Fight> = self.fights.iter().collect();
         sorted.sort_by_key(|f| f.first_hit_ms);
         for f in sorted {
-            let t = f.total();
+            let by = f.by_name();
+            let t: i64 = by.iter().map(|(_, v)| v).sum();
             if t <= 0 {
                 continue;
             }
-            for (k, v) in f.by_name() {
-                merge(&mut all, &k, v);
+            for (k, v) in &by {
+                merge(&mut all, k, *v);
             }
             for (k, g) in f.guarded_by_name() {
                 match all_guard.iter_mut().find(|(x, _)| *x == k) {
@@ -444,7 +458,7 @@ impl Run {
             all_total += t;
             first = first.min(f.first_hit_ms);
             last = last.max(f.last_hit_ms);
-            if let Some(b) = self.board_of(f, false, info) {
+            if let Some(b) = self.board_from(f, &by, t, false, info) {
                 out.push(b);
             }
         }
@@ -723,6 +737,16 @@ impl DpsTracker {
         }
         out.extend(self.runs.iter().rev());
         out
+    }
+
+    /// The run in progress, if it has damage.
+    pub fn current(&self) -> Option<&Run> {
+        self.current.as_ref().filter(|c| c.has_damage())
+    }
+
+    /// The runs that have ended, newest first (they don't change any more).
+    pub fn finished(&self) -> impl Iterator<Item = &Run> {
+        self.runs.iter().rev()
     }
 
     /// The toughest enemy that died in the last `within` ms (the boss whose bag just dropped).
