@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+
+## 2.34.36
+
+- **New:** You can now hide the Chat notification badge in
+  Settings → Look and sounds. Turn it off for a cleaner
+  sidebar while keeping chat notifications working normally.
+
 ## 2.34.35
 
 - **Changed:** death posts no longer list the last hits. They're still in your own Graveyard (Me > Characters).
