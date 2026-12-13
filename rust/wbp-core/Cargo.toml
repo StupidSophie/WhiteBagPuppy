@@ -8,5 +8,5 @@ description = "White Bag Puppy's game logic: loot bags, UPE upgrades, deaths, an
 [dependencies]
 wbp-proto = { path = "../wbp-proto" }
 regex = "1"
-serde_json = { version = "1", features = ["raw_value"] }
-serde = "1"
+serde_json = { version = "1", features = ["raw_value", "preserve_order"] }
+serde = { version = "1", features = ["derive"] }

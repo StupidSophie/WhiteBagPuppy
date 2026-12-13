@@ -33,6 +33,25 @@ pub struct Object {
     /// A class's stat caps (the `max` of MaxHitPoints, MaxMagicPoints, Attack, Defense, Speed, Dexterity, HpRegen,
     /// MpRegen), 0 where not given.
     pub max_stats: [i32; 8],
+    /// A weapon's (or ability's) shots (`<Projectile>`), for working out your damage.
+    pub projectiles: Vec<Projectile>,
+}
+
+/// One kind of shot an item fires: its damage range and whether it ignores defence.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Projectile {
+    /// its `id` (or its place in the list when it has none)
+    pub id: i32,
+    pub min_damage: i32,
+    pub max_damage: i32,
+    pub armor_piercing: bool,
+}
+
+impl Object {
+    /// The shot with this id, if the object has it.
+    pub fn projectile(&self, id: i32) -> Option<&Projectile> {
+        self.projectiles.iter().find(|p| p.id == id)
+    }
 }
 
 /// The tags whose `max` is a class's stat cap, in the pup's order (HP, MP, ATT, DEF, SPD, DEX, VIT, WIS).
@@ -103,6 +122,17 @@ struct Open {
     seen: Vec<String>,
     /// a `<Texture>` being read: its File, its Index, and the element inside it whose text is being collected
     texture: Option<Texture>,
+    /// a `<Projectile>` being read
+    projectile: Option<Shot>,
+}
+
+#[derive(Default)]
+struct Shot {
+    p: Projectile,
+    min: Option<i32>,
+    max: Option<i32>,
+    damage: Option<i32>,
+    inner: Option<(String, String)>,
 }
 
 #[derive(Default)]
@@ -177,9 +207,37 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                                 ..Default::default()
                             });
                         }
+                        if name == "Projectile" {
+                            let id = e
+                                .attributes()
+                                .flatten()
+                                .find(|a| a.key.as_ref() == b"id")
+                                .and_then(|a| {
+                                    a.unescape_value().ok().and_then(|v| decode_int(v.trim()))
+                                })
+                                .unwrap_or(top.obj.projectiles.len() as i32);
+                            let shot = Shot {
+                                p: Projectile {
+                                    id,
+                                    ..Default::default()
+                                },
+                                ..Default::default()
+                            };
+                            if empty {
+                                top.obj.projectiles.push(shot.p);
+                            } else {
+                                top.projectile = Some(shot);
+                            }
+                        }
                     } else if depth == top.depth + 2 {
                         if let Some(t) = top.texture.as_mut() {
                             t.inner = (!empty).then(|| (name.clone(), String::new()));
+                        }
+                        if let Some(sh) = top.projectile.as_mut() {
+                            if name == "ArmorPiercing" {
+                                sh.p.armor_piercing = true;
+                            }
+                            sh.inner = (!empty).then(|| (name.clone(), String::new()));
                         }
                     }
                 }
@@ -191,6 +249,7 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                         child: None,
                         seen: Vec::new(),
                         texture: None,
+                        projectile: None,
                     };
                     for a in e.attributes().flatten() {
                         let v = a
@@ -226,6 +285,10 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                     if let Some((_, inner)) = top.texture.as_mut().and_then(|x| x.inner.as_mut()) {
                         inner.push_str(&t);
                     }
+                    if let Some((_, inner)) = top.projectile.as_mut().and_then(|x| x.inner.as_mut())
+                    {
+                        inner.push_str(&t);
+                    }
                     if let Some((_, text)) = top.child.as_mut() {
                         text.push_str(&t);
                     }
@@ -247,6 +310,12 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                         if let Some((tag, text)) = top.child.take() {
                             set(top, &tag, &text);
                         }
+                        if let Some(sh) = top.projectile.take() {
+                            let mut p = sh.p;
+                            p.min_damage = sh.min.or(sh.damage).unwrap_or(0);
+                            p.max_damage = sh.max.or(sh.damage).unwrap_or(p.min_damage);
+                            top.obj.projectiles.push(p);
+                        }
                         // as the Java's extractor: a picture counts with both a file and an index
                         if let Some(t) = top.texture.take() {
                             if let (Some(file), true) = (t.file, t.index != -1) {
@@ -254,6 +323,18 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                             }
                         }
                     } else if depth == top.depth + 2 {
+                        if let Some(sh) = top.projectile.as_mut() {
+                            if let Some((tag, text)) = sh.inner.take() {
+                                let v = text.trim().parse::<f64>().ok().map(|v| v as i32);
+                                match tag.as_str() {
+                                    "MinDamage" => sh.min = v,
+                                    "MaxDamage" => sh.max = v,
+                                    "Damage" => sh.damage = v,
+                                    "ArmorPiercing" => sh.p.armor_piercing = text.trim() != "false",
+                                    _ => {}
+                                }
+                            }
+                        }
                         if let Some(t) = top.texture.as_mut() {
                             if let Some((tag, text)) = t.inner.take() {
                                 match tag.as_str() {
@@ -335,5 +416,37 @@ mod tests {
         assert!(o[1].potion && o[1].consumable && o[1].is_item());
         assert_eq!(o[2].id_name, "Empty");
         assert!(!o[2].is_item());
+    }
+}
+
+#[cfg(test)]
+mod projectile_tests {
+    #[test]
+    fn shots_and_their_damage() {
+        let xml = br#"<Objects><Object type="0x10" id="Bow"><SlotType>3</SlotType>
+            <Projectile id="0"><ObjectId>Arrow</ObjectId><MinDamage>40</MinDamage><MaxDamage>80</MaxDamage></Projectile>
+            <Projectile id="1"><Damage>55</Damage><ArmorPiercing/></Projectile>
+            <Projectile><MinDamage>5</MinDamage><MaxDamage>6</MaxDamage><ArmorPiercing>false</ArmorPiercing></Projectile>
+            <Texture><File>lofiObj</File><Index>0x10</Index></Texture>
+        </Object></Objects>"#;
+        let o = &super::objects(xml)[0];
+        assert_eq!(o.projectiles.len(), 3);
+        let p0 = o.projectile(0).unwrap();
+        assert_eq!(
+            (p0.min_damage, p0.max_damage, p0.armor_piercing),
+            (40, 80, false)
+        );
+        let p1 = o.projectile(1).unwrap();
+        assert_eq!(
+            (p1.min_damage, p1.max_damage, p1.armor_piercing),
+            (55, 55, true)
+        );
+        let p2 = o.projectile(2).unwrap();
+        assert_eq!(
+            (p2.min_damage, p2.max_damage, p2.armor_piercing),
+            (5, 6, false)
+        );
+        assert_eq!(o.textures, vec![("lofiObj".to_string(), 16)]);
+        assert_eq!(o.slot_type.as_deref(), Some("3"));
     }
 }

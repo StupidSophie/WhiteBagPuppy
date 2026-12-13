@@ -87,6 +87,14 @@ struct Pup {
     forge_ask: Option<(bool, i32, Vec<i32>)>,
     /// a craft made, waiting for its rarity: item, slot, Soul Fire, slots before, next check, checks so far
     forge_wait: Option<(i32, i32, bool, Vec<i32>, i64, u32)>,
+    /// damage leaderboards
+    dps: wbp_core::dps::DpsTracker,
+    /// the players in view
+    roster: wbp_core::roster::Roster,
+    /// when the window was last sent each snapshot: fights, players, you
+    sent: [i64; 3],
+    /// you changed since the last snapshot
+    me_changed: bool,
 }
 
 impl Pup {
@@ -102,6 +110,10 @@ impl Pup {
             players: Players::new(),
             forge_ask: None,
             forge_wait: None,
+            dps: wbp_core::dps::DpsTracker::new(),
+            roster: wbp_core::roster::Roster::new(),
+            sent: [i64::MIN; 3],
+            me_changed: false,
         };
         let files = files.clone();
         p.players.is_player =
@@ -153,6 +165,8 @@ pub struct Engine {
     upe: Option<Upe>,
     /// the account played last
     last_account: usize,
+    /// where the files the Java pup keeps are written (fights, characters, the graveyard); none: not written
+    data_dir: Option<PathBuf>,
 }
 
 impl Engine {
@@ -175,6 +189,7 @@ impl Engine {
             deaths_posted: HashMap::new(),
             upe: None,
             last_account: 0,
+            data_dir: None,
         }
     }
 
@@ -184,6 +199,12 @@ impl Engine {
 
     fn note(&self, s: impl Into<String>) {
         self.emit(Event::Note(s.into()))
+    }
+
+    /// Writes the files the Java pup keeps (`fights-log.txt`, `dps-log.txt`, `character-items.txt`, `deaths.txt`)
+    /// in this folder, so both pups share them.
+    pub fn set_data_dir(&mut self, dir: PathBuf) {
+        self.data_dir = Some(dir);
     }
 
     /// Game packets read so far.
@@ -472,6 +493,224 @@ impl Engine {
     }
 
     fn handle(&mut self, a: usize, p: &Packet, now: i64) {
+        self.track(a, p, now);
+        self.handle_bags(a, p, now);
+        self.snapshots(a, now, false);
+    }
+
+    /// Damage leaderboards, the players in view, chat and your character.
+    fn track(&mut self, a: usize, p: &Packet, now: i64) {
+        let files = self.items.clone();
+        let info = crate::info::Info(files.get());
+        let account = self.account(a);
+        let pup = &mut self.pups[a];
+        match p {
+            Packet::MapInfo(m) => {
+                pup.dps.map_info(m, now, &info);
+                pup.roster.map_info(m);
+                pup.sent = [i64::MIN; 3];
+            }
+            Packet::CreateSuccess(c) => {
+                pup.dps.create_success(c);
+                pup.roster.create_success(c);
+            }
+            Packet::Update(u) => {
+                pup.dps.update(u, now, &info);
+                pup.roster.update(u, now, &info);
+                pup.me_changed |= u.new_objects.iter().any(|o| o.status.id == pup.you.my_id);
+            }
+            Packet::NewTick(t) => {
+                pup.dps.new_tick(t, now);
+                pup.roster.new_tick(t, now, &info);
+                pup.me_changed |= t
+                    .statuses
+                    .iter()
+                    .any(|s| s.id == pup.you.my_id && !s.stats.is_empty());
+            }
+            Packet::Damage(d) => pup.dps.damage(d, now, &info),
+            Packet::EnemyHit(h) => pup.dps.enemy_hit(h, now, &info),
+            Packet::ServerPlayerShoot(s) => pup.dps.server_player_shoot(s, &info),
+            Packet::PlayerShoot(s) => pup.dps.player_shoot(s, &info),
+            Packet::PlayerHit(_) => pup.dps.got_hit(now),
+            Packet::Move(m) => pup.roster.moved(m, now),
+            Packet::PartyMemberAdded(m) => pup.roster.party_member_added(m),
+            Packet::IncomingPartyMemberInfo(m) => pup.roster.party_info(m),
+            Packet::GlobalNotification(n) => pup.dps.global_notification(n, now),
+            Packet::Notification(n) => pup.dps.notification(n, now, &info),
+            Packet::Text(t) => {
+                pup.dps.text(t, now);
+                let me = pup.you.name();
+                if let Some(line) = wbp_core::chat::classify(t, &me, now) {
+                    self.emit(Event::Chat { account, line });
+                }
+            }
+            Packet::Death(d) => {
+                pup.dps.note_gone(wbp_core::dps::YOU, true, now);
+                self.graveyard(a, d);
+            }
+            _ => {}
+        }
+        // who left or died near you goes on the boards, and your party's into the diary
+        let pup = &mut self.pups[a];
+        for g in std::mem::take(&mut pup.roster.just_gone) {
+            pup.dps.note_gone(&g.name, g.died, g.at);
+        }
+        let lines = std::mem::take(&mut self.pups[a].roster.lines);
+        for l in lines {
+            self.note(l);
+        }
+        // runs that ended, and realm bosses that died: into the Java pup's files
+        let saved = std::mem::take(&mut self.pups[a].dps.saved);
+        if !saved.is_empty() {
+            if let (Some(dir), Some(key)) = (&self.data_dir, self.router.accounts[a].key.clone()) {
+                for s in &saved {
+                    wbp_core::fightlog::save_run(
+                        dir,
+                        &key,
+                        &s.map,
+                        s.start_ms,
+                        &s.boards,
+                        wall_ms(),
+                    );
+                }
+                self.emit(Event::Saved("fights"));
+            }
+        }
+    }
+
+    /// One of your characters died: into the graveyard (`deaths.txt`), and off the characters list.
+    fn graveyard(&mut self, a: usize, d: &wbp_proto::game::Death) {
+        let (Some(dir), Some(key)) = (self.data_dir.clone(), self.router.accounts[a].key.clone())
+        else {
+            return;
+        };
+        if !d.account_id.is_empty() && d.account_id != key {
+            return;
+        }
+        let you = &self.pups[a].you;
+        let char_id = if d.char_id >= 0 {
+            d.char_id
+        } else {
+            you.char_id
+        };
+        let chars = dir.join("character-items.txt");
+        let saved = wbp_core::characters::read_chars(&chars)
+            .into_iter()
+            .find(|c| c.account == key && c.char_id == char_id);
+        let mut death = wbp_core::characters::Death {
+            account: key.clone(),
+            char_id,
+            class_type: -1,
+            level: -1,
+            at: wall_ms() / 1000,
+            killed_by: wbp_core::dps::clean_name(&d.killed_by),
+            where_: self.pups[a].bags.map_name().to_string(),
+            base_fame: -1,
+            total_fame: d.total_fame,
+            bonuses: wbp_core::deaths::my_death(d, char_id).bonuses,
+            ..Default::default()
+        };
+        if let Some(c) = &saved {
+            death.class_type = c.class_type;
+            death.name = c.name.clone();
+            death.seasonal = c.seasonal;
+            death.level = c.level;
+            death.base_fame = c.fame;
+            death.gear = c.gear.clone();
+            death.bags = c.bags.clone();
+            death.stats = c.stats.clone();
+        }
+        if let (Some(t), true) = (&you.me, char_id == you.char_id) {
+            if death.class_type < 0 {
+                death.class_type = t.object_type;
+            }
+            if death.name.is_empty() {
+                death.name = t.name();
+            }
+            if let Some(l) = t.int(wbp_core::characters::stat::LEVEL).filter(|l| *l > 0) {
+                death.level = l;
+            }
+            if let Some(f) = t
+                .int(wbp_core::characters::stat::CURR_FAME)
+                .filter(|f| *f >= 0)
+            {
+                death.base_fame = f;
+            }
+            death.seasonal |= t.int(wbp_core::characters::stat::SEASONAL).unwrap_or(0) != 0;
+            if death.gear.len() < 4 || death.gear.iter().all(|g| *g <= 0) {
+                death.gear = t.gear().to_vec();
+            }
+        }
+        if wbp_core::characters::add_death(&dir.join("deaths.txt"), &death) {
+            wbp_core::characters::forget_char(&chars, &key, char_id);
+            self.emit(Event::Saved("deaths"));
+        }
+    }
+
+    /// The window's snapshots: the boards, the players in view and you, each at most so often (or `force`).
+    fn snapshots(&mut self, a: usize, now: i64, force: bool) {
+        let account = self.account(a);
+        let files = self.items.clone();
+        let info = crate::info::Info(files.get());
+        let due = |sent: i64, every: i64| force || sent == i64::MIN || now - sent >= every;
+        let pup = &mut self.pups[a];
+        let mut out = Vec::new();
+        if pup.dps.changed && due(pup.sent[0], 500) {
+            pup.dps.changed = false;
+            pup.sent[0] = now;
+            let runs = pup
+                .dps
+                .runs()
+                .iter()
+                .map(|r| crate::FightRun {
+                    map: r.map_name.clone(),
+                    start_ms: r.start_ms,
+                    boards: r.boards(&info),
+                })
+                .collect();
+            out.push(Event::Fights { account, runs });
+        }
+        if pup.roster.changed && due(pup.sent[1], 500) {
+            pup.roster.changed = false;
+            pup.sent[1] = now;
+            out.push(Event::Players {
+                account,
+                map: pup.roster.map_name.clone(),
+                players: pup.roster.players(),
+                gone: pup.roster.gone(),
+                party: pup.roster.party_size(),
+            });
+        }
+        let mut note = None;
+        if pup.me_changed && due(pup.sent[2], 1000) {
+            if let Some(t) = pup.you.me.clone() {
+                pup.me_changed = false;
+                pup.sent[2] = now;
+                note = Some((pup.you.char_id, t.clone()));
+                out.push(Event::Me {
+                    account,
+                    char_id: pup.you.char_id,
+                    thing: t,
+                });
+            }
+        }
+        for e in out {
+            self.emit(e);
+        }
+        // the character as it is now, into character-items.txt
+        if let (Some((char_id, t)), Some(dir), Some(key)) =
+            (note, &self.data_dir, self.router.accounts[a].key.clone())
+        {
+            if char_id >= 0 && !t.name().is_empty() {
+                let c = wbp_core::characters::Char::of(&key, char_id, &t, wall_ms() / 1000);
+                if wbp_core::characters::note_char(&dir.join("character-items.txt"), c) {
+                    self.emit(Event::Saved("characters"));
+                }
+            }
+        }
+    }
+
+    fn handle_bags(&mut self, a: usize, p: &Packet, now: i64) {
         self.last_account = a;
         let account = self.account(a);
         let pup = &mut self.pups[a];
@@ -648,12 +887,22 @@ impl Engine {
         for a in 0..self.pups.len() {
             let bags = self.pups[a].bags.poll(now);
             self.show_bags(a, bags);
+            if now != i64::MAX {
+                self.snapshots(a, now, false);
+            }
         }
     }
 
     /// The last bags, and waits for the posts still being made.
     pub fn finish(&mut self) {
         self.poll(i64::MAX);
+        // the runs in progress end (saved as the Java pup saves them when it closes), and the last snapshots
+        let files = self.items.clone();
+        for a in 0..self.pups.len() {
+            self.pups[a].dps.flush(&crate::info::Info(files.get()));
+            self.track(a, &Packet::Other(0), 0);
+            self.snapshots(a, 0, true);
+        }
         if let Some(p) = self.posting.take() {
             drop(p.jobs);
             let _ = p.thread.join();
@@ -1134,8 +1383,14 @@ impl Engine {
         self.save_upe();
         let c = self.upe.as_ref().unwrap().contest.as_ref().unwrap();
         self.emit(Event::UpeTotal { points: c.total() });
+        // "Add a game picture to my RIP post" (on unless turned off, as the Java's)
+        let with_shot = c.p.get("contest.ripShot").map(String::as_str) != Some("false");
         let Some(url) = self.upe_url() else { return };
-        let shot = wbp_post::shot::capture().ok();
+        let shot = if with_shot {
+            wbp_post::shot::capture().ok()
+        } else {
+            None
+        };
         let json = c.summary_json(true, shot.is_some());
         let files = shot
             .map(|s| vec![("game.jpg".to_string(), s)])
@@ -1166,4 +1421,11 @@ impl Engine {
 /// The settings file the UPE keeps, read as Java's `Properties` (older "key=value" files read the same).
 pub fn load_props(file: &Path) -> wbp_upe::Props {
     crate::Settings::load(file).0.map
+}
+
+/// The wall clock (ms), for what's saved.
+fn wall_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
 }

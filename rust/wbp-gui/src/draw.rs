@@ -170,6 +170,31 @@ fn round_points(rect: Rect, r: f32) -> Vec<Pos2> {
     pts
 }
 
+/// A rounded rectangle shaded from `left` to `right`.
+pub fn gradient_h(p: &Painter, rect: Rect, r: f32, left: Color32, right: Color32) {
+    p.rect_filled(rect, rr(r), lerp(left, right, 0.5));
+    let inner = rect.shrink(0.6);
+    let pts = round_points(inner, (r - 0.6).max(0.0));
+    let mut mesh = epaint::Mesh::default();
+    let centre = inner.center();
+    let at = |x: f32| {
+        lerp(
+            left,
+            right,
+            ((x - inner.left()) / inner.width()).clamp(0.0, 1.0),
+        )
+    };
+    mesh.colored_vertex(centre, at(centre.x));
+    for q in &pts {
+        mesh.colored_vertex(*q, at(q.x));
+    }
+    let n = pts.len() as u32;
+    for k in 0..n {
+        mesh.add_triangle(0, 1 + k, 1 + (k + 1) % n);
+    }
+    p.add(Shape::mesh(mesh));
+}
+
 /// A rounded rectangle shaded from `top` to `bottom`.
 pub fn gradient(p: &Painter, rect: Rect, r: f32, top: Color32, bottom: Color32) {
     // the edge, smoothed, in the middle colour; the gradient just inside it

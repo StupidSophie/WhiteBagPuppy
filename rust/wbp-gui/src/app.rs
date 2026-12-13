@@ -56,6 +56,8 @@ pub struct PupApp {
     /// why the settings couldn't all be read
     pub settings_problem: Option<String>,
     pub ui_state: pages::UiState,
+    /// when the window opened (Unix seconds): "this session"
+    pub started_secs: i64,
 }
 
 impl PupApp {
@@ -88,6 +90,7 @@ impl PupApp {
             asked_for_shot: false,
             settings_problem: problem,
             ui_state,
+            started_secs: chrono::Local::now().timestamp(),
         };
         if app.replay.is_some() || app.settings.flag("autostart", false) {
             app.start_watching();
@@ -333,7 +336,14 @@ impl eframe::App for PupApp {
         let look = sidebar::Look {
             pal: &self.pal,
             compact,
-            unread: [0, self.state.bags.len().saturating_sub(self.loot_seen), 0],
+            unread: [
+                0,
+                self.state.bags.len().saturating_sub(self.loot_seen),
+                0,
+                0,
+                0,
+                0,
+            ],
             month: chrono::Datelike::month(&now),
             // a blink every 4 s
             blink: t % 4000 < 160,

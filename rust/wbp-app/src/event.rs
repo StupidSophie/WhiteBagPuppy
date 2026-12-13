@@ -62,6 +62,14 @@ impl fmt::Display for ItemLine {
     }
 }
 
+/// One run's leaderboards.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FightRun {
+    pub map: String,
+    pub start_ms: i64,
+    pub boards: Vec<wbp_core::dps::Board>,
+}
+
 /// Something the engine saw or did.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -151,6 +159,32 @@ pub enum Event {
     /// The UPE contest's settings that changed ("contest.total"...; none: removed), for the window to keep in the
     /// settings it shares with the Java pup.
     UpeSettings(std::collections::BTreeMap<String, Option<String>>),
+    /// This account's damage leaderboards, newest run first (sent at most twice a second while they change).
+    Fights {
+        account: Account,
+        runs: Vec<FightRun>,
+    },
+    /// A chat line.
+    Chat {
+        account: Account,
+        line: wbp_core::chat::Line,
+    },
+    /// The players in view, and who left or died near you (sent at most twice a second while it changes).
+    Players {
+        account: Account,
+        map: String,
+        players: Vec<wbp_core::roster::Player>,
+        gone: Vec<wbp_core::roster::Gone>,
+        party: usize,
+    },
+    /// Your character as it is now (at most once a second).
+    Me {
+        account: Account,
+        char_id: i32,
+        thing: wbp_core::players::Thing,
+    },
+    /// A file the Java pup keeps changed ("fights", "characters", "deaths"): pages showing it read it again.
+    Saved(&'static str),
 }
 
 impl Event {
@@ -199,7 +233,13 @@ impl Event {
                 bytes,
             } => format!("[connection {conn}] {} lost {bytes} bytes", side(*incoming)),
             Event::Closed { conn } => format!("[connection {conn}] closed"),
-            Event::GameFiles { .. } | Event::UpeSettings(_) => return None,
+            Event::GameFiles { .. }
+            | Event::UpeSettings(_)
+            | Event::Fights { .. }
+            | Event::Chat { .. }
+            | Event::Players { .. }
+            | Event::Me { .. }
+            | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {
                 format!("Now playing on account {} {label}", account.index + 1)

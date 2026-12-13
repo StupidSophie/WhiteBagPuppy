@@ -422,3 +422,55 @@ fn the_upe_reports_its_settings() {
         .contains("Staff of Tiers"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The real session gives the window your character, the players in view, the chat and the leaderboards, and
+/// writes the Java pup's files when a data folder is set.
+#[test]
+fn the_real_session_feeds_the_pages() {
+    let dir = std::env::temp_dir().join(format!("wbp-app-pages-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (mut e, seen) = engine();
+    e.set_data_dir(dir.clone());
+    let file = std::fs::File::open(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../wbp-net/tests/data/play.pcap"
+    ))
+    .unwrap();
+    let mut rec = pcapfile::Reader::new(std::io::BufReader::new(file)).unwrap();
+    let link = rec.link_type;
+    while let Some(r) = rec.next_record().unwrap() {
+        e.frame(link, &r.data, r.ts_us);
+    }
+    e.finish();
+    let seen = seen.lock().unwrap();
+    let count = |f: &dyn Fn(&Event) -> bool| seen.iter().filter(|ev| f(ev)).count();
+    let me = count(&|ev| matches!(ev, Event::Me { .. }));
+    let players = count(&|ev| matches!(ev, Event::Players { .. }));
+    let chat = count(&|ev| matches!(ev, Event::Chat { .. }));
+    let fights = count(&|ev| matches!(ev, Event::Fights { .. }));
+    let boards: usize = seen
+        .iter()
+        .filter_map(|ev| match ev {
+            Event::Fights { runs, .. } => Some(runs.iter().map(|r| r.boards.len()).sum::<usize>()),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    let named: usize = seen
+        .iter()
+        .filter_map(|ev| match ev {
+            Event::Players { players, .. } => Some(players.len()),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    let chars = wbp_core::characters::read_chars(&dir.join("character-items.txt"));
+    // (recorded: 47 updates of you, up to 63 players in view, 15 chat lines, 3 boards in the Pirate Cave)
+    assert!(chat > 0, "chat");
+    assert!(fights > 0 && boards > 0, "the Pirate Cave's boards");
+    assert!(me > 0, "your character");
+    assert!(players > 0 && named > 0, "players in view");
+    assert!(!chars.is_empty(), "character-items.txt");
+    let _ = std::fs::remove_dir_all(&dir);
+}

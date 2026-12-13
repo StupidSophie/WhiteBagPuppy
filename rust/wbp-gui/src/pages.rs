@@ -29,6 +29,29 @@ pub struct UiState {
     pub confirm_pick: bool,
     /// a line under the UPE buttons, and when it was said
     pub upe_said: Option<(String, std::time::Instant)>,
+    /// each page's switch: Fights (DPS, History, Boss Kills), Me (This character, All characters), Chat (Chat, Players)
+    pub fights_tab: usize,
+    pub me_tab: usize,
+    pub chat_tab: usize,
+    /// the run picked on DPS (by when it started); none: the newest
+    pub run_pick: Option<i64>,
+    pub history: Option<(u64, std::time::Instant, Vec<wbp_core::fightlog::Fight>)>,
+    pub history_search: String,
+    pub history_kind: usize,
+    pub history_when: usize,
+    pub history_with_me: bool,
+    pub history_died: bool,
+    pub history_kills: bool,
+    pub history_shown: usize,
+    pub history_open: std::collections::HashSet<(i64, String)>,
+    pub kills: Option<(u64, std::time::Instant, Vec<wbp_core::fightlog::Dps>)>,
+    pub kills_show: usize,
+    pub kills_search: String,
+    pub chars: Option<(u64, std::time::Instant, Vec<wbp_core::characters::Char>)>,
+    pub deaths: Option<(u64, std::time::Instant, Vec<wbp_core::characters::Death>)>,
+    pub chars_mode: usize,
+    pub chat_filter: usize,
+    pub chat_search: String,
     /// a line under Settings' Save button, and when it was said
     pub saved: Option<(String, std::time::Instant)>,
     /// each row of cards' height last frame, so the cards in a row come out the same height
@@ -125,9 +148,36 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         }
         Page::Loot => widgets::header(ui, &pal, None, &[("Loot", false)], None),
         Page::Upe => widgets::header(ui, &pal, None, &[("UPE", false)], None),
+        Page::Fights => widgets::header(
+            ui,
+            &pal,
+            None,
+            &[("Fights", false)],
+            Some((&["DPS", "History", "Boss Kills"], app.ui_state.fights_tab)),
+        ),
+        Page::Me => widgets::header(
+            ui,
+            &pal,
+            None,
+            &[("Me", false)],
+            Some((&["This character", "All characters"], app.ui_state.me_tab)),
+        ),
+        Page::Chat => widgets::header(
+            ui,
+            &pal,
+            None,
+            &[("Chat", false)],
+            Some((&["Chat", "Players"], app.ui_state.chat_tab)),
+        ),
     };
     if let Some(i) = picked {
-        app.go(if i == 0 { Page::Home } else { Page::Settings });
+        match app.page {
+            Page::Home | Page::Settings => app.go(if i == 0 { Page::Home } else { Page::Settings }),
+            Page::Fights => app.ui_state.fights_tab = i,
+            Page::Me => app.ui_state.me_tab = i,
+            Page::Chat => app.ui_state.chat_tab = i,
+            _ => {}
+        }
     }
     ui.add_space(6.0);
     match app.page {
@@ -135,6 +185,9 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         Page::Loot => loot(app, ui),
         Page::Upe => upe(app, ui),
         Page::Settings => settings(app, ui),
+        Page::Fights => crate::fights::show(app, ui),
+        Page::Me => crate::me::show(app, ui),
+        Page::Chat => crate::chat_page::show(app, ui),
     }
 }
 
@@ -597,11 +650,20 @@ fn upe_controls(app: &mut PupApp, ui: &mut egui::Ui) {
     );
     ui.add_space(8.0);
     let mut changed = false;
-    for (key, label) in [
-        ("contest.on", "Contest mode (UPE: UT and ST items only)"),
-        ("contest.only", "Contest only (pause my normal bag posts)"),
+    for (key, label, default) in [
+        (
+            "contest.on",
+            "Contest mode (UPE: UT and ST items only)",
+            false,
+        ),
+        (
+            "contest.only",
+            "Contest only (pause my normal bag posts)",
+            false,
+        ),
+        ("contest.ripShot", "Add a game picture to my RIP post", true),
     ] {
-        let mut on = app.settings.flag(key, false);
+        let mut on = app.settings.flag(key, default);
         if widgets::switch(ui, &pal, &mut on, label) {
             app.settings.set(key, on.to_string());
             changed = true;

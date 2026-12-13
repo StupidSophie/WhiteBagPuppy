@@ -2,7 +2,7 @@
 //!
 //!     white-bag-puppy                     watch live (Npcap on Windows, as administrator; libpcap and root elsewhere)
 //!     white-bag-puppy --replay play.pcap  show a recording instead
-//!     white-bag-puppy --page loot         open on a page (home, loot, upe, settings)
+//!     white-bag-puppy --page loot         open on a page (home, loot, fights, me, chat, upe, settings)
 //!     white-bag-puppy --screenshot a.png  save a picture of the window once it has settled, and close
 //!
 //! Settings are the Java pup's `whitebag-notifier.properties`, in the folder it's started in (or `--settings <file>`).
@@ -10,9 +10,12 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod chat_page;
 mod draw;
+mod fights;
 mod icons;
 mod live;
+mod me;
 mod pages;
 mod pup_art;
 mod sidebar;

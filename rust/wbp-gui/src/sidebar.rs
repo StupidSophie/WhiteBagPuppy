@@ -13,6 +13,9 @@ use crate::theme::Palette;
 pub enum Page {
     Home,
     Loot,
+    Fights,
+    Me,
+    Chat,
     Upe,
     Settings,
 }
@@ -23,7 +26,10 @@ impl Page {
         match self {
             Page::Home => "home",
             Page::Loot => "loot",
-            Page::Upe => "upe",
+            Page::Fights => "fights",
+            Page::Me => "me",
+            Page::Chat => "chat",
+            Page::Upe => "UPE",
             Page::Settings => "settings",
         }
     }
@@ -31,6 +37,9 @@ impl Page {
     pub fn of(key: &str) -> Page {
         match key.trim().to_ascii_lowercase().as_str() {
             "loot" => Page::Loot,
+            "fights" => Page::Fights,
+            "me" => Page::Me,
+            "chat" => Page::Chat,
             "upe" => Page::Upe,
             "settings" => Page::Settings,
             _ => Page::Home,
@@ -38,10 +47,13 @@ impl Page {
     }
 }
 
-/// The pages in the sidebar, with their names and icons (Settings is at the bottom).
-pub const TABS: [(Page, &str, &str); 3] = [
+/// The pages in the sidebar, with their names and icons, in the Java's order (Settings is at the bottom).
+pub const TABS: [(Page, &str, &str); 6] = [
     (Page::Home, "Home", "home"),
     (Page::Loot, "Loot", "loot"),
+    (Page::Fights, "Fights", "fights"),
+    (Page::Me, "Me", "me"),
+    (Page::Chat, "Chat", "chat"),
     (Page::Upe, "UPE", "upe"),
 ];
 
@@ -93,7 +105,7 @@ pub struct Look<'a> {
     pub pal: &'a Palette,
     pub compact: bool,
     /// new things waiting on each of [`TABS`]
-    pub unread: [usize; 3],
+    pub unread: [usize; TABS.len()],
     /// the month (for the pup's hat)
     pub month: u32,
     /// blinking now

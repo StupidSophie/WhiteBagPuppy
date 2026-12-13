@@ -39,7 +39,7 @@ pub fn upe_config(s: &Settings) -> Option<UpeConfig> {
     if !s.flag("contest.on", false) || !s.flag("rust.posting", false) {
         return None;
     }
-    let dir = s.path.parent().map(PathBuf::from).unwrap_or_default();
+    let dir = data_dir(s);
     Some(UpeConfig {
         props: s.map.clone(),
         props_file: None,
@@ -56,6 +56,14 @@ pub fn merge_upe(s: &mut Settings, changed: &std::collections::BTreeMap<String, 
             Some(v) => s.set(k, v.clone()),
             None => s.remove(k),
         }
+    }
+}
+
+/// The folder the Java pup keeps its files in: the one the settings are in.
+pub fn data_dir(s: &Settings) -> PathBuf {
+    match s.path.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+        _ => PathBuf::from("."),
     }
 }
 
@@ -131,9 +139,20 @@ pub fn start(
     let (cmd_tx, cmd_rx) = std::sync::mpsc::channel();
     let posting = post_config(settings);
     let upe = upe_config(settings);
+    let data_dir = data_dir(settings);
     std::thread::Builder::new()
         .name("engine".into())
-        .spawn(move || run(source, (posting, upe), files, ctx, tx, cmd_rx, stop))
+        .spawn(move || {
+            run(
+                source,
+                (posting, upe, data_dir),
+                files,
+                ctx,
+                tx,
+                cmd_rx,
+                stop,
+            )
+        })
         .expect("the engine thread");
     (rx, cmd_tx)
 }
@@ -149,7 +168,7 @@ fn command(engine: &mut Engine, c: Cmd) {
 
 fn run(
     source: Source,
-    (posting, upe): (Option<PostConfig>, Option<UpeConfig>),
+    (posting, upe, data_dir): (Option<PostConfig>, Option<UpeConfig>, PathBuf),
     files: Arc<OnceLock<wbp_items::GameFiles>>,
     ctx: egui::Context,
     tx: Sender<Msg>,
@@ -180,6 +199,8 @@ fn run(
     if let Some(p) = posting {
         engine.set_posting(p);
     }
+    // the Java pup's files (fights, characters, the graveyard), beside the settings
+    engine.set_data_dir(data_dir);
     if let Some(u) = upe {
         engine.set_upe(u);
     }

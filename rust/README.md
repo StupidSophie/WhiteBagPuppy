@@ -112,6 +112,20 @@ cargo run --release -p wbp-gui -- --replay play.pcap             # show a record
 cargo run --release -p wbp-gui -- --page loot --screenshot a.png # a picture of a page once it has settled, then close
 ```
 
+Fights, Me and Chat sit in the sidebar in the Java's order. **Fights** has the DPS boards of each run (a banner with
+the team's numbers, a podium for the top three with their gear, every player's damage, share, DPS and damage taken,
+Oryx 3's guarded hits, who used the incantation and runes), History (`fights-log.txt`, searchable, each fight opens
+into its board) and Boss Kills (`dps-log.txt`). **Me** has This character (stats against the class's caps, gear,
+inventory) and All characters (`character-items.txt`, and the Graveyard from `deaths.txt`). **Chat** has the chat
+(filtered and searchable) and Players (your party, who left or died near you, everyone in view with their gear).
+Those files are written beside the settings in the Java pup's formats, so both pups share them. Not ported yet:
+Boss Kills' realm-event merging, Close calls and the last hits before a death.
+
+`wbp-core` holds their logic: `dps` (the Java's `DpsTracker`: your damage rolled shot by shot with the map's dice,
+checked against the Java's own `Rng`), `roster` (`PlayersTracker`), `chat` (`ChatLog`), `characters` and
+`fightlog` (the files), with scenario tests in `tests/dps.rs` and `tests/roster.rs`. Weapons' projectiles come from
+the game files (`wbp-items`).
+
 `--screenshot` runs fine headless (`xvfb-run`), which is how the look was checked against the Java pup's.
 
 ## Changes from the Java version
@@ -150,6 +164,7 @@ GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` a
 
 ## What's next
 
-1. The window's other pages (Fights, Me, Chat), with badges, collection and recaps alongside the pages that show them.
+1. The rest of the Java's pages (Loot's stats and collection, Me's quests, fame, vault and badges, Chat's trades, events
+   and realms), with recaps.
 2. The UPE page's mini window, undo and test post.
 3. The pup's sounds, the tray, and starting with Windows.

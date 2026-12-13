@@ -1,7 +1,7 @@
 //! What the window knows: whether the pup is watching, where each account is, the bags, upgrades and deaths seen, the
 //! UPE's lines, and the diary (every line the engine reported, as the Java's "pup diary").
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use wbp_app::{Event, ItemLine};
 use wbp_core::bags::BagDrop;
@@ -60,6 +60,25 @@ pub struct State {
     pub deaths: u32,
     pub upgrades: u32,
     pub connections: u32,
+    /// each account's leaderboards (newest run first)
+    pub fights: HashMap<usize, Vec<wbp_app::FightRun>>,
+    /// each account's players in view
+    pub players: HashMap<usize, PlayersNow>,
+    /// each account's character, as it is now
+    pub me: HashMap<usize, (i32, wbp_core::players::Thing)>,
+    /// the chat (every account), oldest first
+    pub chat: VecDeque<(usize, wbp_core::chat::Line)>,
+    /// bumped when a file the Java pup keeps changes, so pages read it again
+    pub files_version: u64,
+}
+
+/// The players in view on one account's map.
+#[derive(Debug, Clone, Default)]
+pub struct PlayersNow {
+    pub map: String,
+    pub players: Vec<wbp_core::roster::Player>,
+    pub gone: Vec<wbp_core::roster::Gone>,
+    pub party: usize,
 }
 
 const KEEP: usize = 500;
@@ -172,6 +191,40 @@ impl State {
                 self.upe.truncate(KEEP);
             }
             Event::UpeTotal { points } => self.upe_total = Some(points),
+            Event::Fights { account, runs } => {
+                self.fights.insert(account.index, runs);
+            }
+            Event::Players {
+                account,
+                map,
+                players,
+                gone,
+                party,
+            } => {
+                self.players.insert(
+                    account.index,
+                    PlayersNow {
+                        map,
+                        players,
+                        gone,
+                        party,
+                    },
+                );
+            }
+            Event::Me {
+                account,
+                char_id,
+                thing,
+            } => {
+                self.me.insert(account.index, (char_id, thing));
+            }
+            Event::Chat { account, line } => {
+                self.chat.push_back((account.index, line));
+                while self.chat.len() > 5000 {
+                    self.chat.pop_front();
+                }
+            }
+            Event::Saved(_) => self.files_version += 1,
             _ => {}
         }
     }

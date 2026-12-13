@@ -3,8 +3,9 @@
 
 pub mod engine;
 pub mod event;
+pub mod info;
 pub mod settings;
 
 pub use engine::{Engine, PostConfig, Sink, UpeConfig, SHINY_ONLY};
-pub use event::{Account, Event, ItemLine};
+pub use event::{Account, Event, FightRun, ItemLine};
 pub use settings::Settings;
