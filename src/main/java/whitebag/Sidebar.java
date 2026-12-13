@@ -23,7 +23,7 @@ final class Sidebar extends JComponent {
     private final String[] labels;
     private final Supplier<BufferedImage> pup;
     private final Supplier<String> statusTitle, statusDetail;
-    private final BooleanSupplier active, onSettings;
+    private final BooleanSupplier active, onSettings, showChatBadge;
     private final Runnable openSettings, openHome;
     private int hover = -2; // tab index, -1 for Settings, -3 for the status chip, -2 for nothing
     /** Clicking the status chip while watching (2.34.29): the Connection check. */
@@ -41,7 +41,7 @@ final class Sidebar extends JComponent {
      * @param openHome     shows Home's first page (not Settings)
      */
     Sidebar(Pixel.Tabs tabs, String[] labels, Supplier<BufferedImage> pup, Supplier<String> statusTitle, Supplier<String> statusDetail,
-            BooleanSupplier active, BooleanSupplier onSettings, Runnable openSettings, Runnable openHome) {
+            BooleanSupplier active, BooleanSupplier onSettings, BooleanSupplier showChatBadge, Runnable openSettings, Runnable openHome) {
         this.tabs = tabs;
         this.labels = labels;
         this.pup = pup;
@@ -49,6 +49,7 @@ final class Sidebar extends JComponent {
         this.statusDetail = statusDetail;
         this.active = active;
         this.onSettings = onSettings;
+        this.showChatBadge = showChatBadge;
         this.openSettings = openSettings;
         this.openHome = openHome;
         setOpaque(true);
@@ -230,7 +231,9 @@ final class Sidebar extends JComponent {
         boolean settingsOn = onSettings.getAsBoolean();
         for (int i = 0; i < labels.length; i++) {
             boolean on = i == tabs.selected() && !(i == 0 && settingsOn);
-            drawItem(g, item(i), labels[i], i, on, hover == i, i < unread.length ? unread[i] : 0, plan[1]);
+            int count = i < unread.length ? unread[i] : 0;
+            if (i == 4 && !showChatBadge.getAsBoolean()) count = 0;
+            drawItem(g, item(i), labels[i], i, on, hover == i, count, plan[1]);
         }
         drawItem(g, settingsItem(), "Settings", -1, settingsOn, hover == -1, 0, plan[1]);
 

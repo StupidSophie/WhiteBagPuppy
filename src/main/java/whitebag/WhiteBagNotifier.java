@@ -1741,6 +1741,13 @@ public class WhiteBagNotifier {
         section(home, widgetsBox, 2);
         // accent colour (restarts, like dark mode)
         section(home, new Pixel.Heading("look and sounds", 2), 26);
+        Pixel.Check chatBadge = new Pixel.Check("Show Chat notification badge", !"false".equals(settings.getProperty("ui.chatBadge", "true")));
+        chatBadge.addActionListener(e -> {
+            settings.setProperty("ui.chatBadge", String.valueOf(chatBadge.isSelected()));
+            saveSettings();
+            if (sidebar != null) sidebar.repaint();
+        });
+        section(home, chatBadge, 6);
         section(home, dark, 6);
         section(home, glassLookBox, 4);
         section(home, Pixel.label("Accent colour"), 12);
@@ -2880,6 +2887,7 @@ public class WhiteBagNotifier {
                 this::sidebarDetail,
                 () -> processor != null,
                 () -> tabs.selected() == 0 && homeGroup.shown() == 1,
+                () -> !"false".equals(settings.getProperty("ui.chatBadge", "true")),
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
         sidebar.onStatusClick = () -> connectionCheck(null);
