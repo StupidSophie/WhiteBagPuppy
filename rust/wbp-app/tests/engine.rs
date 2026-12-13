@@ -474,3 +474,84 @@ fn the_real_session_feeds_the_pages() {
     assert!(!chars.is_empty(), "character-items.txt");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Changing the settings while watching keeps the area and character already seen: the bag post names both
+/// (starting over used to forget them, and the post said "somewhere~" and "you!").
+#[test]
+fn new_settings_keep_the_area_and_character() {
+    let dir = std::env::temp_dir().join(format!("wbp-app-reconf-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (mut e, seen) = engine();
+    let cfg = PostConfig {
+        save: Some(dir.clone()),
+        kinds: PostConfig::default_kinds(),
+        outbox: dir.join("outbox"),
+        ..Default::default()
+    };
+    e.set_posting(cfg.clone());
+    e.decoded(1, map("Haunted Cemetery"), 0);
+    e.decoded(
+        1,
+        Packet::CreateSuccess(CreateSuccess {
+            object_id: 77,
+            char_id: 5,
+            text: String::new(),
+        }),
+        0,
+    );
+    e.decoded(
+        1,
+        Packet::Update(Update {
+            pos: Pos::default(),
+            level_type: 0,
+            tiles: vec![],
+            new_objects: vec![Object {
+                kind: 782,
+                status: ObjectStatus {
+                    id: 77,
+                    pos: Pos::default(),
+                    stats: vec![Stat {
+                        id: 31,
+                        value: StatValue::Text("Sophie".into()),
+                        extra: 0,
+                    }],
+                },
+            }],
+            drops: vec![],
+        }),
+        10,
+    );
+    // new links saved on Settings, mid-dungeon
+    e.reconfigure(Some(cfg.clone()), None);
+    e.reconfigure(None, None);
+    e.reconfigure(Some(cfg), None);
+    e.decoded(1, bag(900, BagKind::White, &[0xc06]), 1000);
+    e.poll(1000 + COLLECT_MS + 1);
+    e.finish();
+    let drop = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .find_map(|ev| match ev {
+            Event::Bag { drop, .. } => Some(drop.clone()),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(drop.map_name, "Haunted Cemetery");
+    assert_eq!(drop.player_name, "Sophie");
+    let post = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|f| f.ok())
+        .find(|f| f.file_name().to_string_lossy().ends_with("White.json"))
+        .map(|f| std::fs::read_to_string(f.path()).unwrap())
+        .expect("the bag was posted once");
+    assert!(
+        post.contains("Haunted Cemetery") && post.contains("Sophie"),
+        "{post}"
+    );
+    assert!(
+        !post.contains("somewhere~") && !post.contains("you!"),
+        "{post}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

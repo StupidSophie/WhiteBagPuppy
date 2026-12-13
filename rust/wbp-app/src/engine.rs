@@ -154,6 +154,18 @@ struct Posting {
     saved: Arc<AtomicUsize>,
 }
 
+/// The links, as the pup's settings ("webhook.url", "deaths.url" and the other boxes).
+fn link_settings(cfg: &PostConfig) -> HashMap<String, String> {
+    let mut settings = cfg.links.clone();
+    if let Some(u) = &cfg.url {
+        settings.insert("webhook.url".to_string(), u.clone());
+    }
+    if let Some(u) = &cfg.deaths_url {
+        settings.insert("deaths.url".to_string(), u.clone());
+    }
+    settings
+}
+
 /// The engine.
 pub struct Engine {
     sink: Sink,
@@ -167,6 +179,8 @@ pub struct Engine {
     /// the game's items and sprites, once read (in the background, so watching starts straight away)
     items: Arc<OnceLock<GameFiles>>,
     posting: Option<Posting>,
+    /// posting turned off while watching: kept, so turning it back on doesn't start a second outbox
+    parked: Option<Posting>,
     /// deaths already posted (name -> when), so the same death isn't posted twice
     deaths_posted: HashMap<String, i64>,
     upe: Option<Upe>,
@@ -193,6 +207,7 @@ impl Engine {
             packets: 0,
             items,
             posting: None,
+            parked: None,
             deaths_posted: HashMap::new(),
             upe: None,
             last_account: 0,
@@ -278,20 +293,44 @@ impl Engine {
         let poster =
             wbp_post::send::Poster::new(wbp_post::send::http(&cfg.user_agent), log, &cfg.outbox);
         let (jobs, thread) = poster.spawn();
-        let mut settings = cfg.links.clone();
-        if let Some(u) = &cfg.url {
-            settings.insert("webhook.url".to_string(), u.clone());
-        }
-        if let Some(u) = &cfg.deaths_url {
-            settings.insert("deaths.url".to_string(), u.clone());
-        }
         self.posting = Some(Posting {
+            settings: link_settings(&cfg),
             cfg,
-            settings,
             jobs,
             thread,
             saved: Arc::new(AtomicUsize::new(0)),
         });
+    }
+
+    /// New settings while watching. Posting and the UPE contest change in place, so the area and character already
+    /// seen are kept (starting over would forget them until the next area, and bags would say "somewhere~").
+    pub fn reconfigure(&mut self, posting: Option<PostConfig>, upe: Option<UpeConfig>) {
+        match posting {
+            Some(cfg) => match self.posting.take().or_else(|| self.parked.take()) {
+                // the same posting thread and outbox carry on, with the new links
+                Some(mut p) => {
+                    if let Some(d) = &cfg.save {
+                        let _ = std::fs::create_dir_all(d);
+                    }
+                    p.settings = link_settings(&cfg);
+                    p.cfg = cfg;
+                    self.posting = Some(p);
+                }
+                None => self.set_posting(cfg),
+            },
+            None => {
+                if let Some(p) = self.posting.take() {
+                    self.parked = Some(p);
+                }
+            }
+        }
+        match upe {
+            Some(u) => match self.upe.as_mut() {
+                Some(x) if x.props == u.props && x.run_file == u.run_file => x.pick |= u.pick,
+                _ => self.set_upe(u),
+            },
+            None => self.upe = None,
+        }
     }
 
     /// Turns the UPE contest on (its settings saved straight away).
@@ -922,7 +961,10 @@ impl Engine {
             self.track(a, &Packet::Other(0), 0);
             self.snapshots(a, 0, true);
         }
-        if let Some(p) = self.posting.take() {
+        for p in [self.posting.take(), self.parked.take()]
+            .into_iter()
+            .flatten()
+        {
             drop(p.jobs);
             let _ = p.thread.join();
         }

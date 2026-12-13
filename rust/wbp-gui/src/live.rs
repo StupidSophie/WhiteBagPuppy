@@ -25,12 +25,14 @@ pub enum Msg {
 }
 
 /// What the window asks the engine to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Cmd {
     /// "Use the character I'm on now"
     UpePick,
     /// "Post my contest total"
     UpePostTotal,
+    /// The settings changed: new posting links and UPE contest settings (none: off).
+    Settings(Box<(Option<PostConfig>, Option<UpeConfig>)>),
 }
 
 /// The UPE contest, from the shared settings: when it's on and this pup does the posting (so the Java pup and this
@@ -176,6 +178,10 @@ fn command(engine: &mut Engine, c: Cmd) {
             engine.upe_pick_now();
         }
         Cmd::UpePostTotal => engine.upe_post_total(),
+        Cmd::Settings(c) => {
+            let (posting, upe) = *c;
+            engine.reconfigure(posting, upe);
+        }
     }
 }
 

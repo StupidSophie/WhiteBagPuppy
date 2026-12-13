@@ -167,9 +167,14 @@ impl PupApp {
         }
     }
 
-    /// Posting settings changed: the engine takes them when it starts, so a pup that's watching starts again.
+    /// Posting settings changed: a pup that's watching takes them as it goes. It doesn't start over, which would
+    /// forget the area and character it has seen (bags would then say "somewhere~" and "you!").
     pub fn posting_changed(&mut self) {
-        if self.feed.is_some() {
+        let c = live::Cmd::Settings(Box::new((
+            live::post_config(&self.settings),
+            live::upe_config(&self.settings),
+        )));
+        if self.feed.is_some() && !self.ask(c) {
             self.stop_watching();
             self.start_watching();
         }
