@@ -368,6 +368,22 @@ fn bags_card(app: &mut PupApp, ui: &mut egui::Ui) {
         });
         ui.add_space(6.0);
     }
+    // say so when bags aren't going anywhere, and why
+    let why_not = if !app.settings.flag("rust.posting", false) {
+        Some("Bags aren't posted from this pup yet: turn on \"Post from this pup\" on Settings.")
+    } else if crate::live::post_config(&app.settings).is_none() {
+        Some("Bags aren't posted: add your /pup link (or a Discord webhook) on Settings.")
+    } else {
+        None
+    };
+    if let Some(line) = why_not {
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(line)
+                .font(draw::bold(12.5))
+                .color(pal.pink_ink),
+        );
+    }
     ui.add_space(8.0);
     ui.label(
         RichText::new("Post to Discord only when an item is at least")

@@ -102,7 +102,9 @@ contest mode, "Contest only", the UPE link, "Use the character I'm on now" (aski
 points) and "Post my contest total". The engine keeps the contest's settings in the window's shared settings (it
 reports the `contest.*` keys it changes, and the window saves them), so the window is the only one writing the file.
 
-It doesn't post until **Post from this pup** is on (Settings; `rust.posting=true`), so it and the Java pup don't both
+Bags, deaths and UPE posts find their way as the Java's `postUrl`: the `/pup` link in any box (bags, deaths, badges,
+UPE) wins, with `&kind=` naming Biscuit's channel (bags go to your loot channels), unless `biscuit.preferWebhooks`
+is on. It doesn't post until **Post from this pup** is on (Settings; `rust.posting=true`), so it and the Java pup don't both
 post the same bags while both are around. Changing where or what it posts restarts watching, as the engine takes its
 posting settings when it starts.
 

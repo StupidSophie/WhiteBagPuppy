@@ -44,6 +44,10 @@ pub struct PostConfig {
     /// only post a bag with an item at least this rare: 0 any, 1 uncommon ... 4 divine, 5 ([`SHINY_ONLY`]) only bags
     /// with a shiny item, from every bag colour ("discord.minRarity")
     pub min_rarity: u8,
+    /// every saved link box ("webhook.url", "deaths.url", "badges.url", "contest.webhook") and
+    /// "biscuit.preferWebhooks": where each kind of post goes is worked out from them as the Java's `postUrl` does
+    /// (the /pup link in any box wins, with `&kind=` saying which channel)
+    pub links: HashMap<String, String>,
     /// what the posts say they're from
     pub user_agent: String,
     /// where posts wait while Biscuit is restarting
@@ -271,7 +275,7 @@ impl Engine {
         let poster =
             wbp_post::send::Poster::new(wbp_post::send::http(&cfg.user_agent), log, &cfg.outbox);
         let (jobs, thread) = poster.spawn();
-        let mut settings = HashMap::new();
+        let mut settings = cfg.links.clone();
         if let Some(u) = &cfg.url {
             settings.insert("webhook.url".to_string(), u.clone());
         }
@@ -1040,6 +1044,8 @@ impl Engine {
         }) {
             return;
         }
+        // where bags go: the /pup link in any box (Biscuit's loot channels, kind=bags), else the bag webhook
+        let bag_url = Self::bag_url(p);
         let rare_enough = match min {
             0 => true,
             SHINY_ONLY => any_shiny,
@@ -1048,7 +1054,7 @@ impl Engine {
                 .any(|(_, r)| *r != Rarity::None && *r as u8 >= m),
         };
         if !rare_enough {
-            if p.cfg.url.is_some() {
+            if bag_url.is_some() {
                 self.note(if min == SHINY_ONLY {
                     "*sniffs* no shiny item in it, so it stays off Discord.".to_string()
                 } else {
@@ -1062,7 +1068,7 @@ impl Engine {
         }
         let (drop, items, sink) = (d.drop.clone(), self.items.clone(), self.sink.clone());
         let (url, mention, save, saved) = (
-            p.cfg.url.clone(),
+            bag_url,
             p.cfg.mention.clone(),
             p.cfg.save.clone(),
             p.saved.clone(),
@@ -1114,6 +1120,12 @@ impl Engine {
     }
 
     /// The contest's settings: written to its file, or (with none) what changed reported to the window.
+    /// Where bag posts go, as the Java's `postUrl("", null)`: none if no good link is saved.
+    fn bag_url(p: &Posting) -> Option<String> {
+        let u = wbp_post::links::post_url(&p.settings, "", None);
+        wbp_post::message::is_valid_url(&u).then_some(u)
+    }
+
     fn save_upe(&mut self) {
         let Some(u) = self.upe.as_mut() else { return };
         let p = u.contest.as_ref().map_or(&u.props, |c| &c.p).clone();

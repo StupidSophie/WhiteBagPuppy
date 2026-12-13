@@ -92,22 +92,18 @@ pub fn post_config(s: &Settings) -> Option<PostConfig> {
     if !s.flag("rust.posting", false) {
         return None;
     }
-    let url = s
-        .get("webhook.url")
-        .map(str::trim)
-        .filter(|u| !u.is_empty())
-        .map(wbp_post::message::with_scheme)?;
+    let links = link_boxes(s);
+    if !links.values().any(|u| wbp_post::message::is_valid_url(u)) {
+        return None;
+    }
     let kinds = BagKind::ALL
         .into_iter()
         .filter(|k| s.flag(&bag_key(*k), k.default_on()))
         .collect();
     Some(PostConfig {
-        url: Some(url),
-        deaths_url: s
-            .get("deaths.url")
-            .map(str::trim)
-            .filter(|u| !u.is_empty())
-            .map(wbp_post::message::with_scheme),
+        url: None,
+        deaths_url: None,
+        links,
         deaths: s.flag("deaths.on", true),
         screenshot: s.flag("screenshot", false),
         mention: s
@@ -123,8 +119,25 @@ pub fn post_config(s: &Settings) -> Option<PostConfig> {
             .filter(|v| *v <= wbp_app::SHINY_ONLY)
             .unwrap_or(0),
         user_agent: format!("WhiteBagPuppy/rust-{}", env!("CARGO_PKG_VERSION")),
-        outbox: PathBuf::from("outbox"),
+        outbox: data_dir(s).join("outbox"),
     })
+}
+
+/// The saved link boxes (bags, deaths, badges, UPE) and biscuit.preferWebhooks, tidied as the Java pup tidies them
+/// when it opens (Biscuit's new address, https:// where it was left off).
+pub fn link_boxes(s: &Settings) -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    for k in ["webhook.url", "deaths.url", "badges.url", "contest.webhook"] {
+        let v = s.get_or(k, "").trim();
+        if !v.is_empty() {
+            out.insert(k.to_string(), wbp_post::links::moved_biscuit(v));
+        }
+    }
+    let prefer = s.get_or("biscuit.preferWebhooks", "").trim();
+    if !prefer.is_empty() {
+        out.insert("biscuit.preferWebhooks".to_string(), prefer.to_string());
+    }
+    out
 }
 
 /// Starts the engine thread. Stops when `stop` is set (or the window's gone).
@@ -348,10 +361,27 @@ mod tests {
         s.set("notify.red", "true");
         let p = post_config(&s).unwrap();
         assert_eq!(
-            p.url.as_deref(),
+            p.links.get("webhook.url").map(String::as_str),
             Some("https://discord.com/api/webhooks/1/x")
         );
         assert!(p.kinds.contains(&BagKind::White) && p.kinds.contains(&BagKind::Red));
         assert!(!p.kinds.contains(&BagKind::Orange));
+    }
+
+    #[test]
+    fn bags_go_through_a_pup_link_in_any_box() {
+        // the /pup link saved only in the deaths box, at Biscuit's old address, and the bag box empty
+        let mut s = Settings::default();
+        s.set("rust.posting", "true");
+        s.set(
+            "deaths.url",
+            "femcore-production.up.railway.app/pup/post?code=abc&kind=deaths",
+        );
+        let p = post_config(&s).expect("a /pup link is enough to post");
+        let bags = wbp_post::links::post_url(&p.links, "", None);
+        assert_eq!(bags, "https://femcore.gay/pup/post?code=abc");
+        // and the sender says which channel: Biscuit's loot channels
+        let (to, _) = wbp_post::message::post_target(&bags);
+        assert!(to.ends_with("&kind=bags"), "{to}");
     }
 }
