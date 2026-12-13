@@ -118,7 +118,9 @@ Oryx 3's guarded hits, who used the incantation and runes), History (`fights-log
 into its board) and Boss Kills (`dps-log.txt`). **Me** has This character (stats against the class's caps, gear,
 inventory) and All characters (`character-items.txt`, and the Graveyard from `deaths.txt`). **Chat** has the chat
 (filtered and searchable) and Players (your party, who left or died near you, everyone in view with their gear).
-Those files are written beside the settings in the Java pup's formats, so both pups share them. Not ported yet:
+Settings has the Java pup's built-in backgrounds (Plain, Paw prints, Hearts, Stars, Clouds, Gingham, Confetti,
+Sunset and Glow, in the app's own colours so they follow dark mode), saved as `background.preset`. Your own picture
+(`background.png`) isn't in this pup yet. Those files are written beside the settings in the Java pup's formats, so both pups share them. Not ported yet:
 Boss Kills' realm-event merging, Close calls and the last hits before a death.
 
 `wbp-core` holds their logic: `dps` (the Java's `DpsTracker`: your damage rolled shot by shot with the map's dice,

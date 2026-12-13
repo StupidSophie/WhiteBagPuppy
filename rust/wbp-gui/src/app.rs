@@ -47,6 +47,8 @@ pub struct PupApp {
     /// the game's items and sprites, once the engine has read them
     pub files: Arc<OnceLock<wbp_items::GameFiles>>,
     pub pics: Pictures,
+    /// the background's textures
+    pub backgrounds: crate::backgrounds::Backgrounds,
     /// bags already seen on the Loot page
     loot_seen: usize,
     started: Instant,
@@ -83,6 +85,7 @@ impl PupApp {
             ctx: cc.egui_ctx.clone(),
             files: Arc::new(OnceLock::new()),
             pics: Pictures::default(),
+            backgrounds: Default::default(),
             loot_seen: 0,
             started: Instant::now(),
             frames: 0,
@@ -354,7 +357,8 @@ impl eframe::App for PupApp {
 
         // the page: its title, then its cards, scrolling when the window is smaller than they are
         let area = Rect::from_min_max(whole.min + Vec2::new(side_w, 0.0), whole.max);
-        ui.painter().rect_filled(area, 0.0, self.pal.page);
+        let preset = crate::backgrounds::Preset::of(self.settings.get("background.preset"));
+        self.backgrounds.paint(ui, preset, &self.pal, area);
         let mut page_ui = ui.new_child(
             egui::UiBuilder::new()
                 .max_rect(area)

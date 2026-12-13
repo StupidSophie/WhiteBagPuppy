@@ -1036,6 +1036,39 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
     }
     ui.add_space(10.0);
     ui.label(
+        RichText::new("Background")
+            .font(draw::bold(13.0))
+            .color(pal.ink),
+    );
+    ui.add_space(4.0);
+    let now = crate::backgrounds::Preset::of(app.settings.get("background.preset"));
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+        for p in crate::backgrounds::Preset::ALL {
+            let (r, resp) = ui.allocate_exact_size(Vec2::new(58.0, 46.0), Sense::click());
+            app.backgrounds.preview(ui, p, &pal, r.shrink(3.0));
+            let on = p == now;
+            ui.painter().rect_stroke(
+                r.shrink(1.5),
+                draw::rr(6.0),
+                egui::Stroke::new(
+                    if on { 3.0 } else { 2.0 },
+                    if on { pal.pink } else { pal.line },
+                ),
+                egui::StrokeKind::Middle,
+            );
+            let resp = resp.on_hover_text(p.label());
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if resp.clicked() && !on {
+                app.settings.set("background.preset", p.key());
+                app.save_settings();
+            }
+        }
+    });
+    ui.add_space(10.0);
+    ui.label(
         RichText::new("Main colour")
             .font(draw::bold(13.0))
             .color(pal.ink),

@@ -10,6 +10,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod backgrounds;
 mod chat_page;
 mod draw;
 mod fights;
