@@ -137,7 +137,8 @@ final class DiarySync {
                         persistLocked();
                         backoff = 5000L;
                     } catch (Exception err) {
-                        // Keep entries in memory and on the old disk queue; replay is safe because IDs are stable.
+                        // Restore in-memory entries too; retry is safe because IDs are stable and Biscuit deduplicates.
+                        PENDING.addAll(0, batch);
                         System.err.println("Bag Diary: couldn't update the pending queue: " + err.getClass().getSimpleName());
                     }
                 }
