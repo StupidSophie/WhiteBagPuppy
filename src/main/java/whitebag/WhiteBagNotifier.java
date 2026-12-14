@@ -509,8 +509,9 @@ public class WhiteBagNotifier {
             String u = got.toString().trim();
             if (DiscordWebhook.isBiscuitLink(u)) {
                 // saveSettings() reads the text field, so update it before saving or the old value wins.
-                if (urlField != null) urlField.setText(u);
-                settings.setProperty("webhook.url", u);
+                BiscuitLinks.preparePastedLink(settings, u, value -> {
+                    if (urlField != null) urlField.setText(value);
+                });
                 // badges go through Biscuit too (it picks the badge channel), unless they have their own webhook on purpose
                 if (DiscordWebhook.isDiscordWebhook(settings.getProperty("badges.url", ""))) settings.remove("badges.url");
                 saveSettings();
