@@ -2,7 +2,10 @@ package packets.packetcapture.sniff.assembly;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Regression tests for the TCP stream backlog guard. */
+/**
+ * Deterministic packet-loss simulation. Synthetic sequence numbers are inserted into the
+ * same pending-packet map used by TcpStreamBuilder, so no live network traffic is touched.
+ */
 public final class TcpStreamErrorHandlerTest {
     private TcpStreamErrorHandlerTest() {}
 
@@ -10,25 +13,57 @@ public final class TcpStreamErrorHandlerTest {
         TcpStreamErrorHandler handler = TcpStreamErrorHandler.INSTANCE;
         AtomicInteger resets = new AtomicInteger();
         AtomicInteger stops = new AtomicInteger();
+        AtomicInteger warnings = new AtomicInteger();
         handler.setErrorStopHandler(stops::incrementAndGet);
+        handler.setErrorMessageHandler((message, dump) -> {
+            if (message.startsWith("Packets missing.")) warnings.incrementAndGet();
+        });
 
         TcpStreamBuilder builder = new TcpStreamBuilder(resets::incrementAndGet, (data, address) -> {});
         builder.startAt(1);
-        // A large contiguous batch is not a packet-loss event and must be left for the stream builder to drain.
+
+        // 1. A large but contiguous arrival burst is healthy.
         for (long seq = 1; seq <= 100; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
-        if (stops.get() != 0 || builder.packetMap.size() != 100) {
-            throw new AssertionError("contiguous backlog must not stop the sniffer");
-        }
+        check(stops.get() == 0 && builder.packetMap.size() == 100, "contiguous traffic must not be treated as packet loss");
 
-        // A 100-segment backlog with the expected sequence missing is the actual recovery-limit case.
+        // 2. One dropped segment: advance to the next available sequence and warn once.
         builder.packetMap.clear();
+        builder.startAt(1);
+        for (long seq = 2; seq <= 97; seq++) builder.packetMap.put(seq, null);
+        handler.errorChecker(builder);
+        handler.errorChecker(builder);
+        check(builder.sequenseNumber == 2, "one missing segment should advance to the next available sequence");
+        check(warnings.get() == 1, "one continuous missing-packet episode should emit one warning");
+
+        // 3. Multiple holes in succession should advance without log flooding.
+        builder.packetMap.clear();
+        builder.startAt(1);
+        warnings.set(0);
+        for (long seq = 2; seq <= 97; seq++) builder.packetMap.put(seq, null);
+        handler.errorChecker(builder);
+        builder.packetMap.remove(2L);
+        builder.sequenseNumber = 3;
+        for (long seq = 4; seq <= 99; seq++) builder.packetMap.put(seq, null);
+        handler.errorChecker(builder);
+        handler.errorChecker(builder);
+        check(builder.sequenseNumber == 4, "successive missing segments should be skipped");
+        check(warnings.get() == 2, "separate gap episodes should each warn once, not on every check");
+
+        // 4. Sustained loss beyond the hard limit stops and resets the affected stream.
+        builder.packetMap.clear();
+        builder.startAt(1);
         for (long seq = 2; seq <= 101; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
-        if (stops.get() != 1 || resets.get() != 1 || !builder.packetMap.isEmpty()) {
-            throw new AssertionError("a 100-segment gap must stop once and reset the affected stream");
-        }
+        check(stops.get() == 1 && resets.get() == 1 && builder.packetMap.isEmpty(), "a 100-segment unresolved gap must stop once and reset the stream");
+        handler.errorChecker(builder);
+        check(stops.get() == 1, "a reset stream must not repeatedly trigger the hard stop");
 
+        handler.setErrorMessageHandler(null);
         handler.setErrorStopHandler(null);
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
     }
 }
