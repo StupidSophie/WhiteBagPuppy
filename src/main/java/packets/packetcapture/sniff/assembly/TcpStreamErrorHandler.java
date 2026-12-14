@@ -51,14 +51,8 @@ public class TcpStreamErrorHandler {
             return;
         }
 
-        long next = builder.sequenseNumber;
-        int searched = 0;
-        while (searched < SEARCH_LIMIT && !builder.packetMap.containsKey(next)) {
-            next++;
-            searched++;
-        }
-        if (searched == SEARCH_LIMIT || !builder.packetMap.containsKey(next)) return;
-
+        // A full unresolved buffer is fatal even if the next queued sequence is far
+        // outside the search window. Do not let an unbounded backlog accumulate.
         if (pending >= STOP_AT) {
             warned.remove(builder);
             stop();
@@ -66,13 +60,22 @@ public class TcpStreamErrorHandler {
             return;
         }
 
+        long expected = builder.sequenseNumber;
+        long next = expected;
+        int searched = 0;
+        while (searched < SEARCH_LIMIT && !builder.packetMap.containsKey(next)) {
+            next++;
+            searched++;
+        }
+        if (searched == SEARCH_LIMIT || !builder.packetMap.containsKey(next)) return;
+
         builder.sequenseNumber = next;
         TcpPacket packet = builder.packetMap.get(next);
         if (warned.add(builder)) {
             String error = packet == null
-                    ? "Packets missing. seq:" + (builder.sequenseNumber - next) + " outgoing:unknown"
+                    ? "Packets missing. seq:" + (next - expected) + " outgoing:unknown"
                     : "Packets missing. id:" + (builder.idNumber - packet.getIp4Packet().getIdentification())
-                        + " seq:" + (builder.sequenseNumber - packet.getSequenceNumber())
+                        + " seq:" + (next - expected)
                         + " outgoing:" + (packet.getDstPort() == 2050);
             errorMessage(error, error);
         }
