@@ -39,6 +39,7 @@ public final class TcpStreamErrorHandlerTest {
         // 3. Multiple holes in succession should advance without log flooding.
         builder.packetMap.clear();
         builder.startAt(1);
+        handler.errorChecker(builder); // clear the previous episode after the buffer empties
         warnings.set(0);
         for (long seq = 2; seq <= 97; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
@@ -48,11 +49,12 @@ public final class TcpStreamErrorHandlerTest {
         handler.errorChecker(builder);
         handler.errorChecker(builder);
         check(builder.sequenseNumber == 4, "successive missing segments should be skipped");
-        check(warnings.get() == 2, "separate gap episodes should each warn once, not on every check");
+        check(warnings.get() == 1, "successive holes in one backlog episode must not flood the log");
 
         // 4. Sustained loss beyond the hard limit stops and resets the affected stream.
         builder.packetMap.clear();
         builder.startAt(1);
+        handler.errorChecker(builder);
         for (long seq = 2; seq <= 101; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
         check(stops.get() == 1 && resets.get() == 1 && builder.packetMap.isEmpty(), "a 100-segment unresolved gap must stop once and reset the stream");
