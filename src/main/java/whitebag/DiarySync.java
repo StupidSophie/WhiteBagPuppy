@@ -118,7 +118,7 @@ final class DiarySync {
             }
 
             String link = WhiteBagNotifier.diarySyncLink();
-            if (link == null || !link.matches("https?://[^\\s/?#]+/pup/post\\?code=[\\w-]+")) {
+            if (link == null || !link.matches("https?://[^\\s/?#]+/pup/post\\?code=[\\w-]+(?:&kind=\\w+)?")) {
                 pause(IDLE_MS);
                 continue;
             }
