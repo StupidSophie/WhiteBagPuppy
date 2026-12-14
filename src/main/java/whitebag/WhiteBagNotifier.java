@@ -1916,6 +1916,14 @@ public class WhiteBagNotifier {
         return BiscuitLinks.biscuitLinkIn(settings);
     }
 
+    /** Link used only by the redacted local Bag Log sync. */
+    static String diarySyncLink() {
+        WhiteBagNotifier app = current;
+        if (app == null) return null;
+        String link = app.biscuitLink();
+        return DiscordWebhook.isBiscuitLink(link) ? link : null;
+    }
+
 
 
     /**
