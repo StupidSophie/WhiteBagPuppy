@@ -38,7 +38,7 @@ public class TcpStreamErrorHandler {
      * The old handler logged whenever the map was large, even when the expected packet was present;
      * its >=100 stop branch was also unreachable because the >95 branch came first.
      */
-    void errorChecker(TcpStreamBuilder builder) {
+    synchronized void errorChecker(TcpStreamBuilder builder) {
         int pending = builder.packetMap.size();
         if (pending < LOG_AT) {
             warned.remove(builder);
@@ -68,10 +68,12 @@ public class TcpStreamErrorHandler {
 
         builder.sequenseNumber = next;
         TcpPacket packet = builder.packetMap.get(next);
-        if (packet != null && warned.add(builder)) {
-            String error = "Packets missing. id:" + (builder.idNumber - packet.getIp4Packet().getIdentification())
-                    + " seq:" + (builder.sequenseNumber - packet.getSequenceNumber())
-                    + " outgoing:" + (packet.getDstPort() == 2050);
+        if (warned.add(builder)) {
+            String error = packet == null
+                    ? "Packets missing. seq:" + (builder.sequenseNumber - next) + " outgoing:unknown"
+                    : "Packets missing. id:" + (builder.idNumber - packet.getIp4Packet().getIdentification())
+                        + " seq:" + (builder.sequenseNumber - packet.getSequenceNumber())
+                        + " outgoing:" + (packet.getDstPort() == 2050);
             errorMessage(error, error);
         }
     }
