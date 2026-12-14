@@ -18,7 +18,7 @@ import java.util.Properties;
  * <p>Default points (the contest sheet, the same as Biscuit's upe_contest.py): dismantling tier 5 = 15, 4 = 10, 3 = 7,
  * 2 = 5, 1 = 1, a UT with no tier 7; then uncommon +1, rare +2, legendary +3, divine +5, shiny +4. ST items are a flat 7
  * instead of their tier (12 from the Shatters). A white bag from Oryx's Sanctuary or Moonlight Village +3, Umi or the
- * Shatters +5. Neo Reality Reactor +10, Neo Laser Rifle +5, other Neo weapons and armor +3; Neo rings and cores don't
+ * Shatters +5. Neo Reality Reactor +25, Neo Laser Rifle +5, other Neo weapons and armor +3; Neo rings and cores don't
  * count. A Forge craft of a UT is 5 with Concentrated Soul Fire, 0 without (plus the item's own points the first time);
  * forging an ST scores nothing (December 2026).
  * All of them can be changed in the settings (contest.points.*).
@@ -174,7 +174,7 @@ final class Contest {
     }
 
     /**
-     * Extra points for particular items, on top of everything else: "Neo Reality Reactor=10; Neo Laser Rifle=5" by default
+     * Extra points for particular items, on top of everything else: "Neo Reality Reactor=25; Neo Laser Rifle=5" by default
      * (contest.points.itemBonus, like "Neo Reality Reactor=10; Some Item=1"), and every other Neo weapon and armor
      * contest.points.neoGear (3). Shiny versions count too.
      */
