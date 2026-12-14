@@ -3165,7 +3165,7 @@ public class WhiteBagNotifier {
         String items = String.join(", ", drop.itemNames());
         log((accounts.size() > 1 ? account.prefix() : "") + "*BARK BARK!* " + drop.bagName + " bag in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "!!" + (items.isEmpty() ? "" : " " + items)
                 + (drop.note == null ? "" : "\n    " + drop.note)
-                + (drop.newToCollection.isEmpty() ? "" : "\n    *gasp* new for your collection: " + String.join(", ", drop.newToCollection) + "!"));
+                + (drop.newToCollection.isEmpty() ? "" : "\n    *gasp* new for your collection: " + String.join(", ", drop.newToCollection) + "!"), account);
         SwingUtilities.invokeLater(() -> {
             bagsToday++;
             if (processor != null) status.set(foundText(), true);
@@ -3857,9 +3857,19 @@ public class WhiteBagNotifier {
     private final StringBuilder earlyLog = new StringBuilder();
 
     private void log(String msg) {
+        log(msg, selected);
+    }
+
+    /** Keep the source account's RotMG character with account-specific diary entries. */
+    private void log(String msg, Account account) {
         String line = "[" + new SimpleDateFormat("HH:mm:ss").format(new Date()) + "] " + LogTabs.noEmoji(msg) + "\n";
         System.out.print(line);
-        LogFile.add(LogTabs.noEmoji(msg));
+        String character = "";
+        try {
+            if (account != null) character = account.me.myName();
+        } catch (RuntimeException ignored) {
+        }
+        LogFile.add(LogTabs.noEmoji(msg), character);
         SwingUtilities.invokeLater(() -> {
             if (logArea == null) {
                 earlyLog.append(line);
