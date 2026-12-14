@@ -43,7 +43,7 @@ public final class TcpStreamErrorHandlerTest {
         warnings.set(0);
         for (long seq = 2; seq <= 97; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
-        builder.packetMap.remove(2L);
+        builder.packetMap.remove(3L);
         builder.sequenseNumber = 3;
         for (long seq = 4; seq <= 99; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
