@@ -232,15 +232,19 @@ public final class AllTests {
                 "plain webhooks get nothing extra");
     }
 
-    /** Pasting a new link must become the active saved link, not leave an older setting in place. */
+    /** Pasting updates the field before saveSettings reads it, so the previous link cannot overwrite it. */
     static void pastedBiscuitLink() {
         System.out.println("Pasted Biscuit link");
         java.util.Properties s = new java.util.Properties();
-        s.setProperty("webhook.url", "https://femcore.gay/pup/post?code=old");
+        String old = "https://femcore.gay/pup/post?code=old";
         String pasted = "https://femcore.gay/pup/post?code=new";
-        s.setProperty("webhook.url", pasted);
-        expectEq(pasted, s.getProperty("webhook.url"), "the pasted Biscuit link replaces the old one");
-        expectEq(pasted, BiscuitLinks.biscuitLinkIn(s), "bag posts pick up the pasted link");
+        s.setProperty("webhook.url", old);
+        String[] field = {old};
+        BiscuitLinks.preparePastedLink(s, pasted, value -> field[0] = value);
+        // saveSettings() takes its value from the text field; model that final assignment.
+        s.setProperty("webhook.url", field[0]);
+        expectEq(pasted, s.getProperty("webhook.url"), "the pasted link survives the save");
+        expectEq(pasted, BiscuitLinks.biscuitLinkIn(s), "bag posts use the pasted link");
     }
 
     /** Online status must use the same Biscuit-link priority as bag posts, not a stale deaths link. */
