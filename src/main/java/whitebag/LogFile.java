@@ -106,7 +106,7 @@ final class LogFile {
             SEND.submit(() -> {
                 HttpURLConnection con = null;
                 try {
-                    String json = "{\\"entries\\":[{\\"id\\":\\""+id+"\\",\\"line\\":\\""+escape(line)+"\\"}]}";
+                    String json = "{\"entries\":[{\"id\":\""+id+"\",\"line\":\""+escape(line)+"\"}]}";
                     byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
                     con = (HttpURLConnection) new URL(endpoint).openConnection();
                     con.setRequestMethod("POST");
