@@ -31,6 +31,15 @@ final class DiarySync {
 
     private DiarySync() { }
 
+    /** Start at app launch too, so a queue left by the previous run drains even before a new log line arrives. */
+    static void start() {
+        synchronized (LOCK) {
+            loadLocked();
+            startWorkerLocked();
+            LOCK.notifyAll();
+        }
+    }
+
     static void enqueue(String redactedLine) {
         if (redactedLine == null || redactedLine.length() == 0) return;
         synchronized (LOCK) {
@@ -43,14 +52,17 @@ final class DiarySync {
                 System.err.println("Bag Diary: couldn't save the pending entry: " + err.getClass().getSimpleName());
                 return;
             }
-            if (!started) {
-                started = true;
-                Thread t = new Thread(DiarySync::run, "bag diary sync");
-                t.setDaemon(true);
-                t.start();
-            }
+            startWorkerLocked();
             LOCK.notifyAll();
         }
+    }
+
+    private static void startWorkerLocked() {
+        if (started) return;
+        started = true;
+        Thread t = new Thread(DiarySync::run, "bag diary sync");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static Path queuePath() {
