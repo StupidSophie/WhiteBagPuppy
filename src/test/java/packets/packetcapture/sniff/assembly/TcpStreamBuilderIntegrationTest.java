@@ -105,8 +105,8 @@ public final class TcpStreamBuilderIntegrationTest {
         put16(ip, 4, identification);
         ip[8] = 64;
         ip[9] = 6; // TCP
-        ip[12] = 192; ip[13] = 0; ip[14] = 2; ip[15] = 1;
-        ip[16] = 198; ip[17] = 51; ip[18] = 100; ip[19] = 2;
+        ip[12] = (byte) 192; ip[13] = 0; ip[14] = 2; ip[15] = 1;
+        ip[16] = (byte) 198; ip[17] = 51; ip[18] = 100; ip[19] = 2;
         System.arraycopy(tcp, 0, ip, 20, tcp.length);
 
         Ip4Packet ipv4 = new Ip4Packet(ip, null);
