@@ -13,6 +13,7 @@ public final class AllTests {
     public static void main(String[] args) throws Exception {
         java.awt.GraphicsEnvironment.isHeadless();
         packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
+        packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
         upgradeRules();
         upgradeAfterBusyMoment();
         upgradeAfterRealGap();
