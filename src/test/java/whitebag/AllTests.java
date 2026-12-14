@@ -20,6 +20,7 @@ public final class AllTests {
         runningBehindNote();
         healthChip();
         biscuitLinks();
+        pastedBiscuitLink();
         onlineStatusUsesSharedBiscuitLink();
         upeTierFixes();
         sharpPictures();
@@ -229,6 +230,17 @@ public final class AllTests {
         expectEq("https://femcore.gay/pup/post?code=ab-1&kind=upe", BiscuitLinks.upeUrl(s), "UPE posts go through the /pup link");
         expectEq("https://discord.com/api/webhooks/1/x", BiscuitLinks.withGear("https://discord.com/api/webhooks/1/x", null),
                 "plain webhooks get nothing extra");
+    }
+
+    /** Pasting a new link must become the active saved link, not leave an older setting in place. */
+    static void pastedBiscuitLink() {
+        System.out.println("Pasted Biscuit link");
+        java.util.Properties s = new java.util.Properties();
+        s.setProperty("webhook.url", "https://femcore.gay/pup/post?code=old");
+        String pasted = "https://femcore.gay/pup/post?code=new";
+        s.setProperty("webhook.url", pasted);
+        expectEq(pasted, s.getProperty("webhook.url"), "the pasted Biscuit link replaces the old one");
+        expectEq(pasted, BiscuitLinks.biscuitLinkIn(s), "bag posts pick up the pasted link");
     }
 
     /** Online status must use the same Biscuit-link priority as bag posts, not a stale deaths link. */
