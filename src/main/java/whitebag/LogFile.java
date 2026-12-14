@@ -128,13 +128,13 @@ final class LogFile {
         }
         private static String escape(String s) {
             StringBuilder b = new StringBuilder();
-            for (int i=0;i<s.length();i++) {
-                char c=s.charAt(i);
-                if (c=='\\' || c=='"') b.append('\\').append(c);
-                if (c=='\\' || c=='"') b.append('\\').append(c);
-                if (c=='\\' || c=='"') b.append('\\').append(c);
-                if (c=='\\' || c=='"') b.append('\\').append(c);
-                else if (c<32) b.append(' ');
+            for (int i = 0; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c == '\\' || c == '"') b.append('\\').append(c);
+                else if (c == '\n') b.append("\\n");
+                else if (c == '\r') b.append("\\r");
+                else if (c == '\t') b.append("\\t");
+                else if (c < 32) b.append(' ');
                 else b.append(c);
             }
             return b.toString();
