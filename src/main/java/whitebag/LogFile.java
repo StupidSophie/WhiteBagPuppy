@@ -42,7 +42,7 @@ final class LogFile {
         String line = stamp + "  " + safe;
         queue.offer(line);
         // Sync only the already-redacted local log through the personal Biscuit link.
-        DiarySync.send(line, WhiteBagNotifier.diarySyncLink());
+        DiarySync.enqueue(line);
     }
 
     private static synchronized void start() {
@@ -92,53 +92,4 @@ final class LogFile {
         }
     }
     
-    /** Private Bag Log transport. It sends redacted text only; never chat or attachment data. */
-    private static final class DiarySync {
-        private static final java.util.concurrent.ExecutorService SEND = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "bag diary sync");
-            t.setDaemon(true);
-            return t;
-        });
-        static void send(String line, String link) {
-            if (line == null || link == null || !link.matches("https?://[^\\s/?#]+/pup/post\\?code=[\\w-]+")) return;
-            final String endpoint = link.replace("/pup/post?", "/pup/diary?");
-            final String id = UUID.randomUUID().toString();
-            SEND.submit(() -> {
-                HttpURLConnection con = null;
-                try {
-                    String json = "{\"entries\":[{\"id\":\""+id+"\",\"line\":\""+escape(line)+"\"}]}";
-                    byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-                    con = (HttpURLConnection) new URL(endpoint).openConnection();
-                    con.setRequestMethod("POST");
-                    con.setConnectTimeout(5000);
-                    con.setReadTimeout(8000);
-                    con.setDoOutput(true);
-                    con.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                    con.setRequestProperty("User-Agent", "WhiteBagPuppy-Diary");
-                    con.setFixedLengthStreamingMode(bytes.length);
-                    try (OutputStream out = con.getOutputStream()) { out.write(bytes); }
-                    int status = con.getResponseCode();
-                    if (status < 200 || status >= 300) System.err.println("Bag Diary sync HTTP " + status);
-                } catch (Exception ignored) {
-                    // Local pup-log.txt remains the fallback; a later line will retry the connection.
-                } finally {
-                    if (con != null) con.disconnect();
-                }
-            });
-        }
-        private static String escape(String s) {
-            StringBuilder b = new StringBuilder();
-            for (int i = 0; i < s.length(); i++) {
-                char c = s.charAt(i);
-                if (c == '\\' || c == '"') b.append('\\').append(c);
-                else if (c == '\n') b.append("\\n");
-                else if (c == '\r') b.append("\\r");
-                else if (c == '\t') b.append("\\t");
-                else if (c < 32) b.append(' ');
-                else b.append(c);
-            }
-            return b.toString();
-        }
-    }
-
 }
