@@ -34,7 +34,7 @@ final class LogFile {
     private static final LinkedBlockingQueue<String> queue = new LinkedBlockingQueue<>(5000);
     private static volatile boolean started;
 
-    static void add(String msg) {
+    static void add(String msg, String playerName) {
         if (msg == null) return;
         start();
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date());
@@ -42,7 +42,7 @@ final class LogFile {
         String line = stamp + "  " + safe;
         queue.offer(line);
         // Sync only the already-redacted local log through the personal Biscuit link.
-        DiarySync.enqueue(line);
+        DiarySync.enqueue(line, playerName);
     }
 
     private static synchronized void start() {
