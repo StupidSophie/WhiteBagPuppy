@@ -40,7 +40,7 @@ public class TcpStreamErrorHandler {
      */
     void errorChecker(TcpStreamBuilder builder) {
         int pending = builder.packetMap.size();
-        if (pending <= LOG_AT) {
+        if (pending < LOG_AT) {
             warned.remove(builder);
             return;
         }
