@@ -14,8 +14,7 @@ CLS="$OUT/classes"
 rm -rf "$CLS"; mkdir -p "$CLS"
 
 find "$HERE/src/main/java" -name "*.java" > "$OUT/sources.txt"
-javac --release 8 -nowarn -encoding UTF-8 -cp "$LIB" -d "$CLS" @"$OUT/sources.txt" 2>&1 \
-  | grep -v "^Note:\|warning: \[options\]\|^1 warning\|^[0-9]* warnings\|JAVA_TOOL_OPTIONS\|_JAVA_OPTIONS" || true
+javac --release 8 -nowarn -encoding UTF-8 -cp "$LIB" -d "$CLS" @"$OUT/sources.txt"
 test -f "$CLS/whitebag/WhiteBagNotifier.class"
 cp -r "$HERE/src/main/resources/." "$CLS/"
 mkdir -p "$CLS/META-INF/licenses"
