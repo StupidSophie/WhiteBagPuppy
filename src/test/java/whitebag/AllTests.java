@@ -12,6 +12,7 @@ import static whitebag.TestKit.*;
 public final class AllTests {
     public static void main(String[] args) throws Exception {
         java.awt.GraphicsEnvironment.isHeadless();
+        packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
         upgradeRules();
         upgradeAfterBusyMoment();
         upgradeAfterRealGap();
