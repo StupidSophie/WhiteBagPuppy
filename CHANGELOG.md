@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.37
+
+- **Changed (UPE):** the Neo Reality Reactor bonus is now 25 points instead of 10, matching Biscuit.
+
 ## 2.34.36
 
 - **New:** you can now hide the Chat notification badge in Settings > Look and sounds. Chat notifications still work normally.
