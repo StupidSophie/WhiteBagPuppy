@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.41
+
+- **Fixed:** TCP packet reassembly no longer checks the newest received packet when deciding whether a queued packet has payload.
+- **Fixed:** missing-packet warnings no longer repeat for every packet in a sustained gap; the sniffer now recovers from bounded packet gaps and resets a stream that cannot recover.
+- **Improved:** added packet-level TCP reassembly tests for out-of-order segments, ACK-only packets and controlled packet loss.
+
 ## 2.34.40
 
 - **Fixed:** pasting a new Biscuit pup link no longer gets overwritten by the previous link when settings are saved.
