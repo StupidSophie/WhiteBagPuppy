@@ -1,6 +1,7 @@
 package packets.packetcapture.sniff.assembly;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Deterministic packet-loss simulation. Synthetic sequence numbers are inserted into the
@@ -14,9 +15,13 @@ public final class TcpStreamErrorHandlerTest {
         AtomicInteger resets = new AtomicInteger();
         AtomicInteger stops = new AtomicInteger();
         AtomicInteger warnings = new AtomicInteger();
+        AtomicReference<String> lastWarning = new AtomicReference<>();
         handler.setErrorStopHandler(stops::incrementAndGet);
         handler.setErrorMessageHandler((message, dump) -> {
-            if (message.startsWith("Packets missing.")) warnings.incrementAndGet();
+            if (message.startsWith("Packets missing.")) {
+                warnings.incrementAndGet();
+                lastWarning.set(message);
+            }
         });
 
         TcpStreamBuilder builder = new TcpStreamBuilder(resets::incrementAndGet, (data, address) -> {});
@@ -35,6 +40,7 @@ public final class TcpStreamErrorHandlerTest {
         handler.errorChecker(builder);
         check(builder.sequenseNumber == 2, "one missing segment should advance to the next available sequence");
         check(warnings.get() == 1, "one continuous missing-packet episode should emit one warning");
+        check(lastWarning.get().contains("seq:1"), "gap diagnostic should report the skipped sequence distance");
 
         // 3. Multiple holes in succession should advance without log flooding.
         builder.packetMap.clear();
