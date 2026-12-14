@@ -40,17 +40,23 @@ public final class TcpStreamBuilderIntegrationTest {
 
     private static void ackOnlyPacketDoesNotAdvanceTheByteStream() {
         ByteArrayOutputStream received = new ByteArrayOutputStream();
+        AtomicInteger streamCalls = new AtomicInteger();
         TcpStreamBuilder builder = new TcpStreamBuilder(() -> { },
-                (data, address) -> received.write(data, 0, data.length));
+                (data, address) -> {
+                    streamCalls.incrementAndGet();
+                    received.write(data, 0, data.length);
+                });
         builder.startAt(2000);
 
         builder.streamBuilder(packet(2000, 1, new byte[0]));
         check(builder.sequenseNumber == 2000, "an ACK-only packet must not advance the TCP byte sequence");
         check(received.size() == 0, "an ACK-only packet must not emit application payload");
+        check(streamCalls.get() == 0, "an ACK-only packet must not call the application stream handler");
 
         builder.streamBuilder(packet(2000, 2, bytes("OK")));
         check(Arrays.equals(bytes("OK"), received.toByteArray()),
                 "payload at the unchanged sequence must still be delivered");
+        check(streamCalls.get() == 1, "only the packet carrying payload should reach the application stream handler");
         check(builder.sequenseNumber == 2002, "payload bytes must advance the sequence by their exact length");
     }
 
