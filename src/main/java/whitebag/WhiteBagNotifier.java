@@ -413,6 +413,7 @@ public class WhiteBagNotifier {
         Theme.installUi();
         WhiteBagNotifier app = new WhiteBagNotifier();
         current = app;
+        DiarySync.start(); // drain any Bag Diary entries left queued by the previous run
         SwingUtilities.invokeLater(app::buildGui);
         SwingUtilities.invokeLater(Crash::started); // runs after the window is built
         if (rescued != null) SwingUtilities.invokeLater(() -> app.log(rescued));
