@@ -784,12 +784,9 @@ public class WhiteBagNotifier {
      * leaderboard's "What they're wearing" needs their gear from this report.
      */
     private String onlineUrl() {
-        for (String u : new String[]{settings.getProperty("deaths.url", ""), settings.getProperty("webhook.url", ""), settings.getProperty("badges.url", ""),
-                settings.getProperty("contest.webhook", "")}) {
-            String o = GuildOnline.urlFor(u);
-            if (o != null) return o;
-        }
-        return null;
+        // Use the same link selection as bag posts and the other Biscuit features. Keeping a
+        // separate order here can select a stale deaths link and make online reports return 401.
+        return GuildOnline.urlFor(BiscuitLinks.biscuitLinkIn(settings));
     }
 
     /** Sends Biscuit the game's pictures of items femcore.gay is missing (ItemPictures). */

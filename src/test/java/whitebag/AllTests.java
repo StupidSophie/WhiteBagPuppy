@@ -20,6 +20,7 @@ public final class AllTests {
         runningBehindNote();
         healthChip();
         biscuitLinks();
+        onlineStatusUsesSharedBiscuitLink();
         upeTierFixes();
         sharpPictures();
         noStForging();
@@ -228,6 +229,22 @@ public final class AllTests {
         expectEq("https://femcore.gay/pup/post?code=ab-1&kind=upe", BiscuitLinks.upeUrl(s), "UPE posts go through the /pup link");
         expectEq("https://discord.com/api/webhooks/1/x", BiscuitLinks.withGear("https://discord.com/api/webhooks/1/x", null),
                 "plain webhooks get nothing extra");
+    }
+
+    /** Online status must use the same Biscuit-link priority as bag posts, not a stale deaths link. */
+    static void onlineStatusUsesSharedBiscuitLink() {
+        System.out.println("Online status Biscuit link");
+        java.util.Properties s = new java.util.Properties();
+        s.setProperty("deaths.url", "https://femcore.gay/pup/post?code=expired");
+        s.setProperty("webhook.url", "https://femcore.gay/pup/post?code=current");
+        expectEq("https://femcore.gay/pup/online?code=current",
+                GuildOnline.urlFor(BiscuitLinks.biscuitLinkIn(s)),
+                "online status uses the active-priority bag link rather than an older deaths link");
+
+        s.remove("webhook.url");
+        expectEq("https://femcore.gay/pup/online?code=expired",
+                GuildOnline.urlFor(BiscuitLinks.biscuitLinkIn(s)),
+                "the deaths link still works when it is the only Biscuit link");
     }
 
     /** UPE tier fixes (Boundless Vessel is tier 5): each entry in TIER_FIXES reads back as its tier. */
