@@ -61,6 +61,14 @@ public final class TcpStreamErrorHandlerTest {
         handler.errorChecker(builder);
         check(stops.get() == 1, "a reset stream must not repeatedly trigger the hard stop");
 
+        // 5. A full buffer must still stop when every queued sequence is beyond
+        // the handler's bounded search window.
+        builder.startAt(1);
+        for (long seq = 100002; seq <= 100101; seq++) builder.packetMap.put(seq, null);
+        handler.errorChecker(builder);
+        check(stops.get() == 2 && resets.get() == 2 && builder.packetMap.isEmpty(),
+                "a full buffer outside the search window must still stop and reset");
+
         handler.setErrorMessageHandler(null);
         handler.setErrorStopHandler(null);
     }
