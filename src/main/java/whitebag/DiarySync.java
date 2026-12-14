@@ -40,11 +40,13 @@ final class DiarySync {
         }
     }
 
-    static void enqueue(String redactedLine) {
+    static void enqueue(String redactedLine, String playerName) {
         if (redactedLine == null || redactedLine.length() == 0) return;
+        String player = playerName == null ? "" : playerName.trim();
+        if (player.length() > 40) player = player.substring(0, 40);
         synchronized (LOCK) {
             loadLocked();
-            PENDING.add(new Entry(UUID.randomUUID().toString(), redactedLine));
+            PENDING.add(new Entry(UUID.randomUUID().toString(), player, redactedLine));
             try {
                 persistLocked();
             } catch (Exception err) {
@@ -76,12 +78,16 @@ final class DiarySync {
         if (!Files.isRegularFile(file)) return;
         try {
             for (String row : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                int tab = row.indexOf('\t');
-                if (tab <= 0 || tab == row.length() - 1) continue;
+                int first = row.indexOf('\t');
+                if (first <= 0 || first == row.length() - 1) continue;
                 try {
-                    String id = row.substring(0, tab);
-                    String line = new String(Base64.getDecoder().decode(row.substring(tab + 1)), StandardCharsets.UTF_8);
-                    if (id.length() <= 80 && line.length() <= 2000) PENDING.add(new Entry(id, line));
+                    String id = row.substring(0, first);
+                    int second = row.indexOf('\t', first + 1);
+                    // Older queue rows contained only id + line; keep them deliverable during upgrade.
+                    String player = second < 0 ? "" : new String(Base64.getDecoder().decode(row.substring(first + 1, second)), StandardCharsets.UTF_8);
+                    String encodedLine = second < 0 ? row.substring(first + 1) : row.substring(second + 1);
+                    String line = new String(Base64.getDecoder().decode(encodedLine), StandardCharsets.UTF_8);
+                    if (id.length() <= 80 && player.length() <= 40 && line.length() <= 2000) PENDING.add(new Entry(id, player, line));
                 } catch (IllegalArgumentException ignored) { }
             }
         } catch (Exception err) {
@@ -96,7 +102,7 @@ final class DiarySync {
         Path tmp = file.resolveSibling(file.getFileName().toString() + ".tmp");
         List<String> rows = new ArrayList<String>();
         for (Entry e : PENDING) {
-            rows.add(e.id + "\t" + Base64.getEncoder().encodeToString(e.line.getBytes(StandardCharsets.UTF_8)));
+            rows.add(e.id + "\t" + Base64.getEncoder().encodeToString(e.player.getBytes(StandardCharsets.UTF_8)) + "\t" + Base64.getEncoder().encodeToString(e.line.getBytes(StandardCharsets.UTF_8)));
         }
         Files.write(tmp, rows, StandardCharsets.UTF_8);
         try {
@@ -158,8 +164,8 @@ final class DiarySync {
             for (int i = 0; i < entries.size(); i++) {
                 if (i > 0) json.append(',');
                 Entry e = entries.get(i);
-                json.append("{\"id\":\"").append(escape(e.id)).append("\",\"line\":\"")
-                    .append(escape(e.line)).append("\"}");
+                json.append("{\"id\":\"").append(escape(e.id)).append("\",\"player\":\"")
+                    .append(escape(e.player)).append("\",\"line\":\"").append(escape(e.line)).append("\"}");
             }
             json.append("]}");
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
@@ -201,7 +207,8 @@ final class DiarySync {
 
     private static final class Entry {
         final String id;
+        final String player;
         final String line;
-        Entry(String id, String line) { this.id = id; this.line = line; }
+        Entry(String id, String player, String line) { this.id = id; this.player = player; this.line = line; }
     }
 }
