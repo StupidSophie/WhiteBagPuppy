@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.40
+
+- **Fixed:** pasting a new Biscuit pup link no longer gets overwritten by the previous link when settings are saved.
+
 ## 2.34.39
 
 - **Fixed:** online status could use an older Biscuit link when more than one link was configured, causing updates to fail with HTTP 401. It now uses the same Biscuit-link selection as bag posts.
