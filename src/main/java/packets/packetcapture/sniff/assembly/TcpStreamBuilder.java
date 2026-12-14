@@ -53,7 +53,7 @@ public class TcpStreamBuilder {
             while (packetMap.containsKey(sequenseNumber)) {
                 TcpPacket packetSeqed = packetMap.remove(sequenseNumber);
                 idNumber = packetSeqed.getIp4Packet().getIdentification();
-                if (packetSeqed.getPayload() != null) {
+                if (packetSeqed.getPayloadSize() > 0) {
                     sequenseNumber += packetSeqed.getPayloadSize();
                     packetStream.stream(packetSeqed.getPayload(), packetSeqed.getIp4Packet().getSrcAddr());
                 }
