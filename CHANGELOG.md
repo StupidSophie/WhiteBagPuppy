@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.42
+
+- **New: Divine drop sound.** The pup plays a special four-note chime when a Divine item drops, in any bag colour. Turn it on or off in **Bags to sniff for**; it starts enabled and follows your master sound and volume settings. You can use your own sound by placing `divine.wav` in the `sounds` folder.
+
 ## 2.34.41
 
 - **Fixed:** TCP packet reassembly no longer checks the newest received packet when deciding whether a queued packet has payload.
