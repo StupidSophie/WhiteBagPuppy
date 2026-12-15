@@ -76,6 +76,10 @@ final class Account {
         default void contestDied(Account a, int charId, String killedBy) {
         }
 
+        /** A bag containing a Divine item (any bag colour, even if that bag isn't selected for Discord). */
+        default void divine(Account a, BagDrop drop) {
+        }
+
         /** A bag with a shiny item in it (any bag colour). */
         default void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
         }
@@ -220,8 +224,13 @@ final class Account {
             } catch (Throwable ignored) {
             }
             LootStats.add(d, key);
+            boolean divine = false;
             java.util.List<String> shinies = new java.util.ArrayList<>();
-            for (ItemInfo it : d.items()) if (LootBook.isShiny(it.id)) shinies.add(it.name);
+            for (ItemInfo it : d.items()) {
+                if (it.enchant == Enchant.DIVINE) divine = true;
+                if (LootBook.isShiny(it.id)) shinies.add(it.name);
+            }
+            if (divine) host.divine(this, d);
             if (!shinies.isEmpty()) host.shiny(this, d, shinies);
             host.contestBag(this, d); // the contest goes by character number, not by which account the pup thinks this is
             if (lootPage != null) lootPage.changed();
