@@ -340,6 +340,9 @@ public class WhiteBagNotifier {
                     + (c.by.isEmpty() ? "" : " from " + c.by) + (c.where.isEmpty() ? "" : " in " + c.where)
                     + (c.escaped ? ", and you got out of there" : ", but you made it") + ". (Me > Characters > All characters > Close calls)");
         }
+        @Override public void divine(Account a, BagDrop drop) {
+            if (!"false".equals(settings.getProperty("divine.sound", "true"))) Squeak.playDivine();
+        }
         @Override public void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*sparkly zoomies* SHINY! " + String.join(", ", shinies) + " in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "! (Loot > Collection > Shinies)");
             if (!"false".equals(settings.getProperty("shiny.sound", "true"))) {
@@ -2677,6 +2680,16 @@ public class WhiteBagNotifier {
         bagsCard.add(Box.createVerticalStrut(14));
         bagsCard.add(fitsWidth(grid));
         applyWatched();
+        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
+                !"false".equals(settings.getProperty("divine.sound", "true")));
+        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
+        divineSound.addActionListener(e -> {
+            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
+            saveSettings();
+            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
+        });
+        section(bagsCard, divineSound, 12);
+
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
         section(bagsCard, rarityLabel, 16);

@@ -29,6 +29,7 @@ public final class AllTests {
         noStForging();
         noAgentsOfOryx();
         guessBagPlace();
+        divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -278,6 +279,15 @@ public final class AllTests {
             if (got == null || got != Integer.parseInt(part.substring(eq + 1).trim())) bad++;
         }
         expectEq(0, bad, "every tier fix reads back");
+    }
+
+    /** Divine rarity is the fourth unlocked enchantment slot and is detected independently of bag colour. */
+    static void divineRarity() {
+        System.out.println("Divine item rarity");
+        expectEq(Enchant.DIVINE, Enchant.of(enchants(0x111, 0x222, 0x333, 0x444, -3)),
+                "four unlocked enchantment slots are Divine");
+        expectEq(Enchant.LEGENDARY, Enchant.of(enchants(0x111, 0x222, 0x333, -3)),
+                "three unlocked enchantment slots are Legendary");
     }
 
     /** A bag's place guessed from its items when the pup missed the area change (2.34.34). Uses the Loot Book's names. */
