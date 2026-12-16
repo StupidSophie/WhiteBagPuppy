@@ -54,9 +54,30 @@ final class UpeMini {
         if (window == null) build();
         refresh();
         window.setVisible(true);
+        applyOpacity();
         if (tick == null) {
             tick = new Timer(1000, e -> refresh());
             tick.start();
+        }
+    }
+
+    /** Saves and applies the mini window's translucent look. */
+    void setTransparent(boolean transparent) {
+        settings.setProperty("upe.mini.transparent", String.valueOf(transparent));
+        save.run();
+        SwingUtilities.invokeLater(this::applyOpacity);
+    }
+
+    boolean isTransparent() {
+        return "true".equals(settings.getProperty("upe.mini.transparent"));
+    }
+
+    private void applyOpacity() {
+        if (window == null || !window.isDisplayable()) return;
+        try {
+            window.setOpacity(isTransparent() ? 0.72f : 1.0f);
+        } catch (UnsupportedOperationException | IllegalComponentStateException ignored) {
+            // Some graphics systems do not support translucent windows.
         }
     }
 
