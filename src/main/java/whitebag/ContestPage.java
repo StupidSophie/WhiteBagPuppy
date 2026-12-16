@@ -49,6 +49,7 @@ final class ContestPage extends MoreTabs.Page {
     private final Pixel.Check on;
     private final JTextField url;
     private Pixel.Check mini;
+    private Pixel.Check miniTransparent;
     /** Holds the "Undo: go back to …" button while there's a run to go back to. */
     private final JPanel undoRow = new JPanel();
     private String undoShown;
@@ -167,6 +168,11 @@ final class ContestPage extends MoreTabs.Page {
             ctl.save();
         });
         top.add(row(mini));
+        miniTransparent = new Pixel.Check("Transparent mini UPE box", ctl.mini().isTransparent());
+        miniTransparent.setToolTipText("Makes the mini UPE box see-through (about 72% opacity).");
+        miniTransparent.addActionListener(e -> ctl.mini().setTransparent(miniTransparent.isSelected()));
+        top.add(Box.createVerticalStrut(6));
+        top.add(row(miniTransparent));
         top.add(Box.createVerticalStrut(6));
         top.add(row(rip));
         top.add(Box.createVerticalStrut(10));
