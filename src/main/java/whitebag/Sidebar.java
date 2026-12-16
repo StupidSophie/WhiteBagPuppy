@@ -24,7 +24,8 @@ final class Sidebar extends JComponent {
     private final Supplier<BufferedImage> pup;
     private final Supplier<String> statusTitle, statusDetail;
     private final BooleanSupplier active, onSettings, showChatBadge;
-    private final Runnable openSettings, openHome;
+    private final Runnable openSettings, openHome, petPup;
+    private final Supplier<String> petCount;
     private int hover = -2; // tab index, -1 for Settings, -3 for the status chip, -2 for nothing
     /** Clicking the status chip while watching (2.34.29): the Connection check. */
     volatile Runnable onStatusClick;
@@ -41,7 +42,7 @@ final class Sidebar extends JComponent {
      * @param openHome     shows Home's first page (not Settings)
      */
     Sidebar(Pixel.Tabs tabs, String[] labels, Supplier<BufferedImage> pup, Supplier<String> statusTitle, Supplier<String> statusDetail,
-            BooleanSupplier active, BooleanSupplier onSettings, BooleanSupplier showChatBadge, Runnable openSettings, Runnable openHome) {
+            BooleanSupplier active, BooleanSupplier onSettings, BooleanSupplier showChatBadge, Runnable openSettings, Runnable openHome, Runnable petPup, Supplier<String> petCount) {
         this.tabs = tabs;
         this.labels = labels;
         this.pup = pup;
@@ -52,6 +53,8 @@ final class Sidebar extends JComponent {
         this.showChatBadge = showChatBadge;
         this.openSettings = openSettings;
         this.openHome = openHome;
+        this.petPup = petPup;
+        this.petCount = petCount;
         setOpaque(true);
         setBackground(Pixel.SIDE);
         tabs.changed = this::repaint;
@@ -62,7 +65,7 @@ final class Sidebar extends JComponent {
                 int h = hit(e.getPoint());
                 if (h != hover) {
                     hover = h;
-                    boolean hand = h >= -1 || (h == -3 && onStatusClick != null && active.getAsBoolean());
+                    boolean hand = h >= -1 || h == -4 || (h == -3 && onStatusClick != null && active.getAsBoolean());
                     setCursor(hand ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
                     repaint();
                 }
@@ -84,6 +87,9 @@ final class Sidebar extends JComponent {
                     Squeak.boop();
                     if (h == 0) openHome.run();
                     else if (h != tabs.selected()) tabs.select(h);
+                } else if (h == -4) {
+                    Squeak.boop();
+                    petPup.run();
                 } else if (h == -3 && onStatusClick != null && active.getAsBoolean()) {
                     Squeak.boop();
                     onStatusClick.run();
@@ -159,6 +165,10 @@ final class Sidebar extends JComponent {
     }
 
     private int hit(Point p) {
+        Rectangle pn = panel();
+        int tile = plan()[3];
+        Rectangle pupTile = new Rectangle(pn.x + (pn.width - tile) / 2, pn.y + 12, tile, tile);
+        if (pupTile.contains(p)) return -4;
         for (int i = 0; i < labels.length; i++) if (item(i).contains(p)) return i;
         if (settingsItem().contains(p)) return -1;
         if (collar().contains(p)) return -3;
@@ -168,6 +178,7 @@ final class Sidebar extends JComponent {
     @Override
     public String getToolTipText(MouseEvent e) {
         int h = hit(e.getPoint());
+        if (h == -4) return "Pet Biscuit! You have given " + petCount.get() + " puppy pats. Click for another!";
         if (h == -3) {
             if (!active.getAsBoolean()) return statusTitle.get() + ": " + statusDetail.get();
             Health hl = Health.now();
