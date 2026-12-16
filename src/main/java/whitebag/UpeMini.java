@@ -94,12 +94,14 @@ final class UpeMini {
         window.setAlwaysOnTop(true);
         window.setFocusableWindowState(false);
         JPanel box = new JPanel(new BorderLayout(0, 2));
-        box.setBackground(Pixel.PINK_SOFT);
-        box.setBorder(new CompoundBorder(new LineBorder(Pixel.PINK, 2), new EmptyBorder(6, 10, 8, 8)));
+        // Match the mini overlay's dark plum glass card, rather than the old pastel UPE card.
+        box.setBackground(new Color(0x24, 0x1D, 0x2E, 242));
+        box.setBorder(new CompoundBorder(new LineBorder(new Color(255, 255, 255, 34), 1),
+                new EmptyBorder(6, 10, 8, 8)));
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setOpaque(false);
-        who = label(Font.BOLD, 12, Pixel.PINK_INK);
-        JLabel close = label(Font.BOLD, 13, Pixel.INK);
+        who = label(Font.BOLD, 12, new Color(0xFF, 0x8F, 0xC0));
+        JLabel close = label(Font.BOLD, 13, new Color(0xF4, 0xEE, 0xFB));
         close.setText("×");
         close.setToolTipText("Hide (turn it back on in the UPE tab)");
         close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -112,8 +114,8 @@ final class UpeMini {
         });
         top.add(who, BorderLayout.CENTER);
         top.add(close, BorderLayout.EAST);
-        total = label(Font.BOLD, 20, Pixel.INK);
-        last = label(Font.PLAIN, 12, Pixel.INK);
+        total = label(Font.BOLD, 20, new Color(0xF4, 0xEE, 0xFB));
+        last = label(Font.PLAIN, 12, new Color(0xB4, 0xA9, 0xC6));
         box.add(top, BorderLayout.NORTH);
         box.add(total, BorderLayout.CENTER);
         box.add(last, BorderLayout.SOUTH);
