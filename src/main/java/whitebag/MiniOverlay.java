@@ -31,7 +31,7 @@ final class MiniOverlay {
     /** The rows you can show (right-click > Rows), in the order they're drawn. */
     private static final String[][] ROWS = {
             {"run", "This run"}, {"dps", "Live DPS (top 3)"}, {"rundps", "Run DPS"}, {"white", "Last white"}, {"shiny", "Shinies"}, {"dry", "Dry streak"}, {"fame", "Fame per hour"},
-            {"bags", "Bags this session"}, {"boost", "Loot boosts"}, {"mods", "Dungeon mods"}, {"dust", "Dust"}, {"quests", "Tinker quests"}, {"badge", "Next badge"}};
+            {"bags", "Bags this session"}, {"boost", "Loot boosts"}, {"mods", "Dungeon mods"}, {"dust", "Dust"}, {"quests", "Tinker quests"}, {"badge", "Next badge"}, {"pats", "Your puppy pats"}, {"guildpats", "Total guild puppy pats"}};
     /** Green, red and purple enchanting dust for the Dust row (null when the game hasn't said). */
     private volatile int[] dustNow;
     private final java.util.Set<String> shownRows = new java.util.LinkedHashSet<>();
@@ -49,6 +49,8 @@ final class MiniOverlay {
     private volatile String shinyText = "";
     private long shinyAt;
     private volatile String dry = "";
+    private volatile long guildPats = -1;
+    private long guildPatsCheckedAt;
 
     private final Supplier<List<Account>> accounts;
     private final Settings settings;
@@ -291,6 +293,12 @@ final class MiniOverlay {
         int wantH = (int) Math.round((small ? SMALL_H : fullHeight()) * scale);
         if (window.getHeight() != wantH) applySize(); // e.g. a quest was pinned or unpinned
         long now = System.currentTimeMillis();
+        if (now - guildPatsCheckedAt > 60_000) {
+            guildPatsCheckedAt = now;
+            Thread pats = new Thread(this::fetchGuildPats, "overlay-puppy-pats");
+            pats.setDaemon(true);
+            pats.start();
+        }
         if (a != null && now - badgeCheckedAt > 60_000) {
             badgeCheckedAt = now;
             String key = a.key();
@@ -304,6 +312,27 @@ final class MiniOverlay {
             }
         }
         painter.repaint();
+    }
+
+    /** Fetches the public combined Femcore guild pat total without blocking the overlay's refresh. */
+    private void fetchGuildPats() {
+        java.net.HttpURLConnection conn = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL("https://femcore.gay/pup/pets").openConnection();
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4000);
+            conn.setRequestMethod("GET");
+            try (java.io.InputStream in = conn.getInputStream();
+                 java.io.InputStreamReader reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)) {
+                com.google.gson.JsonObject json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+                guildPats = Math.max(0, json.get("total").getAsLong());
+            }
+        } catch (Exception ignored) {
+            // Keep the last successful total; the next minute retries.
+        } finally {
+            if (conn != null) conn.disconnect();
+            SwingUtilities.invokeLater(painter::repaint);
+        }
     }
 
     private static String closestBadge(String key, Account a) {
@@ -667,6 +696,8 @@ final class MiniOverlay {
                     for (String[] line : topThree(a)) out.add(line);
                     continue;
                 case "rundps": v = dpsText(a, true); break;
+                case "pats": v = String.format(Locale.ROOT, "%,d", parse(settings.get("pup.pets", "0"), 0)); break;
+                case "guildpats": v = guildPats < 0 ? "Loading…" : String.format(Locale.ROOT, "%,d", guildPats); break;
                 default: v = nextBadge.isEmpty() ? "-" : nextBadge;
             }
             out.add(new String[]{r[1], v});
