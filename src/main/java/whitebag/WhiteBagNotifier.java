@@ -3815,6 +3815,29 @@ public class WhiteBagNotifier {
         settings.setProperty("pup.pets", Long.toString(count));
         saveSettings();
         if (sidebar != null) sidebar.repaint();
+        // Sync the cumulative total in the background; retries cannot double-count.
+        final long total = count;
+        final String link = biscuitLink();
+        if (link != null && DiscordWebhook.isBiscuitLink(link)) {
+            Thread sync = new Thread(() -> {
+                java.net.HttpURLConnection conn = null;
+                try {
+                    String endpoint = link.replace("/pup/post", "/pup/pets");
+                    endpoint += (endpoint.contains("?") ? "&" : "?") + "total=" + total;
+                    conn = (java.net.HttpURLConnection) new java.net.URL(endpoint).openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(5000);
+                    conn.getResponseCode();
+                } catch (Exception ignored) {
+                    // The local total is safe; a later pat will retry the latest value.
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }, "Biscuit-pat-sync");
+            sync.setDaemon(true);
+            sync.start();
+        }
     }
 
     private synchronized boolean saveSettings() {
