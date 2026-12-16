@@ -2910,7 +2910,8 @@ public class WhiteBagNotifier {
                 () -> tabs.selected() == 0 && homeGroup.shown() == 1,
                 () -> !"false".equals(settings.getProperty("ui.chatBadge", "true")),
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
-                () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
+                () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); },
+                this::petBiscuit, () -> settings.getProperty("pup.pets", "0"));
         sidebar.onStatusClick = () -> connectionCheck(null);
         backdrop.add(sidebar, BorderLayout.WEST);
         // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
@@ -3802,6 +3803,18 @@ public class WhiteBagNotifier {
             log("*whimper* couldn't save the new Biscuit address: " + e);
         }
         log("*wags tail* fixed up your " + moved + " Biscuit link" + (moved == 1 ? "" : "s") + " (new address, or a missing https://), so posts reach Biscuit.");
+    }
+
+    /** Counts deliberate clicks on Biscuit's sidebar portrait; stored in local settings. */
+    private void petBiscuit() {
+        long count;
+        try { count = Long.parseLong(settings.getProperty("pup.pets", "0")); }
+        catch (NumberFormatException ignored) { count = 0; }
+        if (count < 0) count = 0;
+        if (count < Long.MAX_VALUE) count++;
+        settings.setProperty("pup.pets", Long.toString(count));
+        saveSettings();
+        if (sidebar != null) sidebar.repaint();
     }
 
     private synchronized boolean saveSettings() {
