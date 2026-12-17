@@ -174,22 +174,21 @@ final class ContestPage extends MoreTabs.Page {
         top.add(Box.createVerticalStrut(6));
         top.add(row(miniTransparent));
         top.add(Box.createVerticalStrut(8));
-        Pixel.Button fontColour = new Pixel.Button("♡ Pick a font colour", true);
-        fontColour.setToolTipText("Choose a soft, pretty text colour for the mini UPE box.");
-        JLabel fontColourPreview = new JLabel("● " + String.format("#%06X", ctl.mini().fontColor().getRGB() & 0xFFFFFF));
+        Pixel.Button fontColour = new Pixel.Button("Pick a font colour", true);
+        fontColour.setToolTipText("Choose a colour for the text in your mini UPE window.");
+        JLabel fontColourPreview = new JLabel(String.format("#%06X", ctl.mini().fontColor().getRGB() & 0xFFFFFF));
         fontColourPreview.setFont(Cute.font(Font.BOLD, 12));
         fontColourPreview.setForeground(ctl.mini().fontColor());
-        fontColourPreview.setBorder(new EmptyBorder(0, 4, 0, 4));
+        fontColourPreview.setBorder(new EmptyBorder(0, 8, 0, 8));
         fontColour.addActionListener(e -> {
-            Color current = ctl.mini().fontColor();
-            Color chosen = JColorChooser.showDialog(this, "Pick a cute UPE text colour ♡", current);
+            Color chosen = showFontColourPicker(ctl.mini().fontColor());
             if (chosen != null) {
                 ctl.mini().setFontColor(chosen);
-                fontColourPreview.setText("● " + String.format("#%06X", chosen.getRGB() & 0xFFFFFF));
+                fontColourPreview.setText(String.format("#%06X", chosen.getRGB() & 0xFFFFFF));
                 fontColourPreview.setForeground(chosen);
             }
         });
-        JPanel fontColourRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel fontColourRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         fontColourRow.setOpaque(false);
         fontColourRow.add(fontColour);
         fontColourRow.add(fontColourPreview);
@@ -245,6 +244,152 @@ final class ContestPage extends MoreTabs.Page {
     private int classType() {
         MeTracker.Thing ch = account.me.character();
         return ch == null ? -1 : ch.objectType;
+    }
+
+
+    /** A compact, modern colour picker with a live preview, pastel swatches and editable hex value. */
+    private Color showFontColourPicker(Color initial) {
+        final Color[] selected = {initial};
+        final boolean[] accepted = {false};
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        JDialog dialog = new JDialog(owner, "Mini UPE text colour", Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel surface = new JPanel();
+        surface.setLayout(new BoxLayout(surface, BoxLayout.Y_AXIS));
+        surface.setBackground(Cute.BG);
+        surface.setBorder(new EmptyBorder(20, 22, 18, 22));
+
+        JLabel title = new JLabel("Choose your text colour");
+        title.setFont(Cute.heavy(20));
+        title.setForeground(Cute.TEXT);
+        JLabel subtitle = new JLabel("A little colour makes your mini pup feel more yours.");
+        subtitle.setFont(Cute.font(Font.PLAIN, 12));
+        subtitle.setForeground(Cute.MUTED);
+        surface.add(title);
+        surface.add(Box.createVerticalStrut(4));
+        surface.add(subtitle);
+        surface.add(Box.createVerticalStrut(16));
+
+        JPanel previewCard = new JPanel(new BorderLayout(12, 0));
+        previewCard.setBackground(Color.WHITE);
+        previewCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Cute.CARD_EDGE, 1, true), new EmptyBorder(12, 14, 12, 14)));
+        JPanel swatch = new JPanel();
+        swatch.setPreferredSize(new Dimension(42, 42));
+        swatch.setBackground(initial);
+        swatch.setBorder(BorderFactory.createLineBorder(new Color(0xE8DCE4), 1, true));
+        JLabel previewText = new JLabel("Mini UPE preview");
+        previewText.setFont(Cute.heavy(16));
+        previewText.setForeground(initial);
+        previewCard.add(swatch, BorderLayout.WEST);
+        previewCard.add(previewText, BorderLayout.CENTER);
+        surface.add(previewCard);
+        surface.add(Box.createVerticalStrut(16));
+
+        JLabel paletteTitle = new JLabel("Pretty little palette");
+        paletteTitle.setFont(Cute.font(Font.BOLD, 13));
+        paletteTitle.setForeground(Cute.TEXT);
+        surface.add(paletteTitle);
+        surface.add(Box.createVerticalStrut(8));
+
+        JTextField hex = new JTextField(String.format("%06X", initial.getRGB() & 0xFFFFFF), 8);
+        JPanel palette = new JPanel(new GridLayout(2, 8, 8, 8));
+        palette.setOpaque(false);
+        Color[] colours = {
+                new Color(0xFFF0F5), new Color(0xFFC1D2), new Color(0xF48FB1), new Color(0xE85D91),
+                new Color(0xE6D9FF), new Color(0xBFA7F2), new Color(0x9274D8), new Color(0x624A9B),
+                new Color(0xD8F5E8), new Color(0x91DDBB), new Color(0x4DBA91), new Color(0x287A60),
+                new Color(0xFFE5D2), new Color(0xFFB98E), new Color(0xE98A62), new Color(0x80564A)
+        };
+        for (Color colour : colours) {
+            JButton chip = new JButton();
+            chip.setPreferredSize(new Dimension(30, 30));
+            chip.setBackground(colour);
+            chip.setOpaque(true);
+            chip.setFocusPainted(false);
+            chip.setBorder(BorderFactory.createLineBorder(new Color(0xE8DCE4), 1, true));
+            chip.setToolTipText(String.format("#%06X", colour.getRGB() & 0xFFFFFF));
+            chip.addActionListener(e -> {
+                selected[0] = colour;
+                swatch.setBackground(colour);
+                previewText.setForeground(colour);
+                hex.setText(String.format("%06X", colour.getRGB() & 0xFFFFFF));
+            });
+            palette.add(chip);
+        }
+        surface.add(palette);
+        surface.add(Box.createVerticalStrut(14));
+
+        JLabel hexLabel = new JLabel("Hex colour");
+        hexLabel.setFont(Cute.font(Font.BOLD, 13));
+        hexLabel.setForeground(Cute.TEXT);
+        hex.setFont(Cute.font(Font.BOLD, 14));
+        hex.setForeground(Cute.TEXT);
+        hex.setBackground(Color.WHITE);
+        hex.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Cute.CARD_EDGE, 1, true), new EmptyBorder(8, 10, 8, 10)));
+        hex.setToolTipText("Enter six hexadecimal digits, for example F48FB1.");
+        JPanel hexRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        hexRow.setOpaque(false);
+        hexRow.add(hexLabel);
+        hexRow.add(hex);
+        surface.add(hexRow);
+
+        Runnable syncHex = () -> {
+            String value = hex.getText().trim().replace("#", "");
+            if (value.matches("(?i)[0-9a-f]{6}")) {
+                Color c = new Color(Integer.parseInt(value, 16));
+                selected[0] = c;
+                swatch.setBackground(c);
+                previewText.setForeground(c);
+            }
+        };
+        hex.addActionListener(e -> syncHex.run());
+        hex.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { syncHex.run(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { syncHex.run(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { syncHex.run(); }
+        });
+
+        surface.add(Box.createVerticalStrut(16));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        Pixel.Button custom = new Pixel.Button("More colours", false);
+        custom.addActionListener(e -> {
+            Color c = JColorChooser.showDialog(dialog, "Custom text colour", selected[0]);
+            if (c != null) {
+                selected[0] = c;
+                swatch.setBackground(c);
+                previewText.setForeground(c);
+                hex.setText(String.format("%06X", c.getRGB() & 0xFFFFFF));
+            }
+        });
+        Pixel.Button cancel = new Pixel.Button("Cancel", false);
+        cancel.addActionListener(e -> dialog.dispose());
+        Pixel.Button apply = new Pixel.Button("Use this colour", true);
+        apply.addActionListener(e -> {
+            syncHex.run();
+            String value = hex.getText().trim().replace("#", "");
+            if (!value.matches("(?i)[0-9a-f]{6}")) {
+                hex.setBorder(BorderFactory.createLineBorder(Cute.PINK_DARK, 1, true));
+                return;
+            }
+            selected[0] = new Color(Integer.parseInt(value, 16));
+            accepted[0] = true;
+            dialog.dispose();
+        });
+        actions.add(custom);
+        actions.add(cancel);
+        actions.add(apply);
+        surface.add(actions);
+
+        dialog.setContentPane(surface);
+        dialog.getRootPane().setDefaultButton(apply);
+        dialog.pack();
+        dialog.setMinimumSize(new Dimension(430, dialog.getHeight()));
+        dialog.setResizable(false);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+        return accepted[0] ? selected[0] : null;
     }
 
     private void saveUrl() {
