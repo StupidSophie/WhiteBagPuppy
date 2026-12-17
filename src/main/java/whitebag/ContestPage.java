@@ -174,14 +174,26 @@ final class ContestPage extends MoreTabs.Page {
         top.add(Box.createVerticalStrut(6));
         top.add(row(miniTransparent));
         top.add(Box.createVerticalStrut(8));
-        JButton fontColour = new JButton("Choose font colour…");
-        fontColour.setToolTipText("Choose the text colour used by the mini UPE box.");
+        Pixel.Button fontColour = new Pixel.Button("♡ Pick a font colour", true);
+        fontColour.setToolTipText("Choose a soft, pretty text colour for the mini UPE box.");
+        JLabel fontColourPreview = new JLabel("● " + String.format("#%06X", ctl.mini().fontColor().getRGB() & 0xFFFFFF));
+        fontColourPreview.setFont(Cute.font(Font.BOLD, 12));
+        fontColourPreview.setForeground(ctl.mini().fontColor());
+        fontColourPreview.setBorder(new EmptyBorder(0, 4, 0, 4));
         fontColour.addActionListener(e -> {
             Color current = ctl.mini().fontColor();
-            Color chosen = JColorChooser.showDialog(this, "Mini UPE font colour", current);
-            if (chosen != null) ctl.mini().setFontColor(chosen);
+            Color chosen = JColorChooser.showDialog(this, "Pick a cute UPE text colour ♡", current);
+            if (chosen != null) {
+                ctl.mini().setFontColor(chosen);
+                fontColourPreview.setText("● " + String.format("#%06X", chosen.getRGB() & 0xFFFFFF));
+                fontColourPreview.setForeground(chosen);
+            }
         });
-        top.add(row(Pixel.label("Mini UPE font colour"), fontColour));
+        JPanel fontColourRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        fontColourRow.setOpaque(false);
+        fontColourRow.add(fontColour);
+        fontColourRow.add(fontColourPreview);
+        top.add(row(Pixel.label("Mini UPE font colour"), fontColourRow));
         top.add(Box.createVerticalStrut(6));
         top.add(row(rip));
         top.add(Box.createVerticalStrut(10));
