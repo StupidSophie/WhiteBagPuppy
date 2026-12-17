@@ -174,6 +174,26 @@ final class ContestPage extends MoreTabs.Page {
         top.add(Box.createVerticalStrut(6));
         top.add(row(miniTransparent));
         top.add(Box.createVerticalStrut(8));
+        String savedMode = ctl.mini().displayMode();
+        JComboBox<String> miniMode = new JComboBox<>(new String[]{"Always visible", "Timed (when points increase)", "Auto-hide (show on hover)"});
+        miniMode.setSelectedIndex("timed".equals(savedMode) ? 1 : "hover".equals(savedMode) ? 2 : 0);
+        miniMode.setToolTipText("Choose when the mini UPE display appears.");
+        miniMode.addActionListener(e -> {
+            ctl.mini().setDisplayMode(miniMode.getSelectedIndex() == 1 ? "timed"
+                    : miniMode.getSelectedIndex() == 2 ? "hover" : "always");
+        });
+        JSpinner miniSeconds = new JSpinner(new SpinnerNumberModel(ctl.mini().displaySeconds(), 1, 60, 1));
+        miniSeconds.setToolTipText("How many seconds the mini UPE stays visible after points increase.");
+        miniSeconds.addChangeListener(e -> ctl.mini().setDisplaySeconds((Integer) miniSeconds.getValue()));
+        miniSeconds.setEnabled("timed".equals(savedMode));
+        miniMode.addActionListener(e -> miniSeconds.setEnabled(miniMode.getSelectedIndex() == 1));
+        JPanel modeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        modeRow.setOpaque(false);
+        modeRow.add(miniMode);
+        modeRow.add(new JLabel("seconds"));
+        modeRow.add(miniSeconds);
+        top.add(row(Pixel.label("Mini UPE display"), modeRow));
+        top.add(Box.createVerticalStrut(8));
         Pixel.Button fontColour = new Pixel.Button("Pick a font colour", true);
         fontColour.setToolTipText("Choose a colour for the text in your mini UPE window.");
         JLabel fontColourPreview = new JLabel(String.format("#%06X", ctl.mini().fontColor().getRGB() & 0xFFFFFF));
