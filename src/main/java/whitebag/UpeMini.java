@@ -152,7 +152,7 @@ final class UpeMini {
     }
 
     private void applyDisplayMode() {
-        if (window == null || !window.isDisplayable()) return;
+        if (window == null) return;
         String mode = displayMode();
         if (MODE_HOVER.equals(mode)) {
             showEdgeTab();
