@@ -173,6 +173,15 @@ final class ContestPage extends MoreTabs.Page {
         miniTransparent.addActionListener(e -> ctl.mini().setTransparent(miniTransparent.isSelected()));
         top.add(Box.createVerticalStrut(6));
         top.add(row(miniTransparent));
+        top.add(Box.createVerticalStrut(8));
+        JButton fontColour = new JButton("Choose font colour…");
+        fontColour.setToolTipText("Choose the text colour used by the mini UPE box.");
+        fontColour.addActionListener(e -> {
+            Color current = ctl.mini().fontColor();
+            Color chosen = JColorChooser.showDialog(this, "Mini UPE font colour", current);
+            if (chosen != null) ctl.mini().setFontColor(chosen);
+        });
+        top.add(row(Pixel.label("Mini UPE font colour"), fontColour));
         top.add(Box.createVerticalStrut(6));
         top.add(row(rip));
         top.add(Box.createVerticalStrut(10));
