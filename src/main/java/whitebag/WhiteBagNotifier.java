@@ -371,6 +371,9 @@ public class WhiteBagNotifier {
     private Pixel.Status status;
     private JLabel watchingLabel;
     private Cute.Header header;
+    private JLabel patsDisplay;
+    private volatile long guildPatsTotal = -1;
+    private volatile long guildPatsCheckedAt;
     private JTextArea logArea;
     private PacketProcessor processor;
     private int bagsToday = 0;
@@ -2770,13 +2773,31 @@ public class WhiteBagNotifier {
         });
         heroDarkBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         options.add(heroDarkBox);
+        Pixel.Check showPatsBox = new Pixel.Check("Show puppy pats", Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
+        showPatsBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        showPatsBox.setToolTipText("Show your personal Biscuit pats and the combined guild total above the watching button.");
+        showPatsBox.addActionListener(e -> {
+            settings.setProperty("home.showPats", String.valueOf(showPatsBox.isSelected()));
+            saveSettings();
+            if (patsDisplay != null) patsDisplay.setVisible(showPatsBox.isSelected());
+            if (showPatsBox.isSelected()) fetchGuildPats();
+        });
+        options.add(showPatsBox);
         // ---- the pup's own card: the pup, Start / Stop and the everyday switches
         Pixel.Card hero = Pixel.Card.column().withEars();
         header.setHero(true);
         header.setAlignmentX(Component.CENTER_ALIGNMENT);
         hero.add(Box.createVerticalGlue());
         hero.add(header);
-        hero.add(Box.createVerticalStrut(12));
+        hero.add(Box.createVerticalStrut(6));
+        patsDisplay = new JLabel();
+        patsDisplay.setFont(Cute.font(Font.BOLD, 12));
+        patsDisplay.setForeground(Pixel.PINK_INK);
+        patsDisplay.setAlignmentX(Component.CENTER_ALIGNMENT);
+        patsDisplay.setVisible(Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
+        refreshPatsDisplay();
+        hero.add(patsDisplay);
+        hero.add(Box.createVerticalStrut(6));
         controls.setLayout(new FlowLayout(FlowLayout.CENTER, 0, 0));
         controls.add(startButton);
         controls.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -3805,6 +3826,48 @@ public class WhiteBagNotifier {
         log("*wags tail* fixed up your " + moved + " Biscuit link" + (moved == 1 ? "" : "s") + " (new address, or a missing https://), so posts reach Biscuit.");
     }
 
+    private void refreshPatsDisplay() {
+        if (patsDisplay == null) return;
+        long mine;
+        try { mine = Math.max(0, Long.parseLong(settings.getProperty("pup.pets", "0"))); }
+        catch (NumberFormatException ignored) { mine = 0; }
+        String guild = guildPatsTotal < 0 ? "loading…" : String.format(java.util.Locale.ROOT, "%,d", guildPatsTotal);
+        patsDisplay.setText("🐾 Your pats: " + String.format(java.util.Locale.ROOT, "%,d", mine) + "   ·   Guild total: " + guild);
+        patsDisplay.setVisible(Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
+        patsDisplay.revalidate();
+        patsDisplay.repaint();
+    }
+
+    /** Fetch the public Femcore guild-wide total off the Swing thread. */
+    private void fetchGuildPats() {
+        long now = System.currentTimeMillis();
+        if (now - guildPatsCheckedAt < 60_000) { refreshPatsDisplay(); return; }
+        guildPatsCheckedAt = now;
+        Thread t = new Thread(() -> {
+            java.net.HttpURLConnection conn = null;
+            try {
+                conn = (java.net.HttpURLConnection) new java.net.URL("https://femcore.gay/pup/pets").openConnection();
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(4000);
+                try (java.io.InputStream in = conn.getInputStream();
+                     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                    byte[] buf = new byte[1024]; int n;
+                    while ((n = in.read(buf)) >= 0) out.write(buf, 0, n);
+                    String body = out.toString(java.nio.charset.StandardCharsets.UTF_8.name());
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\\"total\\\"\\s*:\\s*(\\d+)").matcher(body);
+                    if (m.find()) guildPatsTotal = Long.parseLong(m.group(1));
+                }
+            } catch (Exception ignored) {
+                // Keep the last good value; retry on the next refresh.
+            } finally {
+                if (conn != null) conn.disconnect();
+                SwingUtilities.invokeLater(this::refreshPatsDisplay);
+            }
+        }, "guild-puppy-pats");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** Counts deliberate clicks on Biscuit's sidebar portrait; stored in local settings. */
     private void petBiscuit() {
         long count;
@@ -3815,6 +3878,7 @@ public class WhiteBagNotifier {
         settings.setProperty("pup.pets", Long.toString(count));
         saveSettings();
         if (sidebar != null) sidebar.repaint();
+        refreshPatsDisplay();
         // Sync the cumulative total in the background; retries cannot double-count.
         final long total = count;
         final String link = biscuitLink();
