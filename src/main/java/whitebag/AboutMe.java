@@ -997,7 +997,7 @@ final class AboutMe {
     static BufferedImage sprite(int type, int box) {
         if (type <= 0) return null;
         try {
-            return LootImage.pixelIcon(LootImage.sprites.sprite(type), box);
+            return LootImage.gameIcon(LootImage.sprites.sprite(type), box, null);
         } catch (Throwable e) {
             return null;
         }
