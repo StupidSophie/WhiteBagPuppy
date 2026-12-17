@@ -23,7 +23,36 @@ final class UpeMini {
     private JWindow window;
     private JLabel who, total, last;
     private Timer tick;
+    private Timer hoverTick;
     private Point grab;
+    private JPanel fullBox, edgeTab;
+    private int lastTotal = -1;
+    private long visibleUntil;
+    private static final String MODE_ALWAYS = "always";
+    private static final String MODE_TIMED = "timed";
+    private static final String MODE_HOVER = "hover";
+
+    String displayMode() {
+        String mode = settings.getProperty("upe.mini.display", MODE_ALWAYS);
+        return MODE_TIMED.equals(mode) || MODE_HOVER.equals(mode) ? mode : MODE_ALWAYS;
+    }
+
+    int displaySeconds() {
+        try { return Math.max(1, Math.min(60, Integer.parseInt(settings.getProperty("upe.mini.seconds", "5")))); }
+        catch (NumberFormatException ignored) { return 5; }
+    }
+
+    void setDisplayMode(String mode) {
+        if (!MODE_TIMED.equals(mode) && !MODE_HOVER.equals(mode)) mode = MODE_ALWAYS;
+        settings.setProperty("upe.mini.display", mode);
+        save.run();
+        SwingUtilities.invokeLater(this::applyDisplayMode);
+    }
+
+    void setDisplaySeconds(int seconds) {
+        settings.setProperty("upe.mini.seconds", String.valueOf(Math.max(1, Math.min(60, seconds))));
+        save.run();
+    }
 
     UpeMini(Contest contest, Properties settings, Runnable save) {
         this.contest = contest;
@@ -53,12 +82,12 @@ final class UpeMini {
     private void show() {
         if (window == null) build();
         refresh();
-        window.setVisible(true);
-        applyOpacity();
         if (tick == null) {
-            tick = new Timer(1000, e -> refresh());
+            tick = new Timer(500, e -> refresh());
             tick.start();
         }
+        applyDisplayMode();
+        applyOpacity();
     }
 
     /** Saves and applies the mini window's translucent look. */
@@ -110,7 +139,56 @@ final class UpeMini {
             tick.stop();
             tick = null;
         }
+        if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
         if (window != null) window.setVisible(false);
+    }
+
+    private void applyDisplayMode() {
+        if (window == null || !window.isDisplayable()) return;
+        String mode = displayMode();
+        if (MODE_HOVER.equals(mode)) {
+            showEdgeTab();
+            return;
+        }
+        if (MODE_TIMED.equals(mode)) {
+            if (visibleUntil > System.currentTimeMillis()) window.setVisible(true);
+            else window.setVisible(false);
+            if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+            return;
+        }
+        if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+        window.setContentPane(fullBox);
+        window.setSize(260, 92);
+        window.setVisible(true);
+    }
+
+    private void showEdgeTab() {
+        if (edgeTab == null) return;
+        if (window.getWidth() == 260) window.setLocation(window.getX() + 242, window.getY());
+        window.setContentPane(edgeTab);
+        window.setSize(18, 92);
+        window.setVisible(true);
+        if (hoverTick == null) {
+            hoverTick = new Timer(180, e -> {
+                if (!MODE_HOVER.equals(displayMode()) || window == null) return;
+                PointerInfo pointer = MouseInfo.getPointerInfo();
+                if (pointer == null) return;
+                Point p = pointer.getLocation();
+                Rectangle bounds = window.getBounds();
+                if (bounds.contains(p)) {
+                    if (window.getWidth() != 260) {
+                        window.setContentPane(fullBox);
+                        window.setSize(260, 92);
+                        window.setLocation(bounds.x - 242, bounds.y);
+                    }
+                } else if (window.getWidth() != 18) {
+                    window.setLocation(window.getX() + 242, window.getY());
+                    window.setContentPane(edgeTab);
+                    window.setSize(18, 92);
+                }
+            });
+            hoverTick.start();
+        }
     }
 
     private void build() {
@@ -168,7 +246,14 @@ final class UpeMini {
         };
         box.addMouseListener(drag);
         box.addMouseMotionListener(drag);
-        window.setContentPane(box);
+        fullBox = box;
+        edgeTab = new JPanel(new GridBagLayout());
+        edgeTab.setBackground(new Color(0x24, 0x1D, 0x2E, 242));
+        edgeTab.setBorder(new LineBorder(new Color(255, 255, 255, 55), 1));
+        JLabel edgeLabel = label(Font.BOLD, 11, new Color(0xFF, 0x8F, 0xC0));
+        edgeLabel.setText("‹");
+        edgeTab.add(edgeLabel);
+        window.setContentPane(fullBox);
         window.setSize(260, 92);
         try {
             int x = Integer.parseInt(settings.getProperty("upe.mini.x", "")), y = Integer.parseInt(settings.getProperty("upe.mini.y", ""));
@@ -210,6 +295,17 @@ final class UpeMini {
     private void refresh() {
         if (window == null) return;
         String[] t = text();
+        int now = contest.shownTotal();
+        if (lastTotal < 0) lastTotal = now;
+        else if (now > lastTotal && MODE_TIMED.equals(displayMode())) {
+            visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
+            window.setVisible(true);
+        }
+        lastTotal = now;
+        if (MODE_TIMED.equals(displayMode()) && visibleUntil > 0 && System.currentTimeMillis() >= visibleUntil) {
+            window.setVisible(false);
+            visibleUntil = 0;
+        }
         who.setText(t[0]);
         total.setText(t[1]);
         last.setText(t[2]);
