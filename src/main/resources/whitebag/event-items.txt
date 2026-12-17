@@ -93,3 +93,14 @@ Season missions||UT|Hookblade Tachi
 Summer festival|7,8|UT|Kagenohikari
 Summer festival|7,8|UT|Makakoyumi
 Summer festival|7,8|UT|Tezutsu Hanabi
+Halloween|10,11|UT|Phantasm Dirk
+Halloween|10,11|UT|Orb of Terror
+Halloween|10,11|UT|Longbow of Spirits and Shadows
+Halloween|10,11|UT|Shield of Jawgmur
+Halloween|10,11|UT|Spooky Smasher
+Oryxmas|12,1|UT|Evergreen Dagger
+Oryxmas|12,1|UT|Garland Bow
+Oryxmas|12,1|UT|Sleigh Bell Staff
+Oryxmas|12,1|UT|Brass Chamberstick
+Oryxmas|12,1|UT|Cheerful Chipper
+Oryxmas|12,1|UT|Candy Katana
