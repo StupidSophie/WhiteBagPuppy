@@ -159,9 +159,12 @@ final class UpeMini {
             return;
         }
         if (MODE_TIMED.equals(mode)) {
-            if (visibleUntil > System.currentTimeMillis()) window.setVisible(true);
-            else window.setVisible(false);
+            // Give the overlay a short initial appearance when enabled or the app starts.
+            // After that first display, refresh() only brings it back for new points.
+            if (visibleUntil <= 0) visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
             if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+            applyOpacity();
+            window.setVisible(visibleUntil > System.currentTimeMillis());
             return;
         }
         if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
