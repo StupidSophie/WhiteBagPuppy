@@ -7,7 +7,6 @@ Download the latest from [Releases](../../releases/latest).
 
 - **New:** Mini UPE display modes: keep it visible, show it briefly when points increase, or let it tuck away until hovered.
 - **New:** timed display can be set from 1 to 60 seconds, with a gentle fade-out.
-- **Improved:** timer controls now match White Bag Puppy's look, and the Mini UPE first-show visibility issue is fixed.
 
 ## 2.34.46
 
