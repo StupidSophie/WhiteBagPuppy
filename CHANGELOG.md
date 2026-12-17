@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.44
+
+- **Improved:** redesigned the Mini UPE font colour picker with preset colours, a live preview, custom hex input and a cleaner interface; removed unsupported icons from the colour controls.
+
 ## 2.34.43
 
 - **Fixed:** Loot History bag descriptions no longer get cut off; bag names, dates and drop sources have room to display.
