@@ -3838,7 +3838,7 @@ public class WhiteBagNotifier {
         try { mine = Math.max(0, Long.parseLong(settings.getProperty("pup.pets", "0"))); }
         catch (NumberFormatException ignored) { mine = 0; }
         String guild = guildPatsTotal < 0 ? "loading…" : String.format(java.util.Locale.ROOT, "%,d", guildPatsTotal);
-        patsDisplay.setText("🐾 Your pats: " + String.format(java.util.Locale.ROOT, "%,d", mine) + "   ·   Guild total: " + guild);
+        patsDisplay.setText("Your pats: " + String.format(java.util.Locale.ROOT, "%,d", mine) + "   |   Guild total: " + guild);
         patsDisplay.setVisible(Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
         patsDisplay.revalidate();
         patsDisplay.repaint();
