@@ -372,6 +372,8 @@ public class WhiteBagNotifier {
     private JLabel watchingLabel;
     private Cute.Header header;
     private JLabel patsDisplay;
+    /** Biscuit pats since this app was launched; deliberately not persisted. */
+    private long sessionPats;
     private volatile long guildPatsTotal = -1;
     private volatile long guildPatsCheckedAt;
     private JTextArea logArea;
@@ -2789,6 +2791,15 @@ public class WhiteBagNotifier {
             if (showPatsBox.isSelected()) fetchGuildPats();
         });
         options.add(showPatsBox);
+        Pixel.Check sessionPatsBox = new Pixel.Check("Per-session pats only", Boolean.parseBoolean(settings.getProperty("home.patsSessionOnly", "false")));
+        sessionPatsBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sessionPatsBox.setToolTipText("Show only how many times you've petted Biscuit since opening White Bag Puppy.");
+        sessionPatsBox.addActionListener(e -> {
+            settings.setProperty("home.patsSessionOnly", String.valueOf(sessionPatsBox.isSelected()));
+            saveSettings();
+            refreshPatsDisplay();
+        });
+        options.add(sessionPatsBox);
         // ---- the pup's own card: the pup, Start / Stop and the everyday switches
         Pixel.Card hero = Pixel.Card.column().withEars();
         header.setHero(true);
@@ -3844,7 +3855,11 @@ public class WhiteBagNotifier {
         try { mine = Math.max(0, Long.parseLong(settings.getProperty("pup.pets", "0"))); }
         catch (NumberFormatException ignored) { mine = 0; }
         String guild = guildPatsTotal < 0 ? "loading…" : String.format(java.util.Locale.ROOT, "%,d", guildPatsTotal);
-        patsDisplay.setText("Your pats: " + String.format(java.util.Locale.ROOT, "%,d", mine) + "   |   Guild total: " + guild);
+        if (Boolean.parseBoolean(settings.getProperty("home.patsSessionOnly", "false"))) {
+            patsDisplay.setText("This session: " + String.format(java.util.Locale.ROOT, "%,d", sessionPats));
+        } else {
+            patsDisplay.setText("Your pats: " + String.format(java.util.Locale.ROOT, "%,d", mine) + "   |   Guild total: " + guild);
+        }
         patsDisplay.setVisible(Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
         patsDisplay.revalidate();
         patsDisplay.repaint();
@@ -3887,6 +3902,7 @@ public class WhiteBagNotifier {
         catch (NumberFormatException ignored) { count = 0; }
         if (count < 0) count = 0;
         if (count < Long.MAX_VALUE) count++;
+        if (sessionPats < Long.MAX_VALUE) sessionPats++;
         settings.setProperty("pup.pets", Long.toString(count));
         saveSettings();
         if (sidebar != null) sidebar.repaint();
