@@ -27,6 +27,7 @@ Halloween|10,11|UT|Bachelor's Tuxedo
 Halloween|10,11|UT|Big Bad Fursuit
 Halloween|10,11|UT|Bow of Nightmares
 Halloween|10,11|UT|Corrupted Cleaver
+Halloween|10,11|UT|Cloak of Eerie Trepidation
 Halloween|10,11|UT|Dagger of the Terrible Talon
 Halloween|10,11|UT|Esoteric Buckler
 Halloween|10,11|UT|Haori of the Wind
