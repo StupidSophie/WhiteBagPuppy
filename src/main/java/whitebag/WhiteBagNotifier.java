@@ -2479,6 +2479,8 @@ public class WhiteBagNotifier {
         header.setAlignmentX(Component.LEFT_ALIGNMENT);
         header.setOnPet(() -> {
             Squeak.boop();
+            // Count this in the same local + guild-synced total as a sidebar puppy pat.
+            petBiscuit();
             // pets count towards the puppy badges
             Account a = selected;
             Badges.note(a == null ? null : a.key(), "pet");
