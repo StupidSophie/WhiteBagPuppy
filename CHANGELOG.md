@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.45
+
+- **New:** Home now has a **Per-session pats only** option under **Show puppy pats**. It displays how many times you've petted Biscuit since opening White Bag Puppy and resets when the app restarts. Your lifetime and guild totals remain saved separately.
+
 ## 2.34.44
 
 - **Improved:** redesigned the Mini UPE font colour picker with preset colours, a live preview, custom hex input and a cleaner interface; removed unsupported icons from the colour controls.
