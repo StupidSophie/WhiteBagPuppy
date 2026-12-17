@@ -2891,6 +2891,12 @@ public class WhiteBagNotifier {
         });
         statTimer.setInitialDelay(0);
         statTimer.start();
+        // Refresh the guild-wide Biscuit pat count while its display is enabled.
+        Timer puppyPatsTimer = new Timer(60_000, e -> {
+            if (Boolean.parseBoolean(settings.getProperty("home.showPats", "false"))) fetchGuildPats();
+        });
+        puppyPatsTimer.setInitialDelay(0);
+        puppyPatsTimer.start();
         Timer upeRankTimer = new Timer(120_000, e -> askUpeRankSoon()); // the UPE page's guild rank, from Biscuit
         upeRankTimer.setInitialDelay(8000);
         upeRankTimer.start();
