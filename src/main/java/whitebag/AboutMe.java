@@ -1058,7 +1058,7 @@ final class AboutMe {
             this.ids = ids;
             this.have = have;
             for (int id : ids) {
-                icons.add(sprite(id, 32));
+                icons.add(LootImage.gameIcon(LootImage.sprites.sprite(id), 32, null));
                 infos.add(id > 0 ? ItemInfo.of(id) : null);
             }
             setAlignmentX(LEFT_ALIGNMENT);
