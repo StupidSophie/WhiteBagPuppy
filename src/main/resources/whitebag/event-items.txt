@@ -66,6 +66,22 @@ Oryxmas|12,1|UT|Salju
 Oryxmas|12,1|UT|Snow Branch
 Oryxmas|12,1|UT|Snowflake Blade
 Oryxmas|12,1|UT|Staff of Yuletide Carols
+Oryxmas|12,1|UT|Cloak of Winter
+Oryxmas|12,1|UT|Coalbearing Quiver
+Oryxmas|12,1|UT|Greedsnatcher Trap
+Oryxmas|12,1|UT|Holly Poison
+Oryxmas|12,1|UT|Ilex Star
+Oryxmas|12,1|UT|Mace of the North Pole
+Oryxmas|12,1|UT|Nativity Tome
+Oryxmas|12,1|UT|Ornamental Prism
+Oryxmas|12,1|UT|Oryxmas Carol
+Oryxmas|12,1|UT|Peppermint Wakizashi
+Oryxmas|12,1|UT|Resounding Shield
+Oryxmas|12,1|UT|Scepter of Sainthood
+Oryxmas|12,1|UT|Skull of Krampus
+Oryxmas|12,1|UT|Snowbound Orb
+Oryxmas|12,1|UT|Snowman's Sheath
+Oryxmas|12,1|UT|Vigil Spell
 Other events||ST|Cane of the Void
 Other events||ST|Darkness Overcoat
 Other events||ST|Void Leeches
