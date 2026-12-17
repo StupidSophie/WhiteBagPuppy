@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.47
+
+- **New:** Mini UPE display modes: keep it visible, show it briefly when points increase, or let it tuck away until hovered.
+- **New:** timed display can be set from 1 to 60 seconds, with a gentle fade-out.
+- **Improved:** timer controls now match White Bag Puppy's look, and the Mini UPE first-show visibility issue is fixed.
+
 ## 2.34.46
 
 - **Improved:** cleaned up item and bag renders across Loot History, shared item views and loot recap pages. Items now use the same crisp rendering as posted Loot Bags, without the oversized black pixel outlines.
