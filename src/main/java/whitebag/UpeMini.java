@@ -81,6 +81,30 @@ final class UpeMini {
         }
     }
 
+    /** The user-selected text colour for all three lines in the mini UPE box. */
+    Color fontColor() {
+        try {
+            return Color.decode(settings.getProperty("upe.mini.fontColor", "#F4EEFB"));
+        } catch (NumberFormatException ignored) {
+            return new Color(0xF4, 0xEE, 0xFB);
+        }
+    }
+
+    void setFontColor(Color color) {
+        if (color == null) return;
+        settings.setProperty("upe.mini.fontColor", String.format(java.util.Locale.ROOT, "#%06X", color.getRGB() & 0xFFFFFF));
+        save.run();
+        SwingUtilities.invokeLater(this::applyFontColor);
+    }
+
+    private void applyFontColor() {
+        if (who == null) return;
+        Color color = fontColor();
+        who.setForeground(color);
+        total.setForeground(color);
+        last.setForeground(color);
+    }
+
     private void hide() {
         if (tick != null) {
             tick.stop();
@@ -116,6 +140,7 @@ final class UpeMini {
         top.add(close, BorderLayout.EAST);
         total = label(Font.BOLD, 20, new Color(0xF4, 0xEE, 0xFB));
         last = label(Font.PLAIN, 12, new Color(0xB4, 0xA9, 0xC6));
+        applyFontColor();
         box.add(top, BorderLayout.NORTH);
         box.add(total, BorderLayout.CENTER);
         box.add(last, BorderLayout.SOUTH);
