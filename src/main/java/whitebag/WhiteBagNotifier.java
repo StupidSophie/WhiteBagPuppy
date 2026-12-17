@@ -1787,17 +1787,21 @@ public class WhiteBagNotifier {
             };
             sw.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
-                public void mouseClicked(java.awt.event.MouseEvent e) {
+                public void mousePressed(java.awt.event.MouseEvent e) {
                     if (picked[0] == ac) return;
                     picked[0] = ac;
-                    accents.repaint();
+                    for (Component component : accents.getComponents()) component.repaint();
                     settings.setProperty("theme.accent", ac.name());
                     saveSettings();
-                    if (ac == Theme.ACCENT) return;
+                    if (ac == Theme.ACCENT) {
+                        log("*happy wiggle* " + ac.label + " is already the pup's current colour.");
+                        return;
+                    }
+                    log("*paws up* switching to " + ac.label + "...");
                     int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to turn " + ac.label.toLowerCase(java.util.Locale.ROOT)
                             + ".\nRestart now?", "Accent colour", JOptionPane.YES_NO_OPTION);
                     if (ok == JOptionPane.YES_OPTION) restartPup();
-                    else log("*nods* the pup turns " + ac.label.toLowerCase(java.util.Locale.ROOT) + " next time you open it.");
+                    else log("*nods* saved! the pup turns " + ac.label.toLowerCase(java.util.Locale.ROOT) + " next time you open it.");
                 }
             });
             accents.add(sw);
