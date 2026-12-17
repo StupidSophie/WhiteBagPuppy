@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.48
+
+- **Improved:** expanded the seasonal Holidays collection and added the verified Halloween UT **Cloak of Eerie Trepidation** to both the holiday tracker and main collection book.
+
 ## 2.34.47
 
 - **New:** Mini UPE display modes: keep it visible, show it briefly when points increase, or let it tuck away until hovered.
