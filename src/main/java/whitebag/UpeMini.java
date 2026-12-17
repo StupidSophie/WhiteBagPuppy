@@ -24,6 +24,9 @@ final class UpeMini {
     private JLabel who, total, last;
     private Timer tick;
     private Timer hoverTick;
+    private Timer fadeTick;
+    private long fadeStartedAt;
+    private static final long FADE_DURATION_MS = 450;
     private Point grab;
     private JPanel fullBox, edgeTab;
     private int lastTotal = -1;
@@ -101,10 +104,14 @@ final class UpeMini {
         return "true".equals(settings.getProperty("upe.mini.transparent"));
     }
 
+    private float baseOpacity() {
+        return isTransparent() ? 0.72f : 1.0f;
+    }
+
     private void applyOpacity() {
         if (window == null || !window.isDisplayable()) return;
         try {
-            window.setOpacity(isTransparent() ? 0.72f : 1.0f);
+            window.setOpacity(baseOpacity());
         } catch (UnsupportedOperationException | IllegalComponentStateException ignored) {
             // Some graphics systems do not support translucent windows.
         }
@@ -140,6 +147,7 @@ final class UpeMini {
             tick = null;
         }
         if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+        stopFade();
         if (window != null) window.setVisible(false);
     }
 
@@ -292,19 +300,50 @@ final class UpeMini {
                 l == null || l.isEmpty() ? "nothing scored yet" : "last: " + l};
     }
 
+    private void stopFade() {
+        if (fadeTick != null) {
+            fadeTick.stop();
+            fadeTick = null;
+        }
+        fadeStartedAt = 0;
+    }
+
+    /** Softly fades the timed overlay before making it fully invisible. */
+    private void startFade() {
+        if (fadeTick != null || window == null || !window.isVisible()) return;
+        visibleUntil = 0;
+        fadeStartedAt = System.currentTimeMillis();
+        fadeTick = new Timer(30, e -> {
+            long elapsed = System.currentTimeMillis() - fadeStartedAt;
+            float remaining = Math.max(0f, 1f - (float) elapsed / FADE_DURATION_MS);
+            try {
+                window.setOpacity(baseOpacity() * remaining);
+            } catch (UnsupportedOperationException | IllegalComponentStateException ignored) {
+                // Still complete the hide if this platform cannot animate window opacity.
+            }
+            if (remaining <= 0f) {
+                stopFade();
+                window.setVisible(false);
+                applyOpacity();
+            }
+        });
+        fadeTick.start();
+    }
+
     private void refresh() {
         if (window == null) return;
         String[] t = text();
         int now = contest.shownTotal();
         if (lastTotal < 0) lastTotal = now;
         else if (now > lastTotal && MODE_TIMED.equals(displayMode())) {
+            stopFade();
             visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
+            applyOpacity();
             window.setVisible(true);
         }
         lastTotal = now;
         if (MODE_TIMED.equals(displayMode()) && visibleUntil > 0 && System.currentTimeMillis() >= visibleUntil) {
-            window.setVisible(false);
-            visibleUntil = 0;
+            startFade();
         }
         who.setText(t[0]);
         total.setText(t[1]);
