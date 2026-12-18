@@ -161,7 +161,9 @@ impl PupApp {
         }
         // a Divine item, in any bag colour (even one that isn't posted): the chime (Java 2.34.43)
         if let Msg::Event(wbp_app::Event::Bag { items, .. }) = &m {
-            if items.iter().any(|i| i.rarity == wbp_core::enchant::Rarity::Divine)
+            if items
+                .iter()
+                .any(|i| i.rarity == wbp_core::enchant::Rarity::Divine)
                 && self.settings.flag("divine.sound", true)
             {
                 crate::sound::play_divine(

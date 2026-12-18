@@ -93,7 +93,10 @@ impl Pats {
 
     /// Asks femcore.gay for the guild's total, at most once a minute.
     pub fn refresh(&mut self, ctx: &egui::Context) {
-        if self.asked.is_some_and(|t| t.elapsed() < Duration::from_secs(60)) {
+        if self
+            .asked
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(60))
+        {
             return;
         }
         self.asked = Some(Instant::now());

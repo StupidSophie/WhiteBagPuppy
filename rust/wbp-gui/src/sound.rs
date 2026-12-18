@@ -44,10 +44,15 @@ fn bell(freq: f64, seconds: f64) -> Vec<i16> {
 
 /// A Divine item dropped: a bright four-note chime (the Java's `Squeak.playDivine`).
 pub fn divine_chime() -> Vec<i16> {
-    [(1760.0, 0.12), (2093.0, 0.12), (2637.0, 0.12), (3520.0, 0.42)]
-        .iter()
-        .flat_map(|&(f, s)| bell(f, s))
-        .collect()
+    [
+        (1760.0, 0.12),
+        (2093.0, 0.12),
+        (2637.0, 0.12),
+        (3520.0, 0.42),
+    ]
+    .iter()
+    .flat_map(|&(f, s)| bell(f, s))
+    .collect()
 }
 
 /// These samples at the volume slider's level (squared, as the Java: it feels more even than a straight line).
@@ -93,7 +98,8 @@ pub fn wav_at_volume(mut file: Vec<u8>, volume: u8) -> Vec<u8> {
     let (mut at, mut pcm16) = (12usize, false);
     while at + 8 <= file.len() {
         let id = [file[at], file[at + 1], file[at + 2], file[at + 3]];
-        let len = u32::from_le_bytes([file[at + 4], file[at + 5], file[at + 6], file[at + 7]]) as usize;
+        let len =
+            u32::from_le_bytes([file[at + 4], file[at + 5], file[at + 6], file[at + 7]]) as usize;
         let body = at + 8;
         if &id == b"fmt " && body + 16 <= file.len() {
             let format = u16::from_le_bytes([file[body], file[body + 1]]);
@@ -141,7 +147,11 @@ fn play(file: Vec<u8>) {
     use windows_sys::Win32::Media::Audio::{PlaySoundA, SND_MEMORY, SND_NODEFAULT, SND_SYNC};
     std::thread::spawn(move || unsafe {
         // SYNC on its own thread: the sound's bytes live until it has finished
-        PlaySoundA(file.as_ptr(), std::ptr::null_mut(), SND_MEMORY | SND_NODEFAULT | SND_SYNC);
+        PlaySoundA(
+            file.as_ptr(),
+            std::ptr::null_mut(),
+            SND_MEMORY | SND_NODEFAULT | SND_SYNC,
+        );
     });
 }
 
@@ -158,7 +168,10 @@ mod tests {
         let want = (RATE * 0.12) as usize * 3 + (RATE * 0.42) as usize;
         assert_eq!(c.len(), want);
         let peak = c.iter().map(|v| v.unsigned_abs()).max().unwrap();
-        assert!(peak > 5000 && peak < (0.29 * i16::MAX as f64) as u16, "{peak}");
+        assert!(
+            peak > 5000 && peak < (0.29 * i16::MAX as f64) as u16,
+            "{peak}"
+        );
     }
 
     #[test]
@@ -174,7 +187,10 @@ mod tests {
         assert_eq!(&w[0..4], b"RIFF");
         assert_eq!(w.len(), 48);
         let quiet = wav_at_volume(w.clone(), 50);
-        assert_eq!(&quiet[44..48], &[250i16.to_le_bytes(), (-500i16).to_le_bytes()].concat()[..]);
+        assert_eq!(
+            &quiet[44..48],
+            &[250i16.to_le_bytes(), (-500i16).to_le_bytes()].concat()[..]
+        );
         // not a wav: as it is
         assert_eq!(wav_at_volume(b"nope".to_vec(), 10), b"nope");
     }

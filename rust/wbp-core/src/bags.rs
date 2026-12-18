@@ -340,7 +340,11 @@ impl BagTracker {
 
     /// A bag from where the pup didn't see you arrive (it started, or listened again, mid-dungeon): the place its
     /// items come from, given their names, or the last such guess here (the Java's `BagTracker.deliver`).
-    pub fn guess_place<'a>(&mut self, drop: &mut BagDrop, names: impl IntoIterator<Item = &'a str>) {
+    pub fn guess_place<'a>(
+        &mut self,
+        drop: &mut BagDrop,
+        names: impl IntoIterator<Item = &'a str>,
+    ) {
         if !drop.map_name.is_empty() {
             return;
         }

@@ -87,7 +87,10 @@ mod tests {
     fn names_match_like_the_java() {
         assert_eq!(norm("The Forgotten Ring"), "forgotten ring");
         assert_eq!(norm("Tlatoani\u{2019}s  Shroud!"), "tlatoanis shroud");
-        assert_eq!(norm("  Helm of the Jack-o'-naut "), "helm of the jack o naut");
+        assert_eq!(
+            norm("  Helm of the Jack-o'-naut "),
+            "helm of the jack o naut"
+        );
     }
 
     #[test]

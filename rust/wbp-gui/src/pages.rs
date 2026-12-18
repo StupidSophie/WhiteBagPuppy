@@ -433,7 +433,8 @@ fn sounds(app: &mut PupApp, ui: &mut egui::Ui) {
             }
             if r.drag_stopped() || (r.changed() && !r.dragged()) {
                 app.save_settings();
-                crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir); // how loud that is
+                crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir);
+                // how loud that is
             }
         });
     }
@@ -447,7 +448,8 @@ fn sounds(app: &mut PupApp, ui: &mut egui::Ui) {
         app.settings.set("divine.sound", divine.to_string());
         app.save_settings();
         if divine {
-            crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir); // a little preview
+            crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir);
+            // a little preview
         }
     }
     widgets::hint(
@@ -514,7 +516,11 @@ fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
                 app.pats.refresh(ui.ctx());
             }
             ui.add_space(6.0);
-            ui.label(RichText::new(pats).font(draw::bold(12.0)).color(pal.pink_ink));
+            ui.label(
+                RichText::new(pats)
+                    .font(draw::bold(12.0))
+                    .color(pal.pink_ink),
+            );
             ui.add_space(6.0);
         } else {
             ui.add_space(12.0);
@@ -560,7 +566,8 @@ fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
         if pats {
             let mut session = app.settings.flag("home.patsSessionOnly", false);
             if widgets::switch(ui, &pal, &mut session, "Per-session pats only") {
-                app.settings.set("home.patsSessionOnly", session.to_string());
+                app.settings
+                    .set("home.patsSessionOnly", session.to_string());
                 app.save_settings();
             }
         }
