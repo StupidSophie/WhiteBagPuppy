@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.49
+
+- **Fixed:** seasonal vault contents no longer trigger repeated announcements when the received snapshot has not changed.
+- **Improved:** the sniffer now recovers from large unresolved TCP packet gaps by resetting the affected stream instead of shutting down the entire capture session.
+
 ## 2.34.48
 
 - **Improved:** expanded the seasonal Holidays collection and added the verified Halloween UT **Cloak of Eerie Trepidation** to both the holiday tracker and main collection book.
