@@ -178,6 +178,7 @@ public class PostParity {
                 at.setAccessible(true);
                 at.setLong(d, droppedAt);
                 boolean bag = p[6].charAt(0) == '1', loot = p[6].charAt(1) == '1', icon = p[6].charAt(2) == '1';
+                d.mapGuessed = p[6].length() > 3 && p[6].charAt(3) == '1'; // 2.34.34: "Secluded Thicket (guessed)"
                 d.note = unhex(p[7]);
                 d.detail = unhex(p[8]);
                 if (!p[9].equals("-")) {

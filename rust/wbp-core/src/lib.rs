@@ -12,6 +12,7 @@ pub mod deaths;
 pub mod dps;
 pub mod enchant;
 pub mod fightlog;
+pub mod lootbook;
 pub mod players;
 pub mod roster;
 pub mod router;

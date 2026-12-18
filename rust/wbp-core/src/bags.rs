@@ -130,7 +130,10 @@ impl BagKind {
 pub struct BagDrop {
     pub object_id: i32,
     pub kind: BagKind,
+    /// The map it dropped in: "" when the pup didn't see you arrive, unless guessed from its items (`map_guessed`).
     pub map_name: String,
+    /// True if `map_name` was worked out from the items (Java 2.34.34).
+    pub map_guessed: bool,
     pub player_name: String,
     /// When it appeared (ms).
     pub seen_ms: i64,
@@ -156,6 +159,7 @@ impl BagDrop {
             object_id,
             kind,
             map_name: map_name.to_string(),
+            map_guessed: false,
             player_name: player_name.to_string(),
             seen_ms,
             x: f64::NAN,
@@ -296,6 +300,8 @@ pub struct BagTracker {
     /// reported in the last moment, for spotting an overflow that comes after its bag was reported
     recent: Vec<BagDrop>,
     map_name: String,
+    /// Where the bags probably are when the pup didn't see you arrive: from an item that drops in one place only.
+    guessed_map: String,
     player_name: String,
     my_object_id: i32,
     /// The bag colours to post (white by default).
@@ -313,6 +319,7 @@ impl Default for BagTracker {
             pending: Vec::new(),
             recent: Vec::new(),
             map_name: String::new(),
+            guessed_map: String::new(),
             player_name: String::new(),
             my_object_id: -1,
             watched: [BagKind::White, BagKind::BoostedWhite].into(),
@@ -331,9 +338,26 @@ impl BagTracker {
         &self.map_name
     }
 
+    /// A bag from where the pup didn't see you arrive (it started, or listened again, mid-dungeon): the place its
+    /// items come from, given their names, or the last such guess here (the Java's `BagTracker.deliver`).
+    pub fn guess_place<'a>(&mut self, drop: &mut BagDrop, names: impl IntoIterator<Item = &'a str>) {
+        if !drop.map_name.is_empty() {
+            return;
+        }
+        let g = crate::lootbook::guess_map(names);
+        if !g.is_empty() {
+            self.guessed_map = g;
+        }
+        if !self.guessed_map.is_empty() {
+            drop.map_name = self.guessed_map.clone();
+            drop.map_guessed = true;
+        }
+    }
+
     /// Entering an area: bags from the last one are forgotten.
     pub fn map_info(&mut self, m: &MapInfo) {
         self.map_name = clean_map_name(&m.name, &m.display_name);
+        self.guessed_map.clear(); // a real area change: no more guessing
         self.seen.clear();
         self.pending.clear();
         self.recent.clear();

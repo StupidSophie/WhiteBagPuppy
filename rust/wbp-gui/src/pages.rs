@@ -558,7 +558,14 @@ fn bag_row(
                                 .font(draw::heavy(15.0))
                                 .color(pal.ink),
                         );
-                        let mut where_ = format!("{} · {}", b.drop.map_name, b.at);
+                        let place = if b.drop.map_name.is_empty() {
+                            "Somewhere".to_string()
+                        } else if b.drop.map_guessed {
+                            format!("{} (guessed)", b.drop.map_name)
+                        } else {
+                            b.drop.map_name.clone()
+                        };
+                        let mut where_ = format!("{place} · {}", b.at);
                         if name_account {
                             where_ = format!("account {} · {where_}", b.account + 1);
                         }

@@ -1,7 +1,7 @@
 //! The bag tracker's rules, one scenario each, with the outcome the pup's Java `BagTracker` gives (its timers are
 //! replaced by the times given here).
 
-use wbp_core::bags::{BagKind, BagTracker, Delivery, COLLECT_MS, OVERFLOW_MS};
+use wbp_core::bags::{BagDrop, BagKind, BagTracker, Delivery, COLLECT_MS, OVERFLOW_MS};
 use wbp_core::enchant::Rarity;
 use wbp_proto::packets::{MapInfo, NewTick, Object, ObjectStatus, Pos, Stat, StatValue, Update};
 
@@ -281,4 +281,28 @@ fn bags_report_in_the_order_they_appeared() {
     t.update(&appear(&[(4, BagKind::White, 99.0, 0.0, &[3])]), 200);
     let order: Vec<i32> = t.poll(5000).iter().map(|d| d.drop.object_id).collect();
     assert_eq!(order, [5, 3, 4]);
+}
+
+/// A bag from where the pup didn't see you arrive: the place its items come from, kept for the next bags until
+/// a real area change (Java 2.34.34).
+#[test]
+fn guessed_place() {
+    let mut t = BagTracker::new();
+    let home = wbp_core::lootbook::places("Tlatoani's Shroud")[0];
+    let mut a = BagDrop::with_items(1, BagKind::White, "", "Me", 0, &[]);
+    t.guess_place(&mut a, ["Potion of Life", "Tlatoani's Shroud"]);
+    assert_eq!((a.map_name.as_str(), a.map_guessed), (home, true));
+    // the next bag says nothing itself: same guess
+    let mut b = BagDrop::with_items(2, BagKind::Blue, "", "Me", 0, &[]);
+    t.guess_place(&mut b, ["Potion of Life"]);
+    assert_eq!((b.map_name.as_str(), b.map_guessed), (home, true));
+    // a bag where the pup knows the place keeps it
+    let mut c = BagDrop::with_items(3, BagKind::Blue, "Nexus", "Me", 0, &[]);
+    t.guess_place(&mut c, ["Tlatoani's Shroud"]);
+    assert_eq!((c.map_name.as_str(), c.map_guessed), ("Nexus", false));
+    // a real area change: no more guessing
+    t.map_info(&map("Realm"));
+    let mut d = BagDrop::with_items(4, BagKind::Blue, "", "Me", 0, &[]);
+    t.guess_place(&mut d, ["Potion of Life"]);
+    assert_eq!((d.map_name.as_str(), d.map_guessed), ("", false));
 }

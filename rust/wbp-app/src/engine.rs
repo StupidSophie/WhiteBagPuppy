@@ -1469,15 +1469,18 @@ impl Engine {
 
     fn show_bags(&mut self, a: usize, bags: Vec<Delivery>) {
         let account = self.account(a);
-        for d in bags {
-            self.post(&d);
-            self.upe_bag(a, &d);
-            let items = d
+        for mut d in bags {
+            let items: Vec<ItemLine> = d
                 .drop
                 .items()
                 .iter()
                 .map(|(id, r)| self.item(*id, *r))
                 .collect();
+            // the pup didn't see you arrive (started, or listening again, mid-dungeon): guess the place from the items
+            let names = items.iter().filter_map(|i| i.name.as_deref());
+            self.pups[a].bags.guess_place(&mut d.drop, names);
+            self.post(&d);
+            self.upe_bag(a, &d);
             self.emit(Event::Bag {
                 account,
                 drop: d.drop,

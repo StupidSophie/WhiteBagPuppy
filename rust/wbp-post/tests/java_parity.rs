@@ -346,7 +346,8 @@ fn bag_posts_match_java() {
                 )
             })
             .collect();
-        let drop = BagDrop::with_items(object_id, kind, &map, &player, 0, &list);
+        let mut drop = BagDrop::with_items(object_id, kind, &map, &player, 0, &list);
+        drop.map_guessed = r.chance(25);
         let post = post_items(&drop, Some(&items));
         rust.push(bag_json(
             mention.as_deref(),
@@ -366,7 +367,7 @@ fn bag_posts_match_java() {
             .map(|w| hex(w.as_bytes()))
             .collect();
         inputs.push(format!(
-            "{object_id} {} {dropped_at} {} {} {} {}{}{} {} {} {} {}",
+            "{object_id} {} {dropped_at} {} {} {} {}{}{}{} {} {} {} {}",
             kind.object_type(),
             hexs(mention.as_deref()),
             hexs(Some(&map)),
@@ -374,6 +375,7 @@ fn bag_posts_match_java() {
             pics.bag as u8,
             pics.loot as u8,
             pics.icon as u8,
+            drop.map_guessed as u8,
             hexs(extras.note.as_deref()),
             hexs(extras.detail.as_deref()),
             if fresh.is_empty() {

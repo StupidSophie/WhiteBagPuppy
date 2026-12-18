@@ -330,7 +330,16 @@ pub fn bag_json(
     sb.push_str("\"fields\":[");
     sb.push_str(&field(
         "\u{1F4CD} Where",
-        non_empty(&drop.map_name, "somewhere~"),
+        non_empty(
+            &if drop.map_name.is_empty() {
+                String::new()
+            } else if drop.map_guessed {
+                format!("{} (guessed)", drop.map_name)
+            } else {
+                drop.map_name.clone()
+            },
+            "somewhere~",
+        ),
         true,
     ));
     sb.push(',');
