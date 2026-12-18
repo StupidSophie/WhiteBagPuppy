@@ -316,6 +316,9 @@ public final class AllTests {
         String line = c.craft(new ItemInfo(990001, "Made-up ST Sword", "ST", null), -1, true);
         expectEq(true, line != null && line.endsWith("doesn't count for the UPE (0)"), "the ST forge says it doesn't count");
         expectEq(0, c.total(), "an ST forge adds nothing");
+        // 2.34.37: the Neo Reality Reactor bonus is 25 by default (the comments said so, the code still had 10)
+        expectEq(25, c.itemBonus("Neo Reality Reactor"), "the Reactor bonus is 25 by default");
+        expectEq(5, c.itemBonus("Neo Laser Rifle"), "the Neo Laser Rifle bonus is still 5");
     }
 
     /**
