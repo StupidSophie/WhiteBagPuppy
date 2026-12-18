@@ -386,6 +386,8 @@ public final class AllTests {
             expectEq("2:30", ProcOverlay.clock(w.rows().get(0).leftMs(now[0])), "time shown as m:ss");
             expectEq(0, ProcOverlay.visible(w.rows(), true, now[0] + 200_000).size(), "hide-when-ready leaves ready items out");
             expectEq(1, ProcOverlay.visible(w.rows(), false, now[0] + 200_000).size(), "otherwise ready items stay");
+            expectEq(true, ProcWatch.live(now[0] - 2000, now[0]), "the box stays while the game is talking");
+            expectEq(false, ProcWatch.live(now[0] - 9000, now[0]), "and hides a few seconds after the game closes");
             // a portal or a new area: the game resets proc cooldowns
             w.areaChanged();
             expectEq(true, w.rows().get(0).ready(now[0]), "changing area makes the Matrix ready again");

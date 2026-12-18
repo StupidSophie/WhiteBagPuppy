@@ -3085,11 +3085,14 @@ public class WhiteBagNotifier {
         return null;
     }
 
-    /** Proc cooldowns for the overlay, from the account you're playing now (the one the game spoke to last). */
+    /**
+     * Proc cooldowns for the overlay, from the account you're playing now (the one the game spoke to last). The game
+     * updates you several times a second in every area, so 8 s of quiet means it's closed (or you logged out): hide.
+     */
     private java.util.List<ProcWatch.Row> procRows() {
         Account best = null;
         for (Account a : accounts) if (a.procs != null && (best == null || a.procs.lastSeen() > best.procs.lastSeen())) best = a;
-        if (best == null || System.currentTimeMillis() - best.procs.lastSeen() > 60_000) return new java.util.ArrayList<>();
+        if (best == null || !ProcWatch.live(best.procs.lastSeen(), System.currentTimeMillis())) return new java.util.ArrayList<>();
         return best.procs.rows();
     }
 

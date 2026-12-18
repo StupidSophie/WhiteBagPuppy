@@ -240,6 +240,14 @@ final class ProcWatch {
         return c == null || c.isEmpty() ? null : c + "." + f.name();
     }
 
+    /** How long without hearing about you before the overlay hides (the game's closed, or you logged out). */
+    static final long QUIET_MS = 8000;
+
+    /** True while the game is still telling the pup about you. */
+    static boolean live(long lastSeen, long now) {
+        return lastSeen > 0 && now - lastSeen <= QUIET_MS;
+    }
+
     /** When this account last heard about you (the overlay follows the account you're playing). */
     long lastSeen() {
         return lastSeen;
