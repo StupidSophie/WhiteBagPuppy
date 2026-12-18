@@ -86,6 +86,8 @@ final class ProcWatch {
     private static final int CONDITION_STAT = 29;
     private static final StatType[] GEAR = {StatType.INVENTORY_0_STAT, StatType.INVENTORY_1_STAT, StatType.INVENTORY_2_STAT, StatType.INVENTORY_3_STAT};
 
+    /** Told when an item procs (plays the proc sound, when that's on). */
+    static volatile java.util.function.Consumer<Family> onProc = f -> { };
     /** Clock, swappable for tests. */
     static java.util.function.LongSupplier clock = System::currentTimeMillis;
 
@@ -226,6 +228,10 @@ final class ProcWatch {
         if (key == null || store.until(key) > now) return false;
         int secs = Math.max(1, cooldowns.applyAsInt(id, f));
         store.put(key, now, now + secs * 1000L);
+        try {
+            onProc.accept(f);
+        } catch (Throwable ignored) {
+        }
         return true;
     }
 

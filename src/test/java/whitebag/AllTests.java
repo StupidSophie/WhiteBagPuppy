@@ -375,7 +375,12 @@ public final class AllTests {
             now[0] += 200;
             w.read(procStats(101, 303, 400, 1000, 0), true);
             now[0] += 200;
+            java.util.List<ProcWatch.Family> heard = new java.util.ArrayList<>();
+            java.util.function.Consumer<ProcWatch.Family> oldOnProc = ProcWatch.onProc;
+            ProcWatch.onProc = heard::add;
             w.read(procStats(101, 303, 400, 1000, ProcWatch.INVULNERABLE | ProcWatch.DAZED), true);
+            ProcWatch.onProc = oldOnProc;
+            expectEq("[MATRIX]", heard.toString(), "a proc tells the sound once");
             ProcWatch.Row r = w.rows().get(0);
             expectEq(false, r.ready(now[0]), "Invulnerable + Dazed below half HP is a Matrix proc");
             expectEq(200_000L, r.leftMs(now[0]), "it uses the item's own cooldown");
