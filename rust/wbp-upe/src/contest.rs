@@ -5,7 +5,7 @@
 //! Default points (the contest sheet, as Biscuit's upe_contest.py): dismantling tier 5 = 15, 4 = 10, 3 = 7, 2 = 5,
 //! 1 = 1, a UT with no tier 7; then uncommon +1, rare +2, legendary +3, divine +5, shiny +4. ST items are a flat 7
 //! instead of their tier (12 from the Shatters). A white bag from Oryx's Sanctuary or Moonlight Village +3, Umi or
-//! the Shatters +5. Neo Reality Reactor +10, Neo Laser Rifle +5, other Neo weapons and armor +3; Neo rings and cores
+//! the Shatters +5. Neo Reality Reactor +25, Neo Laser Rifle +5, other Neo weapons and armor +3; Neo rings and cores
 //! don't count. A Forge craft is 5 with Concentrated Soul Fire, 0 without (plus the item's own points the first
 //! time). All of them can be changed in the settings (`contest.points.*`).
 
@@ -21,12 +21,19 @@ use wbp_items::Items;
 /// Items whose dismantling tier isn't what the game's label says.
 pub const TIER_FIXES: &str = "Boundless Vessel=5; Esben's Shaman Attire=5; Esben's Wedding Ring=5; Skullish Remains of Esben=5; Amulet of Restoration=5; Ring of Decades=5; The Forgotten Ring=5; \
 Yellow Beehemoth Armor=2; Red Beehemoth Armor=2; Blue Beehemoth Armor=2; Green Beehemoth Armor=2; \
-Bounty Hunter's Dagger=4; Predator Bow=4; Oppressor's Staff=4; Tyrant's Wand=4; Henchman's Claymore=4; Blade of the Assailant=4; \
-Cloak of the Darkened Sun=4; Mad Javelin=4; Cursed Spire Spell=4; Tome of the Tarnished Gods=4; Helm of Exalted Might=4; Brutal Buckler=4; \
-Seal of the Battle God=4; Tyrant's Toxin=4; Demon Lord's Skull=4; Blacklight Artifice=4; Orb of Conquest=4; Prism of Shattered Light=4; \
-Siege Scepter=4; Rage Claws=4; Amaterasu=4; Chief's War Horn=4; Mechanical Mace=4; Blitz Sheath=4; \
-Squadron Sheathing=4; Judge's Robe=4; Aegis Armor=4; Mayhem Medallion=4; Ring of Wrath=4; Autarch Amulet=4; Hawkmaster Sigil=4; Elder Heartwood Staff=4; Wandering Souls Spell=3\
+Elder Heartwood Staff=4; Wandering Souls Spell=3\
 ; Overclocking Amulet=5; Kogbold Cower Shield=5; Laser Pointer=5; Scepter of Rust=5; Solar Flare Igniter=5; Steam Pipe=5; Beekeeper's Flamethrower=5; Swarmlord's Sigil=5; Crystalline Sigil=5; Crystallized Worm Spellblade=5; Sinister Syringes=5; Icebreaker Maul=5; Rusted Mechanism=5; Draconic Insignia=4; Adamantine Helm=4; Spirit's Bane=4; Morning Square=4; Sunken Fire Opal Ring=4; Sweetener Ring=4; Seismic Flail=4; Shard Launcher=4; Occult Bow=3; Silken Sigil=3; Spider Silk Bow=3; Sigil of the Rubber Duck=1";
+
+/// Agents of Oryx (the game's AOO label, without the Legion Elite gear, which still counts): nothing for the UPE,
+/// dropped or forged (Java 2.34.33, December 2026). Same list as Biscuit's AGENTS_OF_ORYX.
+pub const AGENTS_OF_ORYX: [&str; 32] = [
+    "Aegis Armor", "Amaterasu", "Autarch Amulet", "Blacklight Artifice", "Blade of the Assailant", "Blitz Sheath",
+    "Bounty Hunter's Dagger", "Brutal Buckler", "Chief's War Horn", "Cloak of the Darkened Sun", "Cursed Spire Spell",
+    "Demon Lord's Skull", "Hawkmaster Sigil", "Helm of Exalted Might", "Henchman's Claymore", "Judge's Robe", "Mad Javelin",
+    "Mayhem Medallion", "Mechanical Mace", "Nightmatter Circlet", "Oppressor's Staff", "Orb of Conquest", "Predator Bow",
+    "Prism of Shattered Light", "Rage Claws", "Ring of Wrath", "Seal of the Battle God", "Siege Scepter", "Squadron Sheathing",
+    "Tome of the Tarnished Gods", "Tyrant's Toxin", "Tyrant's Wand",
+];
 
 /// Marks a line that makes up points the old counting missed.
 pub const FIX: &str = "fix: points the old counting missed";
@@ -599,14 +606,14 @@ impl Contest {
         self.place_bonus(place).map_or(fallback, |p| p.1)
     }
 
-    /// Extra points for a named item ("Neo Reality Reactor=10; Neo Laser Rifle=5").
+    /// Extra points for a named item ("Neo Reality Reactor=25; Neo Laser Rifle=5").
     pub fn item_bonus_named(&self, name: &str) -> i32 {
         let key = item_key(name);
         let list = self
             .p
             .get("contest.points.itemBonus")
             .cloned()
-            .unwrap_or_else(|| "Neo Reality Reactor=10; Neo Laser Rifle=5".into());
+            .unwrap_or_else(|| "Neo Reality Reactor=25; Neo Laser Rifle=5".into());
         for part in list.split(';') {
             let kv: Vec<&str> = part.split('=').collect();
             if kv.len() != 2 || java_trim(kv[0]).is_empty() || item_key(java_trim(kv[0])) != key {
@@ -725,6 +732,9 @@ impl Contest {
             && !lower.starts_with("alien core")
             && !["locked reactor", "loaded core", "entropy reactor"]
                 .contains(&item_key(&it.name).as_str())
+            && !AGENTS_OF_ORYX
+                .iter()
+                .any(|n| item_key(n) == item_key(&it.name)) // nor the Agents of Oryx (Java 2.34.33)
     }
 
     // -------------------------------------------------------------------------------------------- the run
@@ -1359,6 +1369,14 @@ impl Contest {
         };
         if !self.counts(item) {
             return None; // the UPE is UT and ST only
+        }
+        // forging an ST doesn't count (Java 2.34.32, December 2026): no points for the item or the Soul Fire, and it
+        // isn't noted as had, so the same ST dropping later still scores
+        if item.badge == "ST" {
+            return Some(format!(
+                "{}: {how}, but forging an ST doesn't count for the UPE (0)",
+                item.name
+            ));
         }
         if class_type > 0 && !self.can_equip(class_type, item.id) {
             let cls = object_name(&self.items, class_type);

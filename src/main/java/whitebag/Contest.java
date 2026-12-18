@@ -197,7 +197,7 @@ final class Contest {
 
     int itemBonus(String name) {
         String key = itemKey(name);
-        for (String part : p.getProperty("contest.points.itemBonus", "Neo Reality Reactor=10; Neo Laser Rifle=5").split(";")) {
+        for (String part : p.getProperty("contest.points.itemBonus", "Neo Reality Reactor=25; Neo Laser Rifle=5").split(";")) {
             String[] kv = part.split("=");
             if (kv.length != 2 || kv[0].trim().isEmpty()) continue;
             if (!itemKey(kv[0].trim()).equals(key)) continue;

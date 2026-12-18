@@ -43,7 +43,7 @@ pub struct Death {
     pub killer: String,
     /// "7/8" maxed stats, or ""
     pub stats: String,
-    /// "Medusa 120, 95 · ...", or ""
+    /// "Medusa 120, 95 · ...", or "" (kept for the Graveyard; the post leaves it out since Java 2.34.35)
     pub last_hits: String,
     pub gear: [i32; 4],
     /// each gear slot's extra item data (rarity)
@@ -86,9 +86,7 @@ pub fn death_json(d: &Death, now: i64, comfort: usize, has_pic: bool) -> String 
     if !d.stats.is_empty() {
         c.push_str(&format!("\n**Stats**: {}", d.stats));
     }
-    if !d.last_hits.is_empty() {
-        c.push_str(&format!("\n**Last hits**: {}", d.last_hits));
-    }
+    // no "Last hits" line any more (Java 2.34.35): they stay in your own Graveyard (Me > Characters)
     let lines = comfort_lines(d.total_fame);
     c.push_str(&format!("\n-# {}", lines[comfort % lines.len()]));
     format!(
