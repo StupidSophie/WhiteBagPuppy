@@ -181,4 +181,49 @@ mod tests {
         assert_eq!(gaps, [Gap { missing: 10 }]);
         assert_eq!(got, 10 + 300 * 10);
     }
+
+    /// The Java's 2.34.41 test: an ACK with no data doesn't move the stream or pass anything on.
+    #[test]
+    fn ack_only_packets_pass_nothing_on() {
+        let mut r = Reassembler::new();
+        r.start_at(2000);
+        let mut calls = 0;
+        r.push(2000, b"", |_| calls += 1);
+        r.push(2005, b"", |_| calls += 1);
+        assert_eq!(calls, 0);
+        let (got, gaps) = run(&mut r, &[(2000, b"OK"), (2002, b"!")]);
+        assert_eq!(got, b"OK!");
+        assert!(gaps.is_empty());
+    }
+
+    /// The Java's 2.34.41 and 2.34.49 tests: each lost segment is one warning (not one per packet behind it), the
+    /// stream carries on after it, and a second loss later is a second warning. Nothing stops the capture.
+    #[test]
+    fn one_warning_per_loss_and_it_carries_on() {
+        let mut r = Reassembler::new();
+        r.start_at(0);
+        let mut got = Vec::new();
+        let mut gaps = Vec::new();
+        let mut seq = 0u32;
+        for round in 0..2 {
+            r.push(seq, &[1; 10], |p| match p {
+                Piece::Bytes(b) => got.extend_from_slice(b),
+                Piece::Gap(g) => gaps.push(g),
+            });
+            seq += 10 + 1000 * (round + 1); // a lost stretch, bigger the second time
+            for _ in 0..400 {
+                r.push(seq, &[2; 10], |p| match p {
+                    Piece::Bytes(b) => got.extend_from_slice(b),
+                    Piece::Gap(g) => gaps.push(g),
+                });
+                seq += 10;
+            }
+        }
+        assert_eq!(gaps, [Gap { missing: 1000 }, Gap { missing: 2000 }]);
+        assert_eq!(got.len(), 2 * (10 + 400 * 10));
+        // and it's in step: the next segment comes straight out
+        let (more, none) = run(&mut r, &[(seq, b"next")]);
+        assert_eq!(more, b"next");
+        assert!(none.is_empty());
+    }
 }
