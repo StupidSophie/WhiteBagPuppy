@@ -15,9 +15,13 @@ public final class TcpStreamErrorHandlerTest {
         AtomicInteger resets = new AtomicInteger();
         AtomicInteger stops = new AtomicInteger();
         AtomicInteger warnings = new AtomicInteger();
+        AtomicInteger recoveryWarnings = new AtomicInteger();
         AtomicReference<String> lastWarning = new AtomicReference<>();
         handler.setErrorStopHandler(stops::incrementAndGet);
         handler.setErrorMessageHandler((message, dump) -> {
+            if (message.startsWith("TCP capture backlog discarded")) {
+                recoveryWarnings.incrementAndGet();
+            }
             if (message.startsWith("Packets missing.")) {
                 warnings.incrementAndGet();
                 lastWarning.set(message);
@@ -57,23 +61,24 @@ public final class TcpStreamErrorHandlerTest {
         check(builder.sequenseNumber == 4, "successive missing segments should be skipped");
         check(warnings.get() == 1, "successive holes in one backlog episode must not flood the log");
 
-        // 4. Sustained loss beyond the hard limit stops and resets the affected stream.
+        // 4. An unresolved backlog beyond the search window resets only this stream; the sniffer keeps running.
         builder.packetMap.clear();
         builder.startAt(1);
         handler.errorChecker(builder);
-        for (long seq = 2; seq <= 101; seq++) builder.packetMap.put(seq, null);
+        for (long seq = 200002; seq <= 200101; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
-        check(stops.get() == 1 && resets.get() == 1 && builder.packetMap.isEmpty(), "a 100-segment unresolved gap must stop once and reset the stream");
+        check(stops.get() == 0 && resets.get() == 1 && builder.packetMap.isEmpty(), "a 100-segment unresolved gap must reset only the stream without stopping the sniffer");
+        check(recoveryWarnings.get() == 1, "discarding an unresolved backlog should emit one recovery warning");
         handler.errorChecker(builder);
-        check(stops.get() == 1, "a reset stream must not repeatedly trigger the hard stop");
+        check(stops.get() == 0 && resets.get() == 1, "a reset stream must not repeatedly trigger recovery");
 
-        // 5. A full buffer must still stop when every queued sequence is beyond
-        // the handler's bounded search window.
+        // 5. A second out-of-window backlog also resets locally without stopping capture.
         builder.startAt(1);
         for (long seq = 100002; seq <= 100101; seq++) builder.packetMap.put(seq, null);
         handler.errorChecker(builder);
-        check(stops.get() == 2 && resets.get() == 2 && builder.packetMap.isEmpty(),
-                "a full buffer outside the search window must still stop and reset");
+        check(stops.get() == 0 && resets.get() == 2 && builder.packetMap.isEmpty(),
+                "a full buffer outside the search window must reset locally and keep the sniffer running");
+        check(recoveryWarnings.get() == 2, "each separate discarded backlog should be reported once");
 
         handler.setErrorMessageHandler(null);
         handler.setErrorStopHandler(null);
