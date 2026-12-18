@@ -126,6 +126,16 @@ final class Squeak {
         playAsync(pcm(bell(1760, 0.12), bell(2093, 0.12), bell(2637, 0.12), bell(3520, 0.42)), true);
     }
 
+    /** Your Protective Matrix or Amulet of Restoration procced: sounds/proc.wav, else a quick rising shield chime. */
+    static void playProc() {
+        if (!enabled) return;
+        for (String ext : EXTENSIONS) {
+            java.io.File f = new java.io.File(SOUND_DIR, "proc" + ext);
+            if (f.isFile() && playFile(f)) return;
+        }
+        playAsync(pcm(bell(784, 0.08), bell(1175, 0.08), bell(1568, 0.3)), true);
+    }
+
     /** Something that's killed you before is here: sounds/danger.wav, else two low warning bells. */
     static void playDanger() {
         if (!enabled) return;
@@ -201,14 +211,15 @@ final class Squeak {
             // rewrite our own note when it's from an older version (it's ours: it starts with this line)
             if (readme.exists()) {
                 String old = new String(java.nio.file.Files.readAllBytes(readme.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-                if (old.contains("key-pop.wav") || !old.startsWith("Put your own bag sounds in this folder")) return;
+                if (old.contains("proc.wav") || !old.startsWith("Put your own bag sounds in this folder")) return;
             }
             String text = "Put your own bag sounds in this folder and the pup plays them instead of its squeaks.\r\n\r\n"
                     + "Name each file after the bag colour:\r\n"
                     + "  white.wav, red.wav, orange.wav, gold.wav, egg.wav, blue.wav, cyan.wav\r\n\r\n"
                     + "Boosted bags use the same sound, unless you add one just for them:\r\n"
                     + "  boosted-white.wav, boosted-red.wav, boosted-orange.wav, boosted-gold.wav, boosted-egg.wav, boosted-blue.wav, boosted-cyan.wav\r\n\r\n"
-                    + "Special alerts: divine.wav for a Divine item drop, shiny.wav for a shiny item, danger.wav for danger.\r\n"
+                    + "Special alerts: divine.wav for a Divine item drop, shiny.wav for a shiny item, danger.wav for danger,\r\n"
+                    + "proc.wav when your Protective Matrix or Amulet of Restoration procs.\r\n"
                     + "Chat > Events: event.wav for realm events, key-pop.wav for key pops, realm-closed.wav for closing realms,\r\n"
                     + "or one file per event or dungeon named after it, like cube-god.wav or the-shatters.wav.\r\n\r\n"
                     + "Use .wav files (.aiff and .au work too). MP3 doesn't work, so convert it to .wav first,\r\n"

@@ -1760,6 +1760,13 @@ public class WhiteBagNotifier {
         Pixel.Check procHide = new Pixel.Check("Hide items when they're ready (off: a pink outline shows they're ready)", procOverlay.hideReady());
         procHide.addActionListener(e -> procOverlay.setHideReady(procHide.isSelected()));
         section(home, procHide, 4);
+        Pixel.Check procSound = new Pixel.Check("Play a sound when one procs (your own: sounds/proc.wav)", "true".equals(settings.getProperty("proc.sound")));
+        procSound.addActionListener(e -> {
+            settings.setProperty("proc.sound", String.valueOf(procSound.isSelected()));
+            saveSettings();
+            if (procSound.isSelected()) Squeak.playProc(); // a little preview
+        });
+        section(home, procSound, 4);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         Pixel.Check chatBadge = new Pixel.Check("Show Chat notification badge", !"false".equals(settings.getProperty("ui.chatBadge", "true")));
         chatBadge.addActionListener(e -> {
@@ -2356,6 +2363,9 @@ public class WhiteBagNotifier {
         loadSettings();
         upeMini.start();
         procOverlay.start();
+        ProcWatch.onProc = f -> {
+            if ("true".equals(settings.getProperty("proc.sound"))) Squeak.playProc();
+        };
         GroupPage.prefs = settings; // the pages remember where you were
         GroupPage.save = this::saveSettings;
         Squeak.prepareSoundFolder();
