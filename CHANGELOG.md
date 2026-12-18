@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.50
+
+- **New:** proc cooldown overlay. When you wear a Protective Matrix (regular, Neo or shiny) or an Amulet of Restoration, a small box shows the item's sprite, a dark wedge that drains as the cooldown runs, and the time left; a pink outline means it's ready again. Like the game, the timers reset when you change area or take a portal. Off by default: turn it on in Settings > Proc cooldowns, where you can also pick a full or compact layout and hide ready items. Drag it anywhere; the × turns it off.
+
 ## 2.34.49
 
 - **Fixed:** seasonal vault contents no longer trigger repeated announcements when the received snapshot has not changed.

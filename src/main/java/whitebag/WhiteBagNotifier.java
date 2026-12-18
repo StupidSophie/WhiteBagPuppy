@@ -49,6 +49,7 @@ public class WhiteBagNotifier {
     private final Contest contest = new Contest(settings, "upe-contest.txt");
     /** The mini UPE window (UPE tab > Mini UPE window). */
     private final UpeMini upeMini = new UpeMini(contest, settings, () -> saveSettings());
+    private final ProcOverlay procOverlay = new ProcOverlay(settings, () -> saveSettings(), this::procRows);
     private final ContestPage.Ctl contestCtl = new ContestPage.Ctl() {
         @Override public void log(String line) {
             WhiteBagNotifier.this.log(line);
@@ -1748,6 +1749,17 @@ public class WhiteBagNotifier {
         section(home, shinyBox, 2);
         section(home, widgetsBox, 2);
         // accent colour (restarts, like dark mode)
+        section(home, new Pixel.Heading("proc cooldowns", 2), 26);
+        Pixel.Check procOn = new Pixel.Check("Show proc cooldowns (Protective Matrix, Amulet of Restoration)", procOverlay.isOn());
+        procOn.addActionListener(e -> procOverlay.setOn(procOn.isSelected()));
+        procOverlay.onClosed = () -> SwingUtilities.invokeLater(() -> procOn.setSelected(false));
+        section(home, procOn, 6);
+        Pixel.Check procCompact = new Pixel.Check("Compact layout (icons only, time on the icon)", procOverlay.compact());
+        procCompact.addActionListener(e -> procOverlay.setCompact(procCompact.isSelected()));
+        section(home, procCompact, 4);
+        Pixel.Check procHide = new Pixel.Check("Hide items when they're ready (off: a pink outline shows they're ready)", procOverlay.hideReady());
+        procHide.addActionListener(e -> procOverlay.setHideReady(procHide.isSelected()));
+        section(home, procHide, 4);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         Pixel.Check chatBadge = new Pixel.Check("Show Chat notification badge", !"false".equals(settings.getProperty("ui.chatBadge", "true")));
         chatBadge.addActionListener(e -> {
@@ -2343,6 +2355,7 @@ public class WhiteBagNotifier {
     private void buildGui() {
         loadSettings();
         upeMini.start();
+        procOverlay.start();
         GroupPage.prefs = settings; // the pages remember where you were
         GroupPage.save = this::saveSettings;
         Squeak.prepareSoundFolder();
@@ -3070,6 +3083,17 @@ public class WhiteBagNotifier {
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    /**
+     * Proc cooldowns for the overlay, from the account you're playing now (the one the game spoke to last). The game
+     * updates you several times a second in every area, so 8 s of quiet means it's closed (or you logged out): hide.
+     */
+    private java.util.List<ProcWatch.Row> procRows() {
+        Account best = null;
+        for (Account a : accounts) if (a.procs != null && (best == null || a.procs.lastSeen() > best.procs.lastSeen())) best = a;
+        if (best == null || !ProcWatch.live(best.procs.lastSeen(), System.currentTimeMillis())) return new java.util.ArrayList<>();
+        return best.procs.rows();
     }
 
     private static void section(JPanel page, JComponent c, int gapAbove) {
