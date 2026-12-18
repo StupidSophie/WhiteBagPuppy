@@ -51,15 +51,6 @@ public class TcpStreamErrorHandler {
             return;
         }
 
-        // A full unresolved buffer is fatal even if the next queued sequence is far
-        // outside the search window. Do not let an unbounded backlog accumulate.
-        if (pending >= STOP_AT) {
-            warned.remove(builder);
-            stop();
-            builder.reset();
-            return;
-        }
-
         long expected = builder.sequenseNumber;
         long next = expected;
         int searched = 0;
@@ -67,17 +58,25 @@ public class TcpStreamErrorHandler {
             next++;
             searched++;
         }
-        if (searched == SEARCH_LIMIT || !builder.packetMap.containsKey(next)) return;
+        if (searched == SEARCH_LIMIT || !builder.packetMap.containsKey(next)) {
+            if (pending < STOP_AT) return;
+            // The missing range is too large to scan safely. Drop this direction's
+            // stale backlog rather than terminating the entire sniffer session.
+            warned.remove(builder);
+            builder.reset();
+            errorMessage("TCP capture backlog discarded; continuing to sniff.", "TCP capture backlog discarded.");
+            return;
+        }
 
         builder.sequenseNumber = next;
         TcpPacket packet = builder.packetMap.get(next);
-        if (warned.add(builder)) {
-            String error = packet == null
-                    ? "Packets missing. seq:" + (next - expected) + " outgoing:unknown"
-                    : "Packets missing. id:" + (builder.idNumber - packet.getIp4Packet().getIdentification())
-                        + " seq:" + (next - expected)
-                        + " outgoing:" + (packet.getDstPort() == 2050);
-            errorMessage(error, error);
+        String error = packet == null
+                ? "Packets missing. seq:" + (next - expected) + " outgoing:unknown"
+                : "Packets missing. id:" + (builder.idNumber - packet.getIp4Packet().getIdentification())
+                    + " seq:" + (next - expected)
+                    + " outgoing:" + (packet.getDstPort() == 2050);
+        if (warned.add(builder) || pending >= STOP_AT) {
+            errorMessage(error + (pending >= STOP_AT ? " (large backlog; continuing)" : ""), error);
         }
     }
 
