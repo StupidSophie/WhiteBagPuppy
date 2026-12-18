@@ -22,6 +22,7 @@ mod pages;
 mod picture;
 mod pup_art;
 mod sidebar;
+mod sound;
 mod state;
 mod theme;
 mod widgets;

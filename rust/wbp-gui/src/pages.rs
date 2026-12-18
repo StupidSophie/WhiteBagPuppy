@@ -401,10 +401,61 @@ fn bags_card(app: &mut PupApp, ui: &mut egui::Ui) {
         app.settings.set("discord.minRarity", i.to_string());
         changed = true;
     }
+    sounds(app, ui);
     if changed {
         app.save_settings();
         app.posting_changed();
     }
+}
+
+/// Sounds (shared with the Java pup): all of them on or off, how loud, and the Divine chime (Java 2.34.43).
+fn sounds(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    ui.add_space(10.0);
+    let level = crate::sound::Level::of(&app.settings);
+    let dir = crate::sound::folder(&crate::live::data_dir(&app.settings));
+    let mut on = level.on;
+    if widgets::switch(ui, &pal, &mut on, "Sounds") {
+        app.settings.set("sounds", on.to_string());
+        app.save_settings();
+    }
+    if on {
+        let mut vol = level.volume as i32;
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Volume")
+                    .font(draw::bold(12.5))
+                    .color(pal.muted),
+            );
+            let r = ui.add(egui::Slider::new(&mut vol, 0..=100).suffix("%"));
+            if r.changed() {
+                app.settings.set("sound.volume", vol.to_string());
+            }
+            if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                app.save_settings();
+                crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir); // how loud that is
+            }
+        });
+    }
+    let mut divine = app.settings.flag("divine.sound", true);
+    if widgets::switch(
+        ui,
+        &pal,
+        &mut divine,
+        "Play a sound when a Divine item drops",
+    ) {
+        app.settings.set("divine.sound", divine.to_string());
+        app.save_settings();
+        if divine {
+            crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir); // a little preview
+        }
+    }
+    widgets::hint(
+        ui,
+        &pal,
+        "For Divine items in any bag colour, even bags you don't post. Put divine.wav in the sounds folder next to \
+         the settings to use your own.",
+    );
 }
 
 fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {

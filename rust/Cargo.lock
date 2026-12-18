@@ -3902,6 +3902,7 @@ dependencies = [
  "wbp-net",
  "wbp-post",
  "wbp-upe",
+ "windows-sys 0.59.0",
  "winresource",
 ]
 
