@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.50
 
-- **New:** proc cooldown overlay. When you wear a Protective Matrix (regular, Neo or shiny) or an Amulet of Restoration, a small box shows the item's sprite, a dark wedge that drains as the cooldown runs, and the time left; a pink outline means it's ready again. Full or compact layout, and ready items can be hidden: Settings > Proc cooldowns. Drag it anywhere; the × turns it off.
+- **New:** proc cooldown overlay. When you wear a Protective Matrix (regular, Neo or shiny) or an Amulet of Restoration, a small box shows the item's sprite, a dark wedge that drains as the cooldown runs, and the time left; a pink outline means it's ready again. Like the game, the timers reset when you change area or take a portal. Full or compact layout, and ready items can be hidden: Settings > Proc cooldowns. Drag it anywhere; the × turns it off.
 
 ## 2.34.49
 

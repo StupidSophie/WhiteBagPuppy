@@ -23,8 +23,8 @@ import java.util.List;
  * </ul>
  * Each version is its own item in the game, so the sprite and the cooldown come from the item you wear. The cooldown
  * is read from the game files (the longest one the item lists), with the known numbers as a fallback. Cooldowns are
- * kept per character and item family (the game shares the cooldown between versions), and saved, so they survive
- * the pup restarting. The pup only sees procs that happen while it's running.
+ * kept per character and item family (the game shares the cooldown between versions). The game resets them when you
+ * change area or take a portal, and so does this. The pup only sees procs that happen while it's running.
  */
 final class ProcWatch {
 
@@ -73,7 +73,7 @@ final class ProcWatch {
         }
     }
 
-    /** Where cooldowns are kept (the settings file), so they survive a restart. */
+    /** Where cooldowns are kept. */
     interface Store {
         long until(String key);
 
@@ -89,7 +89,7 @@ final class ProcWatch {
     /** Clock, swappable for tests. */
     static java.util.function.LongSupplier clock = System::currentTimeMillis;
 
-    /** Where cooldowns are kept: the settings file once the window sets it up, memory until then. */
+    /** Where cooldowns are kept (memory: they reset with the area, so there's nothing worth saving). */
     static volatile Store store = new MemoryStore();
     private final java.util.function.Supplier<String> character;
     /** Names items (swappable for tests). */
@@ -107,7 +107,7 @@ final class ProcWatch {
         this.character = character;
     }
 
-    /** Keeps cooldowns in memory only (tests, and before the settings are read). */
+    /** Keeps cooldowns in memory. */
     static final class MemoryStore implements Store {
         private final java.util.Map<String, long[]> m = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -126,44 +126,6 @@ final class ProcWatch {
         }
     }
 
-    /** Keeps cooldowns in the settings file ("proc.cd.&lt;account&gt;.&lt;character&gt;.&lt;FAMILY&gt;" = "proc time,ready time"). */
-    static Store settingsStore(java.util.Properties settings, Runnable save) {
-        return new Store() {
-            private long[] get(String key) {
-                String v = settings.getProperty("proc.cd." + key);
-                if (v == null) return null;
-                try {
-                    String[] p = v.split(",", 2);
-                    return new long[]{Long.parseLong(p[0].trim()), Long.parseLong(p[1].trim())};
-                } catch (Exception e) {
-                    return null;
-                }
-            }
-
-            public long until(String key) {
-                long[] v = get(key);
-                return v == null ? 0 : v[1];
-            }
-
-            public long procAt(String key) {
-                long[] v = get(key);
-                return v == null ? 0 : v[0];
-            }
-
-            public void put(String key, long procAt, long until) {
-                long now = clock.getAsLong();
-                // tidy: forget cooldowns that ran out more than a day ago
-                for (String k : settings.stringPropertyNames()) {
-                    if (!k.startsWith("proc.cd.")) continue;
-                    long[] v = get(k.substring(8));
-                    if (v == null || now - v[1] > 86_400_000L) settings.remove(k);
-                }
-                settings.setProperty("proc.cd." + key, procAt + "," + until);
-                save.run();
-            }
-        };
-    }
-
     void register(Bus bus) {
         bus.register(PacketType.CREATE_SUCCESS, p -> {
             synchronized (this) {
@@ -171,14 +133,19 @@ final class ProcWatch {
                 resetReadings();
             }
         });
-        bus.register(PacketType.MAPINFO, p -> {
-            synchronized (this) {
-                myId = -1;
-                resetReadings();
-            }
-        });
+        bus.register(PacketType.MAPINFO, p -> areaChanged());
         bus.register(PacketType.UPDATE, this::onUpdate);
         bus.register(PacketType.NEWTICK, this::onNewTick);
+    }
+
+    /** A new area or a portal: the game resets proc cooldowns then, so every item is ready again. */
+    synchronized void areaChanged() {
+        myId = -1;
+        resetReadings();
+        for (Family f : Family.values()) {
+            String key = key(f);
+            if (key != null && store.until(key) > 0) store.put(key, 0, 0);
+        }
     }
 
     private void resetReadings() {

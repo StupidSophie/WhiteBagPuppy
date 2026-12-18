@@ -2355,7 +2355,6 @@ public class WhiteBagNotifier {
     private void buildGui() {
         loadSettings();
         upeMini.start();
-        ProcWatch.store = ProcWatch.settingsStore(settings, this::saveSettings);
         procOverlay.start();
         GroupPage.prefs = settings; // the pages remember where you were
         GroupPage.save = this::saveSettings;
