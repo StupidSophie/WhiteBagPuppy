@@ -111,14 +111,27 @@ final class VaultStore {
                 into.gifts = toArray(inGifts);
                 into.spoils = toArray(inSpoils);
                 into.potionMax = collectingMax > 0 ? collectingMax : (s ? seasonal : regular).potionMax;
-                into.at = System.currentTimeMillis();
-                if (s) seasonal = into;
-                else regular = into;
-                wasSeasonal = s;
-                save();
+                Copy previous = s ? seasonal : regular;
+                // The server can repeat the completed vault packet batch several times.
+                // Only publish a new snapshot when its contents actually changed.
+                boolean changed = previous.at == 0
+                        || !Arrays.equals(previous.vault, into.vault)
+                        || !Arrays.equals(previous.potions, into.potions)
+                        || !Arrays.equals(previous.gifts, into.gifts)
+                        || !Arrays.equals(previous.spoils, into.spoils)
+                        || previous.potionMax != into.potionMax;
+                if (changed) {
+                    into.at = System.currentTimeMillis();
+                    if (s) seasonal = into;
+                    else regular = into;
+                    wasSeasonal = s;
+                    save();
+                } else {
+                    into = null;
+                }
             }
         }
-        if (!done) return;
+        if (!done || into == null) return;
         try {
             onRead.accept(new int[][]{into.vault.clone(), into.gifts.clone(), into.spoils.clone()});
         } catch (Exception e) {
