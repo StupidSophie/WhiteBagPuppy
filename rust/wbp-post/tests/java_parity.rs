@@ -445,3 +445,89 @@ fn post_links_match_java() {
     }
     compare("posturl", &inputs, &rust);
 }
+
+/// The Bag Diary's hiding (Java 2.34.38): what leaves the computer is what the Java pup would send.
+#[test]
+fn diary_lines_match_java() {
+    let mut r = Rng(0xd1a7_5e1f);
+    let bits = [
+        "White bag!",
+        " ",
+        "  ",
+        "\t",
+        "\n",
+        "\r\n",
+        "Sophie",
+        "caf\u{e9}",
+        "\u{1F436}",
+        "\u{2764}\u{FE0F}",
+        "\u{2192}",
+        "\u{2B50}",
+        "\u{2C00}",
+        "\u{FE0F}",
+        "\u{1F9E1}",
+        "C:\\Users\\Sophie\\AppData\\x.txt",
+        "c:\\USERS\\Bob Smith\\a",
+        "D:\\users\\",
+        "/home/sophie/pup",
+        "/Users/kiin guu/x",
+        "/home/",
+        "https://femcore.gay/pup/post?code=AbC-12",
+        "http://discord.com/api/webhooks/123/abc)",
+        "HTTPS://Example.COM/x'y",
+        "femcore.gay/pup/post?code=x",
+        "a.b.COM/recap/9",
+        "x-y.io/API/k",
+        "my.site.org/other",
+        "code=abc.d-e",
+        "KEY=zz",
+        "token=",
+        "mycode=1",
+        "WBP-AB-12",
+        "xWBP-1",
+        "WBP-",
+        "sophie.p+1@mail.example.com",
+        "a@b",
+        "@x.y",
+        "12345678901234567",
+        "123456789012345678901",
+        "1234567890123456",
+        "\u{e9}12345678901234567",
+        "_12345678901234567890",
+        "(",
+        ")",
+        "\"",
+        "'",
+        "?",
+        "#",
+        "/",
+        "\\",
+        ".",
+        "-",
+        "=",
+        "%USERPROFILE%",
+    ];
+    let homes = [
+        "",
+        "ab",
+        "/home/sophie",
+        "C:\\Users\\Sophie",
+        "/root",
+        "abcd",
+    ];
+    let mut inputs = Vec::new();
+    let mut rust = Vec::new();
+    for _ in 0..4000 {
+        let home = homes[r.below(homes.len())];
+        let mut msg = String::new();
+        for _ in 0..r.below(9) {
+            let b = bits[r.below(bits.len())];
+            msg.push_str(if r.chance(10) { home } else { b });
+        }
+        inputs.push(format!("{} {}", hex(home.as_bytes()), hex(msg.as_bytes())));
+        let line = wbp_post::diary::redact(&wbp_post::diary::no_emoji(&msg), home)
+            .replace(['\n', '\r'], " ");
+        rust.push(hex(line.as_bytes()));
+    }
+    compare("diary", &inputs, &rust);
+}

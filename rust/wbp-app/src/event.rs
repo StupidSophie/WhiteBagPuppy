@@ -204,6 +204,24 @@ impl Event {
     }
 
     /// The line the logger prints (none for events it doesn't print).
+    /// The account it's about, if it's about one.
+    pub fn account(&self) -> Option<usize> {
+        match self {
+            Event::Playing { account, .. }
+            | Event::Entered { account, .. }
+            | Event::Character { account, .. }
+            | Event::Bag { account, .. }
+            | Event::Upgrade { account, .. }
+            | Event::Died { account, .. }
+            | Event::GuildDeath { account, .. }
+            | Event::Fights { account, .. }
+            | Event::Chat { account, .. }
+            | Event::Players { account, .. }
+            | Event::Me { account, .. } => Some(account.index),
+            _ => None,
+        }
+    }
+
     pub fn line(&self) -> Option<String> {
         let side = |incoming: bool| if incoming { "server" } else { "client" };
         Some(match self {

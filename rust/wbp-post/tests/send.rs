@@ -283,3 +283,57 @@ fn over_real_http() {
     )
     .is_err());
 }
+
+/// The Bag Diary end to end (Java 2.34.38): a queue left last time and a new line go to /pup/diary in one batch,
+/// with what's private hidden, and leave the queue file once Biscuit has them.
+#[test]
+fn bag_diary_sync() {
+    use wbp_post::diary::{entry_line, read_queue, Diary, QUEUE_FILE};
+    let dir = std::env::temp_dir().join(format!("wbp-diary-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // left by the Java pup (an old row: id and line only)
+    std::fs::write(dir.join(QUEUE_FILE), "old-1\taGVsbG8=\n").unwrap();
+    let (addr, server) = serve_once("200 OK");
+    // no link yet: it waits, and the line is kept in the file
+    let d = Diary::start(&dir, None, "WhiteBagPuppy-Diary");
+    let line = entry_line(
+        "2026-12-19 01:35:00",
+        "\u{1F436} White bag! see https://femcore.gay/pup/post?code=secret",
+        "/home/sophie",
+    );
+    assert_eq!(
+        line,
+        "2026-12-19 01:35:00  White bag! see femcore.gay/(hidden)"
+    );
+    d.add(line, "Sophie");
+    let queued = read_queue(&std::fs::read_to_string(dir.join(QUEUE_FILE)).unwrap());
+    assert_eq!(queued.len(), 2);
+    // now the link
+    d.set_link(Some(format!("{addr}/pup/post?code=abc")));
+    let (head, body) = server.join().unwrap();
+    assert!(
+        head.starts_with("POST /pup/diary?code=abc HTTP/1.1\r\n"),
+        "{head}"
+    );
+    let h = head.to_ascii_lowercase();
+    assert!(h.contains("content-type: application/json; charset=utf-8"));
+    assert!(h.contains("user-agent: whitebagpuppy-diary"));
+    let body = String::from_utf8(body).unwrap();
+    assert!(
+        body.starts_with(r#"{"entries":[{"id":"old-1","player":"","line":"hello"},{"id":""#),
+        "{body}"
+    );
+    assert!(body.ends_with(r#"","player":"Sophie","line":"2026-12-19 01:35:00  White bag! see femcore.gay/(hidden)"}]}"#), "{body}");
+    assert!(!body.contains("secret"));
+    // Biscuit has them: the queue empties
+    for _ in 0..100 {
+        if d.waiting() == 0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(d.waiting(), 0);
+    assert_eq!(std::fs::read_to_string(dir.join(QUEUE_FILE)).unwrap(), "");
+    let _ = std::fs::remove_dir_all(&dir);
+}

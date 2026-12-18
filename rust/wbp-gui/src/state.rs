@@ -54,6 +54,8 @@ pub struct State {
     /// newest first
     pub bags: VecDeque<BagRow>,
     pub diary: VecDeque<(String, String)>,
+    /// diary lines not yet handed to the Bag Diary sync: (line, character)
+    fresh: Vec<(String, String)>,
     pub upe: VecDeque<String>,
     pub upe_total: Option<i32>,
     pub items_known: Option<usize>,
@@ -110,8 +112,24 @@ impl State {
     }
 
     fn note(&mut self, line: String) {
+        self.note_for(line, None);
+    }
+
+    /// A diary line, about this account if it's about one; also kept in `fresh` for the Bag Diary sync.
+    fn note_for(&mut self, line: String, account: Option<usize>) {
+        let who = account
+            .or(Some(self.playing))
+            .and_then(|a| self.me.get(&a))
+            .map(|(_, t)| t.name())
+            .unwrap_or_default();
+        self.fresh.push((line.clone(), who));
         self.diary.push_front((clock(), line));
         self.diary.truncate(KEEP);
+    }
+
+    /// Diary lines since the last call, each with the RotMG character it's about ("" if none is known).
+    pub fn take_fresh(&mut self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.fresh)
     }
 
     pub fn apply(&mut self, m: Msg) {
@@ -146,7 +164,7 @@ impl State {
                     | Event::Lost { .. }
                     | Event::Closed { .. }
             ) {
-                self.note(line);
+                self.note_for(line, e.account());
             }
         }
         match e {

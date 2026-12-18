@@ -22,6 +22,8 @@ import java.util.List;
  *   deaths <file>  each line a death: "n url gearQuery name classType level baseFame totalFame killer stats lastHits gear data test
  *                  sprites" (text as hex, - for none; gear "a,b,c,d"; data "hex,hex,..." or -; sprites "id=w.h.argb;...")
  *                  through WhiteBagNotifier.postDeath: "url json" (hex), writing death-n.png if it has a picture
+ *   diary <file>   each line "home msg" (hex): what LogFile.add syncs to the Bag Diary, without the time stamp
+ *                  (Doctor.redact(LogTabs.noEmoji(msg)) on one line, with user.home set to home)
  *   cards <file>   each line a card: "n bagType bagSprite items", items "id:name:badge:rgb:enchant:sprite;..."
  *                  (sprites "w.h.argbhex" or -); writes card-n.png, bag-n.png, icon-n.png beside the file
  */
@@ -80,6 +82,10 @@ public class PostParity {
                 return DiscordWebhook.isValidUrl(u) + " " + DiscordWebhook.isDiscordWebhook(u) + " " + DiscordWebhook.isBiscuitLink(u)
                         + " " + hex(DiscordWebhook.withScheme(u)) + " " + hex(DiscordWebhook.forKind(u, "badges")) + " "
                         + DiscordWebhook.isValidDiscordId(u) + " " + hex(BiscuitLinks.movedBiscuit(u));
+            }
+            case "diary": {
+                System.setProperty("user.home", unhex(p[0]));
+                return hex(Doctor.redact(LogTabs.noEmoji(unhex(p[1]))).replace('\n', ' ').replace('\r', ' '));
             }
             case "hints":
                 return hex(DiscordWebhook.hint(p[0].equals("1"), Integer.parseInt(p[1]), Integer.parseInt(p[2])));

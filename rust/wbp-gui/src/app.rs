@@ -49,6 +49,8 @@ pub struct PupApp {
     pub pics: Pictures,
     /// puppy pats this session, and the guild's total
     pub pats: crate::pats::Pats,
+    /// the private Bag Diary sync, once this pup posts
+    diary: Option<wbp_post::diary::Diary>,
     /// the background's textures
     pub backgrounds: crate::backgrounds::Backgrounds,
     /// your own background picture, if there is one
@@ -90,6 +92,7 @@ impl PupApp {
             files: Arc::new(OnceLock::new()),
             pics: Pictures::default(),
             pats: Default::default(),
+            diary: None,
             backgrounds: Default::default(),
             picture: Default::default(),
             loot_seen: 0,
@@ -103,6 +106,7 @@ impl PupApp {
         };
         let dir = live::data_dir(&app.settings);
         app.picture.find(&cc.egui_ctx, &dir, false);
+        app.sync_diary(); // a queue left last time drains even before a new line
         app.restyle(&cc.egui_ctx);
         if app.replay.is_some() || app.settings.flag("autostart", false) {
             app.start_watching();
@@ -185,7 +189,42 @@ impl PupApp {
 
     /// Posting settings changed: a pup that's watching takes them as it goes. It doesn't start over, which would
     /// forget the area and character it has seen (bags would then say "somewhere~" and "you!").
+    /// The private Bag Diary sync (Java 2.34.38), only while this pup posts ("Post from this pup"), never for a
+    /// recording: started with the `/pup` link, given a new one, or told to hold its queue.
+    pub fn sync_diary(&mut self) {
+        let on = self.settings.flag("rust.posting", false) && self.replay.is_none();
+        let link = on
+            .then(|| wbp_post::links::biscuit_link_in(&live::link_boxes(&self.settings)))
+            .flatten();
+        match &self.diary {
+            Some(d) => d.set_link(link),
+            None if on => {
+                self.diary = Some(wbp_post::diary::Diary::start(
+                    &live::data_dir(&self.settings),
+                    link,
+                    "WhiteBagPuppy-Diary",
+                ))
+            }
+            None => {}
+        }
+    }
+
+    /// New diary lines to the Bag Diary, while it's on.
+    fn diary_lines(&mut self) {
+        let fresh = self.state.take_fresh();
+        let on = self.settings.flag("rust.posting", false) && self.replay.is_none();
+        let Some(d) = self.diary.as_ref().filter(|_| on) else {
+            return;
+        };
+        let stamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let home = wbp_post::diary::home_dir();
+        for (line, who) in fresh {
+            d.add(wbp_post::diary::entry_line(&stamp, &line, &home), &who);
+        }
+    }
+
     pub fn posting_changed(&mut self) {
+        self.sync_diary();
         let c = live::Cmd::Settings(Box::new((
             live::post_config(&self.settings),
             live::upe_config(&self.settings),
@@ -385,6 +424,7 @@ impl eframe::App for PupApp {
         for m in msgs {
             self.take(m);
         }
+        self.diary_lines();
         self.frames += 1;
         let ctx = ui.ctx().clone();
         if self.page == Page::Loot {
