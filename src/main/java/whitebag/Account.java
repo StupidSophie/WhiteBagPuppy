@@ -113,6 +113,8 @@ final class Account {
     /** What's killed this account's characters (lower-case name -> times), and who's been warned about on this map. */
     private volatile java.util.Map<String, Integer> killers, nearly;
     final CloseCalls closeCalls;
+    /** Protective Matrix / Amulet of Restoration procs, for the proc cooldown overlay. */
+    final ProcWatch procs;
     /** The game server's address (set by AccountRouter), and the server name once the pup has worked it out. */
     volatile String serverIp = "";
     volatile String server = "";
@@ -474,12 +476,18 @@ final class Account {
             host.closeCall(this, c);
             if (charactersPage != null) charactersPage.changed();
         });
+        procs = new ProcWatch(() -> {
+            String k = key;
+            int c = me.charId();
+            return k == null || c < 0 ? null : k + "." + c;
+        });
         bags.setWatched(host.watched());
         bags.register(bus);
         chat.register(bus);
         dps.register(bus);
         me.register(bus);
         closeCalls.register(bus);
+        procs.register(bus);
         closeCalls.onZero = () -> host.contestDied(this, me.charId(), "");
         me.onUpgrade = u -> host.contestUpgrade(this, u);
         me.onBehind = ms -> {

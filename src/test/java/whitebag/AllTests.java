@@ -28,6 +28,7 @@ public final class AllTests {
         sharpPictures();
         noStForging();
         noAgentsOfOryx();
+        procCooldowns();
         guessBagPlace();
         divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -337,5 +338,112 @@ public final class AllTests {
         expectEq(0, t.getRGB(1 + 2 * 3 - 2, 1 + 4 * 3) >>> 24, "nothing past the outline");
         java.awt.image.BufferedImage icon = LootImage.gameIcon(sprite, 56, null);
         expect(icon.getWidth() == 4 * 6 + 2, "post icons scale by the whole sprite cell: 6x for an 8x8 cell in a 56px box (" + icon.getWidth() + ")");
+    }
+
+    /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    static void procCooldowns() {
+        System.out.println("Proc cooldowns");
+        expectEq(ProcWatch.Family.MATRIX, ProcWatch.familyOf("Neo Heavy Protective Matrix (Shiny)"), "a shiny Neo Matrix is a Matrix");
+        expectEq(ProcWatch.Family.AMULET, ProcWatch.familyOf("Amulet of Restoration"), "the amulet is its own family");
+        expectEq(null, ProcWatch.familyOf("Heavy Syndicate Attire"), "other armour isn't watched");
+
+        long[] now = {1_000_000L};
+        java.util.function.LongSupplier oldClock = ProcWatch.clock;
+        ProcWatch.Store oldStore = ProcWatch.store;
+        ProcWatch.clock = () -> now[0];
+        ProcWatch.store = new ProcWatch.MemoryStore();
+        try {
+            java.util.Map<Integer, String> names = new java.util.HashMap<>();
+            names.put(101, "Neo Heavy Protective Matrix");
+            names.put(202, "Amulet of Restoration");
+            names.put(303, "Ring of the Pyramid");
+            ProcWatch w = new ProcWatch(() -> "acct.7");
+            w.names = id -> names.getOrDefault(id, "");
+            w.cooldowns = (id, f) -> id == 101 ? 200 : f.fallbackSeconds;
+
+            // wearing the Matrix and a plain ring: first look on a map, then full HP
+            w.read(procStats(101, 303, 1000, 1000, 0), false);
+            expectEq(1, w.rows().size(), "one proc item worn, one row");
+            expectEq(true, w.rows().get(0).ready(now[0]), "it starts ready");
+            // invulnerable while healthy: not the Matrix
+            now[0] += 200;
+            w.read(procStats(101, 303, 1000, 1000, ProcWatch.INVULNERABLE), true);
+            expectEq(true, w.rows().get(0).ready(now[0]), "invulnerable at full HP isn't a proc");
+            w.read(procStats(101, 303, 1000, 1000, 0), true);
+            // hit to 40%: Invulnerable and Dazed together
+            now[0] += 200;
+            w.read(procStats(101, 303, 400, 1000, 0), true);
+            now[0] += 200;
+            w.read(procStats(101, 303, 400, 1000, ProcWatch.INVULNERABLE | ProcWatch.DAZED), true);
+            ProcWatch.Row r = w.rows().get(0);
+            expectEq(false, r.ready(now[0]), "Invulnerable + Dazed below half HP is a Matrix proc");
+            expectEq(200_000L, r.leftMs(now[0]), "it uses the item's own cooldown");
+            // procs again during the cooldown: the timer isn't restarted
+            now[0] += 50_000;
+            w.read(procStats(101, 303, 400, 1000, 0), true);
+            w.read(procStats(101, 303, 400, 1000, ProcWatch.INVULNERABLE | ProcWatch.DAZED), true);
+            expectEq(150_000L, w.rows().get(0).leftMs(now[0]), "a second invulnerable during the cooldown changes nothing");
+            expectEq("2:30", ProcOverlay.clock(w.rows().get(0).leftMs(now[0])), "time shown as m:ss");
+            expectEq(0, ProcOverlay.visible(w.rows(), true, now[0] + 200_000).size(), "hide-when-ready leaves ready items out");
+            expectEq(1, ProcOverlay.visible(w.rows(), false, now[0] + 200_000).size(), "otherwise ready items stay");
+
+            // the amulet: Invulnerable below 20% (it heals 120 at once)
+            ProcWatch a = new ProcWatch(() -> "acct.8");
+            a.names = id -> names.getOrDefault(id, "");
+            a.cooldowns = (id, f) -> f.fallbackSeconds;
+            a.read(procStats(-1, 202, 1000, 1000, 0), false);
+            now[0] += 200;
+            a.read(procStats(-1, 202, 150, 1000, 0), true);
+            now[0] += 200;
+            a.read(procStats(-1, 202, 270, 1000, ProcWatch.INVULNERABLE), true);
+            ProcWatch.Row ar = a.rows().get(0);
+            expectEq(ProcWatch.Family.AMULET, ar.family, "the amulet row");
+            expectEq(1_800_000L, ar.leftMs(now[0]), "Soul Concentration's 30 minutes");
+            expectEq("30m", ProcOverlay.shortClock(ar.leftMs(now[0])), "compact time in minutes");
+
+            // the first look at you on a map never counts, even if you're invulnerable then
+            ProcWatch m = new ProcWatch(() -> "acct.9");
+            m.names = id -> names.getOrDefault(id, "");
+            m.cooldowns = (id, f) -> f.fallbackSeconds;
+            m.read(procStats(101, -1, 300, 1000, ProcWatch.INVULNERABLE | ProcWatch.DAZED), false);
+            expectEq(true, m.rows().get(0).ready(now[0]), "already invulnerable when you arrive isn't a proc");
+        } finally {
+            ProcWatch.clock = oldClock;
+            ProcWatch.store = oldStore;
+        }
+
+        // the cooldown from the game's item data: the longest one listed, seconds or milliseconds
+        try {
+            org.w3c.dom.Document d = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
+                    new org.xml.sax.InputSource(new java.io.StringReader("<Object type='0x5c48'><SlotType>9</SlotType>"
+                            + "<OnPlayerHitActivate cooldown='1800'/><OnPlayerShootActivate cooldown='30'/></Object>")));
+            expectEq(1800, ProcWatch.longestCooldown(d.getDocumentElement()), "the amulet's longest cooldown");
+            d = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(
+                    new org.xml.sax.InputSource(new java.io.StringReader("<Object><Activate cooldown='180000'/></Object>")));
+            expectEq(180, ProcWatch.longestCooldown(d.getDocumentElement()), "a cooldown in milliseconds");
+        } catch (Exception e) {
+            expectEq("", String.valueOf(e), "parse the test item data");
+        }
+    }
+
+    private static packets.data.StatData[] procStats(int armor, int ring, int hp, int maxHp, int cond) {
+        java.util.List<packets.data.StatData> out = new java.util.ArrayList<>();
+        out.add(procStat(0, maxHp));
+        out.add(procStat(1, hp));
+        out.add(procStat(29, cond));
+        packets.data.StatData a = procStat(10, armor);
+        a.statType = packets.data.enums.StatType.INVENTORY_2_STAT;
+        out.add(a);
+        packets.data.StatData r = procStat(11, ring);
+        r.statType = packets.data.enums.StatType.INVENTORY_3_STAT;
+        out.add(r);
+        return out.toArray(new packets.data.StatData[0]);
+    }
+
+    private static packets.data.StatData procStat(int num, int value) {
+        packets.data.StatData s = new packets.data.StatData();
+        s.statTypeNum = num;
+        s.statValue = value;
+        return s;
     }
 }
