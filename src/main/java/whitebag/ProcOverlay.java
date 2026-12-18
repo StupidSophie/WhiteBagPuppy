@@ -44,7 +44,7 @@ final class ProcOverlay {
     }
 
     boolean isOn() {
-        return !"false".equals(settings.getProperty("proc.overlay", "true"));
+        return "true".equals(settings.getProperty("proc.overlay"));   // off until you turn it on
     }
 
     boolean compact() {

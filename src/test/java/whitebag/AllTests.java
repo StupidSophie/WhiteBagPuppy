@@ -346,6 +346,7 @@ public final class AllTests {
         expectEq(ProcWatch.Family.MATRIX, ProcWatch.familyOf("Neo Heavy Protective Matrix (Shiny)"), "a shiny Neo Matrix is a Matrix");
         expectEq(ProcWatch.Family.AMULET, ProcWatch.familyOf("Amulet of Restoration"), "the amulet is its own family");
         expectEq(null, ProcWatch.familyOf("Heavy Syndicate Attire"), "other armour isn't watched");
+        expectEq(false, new ProcOverlay(new java.util.Properties(), () -> { }, java.util.ArrayList::new).isOn(), "the overlay is off until you turn it on");
 
         long[] now = {1_000_000L};
         java.util.function.LongSupplier oldClock = ProcWatch.clock;
