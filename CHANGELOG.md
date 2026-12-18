@@ -3,6 +3,81 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.49
+
+- **Fixed:** seasonal vault contents no longer trigger repeated announcements when the received snapshot has not changed.
+- **Improved:** the sniffer now recovers from large unresolved TCP packet gaps by resetting the affected stream instead of shutting down the entire capture session.
+
+## 2.34.48
+
+- **Improved:** expanded the seasonal Holidays collection and added the verified Halloween UT **Cloak of Eerie Trepidation** to both the holiday tracker and main collection book.
+
+## 2.34.47
+
+- **New:** Mini UPE display modes: keep it visible, show it briefly when points increase, or let it tuck away until hovered.
+- **New:** timed display can be set from 1 to 60 seconds, with a gentle fade-out.
+
+## 2.34.46
+
+- **Improved:** cleaned up item and bag renders across Loot History, shared item views and loot recap pages. Items now use the same crisp rendering as posted Loot Bags, without the oversized black pixel outlines.
+
+## 2.34.45
+
+- **New:** Home now has a **Per-session pats only** option under **Show puppy pats**. It displays how many times you've petted Biscuit since opening White Bag Puppy and resets when the app restarts. Your lifetime and guild totals remain saved separately.
+
+## 2.34.44
+
+- **Improved:** redesigned the Mini UPE font colour picker with preset colours, a live preview, custom hex input and a cleaner interface; removed unsupported icons from the colour controls.
+
+## 2.34.43
+
+- **Fixed:** Loot History bag descriptions no longer get cut off; bag names, dates and drop sources have room to display.
+- **New: Divine drop sound.** The pup plays a special four-note chime when a Divine item drops, in any bag colour. Turn it on or off in **Bags to sniff for**; it starts enabled and follows your master sound and volume settings. You can use your own sound by placing `divine.wav` in the `sounds` folder.
+
+## 2.34.41
+
+- **Fixed:** TCP packet reassembly no longer checks the newest received packet when deciding whether a queued packet has payload.
+- **Fixed:** missing-packet warnings no longer repeat for every packet in a sustained gap; the sniffer now recovers from bounded packet gaps and resets a stream that cannot recover.
+- **Improved:** added packet-level TCP reassembly tests for out-of-order segments, ACK-only packets and controlled packet loss.
+
+## 2.34.40
+
+- **Fixed:** pasting a new Biscuit pup link no longer gets overwritten by the previous link when settings are saved.
+
+## 2.34.39
+
+- **Fixed:** online status could use an older Biscuit link when more than one link was configured, causing updates to fail with HTTP 401. It now uses the same Biscuit-link selection as bag posts.
+
+## 2.34.38
+
+- **New: private Biscuit Bag Diary sync.** Redacted Bag Log entries now sync automatically through your personal Biscuit link, grouped by your RotMG character. In-game chat messages and attachments are never sent.
+
+
+## 2.34.37
+
+- **Changed (UPE):** the Neo Reality Reactor bonus is now 25 points instead of 10, matching Biscuit.
+
+## 2.34.36
+
+- **New:** you can now hide the Chat notification badge in Settings > Look and sounds. Chat notifications still work normally.
+
+## 2.34.35
+
+- **Changed:** death posts no longer list the last hits. They're still in your own Graveyard (Me > Characters).
+
+## 2.34.34
+
+- **Polished:** a bag that drops while the pup doesn't know where you are (it started, or listened again, mid-dungeon)
+  shows the place its items come from, like "Secluded Thicket (guessed)", instead of "Somewhere".
+
+## 2.34.33
+
+- **Changed (UPE):** Agents of Oryx items don't count any more, dropped or forged, matching Biscuit.
+
+## 2.34.32
+
+- **Changed (UPE):** forging ST items no longer scores, matching Biscuit. Forged UT items still count as before.
+
 ## 2.34.31
 
 - **New:** the pup's cards have soft paw prints all over them. That's bag and UPE posts, death posts, recaps and
@@ -152,8 +227,7 @@ Download the latest from [Releases](../../releases/latest).
   lists them under "ST set tokens".
 - **Fixed:** the pup could stop seeing the game for hours without noticing. It listens on every network adapter at
   the start, then sticks to the one the game uses; if that one went quiet (Wi-Fi switched, a VPN turned on or off,
-  the PC woke from sleep) it kept listening to nothing, so bags and shinies were missed while the overlay still
-  showed the last place it saw you (like "Vault · 18:12:02"). Now, when the game is running but the pup hasn't heard
+  the PC woke from sleep) it kept listening to nothing, so bags and shinies were missed while the overlay still  showed the last place it saw you (like "Vault · 18:12:02"). Now, when the game is running but the pup hasn't heard
   from it for 90 seconds, it starts listening on all your adapters again and says so in the log.
 
 ## 2.34.10
@@ -332,8 +406,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.32.8
 
-- **More dungeons without a dry streak:** the Forest Maze, Spider Den, Forbidden Jungle and The Hive don't drop white
-  bags either, so like the Pirate Cave they no longer get a dry streak or count toward your overall one.
+- **More dungeons without a dry streak:** the Forest Maze, Spider Den, Forbidden Jungle and The Hive don't drop white  bags either, so like the Pirate Cave they no longer get a dry streak or count toward your overall one.
 
 ## 2.32.7
 
@@ -512,8 +585,7 @@ Download the latest from [Releases](../../releases/latest).
 ## 2.30.48
 - Who's online: with a Biscuit link, the pup tells Biscuit about once a minute that you're playing (name, class, where you are and your party), and which guildmates it can see near you. Type /online in Discord to see who's on, and /online player:name for when someone was last seen. Ticked from the start; untick "Tell my guild's Biscuit when I'm online" in Settings > Guild deaths to stop. (The game's guild list comes from Deca's website, which the pup can't read, so people only show up when they or a guildmate near them has the pup.)
 
-## 2.30.47
-- "Join the friends leaderboard" is now ticked from the start. It only sends anything once there's a bot recap link; untick it to stay off the board.
+## 2.30.47- "Join the friends leaderboard" is now ticked from the start. It only sends anything once there's a bot recap link; untick it to stay off the board.
 
 ## 2.30.46
 - "Post guildmates' deaths" and "Post my own deaths" (Settings > Guild deaths) are now ticked from the start, and get ticked once when you update to this version. Untick them if you don't want them.
@@ -692,8 +764,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.29.3
 - UPE contest: a shiny's modification counts again, with the shiny's +4 on top (a shiny divine is 5 + 4 = 9).
-- Beehemoth Armor shows its colour (Yellow, Red, Blue, Green Beehemoth Armor) and each colour is its own item. In the UPE contest each scores as tier 2 (5), matching what it dismantles into; the game labels them tier 3.
-- UPE contest: upgrading an item you already scored to a better rarity now adds the difference automatically (uncommon to divine = +4), and posts it to the contest channel. Only the same item going up where it sits counts: a better copy arriving by trade doesn't.
+- Beehemoth Armor shows its colour (Yellow, Red, Blue, Green Beehemoth Armor) and each colour is its own item. In the UPE contest each scores as tier 2 (5), matching what it dismantles into; the game labels them tier 3.- UPE contest: upgrading an item you already scored to a better rarity now adds the difference automatically (uncommon to divine = +4), and posts it to the contest channel. Only the same item going up where it sits counts: a better copy arriving by trade doesn't.
 
 ## 2.29.2
 - UPE contest: every Agents of Oryx item (weapons, abilities, armors and rings, UT or ST) score as tier 4 (10); ST ones no longer get the flat 7, matching what it dismantles into. Any ST item in contest.tiers now scores its tier instead of the flat 7 (at least 9 in the Shatters). Ones already scored are recounted when the pup starts.
@@ -873,148 +944,3 @@ Download the latest from [Releases](../../releases/latest).
 
 - Fixed: daily Tinker quests really are at the top now. Real quests don't have "Daily" in their names, so the puppy now sorts them the way the Tinkerer does (by the quest's category and whether it gives a Quest Chest): Daily Quest Chests, Daily Misc, Weekly, Permanent Account Rewards (like Celestial Stones), Exchange, Skin Exchange, then Other.
 - The same order is used for pinned quests on the mini overlay.
-
-## 2.18.2
-
-- Me > Tinker Quests: daily quests are now always at the top, then weekly, then the rest.
-- Pinned quests on the mini overlay are listed the same way, dailies first.
-
-## 2.18.1
-
-- Fixed: **Pin to overlay** on Me > Tinker Quests now actually shows up. Each pinned quest gets its own line on the mini overlay with the items you still need, or "Ready to hand in!" when it's done (up to 4).
-- The overlay grows to fit when you pin or unpin a quest.
-
-## 2.18.0
-
-- **Fame calculator** (Me > Characters): each character shows about how much fame it would get if it died now (base
-  fame plus the dungeon fame bonuses it's earned), and the closest bonus still to get, e.g. "Next bonus: Snake Pit
-  finishes First Steps (+2.5% and +100 fame)".
-- **Better Tinker Quests**: grouped by kind (Daily, Weekly...), "(ready to hand in!)" when you're carrying
-  everything, a reminder at the top when quests are ready, **Hide** for quests you don't care about (shown again
-  from the Hidden list), and **Pin to overlay**: when you pin quests, the overlay's Tinker quests row only counts those.
-- **Vault filters**: show only Weapons, Abilities, Armor, Rings, Potions or Other, and/or only items **from a dungeon**
-  ("shatters"), with a count of each kind.
-
-## 2.17.4
-
-- Widget bar: **forge materials use the game's colours and order** (blue crystal, red, gold, silver), so they match
-  the forge screen. Hover the chip for each one's name and cap.
-
-## 2.17.3
-
-- Folded overlay: the **zone and timer are back up front**. They now take the big title line ("Snake Pit · 1:39"),
-  with your name, damage and DPS underneath next to the green dot, so neither gets cut off.
-
-## 2.17.2
-
-- The folded overlay now shows your **name, total damage and DPS** next to the green dot, then the zone and timer:
-  "Sophie · 30,400 dmg · 2,069/s · Snake Pit · 1:39" (the boss you're fighting, else the whole run). Same switch on
-  Home and in the right-click menu to turn it off.
-
-## 2.17.1
-
-- **Your DPS on the folded overlay**: when the overlay is folded to just its title, your own damage per second shows
-  next to the zone and timer, e.g. "Snake Pit · 1:39 · 2,069/s" (the boss you're fighting, else the whole run).
-  Turn it on or off on Home ("Show my DPS next to the zone when the overlay is folded") or right-click the overlay.
-
-## 2.17.0
-
-- **Characters** (Me > Characters): every character the puppy has seen, Regular and Seasonal, with level, fame,
-  stats (and how many are maxed), gear and inventory. **Forget this character** takes one off the list after it dies.
-- **Vault chests**: Me > Vault now draws your vault (and gift chest and spoils) like the game does, as numbered
-  8-slot chests with the empty slots and "3 free", so you can plan your storage without going in.
-- **Loot History** (Loot > History): every bag you've ever looted, newest first. Search by item, dungeon or bag, and
-  narrow it by bag colour and today / this week / this month.
-- **Tinker quests on the overlay**: a new row with what you still need to bring, e.g. "3 to bring: Potion of Life ×2,
-  Pumpkin Treat", or "Everything's ready to hand in!".
-
-## 2.16.6
-
-- **Live DPS on the overlay works on every boss now.** It only counted enemies the game files label as bosses (or
-  with 10,000+ health), so many bosses, especially in easier dungeons, never showed up and it stayed on "No boss
-  fight yet". When no labelled boss has been hit, it now shows the toughest enemy you've hit in the last 30 seconds.
-- If the puppy hasn't seen any damage yet this run, it says "No damage seen yet this run" instead, so you can tell
-  the two apart.
-
-## 2.16.5
-
-- **Live DPS on the overlay is now a top 3**: the boss you're fighting (or the last one), then the three biggest
-  hitters with their damage per second and share. Your line is pink; if you're not in the top 3, it says where you
-  are (e.g. "you: #4, 411/s").
-- Turn it on or off with **Show live DPS (top 3) on the overlay** on Home, or right-click the overlay > Show.
-
-## 2.16.4
-
-- **Live DPS in the mini overlay**: two new rows, updated every second.
-  - **Live DPS**: your damage per second on the boss you're fighting (or the last one this run), where you rank
-    in the group and your share of the damage, e.g. "2,069/s #1/3 56% · Stheno the Snake Queen".
-  - **Run DPS**: the same for the whole run so far, every enemy counted.
-  Both are on for everyone; untick them under right-click > Show if you don't want them.
-
-## 2.16.3
-
-- **Tinker Quests** have their own tab now (Me > Tinker Quests) instead of hiding at the bottom of About Me. Open the
-  Tinkerer's quest window in game once and your daily and weekly quests show up with what to bring (ticked off when
-  you're carrying it) and the rewards. The puppy now **remembers them** after you close it, and says when they're
-  from an earlier day.
-
-## 2.16.2
-
-- The **widget bar** no longer slides under the tabs: when the window's too narrow for every chip, it wraps onto a
-  second line and makes room for it.
-- **Mini overlay**: a new **Dust** row with your green, red and purple enchanting dust (on for everyone; untick it
-  under right-click > Show if you don't want it).
-
-## 2.16.1
-
-- **Widget bar** under the header: little chips with your character (hover for its stats), account fame, gold, rank
-  (a star in your rank colour), enchanting dust (green, red, purple), forge fire, forge materials and today's play
-  time. Right-click it to choose which chips show, or turn it off on Home.
-- **Vault** and Treasury were the same thing, so there's just one now: Me > **Vault** shows everything you own (vault,
-  potion storage, gift chest, seasonal spoils and every character) with the search box.
-- The Live Feed is gone from Events (back to just the realm events).
-
-## 2.16.0
-
-- **Treasury** (Me > Treasury, now Me > Vault): everything you own in one place: your vault, potion storage, gift chest, seasonal
-  spoils and every character the puppy has seen, with a **search box** ("where's my Doom Bow?") that lists where
-  each match is and how many.
-- **DPS Calc** (Fights > DPS Calc): your weapon's damage per second at your ATT and DEX against enemy DEF 0 to 75,
-  your other weapons (vault and characters) ranked against it, and any weapon in the game by name. Type your own
-  ATT, DEX or enemy DEF to try other numbers.
-- **Live Feed** (Events > Live Feed): one stream of bags, dungeon runs (in and out, with times), realm events you've
-  ticked, party joins, chat pings and badges, newest first, with filters.
-
-## 2.15.0
-
-- **White Bag Pup is now White Bag Puppy!** New name in the app, the window title, the overlay and your Discord posts.
-  The download is now **WhiteBagPuppy.jar** and the repo is **StupidSophie/WhiteBagPuppy**. Your settings, logs,
-  badges and backups all carry over; nothing to redo. (If your pup updates itself, its file keeps its old name,
-  which is fine. Rename it to WhiteBagPuppy.jar any time while it's closed.)
-
-## 2.14.2
-
-- **Overlay resizing** now does two things: drag the corner **sideways** to make the overlay wider or narrower (more
-  room for the words, so long lines like the dry streak fit), and **up or down** to make everything bigger or
-  smaller. Right-click > Normal size resets both.
-- The dry streak row is shorter: "9 runs dry (all dungeons) · longest 30".
-
-## 2.14.1
-
-- The overlay's right-click menu now looks like the rest of the pup: a soft card with the pink tick boxes, split
-  into **Show** (the rows) and **Options**, instead of the plain grey Windows menu. Click anywhere else (or press
-  Esc) to close it.
-
-## 2.14.0
-
-- **Mini overlay, your way**: right-click it > **Rows** to pick what it shows. Two new rows:
-  - **Dry streak**: runs without a white bag in the dungeon you're in (or all dungeons), and your longest.
-  - **Loot boosts**: time left on your loot drop and loot tier boosts.
-- **Flash on a white bag**: the overlay glows pink and the pup hops when a white bag drops (right-click to turn it
-  off; turning it on shows a preview). The overlay's height follows how many rows you show.
-
-## 2.13.3
-
-- White Bag Puppy has a new home: **[StupidSophie/WhiteBagPuppy](https://github.com/StupidSophie/WhiteBagPuppy)**. Updates
-  now come from here. If you're on an older version, download WhiteBagPuppy.jar from the latest release once and
-  replace yours; after that it updates by itself.

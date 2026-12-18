@@ -234,7 +234,9 @@ final class LootHistoryPage extends MoreTabs.Page {
                     + (extra.isEmpty() ? "" : "<br>" + extra) + "</span></html>");
             l.setFont(Cute.font(Font.PLAIN, 13));
             l.setForeground(Pixel.INK);
-            l.setPreferredSize(new Dimension(260, l.getPreferredSize().height));
+            // Reserve enough vertical room for the wrapped bag name, timestamp and source lines.
+            // The dot and item strip can be shorter; the row follows the text height.
+            l.setPreferredSize(new Dimension(260, 72));
             row.add(l);
             if (!e.items.isEmpty()) row.add(new AboutMe.ItemStrip(e.items.subList(0, Math.min(8, e.items.size())), null));
             list.add(left(row));

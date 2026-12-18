@@ -57,6 +57,15 @@ final class BiscuitLinks {
         return b.toString();
     }
 
+    /**
+     * A pasted link must update both settings and the field before saveSettings reads that field.
+     * The callback keeps the UI update in this operation so the order cannot accidentally be reversed.
+     */
+    static void preparePastedLink(java.util.Properties settings, String url, java.util.function.Consumer<String> updateField) {
+        settings.setProperty("webhook.url", url);
+        if (updateField != null) updateField.accept(url);
+    }
+
     static String biscuitLinkIn(java.util.Properties s) {
         for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
             String u = s.getProperty(k, "");

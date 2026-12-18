@@ -5,6 +5,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.OutputStream;
+import java.util.UUID;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,11 +34,15 @@ final class LogFile {
     private static final LinkedBlockingQueue<String> queue = new LinkedBlockingQueue<>(5000);
     private static volatile boolean started;
 
-    static void add(String msg) {
+    static void add(String msg, String playerName) {
         if (msg == null) return;
         start();
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date());
-        queue.offer(stamp + "  " + Doctor.redact(msg).replace('\n', ' ').replace('\r', ' '));
+        String safe = Doctor.redact(msg).replace('\n', ' ').replace('\r', ' ');
+        String line = stamp + "  " + safe;
+        queue.offer(line);
+        // Sync only the already-redacted local log through the personal Biscuit link.
+        DiarySync.enqueue(line, playerName);
     }
 
     private static synchronized void start() {
@@ -83,4 +91,5 @@ final class LogFile {
         } catch (Exception ignored) {
         }
     }
+    
 }

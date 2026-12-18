@@ -24,7 +24,7 @@ final class UpdateCheck {
      * This build's version (never shown to users). Bump it for every release, and tag the GitHub release
      * the same: 1.0, 1.1, 1.2...
      */
-    static final String VERSION = "2.34.31";
+    static final String VERSION = "2.34.49";
 
     /** The GitHub repository releases come from, as "owner/name". Can be changed in the settings file (update.repo). */
     static final String DEFAULT_REPO = "StupidSophie/WhiteBagPuppy";
@@ -40,7 +40,7 @@ final class UpdateCheck {
         void found(String tag, String page, String jarUrl);
     }
 
-    /** Calls back (on a background thread) with the newer release, if there is one. */
+    /** Calls back (on a background thread) with the newer version, if there is one. */
     static void check(String repo, Found newer, java.util.function.Consumer<String> problem) {
         check(repo, newer, () -> { }, problem);
     }

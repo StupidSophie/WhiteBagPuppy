@@ -49,6 +49,7 @@ final class ContestPage extends MoreTabs.Page {
     private final Pixel.Check on;
     private final JTextField url;
     private Pixel.Check mini;
+    private Pixel.Check miniTransparent;
     /** Holds the "Undo: go back to …" button while there's a run to go back to. */
     private final JPanel undoRow = new JPanel();
     private String undoShown;
@@ -167,6 +168,78 @@ final class ContestPage extends MoreTabs.Page {
             ctl.save();
         });
         top.add(row(mini));
+        miniTransparent = new Pixel.Check("Transparent mini UPE box", ctl.mini().isTransparent());
+        miniTransparent.setToolTipText("Makes the mini UPE box see-through (about 72% opacity).");
+        miniTransparent.addActionListener(e -> ctl.mini().setTransparent(miniTransparent.isSelected()));
+        top.add(Box.createVerticalStrut(6));
+        top.add(row(miniTransparent));
+        top.add(Box.createVerticalStrut(8));
+        String savedMode = ctl.mini().displayMode();
+        JComboBox<String> miniMode = new JComboBox<>(new String[]{"Always visible", "Timed (when points increase)", "Auto-hide (show on hover)"});
+        miniMode.setSelectedIndex("timed".equals(savedMode) ? 1 : "hover".equals(savedMode) ? 2 : 0);
+        miniMode.setToolTipText("Choose when the mini UPE display appears.");
+        miniMode.addActionListener(e -> {
+            ctl.mini().setDisplayMode(miniMode.getSelectedIndex() == 1 ? "timed"
+                    : miniMode.getSelectedIndex() == 2 ? "hover" : "always");
+        });
+        final int[] miniDuration = {ctl.mini().displaySeconds()};
+        JLabel miniSeconds = Pixel.label(miniDuration[0] + " seconds");
+        miniSeconds.setFont(Cute.font(Font.BOLD, 12));
+        miniSeconds.setForeground(Pixel.INK);
+        miniSeconds.setHorizontalAlignment(SwingConstants.CENTER);
+        miniSeconds.setPreferredSize(new Dimension(76, 28));
+        Pixel.Button shorter = new Pixel.Button("−", false);
+        Pixel.Button longer = new Pixel.Button("+", false);
+        shorter.setToolTipText("Show the mini UPE for one second less.");
+        longer.setToolTipText("Show the mini UPE for one second longer.");
+        Runnable updateDuration = () -> {
+            miniSeconds.setText(miniDuration[0] + (miniDuration[0] == 1 ? " second" : " seconds"));
+            ctl.mini().setDisplaySeconds(miniDuration[0]);
+            shorter.setEnabled(miniDuration[0] > 1);
+            longer.setEnabled(miniDuration[0] < 60);
+        };
+        shorter.addActionListener(e -> { miniDuration[0] = Math.max(1, miniDuration[0] - 1); updateDuration.run(); });
+        longer.addActionListener(e -> { miniDuration[0] = Math.min(60, miniDuration[0] + 1); updateDuration.run(); });
+        boolean timedInitially = "timed".equals(savedMode);
+        shorter.setEnabled(timedInitially && miniDuration[0] > 1);
+        longer.setEnabled(timedInitially && miniDuration[0] < 60);
+        miniMode.addActionListener(e -> {
+            boolean timed = miniMode.getSelectedIndex() == 1;
+            miniSeconds.setEnabled(timed);
+            shorter.setEnabled(timed && miniDuration[0] > 1);
+            longer.setEnabled(timed && miniDuration[0] < 60);
+        });
+        miniSeconds.setEnabled(timedInitially);
+        JPanel durationControl = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        durationControl.setOpaque(false);
+        durationControl.add(shorter);
+        durationControl.add(miniSeconds);
+        durationControl.add(longer);
+        JPanel modeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        modeRow.setOpaque(false);
+        modeRow.add(miniMode);
+        modeRow.add(durationControl);
+        top.add(row(Pixel.label("Mini UPE display"), modeRow));
+        top.add(Box.createVerticalStrut(8));
+        Pixel.Button fontColour = new Pixel.Button("Pick a font colour", true);
+        fontColour.setToolTipText("Choose a colour for the text in your mini UPE window.");
+        JLabel fontColourPreview = new JLabel(String.format("#%06X", ctl.mini().fontColor().getRGB() & 0xFFFFFF));
+        fontColourPreview.setFont(Cute.font(Font.BOLD, 12));
+        fontColourPreview.setForeground(ctl.mini().fontColor());
+        fontColourPreview.setBorder(new EmptyBorder(0, 8, 0, 8));
+        fontColour.addActionListener(e -> {
+            Color chosen = showFontColourPicker(ctl.mini().fontColor());
+            if (chosen != null) {
+                ctl.mini().setFontColor(chosen);
+                fontColourPreview.setText(String.format("#%06X", chosen.getRGB() & 0xFFFFFF));
+                fontColourPreview.setForeground(chosen);
+            }
+        });
+        JPanel fontColourRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        fontColourRow.setOpaque(false);
+        fontColourRow.add(fontColour);
+        fontColourRow.add(fontColourPreview);
+        top.add(row(Pixel.label("Mini UPE font colour"), fontColourRow));
         top.add(Box.createVerticalStrut(6));
         top.add(row(rip));
         top.add(Box.createVerticalStrut(10));
@@ -218,6 +291,152 @@ final class ContestPage extends MoreTabs.Page {
     private int classType() {
         MeTracker.Thing ch = account.me.character();
         return ch == null ? -1 : ch.objectType;
+    }
+
+
+    /** A compact, modern colour picker with a live preview, pastel swatches and editable hex value. */
+    private Color showFontColourPicker(Color initial) {
+        final Color[] selected = {initial};
+        final boolean[] accepted = {false};
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        JDialog dialog = new JDialog(owner, "Mini UPE text colour", Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel surface = new JPanel();
+        surface.setLayout(new BoxLayout(surface, BoxLayout.Y_AXIS));
+        surface.setBackground(Cute.BG);
+        surface.setBorder(new EmptyBorder(20, 22, 18, 22));
+
+        JLabel title = new JLabel("Choose your text colour");
+        title.setFont(Cute.heavy(20));
+        title.setForeground(Cute.TEXT);
+        JLabel subtitle = new JLabel("A little colour makes your mini pup feel more yours.");
+        subtitle.setFont(Cute.font(Font.PLAIN, 12));
+        subtitle.setForeground(Cute.MUTED);
+        surface.add(title);
+        surface.add(Box.createVerticalStrut(4));
+        surface.add(subtitle);
+        surface.add(Box.createVerticalStrut(16));
+
+        JPanel previewCard = new JPanel(new BorderLayout(12, 0));
+        previewCard.setBackground(Color.WHITE);
+        previewCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Cute.CARD_EDGE, 1, true), new EmptyBorder(12, 14, 12, 14)));
+        JPanel swatch = new JPanel();
+        swatch.setPreferredSize(new Dimension(42, 42));
+        swatch.setBackground(initial);
+        swatch.setBorder(BorderFactory.createLineBorder(new Color(0xE8DCE4), 1, true));
+        JLabel previewText = new JLabel("Mini UPE preview");
+        previewText.setFont(Cute.heavy(16));
+        previewText.setForeground(initial);
+        previewCard.add(swatch, BorderLayout.WEST);
+        previewCard.add(previewText, BorderLayout.CENTER);
+        surface.add(previewCard);
+        surface.add(Box.createVerticalStrut(16));
+
+        JLabel paletteTitle = new JLabel("Pretty little palette");
+        paletteTitle.setFont(Cute.font(Font.BOLD, 13));
+        paletteTitle.setForeground(Cute.TEXT);
+        surface.add(paletteTitle);
+        surface.add(Box.createVerticalStrut(8));
+
+        JTextField hex = new JTextField(String.format("%06X", initial.getRGB() & 0xFFFFFF), 8);
+        JPanel palette = new JPanel(new GridLayout(2, 8, 8, 8));
+        palette.setOpaque(false);
+        Color[] colours = {
+                new Color(0xFFF0F5), new Color(0xFFC1D2), new Color(0xF48FB1), new Color(0xE85D91),
+                new Color(0xE6D9FF), new Color(0xBFA7F2), new Color(0x9274D8), new Color(0x624A9B),
+                new Color(0xD8F5E8), new Color(0x91DDBB), new Color(0x4DBA91), new Color(0x287A60),
+                new Color(0xFFE5D2), new Color(0xFFB98E), new Color(0xE98A62), new Color(0x80564A)
+        };
+        for (Color colour : colours) {
+            JButton chip = new JButton();
+            chip.setPreferredSize(new Dimension(30, 30));
+            chip.setBackground(colour);
+            chip.setOpaque(true);
+            chip.setFocusPainted(false);
+            chip.setBorder(BorderFactory.createLineBorder(new Color(0xE8DCE4), 1, true));
+            chip.setToolTipText(String.format("#%06X", colour.getRGB() & 0xFFFFFF));
+            chip.addActionListener(e -> {
+                selected[0] = colour;
+                swatch.setBackground(colour);
+                previewText.setForeground(colour);
+                hex.setText(String.format("%06X", colour.getRGB() & 0xFFFFFF));
+            });
+            palette.add(chip);
+        }
+        surface.add(palette);
+        surface.add(Box.createVerticalStrut(14));
+
+        JLabel hexLabel = new JLabel("Hex colour");
+        hexLabel.setFont(Cute.font(Font.BOLD, 13));
+        hexLabel.setForeground(Cute.TEXT);
+        hex.setFont(Cute.font(Font.BOLD, 14));
+        hex.setForeground(Cute.TEXT);
+        hex.setBackground(Color.WHITE);
+        hex.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Cute.CARD_EDGE, 1, true), new EmptyBorder(8, 10, 8, 10)));
+        hex.setToolTipText("Enter six hexadecimal digits, for example F48FB1.");
+        JPanel hexRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        hexRow.setOpaque(false);
+        hexRow.add(hexLabel);
+        hexRow.add(hex);
+        surface.add(hexRow);
+
+        Runnable syncHex = () -> {
+            String value = hex.getText().trim().replace("#", "");
+            if (value.matches("(?i)[0-9a-f]{6}")) {
+                Color c = new Color(Integer.parseInt(value, 16));
+                selected[0] = c;
+                swatch.setBackground(c);
+                previewText.setForeground(c);
+            }
+        };
+        hex.addActionListener(e -> syncHex.run());
+        hex.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { syncHex.run(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { syncHex.run(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { syncHex.run(); }
+        });
+
+        surface.add(Box.createVerticalStrut(16));
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        Pixel.Button custom = new Pixel.Button("More colours", false);
+        custom.addActionListener(e -> {
+            Color c = JColorChooser.showDialog(dialog, "Custom text colour", selected[0]);
+            if (c != null) {
+                selected[0] = c;
+                swatch.setBackground(c);
+                previewText.setForeground(c);
+                hex.setText(String.format("%06X", c.getRGB() & 0xFFFFFF));
+            }
+        });
+        Pixel.Button cancel = new Pixel.Button("Cancel", false);
+        cancel.addActionListener(e -> dialog.dispose());
+        Pixel.Button apply = new Pixel.Button("Use this colour", true);
+        apply.addActionListener(e -> {
+            syncHex.run();
+            String value = hex.getText().trim().replace("#", "");
+            if (!value.matches("(?i)[0-9a-f]{6}")) {
+                hex.setBorder(BorderFactory.createLineBorder(Cute.PINK_DARK, 1, true));
+                return;
+            }
+            selected[0] = new Color(Integer.parseInt(value, 16));
+            accepted[0] = true;
+            dialog.dispose();
+        });
+        actions.add(custom);
+        actions.add(cancel);
+        actions.add(apply);
+        surface.add(actions);
+
+        dialog.setContentPane(surface);
+        dialog.getRootPane().setDefaultButton(apply);
+        dialog.pack();
+        dialog.setMinimumSize(new Dimension(430, dialog.getHeight()));
+        dialog.setResizable(false);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+        return accepted[0] ? selected[0] : null;
     }
 
     private void saveUrl() {
@@ -332,9 +551,9 @@ final class ContestPage extends MoreTabs.Page {
                 + "A white bag from Oryx's Sanctuary adds +" + oryx + ", Moonlight Village +" + moon + " (+" + r[1] + " from Umi) and the Shatters +" + shat
                 + " (an ST from the Shatters already has it in its " + r[0] + "). "
                 + "Neo Reality Reactor is +" + r[2] + " extra, Neo Laser Rifle +" + r[3] + ", and every other Neo weapon and armor +" + r[4]
-                + "; Neo rings and cores, Alien Cores, Locked Reactor, Loaded Core and Entropy Reactor don't count. "
-                + "Forging a wearable item with Concentrated Soul Fire is worth " + r[5] + (r[6] > 0 ? " (" + r[6] + " without)" : " (nothing without it)")
-                + ", once per item, and a forged UT or ST also scores its own points like a drop. "
+                + "; Neo rings and cores, Alien Cores, Locked Reactor, Loaded Core, Entropy Reactor and Agents of Oryx items don't count. "
+                + "Forging a wearable UT with Concentrated Soul Fire is worth " + r[5] + (r[6] > 0 ? " (" + r[6] + " without)" : " (nothing without it)")
+                + ", once per item, and a forged UT also scores its own points like a drop. Forging an ST doesn't count (it still scores if one drops). "
                 + "A better modification later adds the difference, and your first shiny copy adds +" + c.shinyBonus() + ".";
     }
 

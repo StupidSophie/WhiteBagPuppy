@@ -997,7 +997,7 @@ final class AboutMe {
     static BufferedImage sprite(int type, int box) {
         if (type <= 0) return null;
         try {
-            return LootImage.pixelIcon(LootImage.sprites.sprite(type), box);
+            return LootImage.gameIcon(LootImage.sprites.sprite(type), box, null);
         } catch (Throwable e) {
             return null;
         }
@@ -1058,7 +1058,7 @@ final class AboutMe {
             this.ids = ids;
             this.have = have;
             for (int id : ids) {
-                icons.add(sprite(id, 32));
+                icons.add(LootImage.gameIcon(LootImage.sprites.sprite(id), 32, null));
                 infos.add(id > 0 ? ItemInfo.of(id) : null);
             }
             setAlignmentX(LEFT_ALIGNMENT);

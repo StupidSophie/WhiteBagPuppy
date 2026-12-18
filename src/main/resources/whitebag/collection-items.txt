@@ -205,6 +205,7 @@ Events and seasonal|UT|Bloom-Fire Scepter
 Events and seasonal|UT|Bow of Eternal Frost
 Events and seasonal|UT|Bow of Nightmares
 Events and seasonal|UT|Carrotroot Vestments
+Events and seasonal|UT|Cloak of Eerie Trepidation
 Events and seasonal|UT|Corrupted Cleaver
 Events and seasonal|UT|Crest of the Rising Sun
 Events and seasonal|UT|Dagger of the Terrible Talon

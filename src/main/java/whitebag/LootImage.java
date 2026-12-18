@@ -286,7 +286,7 @@ public final class LootImage {
         for (RecapBag b : bags) {
             List<BufferedImage> row = new ArrayList<>();
             for (ItemInfo i : b.items) {
-                BufferedImage icon = pixelIcon(sprites.sprite(i.id), SLOT - 30);
+                BufferedImage icon = gameIcon(sprites.sprite(i.id), SLOT - 30, null);
                 row.add(icon);
                 any |= icon != null;
             }
@@ -321,7 +321,7 @@ public final class LootImage {
         int y = PAD + 22;
         for (int n = 0; n < bags.size(); n++) {
             RecapBag b = bags.get(n);
-            BufferedImage bagIcon = pixelIcon(sprites.sprite(b.bag.spriteType()), 36);
+            BufferedImage bagIcon = gameIcon(sprites.sprite(b.bag.spriteType()), 36, null);
             int tx = PAD;
             if (bagIcon != null) {
                 g.drawImage(bagIcon, PAD, y + (BAG_HEAD - 8 - bagIcon.getHeight()) / 2, null);

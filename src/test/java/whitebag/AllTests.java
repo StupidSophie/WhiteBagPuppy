@@ -12,6 +12,8 @@ import static whitebag.TestKit.*;
 public final class AllTests {
     public static void main(String[] args) throws Exception {
         java.awt.GraphicsEnvironment.isHeadless();
+        packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
+        packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
         upgradeRules();
         upgradeAfterBusyMoment();
         upgradeAfterRealGap();
@@ -20,8 +22,14 @@ public final class AllTests {
         runningBehindNote();
         healthChip();
         biscuitLinks();
+        pastedBiscuitLink();
+        onlineStatusUsesSharedBiscuitLink();
         upeTierFixes();
         sharpPictures();
+        noStForging();
+        noAgentsOfOryx();
+        guessBagPlace();
+        divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -227,6 +235,37 @@ public final class AllTests {
                 "plain webhooks get nothing extra");
     }
 
+    /** Pasting updates the field before saveSettings reads it, so the previous link cannot overwrite it. */
+    static void pastedBiscuitLink() {
+        System.out.println("Pasted Biscuit link");
+        java.util.Properties s = new java.util.Properties();
+        String old = "https://femcore.gay/pup/post?code=old";
+        String pasted = "https://femcore.gay/pup/post?code=new";
+        s.setProperty("webhook.url", old);
+        String[] field = {old};
+        BiscuitLinks.preparePastedLink(s, pasted, value -> field[0] = value);
+        // saveSettings() takes its value from the text field; model that final assignment.
+        s.setProperty("webhook.url", field[0]);
+        expectEq(pasted, s.getProperty("webhook.url"), "the pasted link survives the save");
+        expectEq(pasted, BiscuitLinks.biscuitLinkIn(s), "bag posts use the pasted link");
+    }
+
+    /** Online status must use the same Biscuit-link priority as bag posts, not a stale deaths link. */
+    static void onlineStatusUsesSharedBiscuitLink() {
+        System.out.println("Online status Biscuit link");
+        java.util.Properties s = new java.util.Properties();
+        s.setProperty("deaths.url", "https://femcore.gay/pup/post?code=expired");
+        s.setProperty("webhook.url", "https://femcore.gay/pup/post?code=current");
+        expectEq("https://femcore.gay/pup/online?code=current",
+                GuildOnline.urlFor(BiscuitLinks.biscuitLinkIn(s)),
+                "online status uses the active-priority bag link rather than an older deaths link");
+
+        s.remove("webhook.url");
+        expectEq("https://femcore.gay/pup/online?code=expired",
+                GuildOnline.urlFor(BiscuitLinks.biscuitLinkIn(s)),
+                "the deaths link still works when it is the only Biscuit link");
+    }
+
     /** UPE tier fixes (Boundless Vessel is tier 5): each entry in TIER_FIXES reads back as its tier. */
     static void upeTierFixes() {
         System.out.println("UPE tier fixes");
@@ -240,6 +279,43 @@ public final class AllTests {
             if (got == null || got != Integer.parseInt(part.substring(eq + 1).trim())) bad++;
         }
         expectEq(0, bad, "every tier fix reads back");
+    }
+
+    /** Divine rarity is the fourth unlocked enchantment slot and is detected independently of bag colour. */
+    static void divineRarity() {
+        System.out.println("Divine item rarity");
+        expectEq(Enchant.DIVINE, Enchant.of(enchants(0x111, 0x222, 0x333, 0x444, -3)),
+                "four unlocked enchantment slots are Divine");
+        expectEq(Enchant.LEGENDARY, Enchant.of(enchants(0x111, 0x222, 0x333, -3)),
+                "three unlocked enchantment slots are Legendary");
+    }
+
+    /** A bag's place guessed from its items when the pup missed the area change (2.34.34). Uses the Loot Book's names. */
+    static void guessBagPlace() {
+        System.out.println("Guess a bag's place");
+        LootBook.Item shroud = LootBook.byName("Tlatoani's Shroud");
+        expectEq(true, shroud != null && shroud.places.size() == 1, "the Loot Book has one place for Tlatoani's Shroud");
+        expectEq("", BagTracker.guessMap(new BagDrop(1, BagType.values()[0], "", "Me")), "an empty bag guesses nothing");
+    }
+
+    /** Agents of Oryx items count for nothing (2.34.33); other UTs still do. Made-up ids, no game data. */
+    static void noAgentsOfOryx() {
+        System.out.println("No Agents of Oryx");
+        expectEq(32, Contest.AGENTS_OF_ORYX.size(), "32 Agents of Oryx items");
+        expectEq(false, Contest.counts(new ItemInfo(990002, "Predator Bow", "UT", null)), "Predator Bow doesn't count");
+        expectEq(false, Contest.counts(new ItemInfo(990003, "Ring of Wrath", "ST", null)), "Ring of Wrath doesn't count");
+        expectEq(true, Contest.counts(new ItemInfo(990004, "Made-up UT Bow", "UT", null)), "other UT items still count");
+    }
+
+    /** Forging an ST scores nothing (2.34.32): no points, and the item isn't noted as had. A made-up item, no game data. */
+    static void noStForging() throws Exception {
+        System.out.println("No ST forging");
+        java.io.File f = java.io.File.createTempFile("upe", ".txt");
+        f.deleteOnExit();
+        Contest c = new Contest(new java.util.Properties(), f.getPath());
+        String line = c.craft(new ItemInfo(990001, "Made-up ST Sword", "ST", null), -1, true);
+        expectEq(true, line != null && line.endsWith("doesn't count for the UPE (0)"), "the ST forge says it doesn't count");
+        expectEq(0, c.total(), "an ST forge adds nothing");
     }
 
     /**

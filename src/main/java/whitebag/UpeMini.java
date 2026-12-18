@@ -23,7 +23,39 @@ final class UpeMini {
     private JWindow window;
     private JLabel who, total, last;
     private Timer tick;
+    private Timer hoverTick;
+    private Timer fadeTick;
+    private long fadeStartedAt;
+    private static final long FADE_DURATION_MS = 450;
     private Point grab;
+    private JPanel fullBox, edgeTab;
+    private int lastTotal = -1;
+    private long visibleUntil;
+    private static final String MODE_ALWAYS = "always";
+    private static final String MODE_TIMED = "timed";
+    private static final String MODE_HOVER = "hover";
+
+    String displayMode() {
+        String mode = settings.getProperty("upe.mini.display", MODE_ALWAYS);
+        return MODE_TIMED.equals(mode) || MODE_HOVER.equals(mode) ? mode : MODE_ALWAYS;
+    }
+
+    int displaySeconds() {
+        try { return Math.max(1, Math.min(60, Integer.parseInt(settings.getProperty("upe.mini.seconds", "5")))); }
+        catch (NumberFormatException ignored) { return 5; }
+    }
+
+    void setDisplayMode(String mode) {
+        if (!MODE_TIMED.equals(mode) && !MODE_HOVER.equals(mode)) mode = MODE_ALWAYS;
+        settings.setProperty("upe.mini.display", mode);
+        save.run();
+        SwingUtilities.invokeLater(this::applyDisplayMode);
+    }
+
+    void setDisplaySeconds(int seconds) {
+        settings.setProperty("upe.mini.seconds", String.valueOf(Math.max(1, Math.min(60, seconds))));
+        save.run();
+    }
 
     UpeMini(Contest contest, Properties settings, Runnable save) {
         this.contest = contest;
@@ -53,11 +85,60 @@ final class UpeMini {
     private void show() {
         if (window == null) build();
         refresh();
-        window.setVisible(true);
         if (tick == null) {
-            tick = new Timer(1000, e -> refresh());
+            tick = new Timer(500, e -> refresh());
             tick.start();
         }
+        applyDisplayMode();
+        applyOpacity();
+    }
+
+    /** Saves and applies the mini window's translucent look. */
+    void setTransparent(boolean transparent) {
+        settings.setProperty("upe.mini.transparent", String.valueOf(transparent));
+        save.run();
+        SwingUtilities.invokeLater(this::applyOpacity);
+    }
+
+    boolean isTransparent() {
+        return "true".equals(settings.getProperty("upe.mini.transparent"));
+    }
+
+    private float baseOpacity() {
+        return isTransparent() ? 0.72f : 1.0f;
+    }
+
+    private void applyOpacity() {
+        if (window == null || !window.isDisplayable()) return;
+        try {
+            window.setOpacity(baseOpacity());
+        } catch (UnsupportedOperationException | IllegalComponentStateException ignored) {
+            // Some graphics systems do not support translucent windows.
+        }
+    }
+
+    /** The user-selected text colour for all three lines in the mini UPE box. */
+    Color fontColor() {
+        try {
+            return Color.decode(settings.getProperty("upe.mini.fontColor", "#F4EEFB"));
+        } catch (NumberFormatException ignored) {
+            return new Color(0xF4, 0xEE, 0xFB);
+        }
+    }
+
+    void setFontColor(Color color) {
+        if (color == null) return;
+        settings.setProperty("upe.mini.fontColor", String.format(java.util.Locale.ROOT, "#%06X", color.getRGB() & 0xFFFFFF));
+        save.run();
+        SwingUtilities.invokeLater(this::applyFontColor);
+    }
+
+    private void applyFontColor() {
+        if (who == null) return;
+        Color color = fontColor();
+        who.setForeground(color);
+        total.setForeground(color);
+        last.setForeground(color);
     }
 
     private void hide() {
@@ -65,7 +146,60 @@ final class UpeMini {
             tick.stop();
             tick = null;
         }
+        if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+        stopFade();
         if (window != null) window.setVisible(false);
+    }
+
+    private void applyDisplayMode() {
+        if (window == null) return;
+        String mode = displayMode();
+        if (MODE_HOVER.equals(mode)) {
+            showEdgeTab();
+            return;
+        }
+        if (MODE_TIMED.equals(mode)) {
+            // Give the overlay a short initial appearance when enabled or the app starts.
+            // After that first display, refresh() only brings it back for new points.
+            if (visibleUntil <= 0) visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
+            if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+            applyOpacity();
+            window.setVisible(visibleUntil > System.currentTimeMillis());
+            return;
+        }
+        if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+        window.setContentPane(fullBox);
+        window.setSize(260, 92);
+        window.setVisible(true);
+    }
+
+    private void showEdgeTab() {
+        if (edgeTab == null) return;
+        if (window.getWidth() == 260) window.setLocation(window.getX() + 242, window.getY());
+        window.setContentPane(edgeTab);
+        window.setSize(18, 92);
+        window.setVisible(true);
+        if (hoverTick == null) {
+            hoverTick = new Timer(180, e -> {
+                if (!MODE_HOVER.equals(displayMode()) || window == null) return;
+                PointerInfo pointer = MouseInfo.getPointerInfo();
+                if (pointer == null) return;
+                Point p = pointer.getLocation();
+                Rectangle bounds = window.getBounds();
+                if (bounds.contains(p)) {
+                    if (window.getWidth() != 260) {
+                        window.setContentPane(fullBox);
+                        window.setSize(260, 92);
+                        window.setLocation(bounds.x - 242, bounds.y);
+                    }
+                } else if (window.getWidth() != 18) {
+                    window.setLocation(window.getX() + 242, window.getY());
+                    window.setContentPane(edgeTab);
+                    window.setSize(18, 92);
+                }
+            });
+            hoverTick.start();
+        }
     }
 
     private void build() {
@@ -73,12 +207,14 @@ final class UpeMini {
         window.setAlwaysOnTop(true);
         window.setFocusableWindowState(false);
         JPanel box = new JPanel(new BorderLayout(0, 2));
-        box.setBackground(Pixel.PINK_SOFT);
-        box.setBorder(new CompoundBorder(new LineBorder(Pixel.PINK, 2), new EmptyBorder(6, 10, 8, 8)));
+        // Match the mini overlay's dark plum glass card, rather than the old pastel UPE card.
+        box.setBackground(new Color(0x24, 0x1D, 0x2E, 242));
+        box.setBorder(new CompoundBorder(new LineBorder(new Color(255, 255, 255, 34), 1),
+                new EmptyBorder(6, 10, 8, 8)));
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.setOpaque(false);
-        who = label(Font.BOLD, 12, Pixel.PINK_INK);
-        JLabel close = label(Font.BOLD, 13, Pixel.INK);
+        who = label(Font.BOLD, 12, new Color(0xFF, 0x8F, 0xC0));
+        JLabel close = label(Font.BOLD, 13, new Color(0xF4, 0xEE, 0xFB));
         close.setText("×");
         close.setToolTipText("Hide (turn it back on in the UPE tab)");
         close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -91,8 +227,9 @@ final class UpeMini {
         });
         top.add(who, BorderLayout.CENTER);
         top.add(close, BorderLayout.EAST);
-        total = label(Font.BOLD, 20, Pixel.INK);
-        last = label(Font.PLAIN, 12, Pixel.INK);
+        total = label(Font.BOLD, 20, new Color(0xF4, 0xEE, 0xFB));
+        last = label(Font.PLAIN, 12, new Color(0xB4, 0xA9, 0xC6));
+        applyFontColor();
         box.add(top, BorderLayout.NORTH);
         box.add(total, BorderLayout.CENTER);
         box.add(last, BorderLayout.SOUTH);
@@ -120,7 +257,14 @@ final class UpeMini {
         };
         box.addMouseListener(drag);
         box.addMouseMotionListener(drag);
-        window.setContentPane(box);
+        fullBox = box;
+        edgeTab = new JPanel(new GridBagLayout());
+        edgeTab.setBackground(new Color(0x24, 0x1D, 0x2E, 242));
+        edgeTab.setBorder(new LineBorder(new Color(255, 255, 255, 55), 1));
+        JLabel edgeLabel = label(Font.BOLD, 11, new Color(0xFF, 0x8F, 0xC0));
+        edgeLabel.setText("‹");
+        edgeTab.add(edgeLabel);
+        window.setContentPane(fullBox);
         window.setSize(260, 92);
         try {
             int x = Integer.parseInt(settings.getProperty("upe.mini.x", "")), y = Integer.parseInt(settings.getProperty("upe.mini.y", ""));
@@ -159,9 +303,51 @@ final class UpeMini {
                 l == null || l.isEmpty() ? "nothing scored yet" : "last: " + l};
     }
 
+    private void stopFade() {
+        if (fadeTick != null) {
+            fadeTick.stop();
+            fadeTick = null;
+        }
+        fadeStartedAt = 0;
+    }
+
+    /** Softly fades the timed overlay before making it fully invisible. */
+    private void startFade() {
+        if (fadeTick != null || window == null || !window.isVisible()) return;
+        visibleUntil = 0;
+        fadeStartedAt = System.currentTimeMillis();
+        fadeTick = new Timer(30, e -> {
+            long elapsed = System.currentTimeMillis() - fadeStartedAt;
+            float remaining = Math.max(0f, 1f - (float) elapsed / FADE_DURATION_MS);
+            try {
+                window.setOpacity(baseOpacity() * remaining);
+            } catch (UnsupportedOperationException | IllegalComponentStateException ignored) {
+                // Still complete the hide if this platform cannot animate window opacity.
+            }
+            if (remaining <= 0f) {
+                stopFade();
+                window.setVisible(false);
+                applyOpacity();
+            }
+        });
+        fadeTick.start();
+    }
+
     private void refresh() {
         if (window == null) return;
         String[] t = text();
+        int now = contest.shownTotal();
+        if (lastTotal < 0) lastTotal = now;
+        else if (now > lastTotal && MODE_TIMED.equals(displayMode())) {
+            stopFade();
+            visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
+            applyOpacity();
+            window.setVisible(true);
+        }
+        lastTotal = now;
+        if (MODE_TIMED.equals(displayMode()) && visibleUntil > 0 && System.currentTimeMillis() >= visibleUntil) {
+            startFade();
+        }
         who.setText(t[0]);
         total.setText(t[1]);
         last.setText(t[2]);

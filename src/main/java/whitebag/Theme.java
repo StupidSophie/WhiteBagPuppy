@@ -178,11 +178,8 @@ final class Theme {
                 {0x5CCFA2, 0x2E9E73, 0x7ADDB5, 0xDCF6EA}, // mint
                 {0xFFA27F, 0xD9714D, 0xFFB49A, 0xFFE8DF}, // peach
                 {0x6FB6F2, 0x3F86C9, 0x8CC6F6, 0xE0EFFD}}; // sky
-        if (GLASS) { // the Glass look is always rose pink (its gradients end in lilac)
-            int[] rose = DARK ? new int[]{0xFF6FAE, 0xE0569A, 0xFF8FC0, 0x3B2333} : new int[]{0xE0569A, 0xC23B7E, 0xF06AAA, 0xFFE3EF};
-            return new Color(rose[which]);
-        }
         int row = ACCENT == Accent.PINK ? 1 : ACCENT == Accent.MINT ? 2 : ACCENT == Accent.PEACH ? 3 : ACCENT == Accent.SKY ? 4 : 0;
+        // The Glass look keeps its frosted rose/lilac surfaces, but the chosen accent must still recolour controls.
         if (DARK && which == 3) { // the soft tint at night: a little of the colour on the dark card
             Color m = new Color(t[row][0]), card = new Color(0x262036);
             return new Color((m.getRed() * 22 + card.getRed() * 78) / 100, (m.getGreen() * 22 + card.getGreen() * 78) / 100,

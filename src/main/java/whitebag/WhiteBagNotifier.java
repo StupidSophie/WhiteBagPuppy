@@ -340,6 +340,9 @@ public class WhiteBagNotifier {
                     + (c.by.isEmpty() ? "" : " from " + c.by) + (c.where.isEmpty() ? "" : " in " + c.where)
                     + (c.escaped ? ", and you got out of there" : ", but you made it") + ". (Me > Characters > All characters > Close calls)");
         }
+        @Override public void divine(Account a, BagDrop drop) {
+            if (!"false".equals(settings.getProperty("divine.sound", "true"))) Squeak.playDivine();
+        }
         @Override public void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*sparkly zoomies* SHINY! " + String.join(", ", shinies) + " in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "! (Loot > Collection > Shinies)");
             if (!"false".equals(settings.getProperty("shiny.sound", "true"))) {
@@ -368,6 +371,11 @@ public class WhiteBagNotifier {
     private Pixel.Status status;
     private JLabel watchingLabel;
     private Cute.Header header;
+    private JLabel patsDisplay;
+    /** Biscuit pats since this app was launched; deliberately not persisted. */
+    private long sessionPats;
+    private volatile long guildPatsTotal = -1;
+    private volatile long guildPatsCheckedAt;
     private JTextArea logArea;
     private PacketProcessor processor;
     private int bagsToday = 0;
@@ -413,6 +421,7 @@ public class WhiteBagNotifier {
         Theme.installUi();
         WhiteBagNotifier app = new WhiteBagNotifier();
         current = app;
+        DiarySync.start(); // drain any Bag Diary entries left queued by the previous run
         SwingUtilities.invokeLater(app::buildGui);
         SwingUtilities.invokeLater(Crash::started); // runs after the window is built
         if (rescued != null) SwingUtilities.invokeLater(() -> app.log(rescued));
@@ -507,11 +516,13 @@ public class WhiteBagNotifier {
             if (got == null) return;
             String u = got.toString().trim();
             if (DiscordWebhook.isBiscuitLink(u)) {
-                settings.setProperty("webhook.url", u);
+                // saveSettings() reads the text field, so update it before saving or the old value wins.
+                BiscuitLinks.preparePastedLink(settings, u, value -> {
+                    if (urlField != null) urlField.setText(value);
+                });
                 // badges go through Biscuit too (it picks the badge channel), unless they have their own webhook on purpose
                 if (DiscordWebhook.isDiscordWebhook(settings.getProperty("badges.url", ""))) settings.remove("badges.url");
                 saveSettings();
-                if (urlField != null) urlField.setText(u);
                 log("*happy wiggle* Biscuit link saved! Your bags and badges go through Biscuit now. Sending a test post...");
                 webhook.sendTest(u, settings.getProperty("ping.userId", ""));
                 return;
@@ -783,12 +794,9 @@ public class WhiteBagNotifier {
      * leaderboard's "What they're wearing" needs their gear from this report.
      */
     private String onlineUrl() {
-        for (String u : new String[]{settings.getProperty("deaths.url", ""), settings.getProperty("webhook.url", ""), settings.getProperty("badges.url", ""),
-                settings.getProperty("contest.webhook", "")}) {
-            String o = GuildOnline.urlFor(u);
-            if (o != null) return o;
-        }
-        return null;
+        // Use the same link selection as bag posts and the other Biscuit features. Keeping a
+        // separate order here can select a stale deaths link and make online reports return 401.
+        return GuildOnline.urlFor(BiscuitLinks.biscuitLinkIn(settings));
     }
 
     /** Sends Biscuit the game's pictures of items femcore.gay is missing (ItemPictures). */
@@ -975,7 +983,7 @@ public class WhiteBagNotifier {
             if (totalFame > 0) c.append(baseFame >= 0 ? " " : "").append("**Total Fame**: ").append(totalFame);
         }
         if (stats != null && !stats.isEmpty()) c.append("\n**Stats**: ").append(stats);
-        if (lastHits != null && !lastHits.isEmpty()) c.append("\n**Last hits**: ").append(lastHits);
+        // no "Last hits" line any more (December 2026): they stay in your own Graveyard (Me > Characters)
         String[] lines = totalFame >= 5000 ? COMFORT_BIG : COMFORT;
         c.append("\n-# ").append(lines[new java.util.Random().nextInt(lines.length)]);
         byte[] pic = LootImage.deathPng(classType, level, items); // the same cards as bag posts, with the character first
@@ -1741,6 +1749,13 @@ public class WhiteBagNotifier {
         section(home, widgetsBox, 2);
         // accent colour (restarts, like dark mode)
         section(home, new Pixel.Heading("look and sounds", 2), 26);
+        Pixel.Check chatBadge = new Pixel.Check("Show Chat notification badge", !"false".equals(settings.getProperty("ui.chatBadge", "true")));
+        chatBadge.addActionListener(e -> {
+            settings.setProperty("ui.chatBadge", String.valueOf(chatBadge.isSelected()));
+            saveSettings();
+            if (sidebar != null) sidebar.repaint();
+        });
+        section(home, chatBadge, 6);
         section(home, dark, 6);
         section(home, glassLookBox, 4);
         section(home, Pixel.label("Accent colour"), 12);
@@ -1774,17 +1789,21 @@ public class WhiteBagNotifier {
             };
             sw.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
-                public void mouseClicked(java.awt.event.MouseEvent e) {
+                public void mousePressed(java.awt.event.MouseEvent e) {
                     if (picked[0] == ac) return;
                     picked[0] = ac;
-                    accents.repaint();
+                    for (Component component : accents.getComponents()) component.repaint();
                     settings.setProperty("theme.accent", ac.name());
                     saveSettings();
-                    if (ac == Theme.ACCENT) return;
+                    if (ac == Theme.ACCENT) {
+                        log("*happy wiggle* " + ac.label + " is already the pup's current colour.");
+                        return;
+                    }
+                    log("*paws up* switching to " + ac.label + "...");
                     int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to turn " + ac.label.toLowerCase(java.util.Locale.ROOT)
                             + ".\nRestart now?", "Accent colour", JOptionPane.YES_NO_OPTION);
                     if (ok == JOptionPane.YES_OPTION) restartPup();
-                    else log("*nods* the pup turns " + ac.label.toLowerCase(java.util.Locale.ROOT) + " next time you open it.");
+                    else log("*nods* saved! the pup turns " + ac.label.toLowerCase(java.util.Locale.ROOT) + " next time you open it.");
                 }
             });
             accents.add(sw);
@@ -1907,6 +1926,14 @@ public class WhiteBagNotifier {
     /** The first Biscuit link (from /pup link) in the settings, or null. */
     private String biscuitLink() {
         return BiscuitLinks.biscuitLinkIn(settings);
+    }
+
+    /** Link used only by the redacted local Bag Log sync. */
+    static String diarySyncLink() {
+        WhiteBagNotifier app = current;
+        if (app == null) return null;
+        String link = app.biscuitLink();
+        return DiscordWebhook.isBiscuitLink(link) ? link : null;
     }
 
 
@@ -2454,6 +2481,8 @@ public class WhiteBagNotifier {
         header.setAlignmentX(Component.LEFT_ALIGNMENT);
         header.setOnPet(() -> {
             Squeak.boop();
+            // Count this in the same local + guild-synced total as a sidebar puppy pat.
+            petBiscuit();
             // pets count towards the puppy badges
             Account a = selected;
             Badges.note(a == null ? null : a.key(), "pet");
@@ -2662,6 +2691,16 @@ public class WhiteBagNotifier {
         bagsCard.add(Box.createVerticalStrut(14));
         bagsCard.add(fitsWidth(grid));
         applyWatched();
+        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
+                !"false".equals(settings.getProperty("divine.sound", "true")));
+        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
+        divineSound.addActionListener(e -> {
+            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
+            saveSettings();
+            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
+        });
+        section(bagsCard, divineSound, 12);
+
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
         section(bagsCard, rarityLabel, 16);
@@ -2742,13 +2781,40 @@ public class WhiteBagNotifier {
         });
         heroDarkBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         options.add(heroDarkBox);
+        Pixel.Check showPatsBox = new Pixel.Check("Show puppy pats", Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
+        showPatsBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        showPatsBox.setToolTipText("Show your personal Biscuit pats and the combined guild total above the watching button.");
+        showPatsBox.addActionListener(e -> {
+            settings.setProperty("home.showPats", String.valueOf(showPatsBox.isSelected()));
+            saveSettings();
+            if (patsDisplay != null) patsDisplay.setVisible(showPatsBox.isSelected());
+            if (showPatsBox.isSelected()) fetchGuildPats();
+        });
+        options.add(showPatsBox);
+        Pixel.Check sessionPatsBox = new Pixel.Check("Per-session pats only", Boolean.parseBoolean(settings.getProperty("home.patsSessionOnly", "false")));
+        sessionPatsBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sessionPatsBox.setToolTipText("Show only how many times you've petted Biscuit since opening White Bag Puppy.");
+        sessionPatsBox.addActionListener(e -> {
+            settings.setProperty("home.patsSessionOnly", String.valueOf(sessionPatsBox.isSelected()));
+            saveSettings();
+            refreshPatsDisplay();
+        });
+        options.add(sessionPatsBox);
         // ---- the pup's own card: the pup, Start / Stop and the everyday switches
         Pixel.Card hero = Pixel.Card.column().withEars();
         header.setHero(true);
         header.setAlignmentX(Component.CENTER_ALIGNMENT);
         hero.add(Box.createVerticalGlue());
         hero.add(header);
-        hero.add(Box.createVerticalStrut(12));
+        hero.add(Box.createVerticalStrut(6));
+        patsDisplay = new JLabel();
+        patsDisplay.setFont(Cute.font(Font.BOLD, 12));
+        patsDisplay.setForeground(Pixel.PINK_INK);
+        patsDisplay.setAlignmentX(Component.CENTER_ALIGNMENT);
+        patsDisplay.setVisible(Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
+        refreshPatsDisplay();
+        hero.add(patsDisplay);
+        hero.add(Box.createVerticalStrut(6));
         controls.setLayout(new FlowLayout(FlowLayout.CENTER, 0, 0));
         controls.add(startButton);
         controls.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -2836,6 +2902,12 @@ public class WhiteBagNotifier {
         });
         statTimer.setInitialDelay(0);
         statTimer.start();
+        // Refresh the guild-wide Biscuit pat count while its display is enabled.
+        Timer puppyPatsTimer = new Timer(60_000, e -> {
+            if (Boolean.parseBoolean(settings.getProperty("home.showPats", "false"))) fetchGuildPats();
+        });
+        puppyPatsTimer.setInitialDelay(0);
+        puppyPatsTimer.start();
         Timer upeRankTimer = new Timer(120_000, e -> askUpeRankSoon()); // the UPE page's guild rank, from Biscuit
         upeRankTimer.setInitialDelay(8000);
         upeRankTimer.start();
@@ -2880,8 +2952,10 @@ public class WhiteBagNotifier {
                 this::sidebarDetail,
                 () -> processor != null,
                 () -> tabs.selected() == 0 && homeGroup.shown() == 1,
+                () -> !"false".equals(settings.getProperty("ui.chatBadge", "true")),
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
-                () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); });
+                () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); },
+                this::petBiscuit, () -> settings.getProperty("pup.pets", "0"));
         sidebar.onStatusClick = () -> connectionCheck(null);
         backdrop.add(sidebar, BorderLayout.WEST);
         // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
@@ -3148,7 +3222,7 @@ public class WhiteBagNotifier {
         String items = String.join(", ", drop.itemNames());
         log((accounts.size() > 1 ? account.prefix() : "") + "*BARK BARK!* " + drop.bagName + " bag in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "!!" + (items.isEmpty() ? "" : " " + items)
                 + (drop.note == null ? "" : "\n    " + drop.note)
-                + (drop.newToCollection.isEmpty() ? "" : "\n    *gasp* new for your collection: " + String.join(", ", drop.newToCollection) + "!"));
+                + (drop.newToCollection.isEmpty() ? "" : "\n    *gasp* new for your collection: " + String.join(", ", drop.newToCollection) + "!"), account);
         SwingUtilities.invokeLater(() -> {
             bagsToday++;
             if (processor != null) status.set(foundText(), true);
@@ -3775,6 +3849,89 @@ public class WhiteBagNotifier {
         log("*wags tail* fixed up your " + moved + " Biscuit link" + (moved == 1 ? "" : "s") + " (new address, or a missing https://), so posts reach Biscuit.");
     }
 
+    private void refreshPatsDisplay() {
+        if (patsDisplay == null) return;
+        long mine;
+        try { mine = Math.max(0, Long.parseLong(settings.getProperty("pup.pets", "0"))); }
+        catch (NumberFormatException ignored) { mine = 0; }
+        String guild = guildPatsTotal < 0 ? "loading…" : String.format(java.util.Locale.ROOT, "%,d", guildPatsTotal);
+        if (Boolean.parseBoolean(settings.getProperty("home.patsSessionOnly", "false"))) {
+            patsDisplay.setText("This session: " + String.format(java.util.Locale.ROOT, "%,d", sessionPats));
+        } else {
+            patsDisplay.setText("Your pats: " + String.format(java.util.Locale.ROOT, "%,d", mine) + "   |   Guild total: " + guild);
+        }
+        patsDisplay.setVisible(Boolean.parseBoolean(settings.getProperty("home.showPats", "false")));
+        patsDisplay.revalidate();
+        patsDisplay.repaint();
+    }
+
+    /** Fetch the public Femcore guild-wide total off the Swing thread. */
+    private void fetchGuildPats() {
+        long now = System.currentTimeMillis();
+        if (now - guildPatsCheckedAt < 60_000) { refreshPatsDisplay(); return; }
+        guildPatsCheckedAt = now;
+        Thread t = new Thread(() -> {
+            java.net.HttpURLConnection conn = null;
+            try {
+                conn = (java.net.HttpURLConnection) new java.net.URL("https://femcore.gay/pup/pets").openConnection();
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(4000);
+                try (java.io.InputStream in = conn.getInputStream();
+                     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                    byte[] buf = new byte[1024]; int n;
+                    while ((n = in.read(buf)) >= 0) out.write(buf, 0, n);
+                    String body = out.toString(java.nio.charset.StandardCharsets.UTF_8.name());
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\\"total\\\"\\s*:\\s*(\\d+)").matcher(body);
+                    if (m.find()) guildPatsTotal = Long.parseLong(m.group(1));
+                }
+            } catch (Exception ignored) {
+                // Keep the last good value; retry on the next refresh.
+            } finally {
+                if (conn != null) conn.disconnect();
+                SwingUtilities.invokeLater(this::refreshPatsDisplay);
+            }
+        }, "guild-puppy-pats");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Counts deliberate clicks on Biscuit's sidebar portrait; stored in local settings. */
+    private void petBiscuit() {
+        long count;
+        try { count = Long.parseLong(settings.getProperty("pup.pets", "0")); }
+        catch (NumberFormatException ignored) { count = 0; }
+        if (count < 0) count = 0;
+        if (count < Long.MAX_VALUE) count++;
+        if (sessionPats < Long.MAX_VALUE) sessionPats++;
+        settings.setProperty("pup.pets", Long.toString(count));
+        saveSettings();
+        if (sidebar != null) sidebar.repaint();
+        refreshPatsDisplay();
+        // Sync the cumulative total in the background; retries cannot double-count.
+        final long total = count;
+        final String link = biscuitLink();
+        if (link != null && DiscordWebhook.isBiscuitLink(link)) {
+            Thread sync = new Thread(() -> {
+                java.net.HttpURLConnection conn = null;
+                try {
+                    String endpoint = link.replace("/pup/post", "/pup/pets");
+                    endpoint += (endpoint.contains("?") ? "&" : "?") + "total=" + total;
+                    conn = (java.net.HttpURLConnection) new java.net.URL(endpoint).openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(5000);
+                    conn.setReadTimeout(5000);
+                    conn.getResponseCode();
+                } catch (Exception ignored) {
+                    // The local total is safe; a later pat will retry the latest value.
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }, "Biscuit-pat-sync");
+            sync.setDaemon(true);
+            sync.start();
+        }
+    }
+
     private synchronized boolean saveSettings() {
         String url = urlField.getText().trim();
         String ping = pingField.getText().trim();
@@ -3840,9 +3997,19 @@ public class WhiteBagNotifier {
     private final StringBuilder earlyLog = new StringBuilder();
 
     private void log(String msg) {
+        log(msg, selected);
+    }
+
+    /** Keep the source account's RotMG character with account-specific diary entries. */
+    private void log(String msg, Account account) {
         String line = "[" + new SimpleDateFormat("HH:mm:ss").format(new Date()) + "] " + LogTabs.noEmoji(msg) + "\n";
         System.out.print(line);
-        LogFile.add(LogTabs.noEmoji(msg));
+        String character = "";
+        try {
+            if (account != null) character = account.me.myName();
+        } catch (RuntimeException ignored) {
+        }
+        LogFile.add(LogTabs.noEmoji(msg), character);
         SwingUtilities.invokeLater(() -> {
             if (logArea == null) {
                 earlyLog.append(line);
