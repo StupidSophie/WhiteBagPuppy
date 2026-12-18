@@ -508,7 +508,17 @@ fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
         };
         ui.label(RichText::new(title).font(draw::heavy(18.0)).color(pal.ink));
         ui.label(RichText::new(line).font(draw::text(12.5)).color(pal.muted));
-        ui.add_space(12.0);
+        // puppy pats, above the watching button (Java 2.34.43)
+        if let Some(pats) = app.pats.line(&app.settings) {
+            if !app.settings.flag("home.patsSessionOnly", false) {
+                app.pats.refresh(ui.ctx());
+            }
+            ui.add_space(6.0);
+            ui.label(RichText::new(pats).font(draw::bold(12.0)).color(pal.pink_ink));
+            ui.add_space(6.0);
+        } else {
+            ui.add_space(12.0);
+        }
         let watching = app.is_watching();
         if widgets::big_button(
             ui,
@@ -541,6 +551,18 @@ fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
             app.settings.set("theme.dark", dark.to_string());
             app.save_settings();
             app.restyle(ui.ctx());
+        }
+        let mut pats = app.settings.flag("home.showPats", false);
+        if widgets::switch(ui, &pal, &mut pats, "Show puppy pats") {
+            app.settings.set("home.showPats", pats.to_string());
+            app.save_settings();
+        }
+        if pats {
+            let mut session = app.settings.flag("home.patsSessionOnly", false);
+            if widgets::switch(ui, &pal, &mut session, "Per-session pats only") {
+                app.settings.set("home.patsSessionOnly", session.to_string());
+                app.save_settings();
+            }
         }
     });
 }

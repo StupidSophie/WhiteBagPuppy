@@ -19,6 +19,7 @@ mod icons;
 mod live;
 mod me;
 mod pages;
+mod pats;
 mod picture;
 mod pup_art;
 mod sidebar;

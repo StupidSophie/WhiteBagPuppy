@@ -112,9 +112,18 @@ pub struct Look<'a> {
     pub blink: bool,
     /// your picture is behind the window: the strip around the sidebar shows it
     pub backdrop: bool,
+    /// puppy pats so far (for the pup's tooltip)
+    pub pets: u64,
 }
 
-/// Draws the sidebar in `area` and returns the page picked, if one was.
+/// What was clicked: a page, or the pup herself (a pat, Java 2.34.43).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Click {
+    Page(Page),
+    Pet,
+}
+
+/// Draws the sidebar in `area` and returns what was clicked, if anything.
 pub fn show(
     ui: &mut egui::Ui,
     area: Rect,
@@ -122,7 +131,7 @@ pub fn show(
     state: &State,
     pics: &mut Pictures,
     look: &Look,
-) -> Option<Page> {
+) -> Option<Click> {
     let pal = look.pal;
     let p = plan(area, look.compact);
     let pn = p.panel;
@@ -148,8 +157,15 @@ pub fn show(
         (Face::Open, Ears::Up, Tail::Side)
     };
     pics.pup(ui, mood, look.month, tile.shrink(5.0));
-
-    let mut picked = None;
+    // pet Biscuit!
+    let pat = ui
+        .interact(tile, ui.scope_id().with("pet the pup"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(format!(
+            "Pet Biscuit! You have given {} puppy pats. Click for another!",
+            crate::pats::grouped(look.pets)
+        ));
+    let mut picked = pat.clicked().then_some(Click::Pet);
     let item = |i: usize| {
         Rect::from_min_size(
             Pos2::new(pn.left() + 10.0, p.top + i as f32 * (p.item_h + ITEM_GAP)),
@@ -183,7 +199,7 @@ pub fn show(
             resp.on_hover_text(label)
         };
         if resp.clicked() && pg != page {
-            picked = Some(pg);
+            picked = Some(Click::Page(pg));
         }
         let hovered = resp.hovered();
         if hovered {

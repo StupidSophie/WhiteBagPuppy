@@ -47,6 +47,8 @@ pub struct PupApp {
     /// the game's items and sprites, once the engine has read them
     pub files: Arc<OnceLock<wbp_items::GameFiles>>,
     pub pics: Pictures,
+    /// puppy pats this session, and the guild's total
+    pub pats: crate::pats::Pats,
     /// the background's textures
     pub backgrounds: crate::backgrounds::Backgrounds,
     /// your own background picture, if there is one
@@ -87,6 +89,7 @@ impl PupApp {
             ctx: cc.egui_ctx.clone(),
             files: Arc::new(OnceLock::new()),
             pics: Pictures::default(),
+            pats: Default::default(),
             backgrounds: Default::default(),
             picture: Default::default(),
             loot_seen: 0,
@@ -410,6 +413,7 @@ impl eframe::App for PupApp {
             // a blink every 4 s
             blink: t % 4000 < 160,
             backdrop: self.background() == crate::backgrounds::Preset::Picture,
+            pets: crate::pats::mine(&self.settings),
         };
         // your picture goes behind the whole window (the sidebar's strip too); patterns behind the pages
         let preset = self.background();
@@ -427,8 +431,13 @@ impl eframe::App for PupApp {
             self.picture
                 .paint(ui, whole, &fit, &pos, self.pal.page, self.pal.dark);
         }
-        if let Some(p) = sidebar::show(ui, side, self.page, &self.state, &mut self.pics, &look) {
-            self.go(p);
+        match sidebar::show(ui, side, self.page, &self.state, &mut self.pics, &look) {
+            Some(sidebar::Click::Page(p)) => self.go(p),
+            Some(sidebar::Click::Pet) => {
+                self.pats.pet(&mut self.settings);
+                self.save_settings();
+            }
+            None => {}
         }
 
         // the page: its title, then its cards, scrolling when the window is smaller than they are

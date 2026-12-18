@@ -3896,6 +3896,7 @@ dependencies = [
  "image",
  "png 0.17.16",
  "tiny-skia",
+ "ureq",
  "wbp-app",
  "wbp-core",
  "wbp-items",
