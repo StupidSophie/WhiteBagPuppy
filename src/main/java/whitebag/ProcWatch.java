@@ -324,7 +324,7 @@ final class ProcWatch {
         try {
             ItemXml.Info x = ItemXml.of(id);
             if (x != null && x.display != null && !x.display.isEmpty()) return x.display;
-            if (x != null && x.element != null) return x.element.getAttribute("id");
+            if (x != null && x.element() != null) return x.element().getAttribute("id");
         } catch (Throwable ignored) {
         }
         return "";
@@ -334,8 +334,8 @@ final class ProcWatch {
     static int cooldownSeconds(Integer id, Family f) {
         try {
             ItemXml.Info x = ItemXml.of(id);
-            if (x != null && x.element != null) {
-                int s = longestCooldown(x.element);
+            if (x != null && x.element() != null) {
+                int s = longestCooldown(x.element());
                 if (s > 0) return s;
             }
         } catch (Throwable ignored) {

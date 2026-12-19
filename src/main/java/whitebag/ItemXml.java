@@ -40,7 +40,18 @@ final class ItemXml {
         String display = "";
         int slotType = -1;
         boolean potion, consumable, soulbound;
-        Element element;
+        /**
+         * The item's own game data, as text. Only this is kept: holding on to the parsed element kept each whole game
+         * file in memory (every enemy, tile and object in it), hundreds of MB. Parsed again when asked for.
+         */
+        String xml;
+        private Element parsed;
+
+        /** The item's game data as an element (parsed from {@link #xml} the first time; null if there's none). */
+        synchronized Element element() {
+            if (parsed == null && xml != null) parsed = parseOne(xml);
+            return parsed;
+        }
     }
 
     private static volatile Map<Integer, Info> table;
@@ -116,6 +127,7 @@ final class ItemXml {
             }
         }
         table = t;
+        Jvm.tidySoon();   // the game files were read and thrown away: give that memory back
         return t;
     }
 
@@ -127,6 +139,8 @@ final class ItemXml {
             } catch (Exception ignored) {
             }
             Document doc = dbf.newDocumentBuilder().parse(f);
+            Transformer tf = TransformerFactory.newInstance().newTransformer();
+            tf.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
             NodeList objects = doc.getElementsByTagName("Object");
             for (int i = 0; i < objects.getLength(); i++) {
                 Element o = (Element) objects.item(i);
@@ -149,7 +163,7 @@ final class ItemXml {
                 info.potion = child(o, "Potion") != null;
                 info.consumable = child(o, "Consumable") != null;
                 info.soulbound = child(o, "Soulbound") != null;
-                info.element = o;
+                info.xml = xml(tf, o);   // just this item, as text: the parsed file can go
                 out.put(type, info);
             }
         } catch (Throwable ignored) {
@@ -204,22 +218,34 @@ final class ItemXml {
         if (x == null) {
             sb.append(" | not in assets/xml");
         } else {
-            String xml = xml(x.element).replaceAll("\\s+", " ");
+            String xml = (x.xml == null ? "?" : x.xml).replaceAll("\\s+", " ");
             if (xml.length() > 1500) xml = xml.substring(0, 1500) + "...";
             sb.append(" | ").append(xml);
         }
         return sb.toString();
     }
 
-    private static String xml(Element e) {
+    private static String xml(Transformer tf, Element e) {
         try {
-            Transformer tf = TransformerFactory.newInstance().newTransformer();
-            tf.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
             StringWriter w = new StringWriter();
             tf.transform(new DOMSource(e), new StreamResult(w));
             return w.toString();
         } catch (Exception ex) {
-            return "?";
+            return null;
+        }
+    }
+
+    /** One item's game data, parsed from its text (null if it can't be). */
+    static Element parseOne(String xml) {
+        try {
+            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+            try {
+                dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            } catch (Exception ignored) {
+            }
+            return dbf.newDocumentBuilder().parse(new org.xml.sax.InputSource(new java.io.StringReader(xml))).getDocumentElement();
+        } catch (Exception e) {
+            return null;
         }
     }
 

@@ -47,8 +47,9 @@ final class WeaponDps {
     /** This item as a weapon, or null if it isn't one (or the game files aren't read yet). */
     static WeaponDps of(int id) {
         ItemXml.Info info = id > 0 ? ItemXml.of(id) : null;
-        if (info == null || info.element == null || !isWeaponSlot(info.slotType)) return null;
-        Element o = info.element;
+        if (info == null || !isWeaponSlot(info.slotType)) return null;
+        Element o = info.element();
+        if (o == null) return null;
         double rof = num(text(o, "RateOfFire"), 1);
         int count = (int) num(text(o, "NumProjectiles"), 1);
         List<Shot> shots = new ArrayList<>();

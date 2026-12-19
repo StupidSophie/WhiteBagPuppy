@@ -73,7 +73,7 @@ final class WinStartup {
         File bat = new File(dir, "Start White Bag Puppy.bat");
         String run = bat.isFile()
                 ? "\"\"\"" + bat.getAbsolutePath().replace("\"", "\"\"") + "\"\"\""
-                : "\"" + javaw() + " -jar \"\"" + new File(dir, "WhiteBagPuppy.jar").getAbsolutePath().replace("\"", "\"\"") + "\"\"\"";
+                : "\"" + javaw() + " " + Jvm.flagsText() + " -jar \"\"" + new File(dir, "WhiteBagPuppy.jar").getAbsolutePath().replace("\"", "\"\"") + "\"\"\"";
         return "' Opens White Bag Puppy when Windows starts. Turn it off in the pup (Home), or delete this file.\r\n"
                 + "Set sh = CreateObject(\"WScript.Shell\")\r\n"
                 + "sh.CurrentDirectory = \"" + d + "\"\r\n"

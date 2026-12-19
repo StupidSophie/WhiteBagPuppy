@@ -31,6 +31,7 @@ public final class AllTests {
         procCooldowns();
         realmFeedsOff();
         appName();
+        lightOnMemory();
         guessBagPlace();
         divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -540,6 +541,24 @@ public final class AllTests {
             expectEq("White Bag Puppy", DiscordWebhook.username(), "and back to the usual name");
         } finally {
             AppName.set(before);
+        }
+    }
+
+    /** Idle memory: items keep only their own game data (as text), and every launch uses the light Java settings. */
+    static void lightOnMemory() {
+        System.out.println("Light on memory");
+        ItemXml.Info info = new ItemXml.Info();
+        info.xml = "<Object type=\"0x483\" id=\"Heavy Protective Matrix\"><SlotType>7</SlotType>"
+                + "<OnPlayerHitActivate cooldown=\"180\"/></Object>";
+        org.w3c.dom.Element e = info.element();
+        expectEq("Heavy Protective Matrix", e == null ? null : e.getAttribute("id"), "an item's game data is parsed when asked for");
+        expectEq(true, info.element() == e, "and kept once parsed");
+        expectEq(180, ProcWatch.longestCooldown(e), "its cooldown still reads");
+        try {
+            String launcher = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("wbp.repo", "."), "installer", "wbp.c")), java.nio.charset.StandardCharsets.UTF_8);
+            expectEq(true, launcher.contains(Jvm.flagsText() + " --enable-native-access"), "the exe starts Java with the same light settings");
+        } catch (java.io.IOException ex) {
+            expectEq("", ex.toString(), "read installer/wbp.c");
         }
     }
 }

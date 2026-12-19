@@ -128,7 +128,9 @@ final class Updater {
                         + " Move-Item -LiteralPath $new -Destination $jar -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 500 }\r\n");
                 s.append("}\r\n");
             }
-            StringBuilder argList = new StringBuilder("@('-jar', ('\"' + $jar + '\"')");
+            StringBuilder argList = new StringBuilder("@(");
+            for (String f : Jvm.FLAGS) argList.append(ps(f)).append(", ");
+            argList.append("'-jar', ('\"' + $jar + '\"')");
             for (String a : args) argList.append(", ").append(ps("\"" + a.replace("\"", "") + "\""));
             argList.append(")");
             if (relaunch) s.append("Start-Process -FilePath ").append(ps(javaExe())).append(" -ArgumentList ").append(argList)
@@ -146,7 +148,7 @@ final class Updater {
                 s.append("mv -f ").append(sh(downloaded.getAbsolutePath())).append(' ').append(sh(jar.getAbsolutePath())).append('\n');
             }
             if (relaunch) {
-                s.append("cd ").append(sh(work)).append(" && nohup ").append(sh(javaExe())).append(" -jar ").append(sh(jar.getAbsolutePath()));
+                s.append("cd ").append(sh(work)).append(" && nohup ").append(sh(javaExe())).append(' ').append(Jvm.flagsText()).append(" -jar ").append(sh(jar.getAbsolutePath()));
                 for (String a : args) s.append(' ').append(sh(a));
                 s.append(" >/dev/null 2>&1 &\n");
             }

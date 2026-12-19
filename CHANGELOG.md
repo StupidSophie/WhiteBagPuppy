@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.52
+
+- **Fixed:** the pup uses far less memory while idle (about half). It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows: a tidy-up after reading the game files and every 10 minutes, and lighter Java settings. The new settings take effect once you run the new White Bag Puppy.exe (or after the pup restarts itself for an update).
+
 ## 2.34.51
 
 - **New:** "Call me White Bag Ouppy" in Settings > Look and sounds. The pup goes by White Bag Ouppy in the window and taskbar, the tray icon, Windows notifications, its own pages and the posts it sends to Discord. Untick it to go back to White Bag Puppy.

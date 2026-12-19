@@ -290,7 +290,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     /* shortcuts on the Desktop and in the Start menu (made each time, so they always point here) */
     CoInitialize(NULL);
     wchar_t folder[MAX_PATH], lnk[MAX_PATH], args[MAX_PATH * 2];
-    swprintf(args, MAX_PATH * 2, L"--enable-native-access=ALL-UNNAMED -jar \"%ls\"", jar);
+    /* the simple collector and these ratios keep the pup light (~40 MB less) and give unused memory back to Windows;
+       same as Jvm.FLAGS in the app */
+    swprintf(args, MAX_PATH * 2, L"-Xms32m -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 --enable-native-access=ALL-UNNAMED -jar \"%ls\"", jar);
     if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_DESKTOPDIRECTORY, NULL, 0, folder))) {
         join(lnk, folder, APP L".lnk"); shortcut(lnk, javaw, args, icon);
     }
