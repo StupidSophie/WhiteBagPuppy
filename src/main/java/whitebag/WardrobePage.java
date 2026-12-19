@@ -25,7 +25,8 @@ final class WardrobePage extends MoreTabs.Page {
         gap(8);
         list.add(note("Dress up the pup at the top of the app. New hats and outfits unlock with badges: hover over a locked one "
                 + "to see which. The seasonal hats are always here, and with Seasonal picked the pup wears them by itself: the heart "
-                + "headband in February, bunny ears in April, the witch hat in October and the Santa hat in December."));
+                + "headband in February, bunny ears in April, the witch hat in October and the Santa hat in December. Pick a fur and "
+                + "colours for the collar and outfits further down: some of those unlock with badges too."));
         gap(12);
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -56,6 +57,57 @@ final class WardrobePage extends MoreTabs.Page {
         }
         fits.setMaximumSize(new Dimension(Integer.MAX_VALUE, fits.getPreferredSize().height));
         list.add(left(fits));
+        gap(14);
+
+        PixelPup.Hat hat = shownHat();
+        list.add(heading("fur", null));
+        gap(8);
+        JPanel furs = grid();
+        for (PixelPup.Fur f : PixelPup.Fur.values()) {
+            furs.add(new Choice(f.label, Wardrobe.FURS.get(f),
+                    () -> PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP, PixelPup.Tail.SIDE, hat, PixelPup.outfitNow(), f,
+                            PixelPup.collarColour, PixelPup.outfitColours.get(PixelPup.outfitNow())),
+                    PixelPup.wornFur == f, Wardrobe.has(f), () -> Wardrobe.wear(f)));
+        }
+        furs.setMaximumSize(new Dimension(Integer.MAX_VALUE, furs.getPreferredSize().height));
+        list.add(left(furs));
+        gap(14);
+
+        list.add(heading("collar colour", null));
+        gap(8);
+        JPanel collars = grid();
+        collars.add(new Choice("Usual pink", null, () -> PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP, PixelPup.Tail.SIDE,
+                PixelPup.Hat.NONE, PixelPup.Outfit.NONE, PixelPup.wornFur, null, null), PixelPup.collarColour == null, true, () -> Wardrobe.collar(null)));
+        for (PixelPup.Colour c : PixelPup.Colour.values()) {
+            collars.add(new Choice(c.label, Wardrobe.COLOURS.get(c), () -> PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP,
+                    PixelPup.Tail.SIDE, PixelPup.Hat.NONE, PixelPup.Outfit.NONE, PixelPup.wornFur, c, null),
+                    PixelPup.collarColour == c, Wardrobe.has(c), () -> Wardrobe.collar(c)));
+        }
+        collars.setMaximumSize(new Dimension(Integer.MAX_VALUE, collars.getPreferredSize().height));
+        list.add(left(collars));
+
+        // the colour of the outfit the pup has on (each outfit keeps its own)
+        PixelPup.Outfit on = PixelPup.outfitNow();
+        gap(14);
+        list.add(heading("outfit colour", PixelPup.recolourable(on) ? on.label : null));
+        gap(8);
+        if (!PixelPup.recolourable(on)) {
+            list.add(note(on == PixelPup.Outfit.NONE
+                    ? "Put an outfit on the pup to pick its colour: the bow tie, bandana, scarf, capes, pyjamas, festive jumper, hoodie and tutu all come in every colour."
+                    : on.label + " keeps its own colours. The bow tie, bandana, scarf, capes, pyjamas, festive jumper, hoodie and tutu come in every colour."));
+        } else {
+            JPanel tints = grid();
+            PixelPup.Colour now = PixelPup.outfitColours.get(on);
+            tints.add(new Choice("Usual", null, () -> PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP, PixelPup.Tail.SIDE,
+                    PixelPup.Hat.NONE, on, PixelPup.wornFur, PixelPup.collarColour, null), now == null, true, () -> Wardrobe.colour(on, null)));
+            for (PixelPup.Colour c : PixelPup.Colour.values()) {
+                tints.add(new Choice(c.label, Wardrobe.COLOURS.get(c), () -> PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP,
+                        PixelPup.Tail.SIDE, PixelPup.Hat.NONE, on, PixelPup.wornFur, PixelPup.collarColour, c),
+                        now == c, Wardrobe.has(c), () -> Wardrobe.colour(on, c)));
+            }
+            tints.setMaximumSize(new Dimension(Integer.MAX_VALUE, tints.getPreferredSize().height));
+            list.add(left(tints));
+        }
     }
 
     private static JPanel grid() {
@@ -91,13 +143,25 @@ final class WardrobePage extends MoreTabs.Page {
         private final String label;
         private final PixelPup.Hat hat;
         private final PixelPup.Outfit outfit;
+        private final java.util.function.Supplier<BufferedImage> picture;
         private final boolean worn, open;
         private boolean over;
 
+        /** A fur or colour: the pup as it would look with it. */
+        Choice(String label, String badge, java.util.function.Supplier<BufferedImage> picture, boolean worn, boolean open, Runnable wear) {
+            this(label, badge, null, null, picture, worn, open, wear);
+        }
+
         Choice(String label, String badge, PixelPup.Hat hat, PixelPup.Outfit outfit, boolean worn, boolean open, Runnable wear) {
+            this(label, badge, hat, outfit, null, worn, open, wear);
+        }
+
+        private Choice(String label, String badge, PixelPup.Hat hat, PixelPup.Outfit outfit, java.util.function.Supplier<BufferedImage> picture,
+                       boolean worn, boolean open, Runnable wear) {
             this.label = label;
             this.hat = hat;
             this.outfit = outfit;
+            this.picture = picture;
             this.worn = worn;
             this.open = open;
             setPreferredSize(new Dimension(104, 124));
@@ -132,7 +196,7 @@ final class WardrobePage extends MoreTabs.Page {
             PixelPup.Hat hh = hat != null ? hat : (outfit != null ? PixelPup.Hat.NONE : null);
             PixelPup.Outfit oo = outfit != null ? outfit : PixelPup.Outfit.NONE;
             if (label.equals("Seasonal")) hh = PixelPup.seasonalHat(java.time.LocalDate.now());
-            BufferedImage f = PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP, PixelPup.Tail.SIDE, hh, oo);
+            BufferedImage f = picture != null ? picture.get() : PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP, PixelPup.Tail.SIDE, hh, oo);
             if (!open) f = grey(f);
             PixelPup.draw(g, f, (w - PixelPup.W * 3) / 2, 4, 3);
             g.setFont(Cute.font(Font.BOLD, 12));
