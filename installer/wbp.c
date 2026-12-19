@@ -270,8 +270,9 @@ static BOOL checkNpcap(void) {
 /* The Java settings the pup runs with (keep in step with Jvm.FLAGS in the app). The simple collector and the ratios
    keep it light and give unused memory back to Windows; no Direct3D for Java's drawing saves memory too. */
 static const char *FLAGS[] = {"-Xms32m", "-XX:+UseSerialGC", "-XX:-ShrinkHeapInSteps", "-XX:NewRatio=4",
-                              "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20", "-Dsun.java2d.d3d=false", NULL};
-#define FLAGS_TEXT L"-Xms32m -XX:+UseSerialGC -XX:-ShrinkHeapInSteps -XX:NewRatio=4 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -Dsun.java2d.d3d=false"
+                              "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20", "-XX:+UseStringDeduplication",
+                              "-Dsun.java2d.d3d=false", NULL};
+#define FLAGS_TEXT L"-Xms32m -XX:+UseSerialGC -XX:-ShrinkHeapInSteps -XX:NewRatio=4 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+UseStringDeduplication -Dsun.java2d.d3d=false"
 
 /* Writes the small launcher (this exe up to where the app starts) into the install folder. */
 static BOOL writeStub(const wchar_t *to, ULONGLONG size) {

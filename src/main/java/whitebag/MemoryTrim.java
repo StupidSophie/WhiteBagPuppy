@@ -31,6 +31,7 @@ final class MemoryTrim {
                 } catch (InterruptedException e) {
                     return;
                 }
+                FightLog.forgetIfIdle(System.currentTimeMillis()); // old DPS boards, if the history page is closed
                 trimIfWasteful();
                 writeReport();
             }

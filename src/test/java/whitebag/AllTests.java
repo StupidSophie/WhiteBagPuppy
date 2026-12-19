@@ -563,6 +563,15 @@ public final class AllTests {
             java.awt.image.BufferedImage kept = WhiteBagNotifier.shrinkToCover(photo, 2560, 1440);
             expectEq("2560x1707", kept.getWidth() + "x" + kept.getHeight(), "a huge background is kept at just your screen's size");
             expectEq(true, WhiteBagNotifier.shrinkToCover(kept, 2560, 1440) == kept, "one already that size is left alone");
+            // old DPS boards: saving one doesn't read the whole history; reading it for the page is forgotten when idle
+            expectEq(true, FightLog.forgetIfIdle(Long.MAX_VALUE) || !FightLog.loaded(), "nothing kept to start with");
+            DpsTracker.Run run = new DpsTracker.Run("Test", 0);
+            FightLog.add(run, new java.util.ArrayList<>(), "acct");
+            expectEq(false, FightLog.loaded(), "saving a fight doesn't load every old one");
+            FightLog.all();
+            expectEq(true, FightLog.loaded(), "the history page reads them");
+            expectEq(false, FightLog.forgetIfIdle(System.currentTimeMillis()), "and keeps them while it's in use");
+            expectEq(true, FightLog.forgetIfIdle(System.currentTimeMillis() + FightLog.FORGET_AFTER_MS + 1), "then lets them go");
         } catch (java.io.IOException ex) {
             expectEq("", ex.toString(), "read installer/wbp.c");
         }

@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.52
 
-- **Fixed:** the pup uses far less memory while idle. It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows sooner, runs Java with lighter settings, and keeps a big background.png at your screen's size instead of its full size.
+- **Fixed:** the pup uses far less memory while idle. It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows sooner, runs Java with lighter settings, keeps a big background.png at your screen's size instead of its full size, and only loads your old DPS boards while the DPS history page is open.
 - **New:** Task Manager shows the pup as White Bag Puppy (with its icon) instead of "OpenJDK Platform binary". Run the new White Bag Puppy.exe once to get this: it adds a small launcher to the pup's folder and points your shortcuts at it.
 - **Fixed:** running a new White Bag Puppy.exe that brings a newer Java no longer says the pup is still open when it isn't.
 
