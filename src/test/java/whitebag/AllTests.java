@@ -556,7 +556,9 @@ public final class AllTests {
         expectEq(180, ProcWatch.longestCooldown(e), "its cooldown still reads");
         try {
             String launcher = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("wbp.repo", "."), "installer", "wbp.c")), java.nio.charset.StandardCharsets.UTF_8);
-            expectEq(true, launcher.contains(Jvm.flagsText() + " --enable-native-access"), "the exe starts Java with the same light settings");
+            boolean same = launcher.contains("#define FLAGS_TEXT L\"" + Jvm.flagsText() + "\"");
+            for (String f : Jvm.FLAGS) same &= launcher.contains("\"" + f + "\"");
+            expectEq(true, same, "the exe starts Java with the same light settings");
         } catch (java.io.IOException ex) {
             expectEq("", ex.toString(), "read installer/wbp.c");
         }

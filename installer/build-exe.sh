@@ -15,7 +15,9 @@ WORK="$OUT/exe-work"
 rm -rf "$WORK"; mkdir -p "$WORK/payload" "$WORK/wheel"
 
 python3 -m pip install --quiet "ziglang" 2>/dev/null || python3 -m pip install --quiet --break-system-packages "ziglang"
-(cd "$HERE" && python3 -m ziglang cc -target x86_64-windows-gnu -O2 -s -municode -Wl,--subsystem,windows \
+# jni.h from the JDK that builds the jar (the launcher runs Java inside itself); jni_md.h for Windows is ours
+JDK_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")}"
+(cd "$HERE" && python3 -m ziglang cc -target x86_64-windows-gnu -O2 -s -municode -Wl,--subsystem,windows -I"$HERE" -I"$JDK_HOME/include" \
     -o "$WORK/stub.exe" wbp.c wbp.rc -lshell32 -lole32 -luuid)
 
 python3 -m pip download --quiet --no-deps --only-binary=:all: --platform win_amd64 "jdk4py==$JDK4PY" -d "$WORK/wheel"

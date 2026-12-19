@@ -2380,7 +2380,6 @@ public class WhiteBagNotifier {
 
     private void buildGui() {
         loadSettings();
-        Jvm.startTidy();
         AppName.set(AppName.OUPPY.equals(settings.getProperty("app.name")) ? AppName.OUPPY : AppName.DEFAULT);
         AppName.onChange = () -> SwingUtilities.invokeLater(() -> {
             if (frame != null) {

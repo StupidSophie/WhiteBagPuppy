@@ -13,7 +13,7 @@ final class MemoryTrim {
     }
 
     /** Hand memory back when Java holds this much more than is in use. */
-    static final long SPARE_BYTES = 150L << 20;
+    static final long SPARE_BYTES = 64L << 20;
 
     static void start() {
         try {

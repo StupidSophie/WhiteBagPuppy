@@ -127,7 +127,6 @@ final class ItemXml {
             }
         }
         table = t;
-        Jvm.tidySoon();   // the game files were read and thrown away: give that memory back
         return t;
     }
 

@@ -133,7 +133,17 @@ final class Updater {
             argList.append("'-jar', ('\"' + $jar + '\"')");
             for (String a : args) argList.append(", ").append(ps("\"" + a.replace("\"", "") + "\""));
             argList.append(")");
-            if (relaunch) s.append("Start-Process -FilePath ").append(ps(javaExe())).append(" -ArgumentList ").append(argList)
+            File exe = Jvm.launcher();
+            if (relaunch && exe != null) {
+                // the White Bag Puppy.exe launcher (Java runs inside it, so Task Manager shows the pup's name)
+                s.append("Start-Process -FilePath ").append(ps(exe.getAbsolutePath()));
+                if (!args.isEmpty()) {
+                    StringBuilder exeArgs = new StringBuilder("@(");
+                    for (int i = 0; i < args.size(); i++) exeArgs.append(i == 0 ? "" : ", ").append(ps("\"" + args.get(i).replace("\"", "") + "\""));
+                    s.append(" -ArgumentList ").append(exeArgs).append(")");
+                }
+                s.append(" -WorkingDirectory ").append(ps(work)).append("\r\n");
+            } else if (relaunch) s.append("Start-Process -FilePath ").append(ps(javaExe())).append(" -ArgumentList ").append(argList)
                     .append(" -WorkingDirectory ").append(ps(work)).append("\r\n");
             s.append("Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force\r\n");
             File script = new File(dir, "update-pup.ps1");

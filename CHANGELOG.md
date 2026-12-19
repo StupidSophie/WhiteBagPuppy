@@ -5,7 +5,9 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.52
 
-- **Fixed:** the pup uses far less memory while idle (about half). It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows: a tidy-up after reading the game files and every 10 minutes, and lighter Java settings. The new settings take effect once you run the new White Bag Puppy.exe (or after the pup restarts itself for an update).
+- **Fixed:** the pup uses far less memory while idle. It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows sooner, and runs Java with lighter settings.
+- **New:** Task Manager shows the pup as White Bag Puppy (with its icon) instead of "OpenJDK Platform binary". Run the new White Bag Puppy.exe once to get this: it adds a small launcher to the pup's folder and points your shortcuts at it.
+- **Fixed:** running a new White Bag Puppy.exe that brings a newer Java no longer says the pup is still open when it isn't.
 
 ## 2.34.51
 
