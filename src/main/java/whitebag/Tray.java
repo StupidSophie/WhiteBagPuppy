@@ -44,6 +44,7 @@ final class Tray {
     }
 
     private static TrayIcon icon;
+    private static MenuItem openItem;
     private static Host host;
     private static MenuItem status, watch;
     private static CheckboxMenuItem mute, overlay;
@@ -74,7 +75,8 @@ final class Tray {
             PopupMenu menu = new PopupMenu();
             status = new MenuItem("");
             status.setEnabled(false);
-            MenuItem open = new MenuItem("Open White Bag Puppy");
+            MenuItem open = new MenuItem("Open " + AppName.get());
+            openItem = open;
             open.addActionListener(e -> host.open());
             watch = new MenuItem("");
             watch.addActionListener(e -> {
@@ -97,7 +99,7 @@ final class Tray {
             menu.add(quit);
 
             int size = SystemTray.getSystemTray().getTrayIconSize().width;
-            icon = new TrayIcon(image.getScaledInstance(size, size, Image.SCALE_SMOOTH), "White Bag Puppy", menu);
+            icon = new TrayIcon(image.getScaledInstance(size, size, Image.SCALE_SMOOTH), AppName.get(), menu);
             icon.setImageAutoSize(true);
             icon.addActionListener(e -> host.open()); // double-click (Windows) or click
             icon.addMouseListener(new MouseAdapter() {
@@ -135,7 +137,14 @@ final class Tray {
         watch.setLabel(on ? "Pause watching" : "Start watching");
         mute.setState(host.muted());
         overlay.setState(host.overlayOn());
-        icon.setToolTip("White Bag Puppy: " + s);
+        icon.setToolTip(AppName.get() + ": " + s);
+    }
+
+    /** The app name changed: the tray icon's name follows it. */
+    static void renamed() {
+        TrayIcon i = icon;
+        if (i != null) i.setToolTip(AppName.get());
+        if (openItem != null) openItem.setLabel("Open " + AppName.get());
     }
 
     /** A Windows notification from the tray icon (only while it's in the tray). */

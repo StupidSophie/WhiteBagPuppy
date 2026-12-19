@@ -273,7 +273,7 @@ final class DiscordPresence {
         JsonObject a = new JsonObject();
         JsonObject assets = new JsonObject();
         assets.addProperty("large_image", "pup");
-        assets.addProperty("large_text", "White Bag Puppy " + UpdateCheck.VERSION);
+        assets.addProperty("large_text", AppName.get() + " " + UpdateCheck.VERSION);
         if (in == null || !in.inGame) return null; // not playing: no status at all
         // first line: who you are
         StringBuilder who = new StringBuilder();

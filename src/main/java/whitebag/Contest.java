@@ -1481,7 +1481,7 @@ final class Contest {
 
     /** The total post; with {@code picture}, it shows the attached game.jpg (the game when the character died). */
     String summaryJson(boolean died, boolean picture) {
-        return "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(died ? "Contest run over" : "Contest total")
+        return "{\"username\":" + DiscordWebhook.str(DiscordWebhook.username()) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(died ? "Contest run over" : "Contest total")
                 + ",\"description\":" + DiscordWebhook.str(summaryText(died)) + ",\"color\":" + (died ? 0x8A7F99 : 0xE8B12A)
                 + (picture ? ",\"image\":{\"url\":\"attachment://game.jpg\"}" : "") + "}]}";
     }

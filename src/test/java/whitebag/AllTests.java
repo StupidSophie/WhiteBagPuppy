@@ -30,6 +30,7 @@ public final class AllTests {
         noAgentsOfOryx();
         procCooldowns();
         realmFeedsOff();
+        appName();
         guessBagPlace();
         divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -518,5 +519,27 @@ public final class AllTests {
         boolean feedThread = false;
         for (Thread t : Thread.getAllStackTraces().keySet()) feedThread |= t.getName().equals("atti-feed") || t.getName().equals("realmstock-feed");
         expectEq(false, feedThread, "starting them does nothing");
+    }
+
+    /** Your own name for the pup: shown everywhere it names itself, posts included; files and Biscuit's tag stay. */
+    static void appName() {
+        System.out.println("App name");
+        String before = AppName.get();
+        try {
+            expectEq("White Bag Puppy", AppName.clean("   "), "blank means the usual name");
+            expectEq("Kitty Watcher", AppName.clean("  Kitty \t Watcher\n"), "one tidy line");
+            expectEq("Bad Name", AppName.clean("Bad \"Name\\"), "no quotes or backslashes (they'd break the posts)");
+            expectEq(AppName.MAX, AppName.clean("abcdefghijklmnopqrstuvwxyz0123").length(), "kept short enough for the header");
+            AppName.set("Kitty Watcher");
+            expectEq("Kitty Watcher", DiscordWebhook.username(), "posts go out under your name");
+            String old = DiscordWebhook.USERNAME;
+            DiscordWebhook.USERNAME = "Loot Puppy";
+            expectEq("Loot Puppy", DiscordWebhook.username(), "a special build keeps its own post name");
+            DiscordWebhook.USERNAME = old;
+            AppName.set("");
+            expectEq("White Bag Puppy", DiscordWebhook.username(), "and back to the usual name");
+        } finally {
+            AppName.set(before);
+        }
     }
 }
