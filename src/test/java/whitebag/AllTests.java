@@ -409,6 +409,17 @@ public final class AllTests {
             now[0] += 30_000;
             still.onNewTick(new packets.incoming.NewTickPacket());
             expectEq(true, ProcWatch.live(still.lastSeen(), now[0]), "an empty tick keeps the box up while you stand still");
+            // a cooldown running out while you stand still: the next tick (a fraction of a second) plays the ready sound
+            java.util.List<ProcWatch.Family> onTime = new java.util.ArrayList<>();
+            java.util.function.Consumer<ProcWatch.Family> keepReady = ProcWatch.onReady;
+            ProcWatch.onReady = onTime::add;
+            still.names = id -> names.getOrDefault(id, "");
+            still.read(procStats(101, -1, 1000, 1000, 0), false);
+            ProcWatch.store.put("acct.still." + ProcWatch.Family.MATRIX.name(), now[0] - 180_000, now[0] + 100);
+            now[0] += 150;
+            still.onNewTick(new packets.incoming.NewTickPacket());
+            ProcWatch.onReady = keepReady;
+            expectEq("[MATRIX]", onTime.toString(), "the ready sound comes on the next tick, not when you next move");
             now[0] = t0;
             expectEq(false, ProcWatch.live(now[0] - 9000, now[0]), "and hides a few seconds after the game closes");
             // the cooldown runs out while you stay: the ready sound, once
