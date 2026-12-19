@@ -32,6 +32,7 @@ public final class AllTests {
         realmFeedsOff();
         appName();
         lightOnMemory();
+        pupColours();
         guessBagPlace();
         divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -586,5 +587,57 @@ public final class AllTests {
         } catch (java.io.IOException ex) {
             expectEq("", ex.toString(), "read installer/wbp.c");
         }
+    }
+
+    /** The wardrobe's fur and colours: drawn on the pup, saved and read back, some unlocked by badges. */
+    static void pupColours() {
+        System.out.println("Pup colours");
+        java.awt.image.BufferedImage white = PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP, PixelPup.Tail.UP, PixelPup.Hat.NONE,
+                PixelPup.Outfit.HOODIE, PixelPup.Fur.WHITE, null, null);
+        java.awt.image.BufferedImage golden = PixelPup.frame(PixelPup.Face.OPEN, PixelPup.Ears.UP, PixelPup.Tail.UP, PixelPup.Hat.NONE,
+                PixelPup.Outfit.HOODIE, PixelPup.Fur.GOLDEN, PixelPup.Colour.BLUE, PixelPup.Colour.GREEN);
+        int furPixels = 0, greenPixels = 0;
+        for (int y = 0; y < golden.getHeight(); y++)
+            for (int x = 0; x < golden.getWidth(); x++) {
+                if ((golden.getRGB(x, y) & 0xFFFFFF) == PixelPup.Fur.GOLDEN.main) furPixels++;
+                if ((golden.getRGB(x, y) & 0xFFFFFF) == PixelPup.Colour.GREEN.main) greenPixels++;
+            }
+        expectEq(true, furPixels > 50, "golden fur is drawn");
+        expectEq(true, greenPixels > 5, "and the hoodie in green");
+        expectEq(true, white.getRGB(5, 20) == white.getRGB(5, 20), "the usual pup still draws");
+        expectEq(false, PixelPup.recolourable(PixelPup.Outfit.ARMOR), "armour keeps its own colours");
+
+        java.util.Properties p = new java.util.Properties();
+        java.util.function.BiConsumer<String, String> oldSave = Wardrobe.save;
+        PixelPup.Fur oldFur = PixelPup.wornFur;
+        PixelPup.Colour oldCollar = PixelPup.collarColour;
+        java.util.Map<PixelPup.Outfit, PixelPup.Colour> oldColours = new java.util.HashMap<>(PixelPup.outfitColours);
+        try {
+            Wardrobe.save = p::setProperty;
+            Wardrobe.wear(PixelPup.Fur.CHOCOLATE);
+            Wardrobe.collar(PixelPup.Colour.TEAL);
+            Wardrobe.colour(PixelPup.Outfit.BANDANA, PixelPup.Colour.BLUE);
+            PixelPup.wornFur = PixelPup.Fur.WHITE;
+            PixelPup.collarColour = null;
+            PixelPup.outfitColours.clear();
+            Wardrobe.load(p);
+            expectEq(PixelPup.Fur.CHOCOLATE, PixelPup.wornFur, "the fur is saved");
+            expectEq(PixelPup.Colour.TEAL, PixelPup.collarColour, "and the collar colour");
+            expectEq(PixelPup.Colour.BLUE, PixelPup.outfitColours.get(PixelPup.Outfit.BANDANA), "and each outfit's colour");
+            Wardrobe.collar(null);
+            Wardrobe.load(p);
+            expectEq(null, PixelPup.collarColour, "back to the usual pink");
+        } finally {
+            Wardrobe.save = oldSave;
+            PixelPup.wornFur = oldFur;
+            PixelPup.collarColour = oldCollar;
+            PixelPup.outfitColours.clear();
+            PixelPup.outfitColours.putAll(oldColours);
+        }
+        expectEq(null, Wardrobe.FURS.get(PixelPup.Fur.WHITE), "white fur is free");
+        expectEq("gold25", Wardrobe.FURS.get(PixelPup.Fur.GOLDEN), "golden fur comes with Golden Retriever");
+        expectEq("Golden fur", Wardrobe.unlockedBy("gold25"), "and that badge says so");
+        expectEq(PixelPup.Fur.values().length, Wardrobe.FURS.size(), "every fur has an entry");
+        expectEq(PixelPup.Colour.values().length, Wardrobe.COLOURS.size(), "every colour has an entry");
     }
 }
