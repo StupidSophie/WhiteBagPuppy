@@ -109,6 +109,9 @@ final class FightHistoryPage extends MoreTabs.Page {
 
     @Override
     void fill() {
+        // only while it's on screen: it reads every saved fight, which would otherwise be loaded (and kept) after every
+        // run and at start-up even when nobody looks. It fills itself again as soon as it's shown.
+        if (!isShowing()) return;
         String q = search.getText().trim().toLowerCase(Locale.ROOT);
         long from = since();
         List<FightLog.Fight> found = new ArrayList<>();

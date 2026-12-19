@@ -10,4 +10,4 @@ find "$HERE/src/test/java" -name "*.java" > "$OUT/test-sources.txt"
 javac -nowarn -encoding UTF-8 -cp "$OUT/WhiteBagPuppy.jar" -d "$OUT/test-classes" @"$OUT/test-sources.txt"
 # run in an empty folder: the pup writes its logs next to where it runs
 cd "$OUT/test-run"
-java -Djava.awt.headless=true -cp "$OUT/test-classes:$OUT/WhiteBagPuppy.jar" whitebag.AllTests
+java -Djava.awt.headless=true -Dwbp.repo="$HERE" -cp "$OUT/test-classes:$OUT/WhiteBagPuppy.jar" whitebag.AllTests

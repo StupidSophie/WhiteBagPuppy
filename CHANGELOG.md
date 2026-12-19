@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.52
+
+- **Fixed:** the pup uses far less memory while idle. It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows sooner, runs Java with lighter settings, keeps a big background.png at your screen's size instead of its full size, and only loads your old DPS boards while the DPS history page is open.
+- **New:** Task Manager shows the pup as White Bag Puppy (with its icon) instead of "OpenJDK Platform binary". The pup sets this up by itself: it adds a small launcher to its folder and points your shortcuts at it, so it shows from the next time you open it. Later updates keep the launcher up to date too.
+- **Fixed:** running a new White Bag Puppy.exe that brings a newer Java no longer says the pup is still open when it isn't.
+
 ## 2.34.51
 
 - **New:** "Call me White Bag Ouppy" in Settings > Look and sounds. The pup goes by White Bag Ouppy in the window and taskbar, the tray icon, Windows notifications, its own pages and the posts it sends to Discord. Untick it to go back to White Bag Puppy.

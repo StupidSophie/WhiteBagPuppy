@@ -31,6 +31,7 @@ public final class AllTests {
         procCooldowns();
         realmFeedsOff();
         appName();
+        lightOnMemory();
         guessBagPlace();
         divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -540,6 +541,50 @@ public final class AllTests {
             expectEq("White Bag Puppy", DiscordWebhook.username(), "and back to the usual name");
         } finally {
             AppName.set(before);
+        }
+    }
+
+    /** Idle memory: items keep only their own game data (as text), and every launch uses the light Java settings. */
+    static void lightOnMemory() {
+        System.out.println("Light on memory");
+        ItemXml.Info info = new ItemXml.Info();
+        info.xml = "<Object type=\"0x483\" id=\"Heavy Protective Matrix\"><SlotType>7</SlotType>"
+                + "<OnPlayerHitActivate cooldown=\"180\"/></Object>";
+        org.w3c.dom.Element e = info.element();
+        expectEq("Heavy Protective Matrix", e == null ? null : e.getAttribute("id"), "an item's game data is parsed when asked for");
+        expectEq(true, info.element() == e, "and kept once parsed");
+        expectEq(180, ProcWatch.longestCooldown(e), "its cooldown still reads");
+        try {
+            String launcher = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("wbp.repo", "."), "installer", "wbp.c")), java.nio.charset.StandardCharsets.UTF_8);
+            boolean same = launcher.contains("#define FLAGS_TEXT L\"" + Jvm.flagsText() + "\"");
+            for (String f : Jvm.FLAGS) same &= launcher.contains("\"" + f + "\"");
+            expectEq(true, same, "the exe starts Java with the same light settings");
+            java.awt.image.BufferedImage photo = new java.awt.image.BufferedImage(6000, 4000, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.image.BufferedImage kept = WhiteBagNotifier.shrinkToCover(photo, 2560, 1440);
+            expectEq("2560x1707", kept.getWidth() + "x" + kept.getHeight(), "a huge background is kept at just your screen's size");
+            expectEq(true, WhiteBagNotifier.shrinkToCover(kept, 2560, 1440) == kept, "one already that size is left alone");
+            // old DPS boards: saving one doesn't read the whole history; reading it for the page is forgotten when idle
+            expectEq(true, FightLog.forgetIfIdle(Long.MAX_VALUE) || !FightLog.loaded(), "nothing kept to start with");
+            DpsTracker.Run run = new DpsTracker.Run("Test", 0);
+            FightLog.add(run, new java.util.ArrayList<>(), "acct");
+            expectEq(false, FightLog.loaded(), "saving a fight doesn't load every old one");
+            FightLog.all();
+            expectEq(true, FightLog.loaded(), "the history page reads them");
+            expectEq(false, FightLog.forgetIfIdle(System.currentTimeMillis()), "and keeps them while it's in use");
+            expectEq(true, FightLog.forgetIfIdle(System.currentTimeMillis() + FightLog.FORGET_AFTER_MS + 1), "then lets them go");
+            // the self-updater's launcher: a small Windows program, never the whole installer
+            byte[] exe = new byte[100_000];
+            exe[0] = 'M';
+            exe[1] = 'Z';
+            expectEq(true, Updater.looksLikeLauncher(exe), "the launcher is taken");
+            byte[] installer = java.util.Arrays.copyOf(exe, exe.length);
+            System.arraycopy("WBPPAYL1".getBytes(java.nio.charset.StandardCharsets.US_ASCII), 0, installer, installer.length - 8, 8);
+            expectEq(false, Updater.looksLikeLauncher(installer), "the whole installer isn't");
+            expectEq(false, Updater.looksLikeLauncher("<html>not found</html>".getBytes(java.nio.charset.StandardCharsets.UTF_8)), "nor an error page");
+            String script = Updater.launcherScript(new java.io.File("C:\\Pup"));
+            expectEq(true, script.contains("$s.TargetPath -ieq $javaw") && script.contains("'--startup'"), "only the pup's own shortcuts are moved to it");
+        } catch (java.io.IOException ex) {
+            expectEq("", ex.toString(), "read installer/wbp.c");
         }
     }
 }

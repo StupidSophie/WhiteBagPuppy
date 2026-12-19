@@ -29,9 +29,28 @@ final class FightLog {
     }
 
     private static final String FILE = "fights-log.txt";
+    /**
+     * Every fight, read from the file when the DPS history page asks, and forgotten again a couple of minutes after it
+     * last did ({@link #forgetIfIdle}): thousands of boards with every player row are a lot to keep around for a page
+     * that's mostly closed.
+     */
     private static List<Fight> fights;
+    private static long lastUsed;
+    static final long FORGET_AFTER_MS = 2 * 60_000L;
+
+    /** Forgets the fights read for the history page if it hasn't asked for them lately (they're still in the file). */
+    static synchronized boolean forgetIfIdle(long now) {
+        if (fights == null || now - lastUsed < FORGET_AFTER_MS) return false;
+        fights = null;
+        return true;
+    }
+
+    static synchronized boolean loaded() {
+        return fights != null;
+    }
 
     static synchronized List<Fight> all() {
+        lastUsed = System.currentTimeMillis();
         if (fights == null) {
             fights = new ArrayList<>();
             try {
@@ -49,7 +68,7 @@ final class FightLog {
 
     /** Saves the boards of a finished run (or a realm boss that just died). */
     static synchronized void add(DpsTracker.Run run, List<DpsTracker.Board> boards, String account) {
-        all();
+        // just added to the file: the whole history is only read when the page asks for it
         List<String> lines = new ArrayList<>();
         for (DpsTracker.Board b : boards) {
             if (b.kind == DpsTracker.Kind.WHOLE_RUN || b.savedEarly || b.rows.isEmpty()) continue;
@@ -58,7 +77,7 @@ final class FightLog {
             f.account = account == null ? "" : account;
             f.map = run.mapName == null ? "" : run.mapName;
             f.board = b;
-            fights.add(f);
+            if (fights != null) fights.add(f);
             lines.add(line(f));
         }
         if (lines.isEmpty()) return;
