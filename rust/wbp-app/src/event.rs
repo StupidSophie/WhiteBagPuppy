@@ -159,6 +159,22 @@ pub enum Event {
     /// The UPE contest's settings that changed ("contest.total"...; none: removed), for the window to keep in the
     /// settings it shares with the Java pup.
     UpeSettings(std::collections::BTreeMap<String, Option<String>>),
+    /// Your Protective Matrix or Amulet of Restoration procced (`ready: false`), or its cooldown ran out by itself while
+    /// you still wear it (`ready: true`): for the sounds (Java 2.34.50).
+    Proc {
+        account: Account,
+        family: wbp_core::procs::Family,
+        ready: bool,
+    },
+    /// The proc items this account wears and their cooldowns, when they change and about once a second while the game
+    /// still tells the pup about you. Times are the engine's clock: `now` is when this was sent; `last_seen` when it last
+    /// heard about you (the overlay hides after 8 s of quiet).
+    Procs {
+        account: Account,
+        rows: Vec<wbp_core::procs::Row>,
+        now: i64,
+        last_seen: i64,
+    },
     /// This account's damage leaderboards, newest run first (sent at most twice a second while they change).
     Fights {
         account: Account,
@@ -217,7 +233,9 @@ impl Event {
             | Event::Fights { account, .. }
             | Event::Chat { account, .. }
             | Event::Players { account, .. }
-            | Event::Me { account, .. } => Some(account.index),
+            | Event::Me { account, .. }
+            | Event::Proc { account, .. }
+            | Event::Procs { account, .. } => Some(account.index),
             _ => None,
         }
     }
@@ -258,6 +276,8 @@ impl Event {
             | Event::Chat { .. }
             | Event::Players { .. }
             | Event::Me { .. }
+            | Event::Proc { .. }
+            | Event::Procs { .. }
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {

@@ -68,6 +68,8 @@ pub struct State {
     pub players: HashMap<usize, PlayersNow>,
     /// each account's character, as it is now
     pub me: HashMap<usize, (i32, wbp_core::players::Thing)>,
+    /// each account's proc items and cooldowns, as last sent (Java 2.34.50)
+    pub procs: HashMap<usize, crate::proc_overlay::Snap>,
     /// the chat (every account), oldest first
     pub chat: VecDeque<(usize, wbp_core::chat::Line)>,
     /// bumped when a file the Java pup keeps changes, so pages read it again
@@ -235,6 +237,22 @@ impl State {
                 thing,
             } => {
                 self.me.insert(account.index, (char_id, thing));
+            }
+            Event::Procs {
+                account,
+                rows,
+                now,
+                last_seen,
+            } => {
+                self.procs.insert(
+                    account.index,
+                    crate::proc_overlay::Snap {
+                        rows,
+                        now,
+                        last_seen,
+                        got: std::time::Instant::now(),
+                    },
+                );
             }
             Event::Chat { account, line } => {
                 self.chat.push_back((account.index, line));

@@ -27,6 +27,8 @@ pub struct Options {
     pub page: Option<Page>,
     /// the settings file
     pub settings: PathBuf,
+    /// show the proc overlay with made-up rows (for checking its look without the game)
+    pub proc_demo: bool,
 }
 
 /// The engine thread while watching.
@@ -51,6 +53,10 @@ pub struct PupApp {
     pub pats: crate::pats::Pats,
     /// the private Bag Diary sync, once this pup posts
     diary: Option<wbp_post::diary::Diary>,
+    /// the proc overlay's mouse handling
+    pub proc_ui: crate::proc_overlay::Handling,
+    /// made-up proc rows (`--proc-demo`)
+    pub proc_demo: bool,
     /// the background's textures
     pub backgrounds: crate::backgrounds::Backgrounds,
     /// your own background picture, if there is one
@@ -93,6 +99,8 @@ impl PupApp {
             pics: Pictures::default(),
             pats: Default::default(),
             diary: None,
+            proc_ui: Default::default(),
+            proc_demo: opts.proc_demo,
             backgrounds: Default::default(),
             picture: Default::default(),
             loot_seen: 0,
@@ -162,6 +170,19 @@ impl PupApp {
             live::merge_upe(&mut self.settings, changed);
             self.save_settings();
             return;
+        }
+        // a proc, or ready again (Java 2.34.50): its sound, when that's on
+        if let Msg::Event(wbp_app::Event::Proc { ready, .. }) = &m {
+            let key = if *ready { "proc.readySound" } else { "proc.sound" };
+            if self.settings.flag(key, false) && self.replay.is_none() {
+                let level = crate::sound::Level::of(&self.settings);
+                let dir = crate::sound::folder(&live::data_dir(&self.settings));
+                if *ready {
+                    crate::sound::play_proc_ready(level, &dir);
+                } else {
+                    crate::sound::play_proc(level, &dir);
+                }
+            }
         }
         // a Divine item, in any bag colour (even one that isn't posted): the chime (Java 2.34.43)
         if let Msg::Event(wbp_app::Event::Bag { items, .. }) = &m {
@@ -508,6 +529,11 @@ impl eframe::App for PupApp {
                     });
             });
 
+        // the proc cooldown overlay, a small window of its own (drawn inside this one for a screenshot)
+        if self.screenshot.is_some() {
+            ctx.set_embed_viewports(true);
+        }
+        crate::proc_overlay::show(self, &ctx);
         self.screenshot(&ctx);
         // the pup blinks, and the status keeps up
         ctx.request_repaint_after(std::time::Duration::from_millis(350));

@@ -44,3 +44,24 @@ impl GameInfo for Info<'_> {
             .map(|o| o.max_stats)
     }
 }
+
+/// Proc items' names and cooldowns, as the Java's `ProcWatch.itemName` and `cooldownSeconds`.
+impl wbp_core::procs::ItemLookup for Info<'_> {
+    fn name(&self, id: i32) -> String {
+        let Some(g) = self.0 else {
+            return String::new();
+        };
+        let n = g.items.info(id).name;
+        if !n.is_empty() && !n.starts_with("Item #") {
+            return n;
+        }
+        match g.items.object(id) {
+            Some(o) if !o.display.is_empty() => o.display.clone(),
+            Some(o) => o.id_name.clone(),
+            None => String::new(),
+        }
+    }
+    fn cooldown(&self, id: i32, f: wbp_core::procs::Family) -> i32 {
+        f.cooldown(self.obj(id).map_or(0, |o| o.longest_cooldown))
+    }
+}

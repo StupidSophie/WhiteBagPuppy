@@ -4,6 +4,7 @@
 //!     white-bag-puppy --replay play.pcap  show a recording instead
 //!     white-bag-puppy --page loot         open on a page (home, loot, fights, me, chat, upe, settings)
 //!     white-bag-puppy --screenshot a.png  save a picture of the window once it has settled, and close
+//!     white-bag-puppy --proc-demo         the proc cooldown overlay with made-up rows (to check its look)
 //!
 //! Settings are the Java pup's `whitebag-notifier.properties`, in the folder it's started in (or `--settings <file>`).
 
@@ -20,6 +21,7 @@ mod live;
 mod me;
 mod pages;
 mod pats;
+mod proc_overlay;
 mod picture;
 mod pup_art;
 mod sidebar;
@@ -47,6 +49,7 @@ fn main() -> eframe::Result {
         settings: opt("--settings")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(wbp_app::settings::FILE)),
+        proc_demo: args.iter().any(|a| a == "--proc-demo"),
     };
     // the window's icon: the one picked on Settings ("app.icon", shared with the Java pup)
     let (settings, _) = wbp_app::Settings::load(&opts.settings);

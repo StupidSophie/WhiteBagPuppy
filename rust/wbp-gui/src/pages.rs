@@ -1017,6 +1017,8 @@ fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
         }
     });
     ui.add_space(18.0);
+    procs_card(app, ui);
+    ui.add_space(18.0);
     let w = ui.available_width();
     let file = app.settings.path.display().to_string();
     let items = app.state.items_known;
@@ -1123,6 +1125,71 @@ fn discord_card(app: &mut PupApp, ui: &mut egui::Ui) {
     if changed {
         app.save_settings();
         app.posting_changed();
+    }
+}
+
+/// Proc cooldowns (Java 2.34.50): the overlay and its sounds, shared with the Java pup.
+fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    let w = ui.available_width();
+    let pics = &mut app.pics;
+    let mut picked: Vec<(&str, bool)> = Vec::new();
+    let s = &app.settings;
+    let mut on = s.flag("proc.overlay", false);
+    let mut compact = s.flag("proc.overlay.compact", false);
+    let mut hide = s.flag("proc.overlay.hideReady", false);
+    let mut sound = s.flag("proc.sound", false);
+    let mut ready_sound = s.flag("proc.readySound", false);
+    widgets::card(ui, &pal, w, false, |ui| {
+        widgets::card_title(ui, &pal, pics, "upe", "Proc cooldowns");
+        widgets::hint(
+            ui,
+            &pal,
+            "A small box on top of the game with your Protective Matrix or Amulet of Restoration and the time until it \
+             can proc again. Like the game, the timers reset when you change area or take a portal. Drag it anywhere, \
+             drag its corner to make it bigger or smaller (double-click the corner for normal size); the × turns it off.",
+        );
+        ui.add_space(8.0);
+        if widgets::switch(ui, &pal, &mut on, "Show proc cooldowns (Protective Matrix, Amulet of Restoration)") {
+            picked.push(("proc.overlay", on));
+        }
+        if widgets::switch(ui, &pal, &mut compact, "Compact layout (icons only, time on the icon)") {
+            picked.push(("proc.overlay.compact", compact));
+        }
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut hide,
+            "Hide items when they're ready (off: a pink outline shows they're ready)",
+        ) {
+            picked.push(("proc.overlay.hideReady", hide));
+        }
+        if widgets::switch(ui, &pal, &mut sound, "Play a sound when one procs (your own: sounds/proc.wav)") {
+            picked.push(("proc.sound", sound));
+        }
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut ready_sound,
+            "Play a sound when it's ready again (not when a new area resets it; your own: sounds/proc-ready.wav)",
+        ) {
+            picked.push(("proc.readySound", ready_sound));
+        }
+    });
+    if picked.is_empty() {
+        return;
+    }
+    let dir = crate::sound::folder(&crate::live::data_dir(&app.settings));
+    for (key, v) in picked {
+        app.settings.set(key, v.to_string());
+        app.save_settings();
+        // a little preview
+        let level = crate::sound::Level::of(&app.settings);
+        match (key, v) {
+            ("proc.sound", true) => crate::sound::play_proc(level, &dir),
+            ("proc.readySound", true) => crate::sound::play_proc_ready(level, &dir),
+            _ => {}
+        }
     }
 }
 

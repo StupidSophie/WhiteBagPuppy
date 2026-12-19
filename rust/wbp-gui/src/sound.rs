@@ -55,6 +55,22 @@ pub fn divine_chime() -> Vec<i16> {
     .collect()
 }
 
+/// Your Protective Matrix or Amulet of Restoration procced: a quick rising shield chime (the Java's `Squeak.playProc`).
+pub fn proc_chime() -> Vec<i16> {
+    [(784.0, 0.08), (1175.0, 0.08), (1568.0, 0.3)]
+        .iter()
+        .flat_map(|&(f, s)| bell(f, s))
+        .collect()
+}
+
+/// It's ready again: a soft two-note "ding-dong" (the Java's `Squeak.playProcReady`).
+pub fn proc_ready_chime() -> Vec<i16> {
+    [(1319.0, 0.14), (1047.0, 0.4)]
+        .iter()
+        .flat_map(|&(f, s)| bell(f, s))
+        .collect()
+}
+
 /// These samples at the volume slider's level (squared, as the Java: it feels more even than a straight line).
 pub fn at_volume(samples: &[i16], volume: u8) -> Vec<i16> {
     if volume >= 100 {
@@ -132,12 +148,27 @@ fn own(dir: &Path, name: &str) -> Option<Vec<u8>> {
 
 /// A Divine item dropped: sounds/divine.wav, else the four-note chime.
 pub fn play_divine(level: Level, dir: &Path) {
+    play_named(level, dir, "divine", divine_chime);
+}
+
+/// A proc: sounds/proc.wav, else the shield chime.
+pub fn play_proc(level: Level, dir: &Path) {
+    play_named(level, dir, "proc", proc_chime);
+}
+
+/// Ready again: sounds/proc-ready.wav, else the ding-dong.
+pub fn play_proc_ready(level: Level, dir: &Path) {
+    play_named(level, dir, "proc-ready", proc_ready_chime);
+}
+
+/// Your own sounds/<name>.wav, else the one made in code, at the volume slider's level.
+fn play_named(level: Level, dir: &Path, name: &str, made: fn() -> Vec<i16>) {
     if !level.on || level.volume == 0 {
         return;
     }
-    let file = match own(dir, "divine") {
+    let file = match own(dir, name) {
         Some(f) => wav_at_volume(f, level.volume),
-        None => wav(&at_volume(&divine_chime(), level.volume)),
+        None => wav(&at_volume(&made(), level.volume)),
     };
     play(file);
 }

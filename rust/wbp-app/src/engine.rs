@@ -101,6 +101,10 @@ struct Pup {
     me_changed: bool,
     /// finished runs' boards, worked out once (by when the run started)
     finished: HashMap<i64, Arc<crate::FightRun>>,
+    /// proc cooldowns (Protective Matrix, Amulet of Restoration)
+    procs: wbp_core::procs::ProcWatch,
+    /// the proc rows last sent to the window, when, and the last-seen time sent with them
+    procs_sent: (Vec<wbp_core::procs::Row>, i64, i64),
 }
 
 impl Pup {
@@ -121,6 +125,8 @@ impl Pup {
             sent: [i64::MIN; 3],
             me_changed: false,
             finished: HashMap::new(),
+            procs: wbp_core::procs::ProcWatch::new(),
+            procs_sent: (Vec::new(), i64::MIN, 0),
         };
         let files = files.clone();
         p.players.is_player =
@@ -540,11 +546,63 @@ impl Engine {
 
     fn handle(&mut self, a: usize, p: &Packet, now: i64) {
         self.track(a, p, now);
+        self.track_procs(a, p, now);
         self.handle_bags(a, p, now);
         self.snapshots(a, now, false);
     }
 
     /// Damage leaderboards, the players in view, chat and your character.
+    /// Proc cooldowns (Java 2.34.50): the sounds when something procs or is ready again, and the rows for the overlay
+    /// when they change (and about once a second while you wear a proc item, so the window knows the game's still on).
+    fn track_procs(&mut self, a: usize, p: &Packet, now: i64) {
+        let files = self.items.clone();
+        let info = crate::info::Info(files.get());
+        let pup = &mut self.pups[a];
+        let said = match p {
+            Packet::MapInfo(_) => {
+                pup.procs.area_changed();
+                Vec::new()
+            }
+            Packet::CreateSuccess(c) => {
+                // per account and character, as the Java's key
+                pup.procs.set_character(Some(format!("{a}.{}", c.char_id)));
+                pup.procs.create_success(c.object_id);
+                Vec::new()
+            }
+            Packet::Update(u) => pup.procs.update(u, now, &info),
+            Packet::NewTick(t) => pup.procs.new_tick(t, now, &info),
+            _ => return,
+        };
+        let rows = pup.procs.rows(&info);
+        let seen = pup.procs.last_seen();
+        let (last, at, seen_sent) = &pup.procs_sent;
+        let due = rows != *last
+            || (!rows.is_empty() && seen != *seen_sent && now.saturating_sub(*at) >= 1000);
+        if due {
+            pup.procs_sent = (rows.clone(), now, seen);
+        }
+        let account = self.account(a);
+        for s in said {
+            let (family, ready) = match s {
+                wbp_core::procs::Signal::Proc(f) => (f, false),
+                wbp_core::procs::Signal::Ready(f) => (f, true),
+            };
+            self.emit(Event::Proc {
+                account: account.clone(),
+                family,
+                ready,
+            });
+        }
+        if due {
+            self.emit(Event::Procs {
+                account,
+                rows,
+                now,
+                last_seen: seen,
+            });
+        }
+    }
+
     fn track(&mut self, a: usize, p: &Packet, now: i64) {
         let files = self.items.clone();
         let info = crate::info::Info(files.get());
