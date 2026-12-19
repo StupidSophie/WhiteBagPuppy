@@ -29,6 +29,7 @@ public final class AllTests {
         noStForging();
         noAgentsOfOryx();
         procCooldowns();
+        realmFeedsOff();
         guessBagPlace();
         divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -505,5 +506,17 @@ public final class AllTests {
         s.statTypeNum = num;
         s.statValue = value;
         return s;
+    }
+
+    /** RealmStock and atti.network are switched off for now (Features.REALM_FEEDS): nothing fetched, no names from them. */
+    static void realmFeedsOff() {
+        System.out.println("Realm feeds switched off");
+        expectEq(false, Features.REALM_FEEDS, "RealmStock and atti.network are off");
+        expectEq(0, RealmStockFeed.eventNames().size(), "no RealmStock event names (the Kills tab uses the usual events)");
+        RealmStockFeed.start();
+        AttiFeed.start();
+        boolean feedThread = false;
+        for (Thread t : Thread.getAllStackTraces().keySet()) feedThread |= t.getName().equals("atti-feed") || t.getName().equals("realmstock-feed");
+        expectEq(false, feedThread, "starting them does nothing");
     }
 }

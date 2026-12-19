@@ -221,7 +221,7 @@ final class Squeak {
             // rewrite our own note when it's from an older version (it's ours: it starts with this line)
             if (readme.exists()) {
                 String old = new String(java.nio.file.Files.readAllBytes(readme.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-                if (old.contains("proc-ready.wav") || !old.startsWith("Put your own bag sounds in this folder")) return;
+                if ((old.contains("proc-ready.wav") && old.contains("Chat > Events") == Features.REALM_FEEDS) || !old.startsWith("Put your own bag sounds in this folder")) return;
             }
             String text = "Put your own bag sounds in this folder and the pup plays them instead of its squeaks.\r\n\r\n"
                     + "Name each file after the bag colour:\r\n"
@@ -230,8 +230,10 @@ final class Squeak {
                     + "  boosted-white.wav, boosted-red.wav, boosted-orange.wav, boosted-gold.wav, boosted-egg.wav, boosted-blue.wav, boosted-cyan.wav\r\n\r\n"
                     + "Special alerts: divine.wav for a Divine item drop, shiny.wav for a shiny item, danger.wav for danger,\r\n"
                     + "proc.wav when your Protective Matrix or Amulet of Restoration procs, proc-ready.wav when it's ready again.\r\n"
-                    + "Chat > Events: event.wav for realm events, key-pop.wav for key pops, realm-closed.wav for closing realms,\r\n"
-                    + "or one file per event or dungeon named after it, like cube-god.wav or the-shatters.wav.\r\n\r\n"
+                    + (Features.REALM_FEEDS
+                        ? "Chat > Events: event.wav for realm events, key-pop.wav for key pops, realm-closed.wav for closing realms,\r\n"
+                        + "or one file per event or dungeon named after it, like cube-god.wav or the-shatters.wav.\r\n\r\n"
+                        : "\r\n")
                     + "Use .wav files (.aiff and .au work too). MP3 doesn't work, so convert it to .wav first,\r\n"
                     + "for example with Audacity or an online converter. Keep them short, a second or two.\r\n"
                     + "Changes work straight away, no restart needed. Turn a bag on in Bags to Watch to hear it.\r\n";

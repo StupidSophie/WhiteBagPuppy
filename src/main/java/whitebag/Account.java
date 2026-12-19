@@ -510,8 +510,10 @@ final class Account {
         aboutPanel = new AboutMe.Panel(me);
         questsPanel = new AboutMe.Panel(me, true);
         vaultPage = new MoreTabs.VaultPage(vault);
-        eventsPage = new MoreTabs.EventsPage(events);
-        realmsPage = new RealmsPage();
+        if (Features.REALM_FEEDS) {   // the Events and Realms tabs are switched off for now (Features)
+            eventsPage = new MoreTabs.EventsPage(events);
+            realmsPage = new RealmsPage();
+        }
         famePage = new MoreTabs.FamePage(me);
         tradesPage = new MoreTabs.TradesPage(t -> isMine(t.account));
         playersPage = new PlayersPage(players);
