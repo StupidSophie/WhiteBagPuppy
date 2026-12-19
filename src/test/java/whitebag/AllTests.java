@@ -399,6 +399,27 @@ public final class AllTests {
             expectEq(1, ProcOverlay.visible(w.rows(), false, now[0] + 200_000).size(), "otherwise ready items stay");
             expectEq(true, ProcWatch.live(now[0] - 2000, now[0]), "the box stays while the game is talking");
             expectEq(false, ProcWatch.live(now[0] - 9000, now[0]), "and hides a few seconds after the game closes");
+            // the cooldown runs out while you stay: the ready sound, once
+            java.util.List<ProcWatch.Family> ready = new java.util.ArrayList<>();
+            java.util.function.Consumer<ProcWatch.Family> oldOnReady = ProcWatch.onReady;
+            ProcWatch.onReady = ready::add;
+            long backTo = now[0];
+            now[0] += 150_001;
+            w.read(procStats(101, 303, 1000, 1000, 0), true);
+            w.read(procStats(101, 303, 1000, 1000, 0), true);
+            expectEq("[MATRIX]", ready.toString(), "ready again in the same area: the ready sound, once");
+            // procs again, then a portal resets it: no ready sound for that
+            w.read(procStats(101, 303, 400, 1000, 0), true);
+            now[0] += 200;
+            w.read(procStats(101, 303, 400, 1000, ProcWatch.INVULNERABLE | ProcWatch.DAZED), true);
+            ready.clear();
+            w.areaChanged();
+            now[0] += 300_000;
+            w.read(procStats(101, 303, 1000, 1000, 0), false);
+            w.read(procStats(101, 303, 1000, 1000, 0), true);
+            expectEq("[]", ready.toString(), "a new area resetting it is silent");
+            ProcWatch.onReady = oldOnReady;
+            now[0] = backTo;
             // a portal or a new area: the game resets proc cooldowns
             w.areaChanged();
             expectEq(true, w.rows().get(0).ready(now[0]), "changing area makes the Matrix ready again");

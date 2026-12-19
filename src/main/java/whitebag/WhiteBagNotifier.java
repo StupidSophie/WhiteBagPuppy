@@ -1767,6 +1767,14 @@ public class WhiteBagNotifier {
             if (procSound.isSelected()) Squeak.playProc(); // a little preview
         });
         section(home, procSound, 4);
+        Pixel.Check procReadySound = new Pixel.Check("Play a sound when it's ready again (not when a new area resets it; your own: sounds/proc-ready.wav)",
+                "true".equals(settings.getProperty("proc.readySound")));
+        procReadySound.addActionListener(e -> {
+            settings.setProperty("proc.readySound", String.valueOf(procReadySound.isSelected()));
+            saveSettings();
+            if (procReadySound.isSelected()) Squeak.playProcReady(); // a little preview
+        });
+        section(home, procReadySound, 4);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         Pixel.Check chatBadge = new Pixel.Check("Show Chat notification badge", !"false".equals(settings.getProperty("ui.chatBadge", "true")));
         chatBadge.addActionListener(e -> {
@@ -2365,6 +2373,9 @@ public class WhiteBagNotifier {
         procOverlay.start();
         ProcWatch.onProc = f -> {
             if ("true".equals(settings.getProperty("proc.sound"))) Squeak.playProc();
+        };
+        ProcWatch.onReady = f -> {
+            if ("true".equals(settings.getProperty("proc.readySound"))) Squeak.playProcReady();
         };
         GroupPage.prefs = settings; // the pages remember where you were
         GroupPage.save = this::saveSettings;
