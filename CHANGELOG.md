@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.53
 
-- **New:** a bigger wardrobe for the pup: 10 fur colours, and 10 colours for its collar and for outfits (bow tie, bandana, scarf, capes, pyjamas, festive jumper, hoodie and tutu; each outfit remembers its own). Find them under Me > Wardrobe. Some are there for everyone; the rest unlock with badges, like the hats. The pup wears them everywhere it shows up.
+- **New:** a bigger wardrobe: 10 fur colours, plus colours for the collar and outfits (Me > Wardrobe). Each outfit remembers its own colour (bow tie, bandana, scarf, capes, pyjamas, festive jumper, hoodie and tutu). Some are there for everyone; the rest unlock with badges, like the hats. The pup wears them everywhere it shows up.
 
 ## 2.34.52
 
