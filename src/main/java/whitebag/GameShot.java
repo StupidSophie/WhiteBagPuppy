@@ -227,7 +227,7 @@ final class GameShot {
         String title = new String(buf, 0, Math.max(0, n)).toLowerCase(Locale.ROOT);
         if (title.contains("rotmg") || title.contains("realm of the mad god")) {
             // not this app's own window, or a browser tab about the game
-            if (title.contains("white bag pup") || title.contains("chrome") || title.contains("firefox") || title.contains("edge")) return false;
+            if (title.contains("white bag pup") || title.contains(AppName.get().toLowerCase(Locale.ROOT)) || title.contains("chrome") || title.contains("firefox") || title.contains("edge")) return false;
             char[] cls = new char[128];
             int c = u.GetClassNameW(hWnd, cls, cls.length);
             String k = new String(cls, 0, Math.max(0, c));
