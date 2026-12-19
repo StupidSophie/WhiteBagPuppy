@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.51
+
+- **New:** give the pup your own name in Settings > Look and sounds > App name. It's used for the window and taskbar, the tray icon, Windows notifications, the pup's own pages and the posts it sends to Discord. File names and the exe's install shortcut keep the usual name.
+
 ## 2.34.50
 
 - **New:** proc cooldown timers for Protective Matrix and Amulet of Restoration, with optional proc and ready-again sounds. When you wear a Protective Matrix (regular, Neo or shiny) or an Amulet of Restoration, a small box shows the item's sprite, a dark wedge that drains as the cooldown runs, and the time left; a pink outline means it's ready again. Like the game, the timers reset when you change area or take a portal. Off by default: turn it on in Settings > Proc cooldowns, where you can also pick a full or compact layout and hide ready items. Drag it anywhere, drag its corner to make it bigger or smaller (double-click the corner for normal size); the × turns it off. It can also play a sound when one procs, and another when it's ready again after its cooldown runs out (not when a new area resets it). Both are off by default; use your own with sounds/proc.wav and sounds/proc-ready.wav.
