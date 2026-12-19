@@ -510,7 +510,7 @@ public final class LootPuppy {
         log("*BARK!* +" + got + " points: " + line + ". Total: " + contest.total() + ".");
         String url = settings.getProperty("webhook.url", "");
         if (got > 0 && DiscordWebhook.isValidUrl(url)) {
-            String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str("Upgraded an item")
+            String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.username()) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str("Upgraded an item")
                     + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xB98CFF + "}]}";
             webhook.sendJson(url, json, java.util.Collections.emptyMap(), "upgrade post");
         }
@@ -526,7 +526,7 @@ public final class LootPuppy {
         log((got > 0 ? "*BARK!* +" + got + " points: " : "*sniffs* no points: ") + line + ". Total: " + contest.total() + ".");
         String url = settings.getProperty("webhook.url", "");
         if (got > 0 && DiscordWebhook.isValidUrl(url)) {
-            String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.USERNAME) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(sf ? "Forged with Concentrated Soul Fire" : "Forged at the Forge")
+            String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.username()) + ",\"embeds\":[{\"title\":" + DiscordWebhook.str(sf ? "Forged with Concentrated Soul Fire" : "Forged at the Forge")
                     + ",\"description\":" + DiscordWebhook.str("**" + contest.bagNote(got) + "**\n" + line) + ",\"color\":" + 0xE8742E + "}]}";
             webhook.sendJson(url, json, java.util.Collections.emptyMap(), "forge post");
         }

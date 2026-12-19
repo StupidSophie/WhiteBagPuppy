@@ -21,7 +21,7 @@ final class CuteDialog {
     // ---------------------------------------------------------------- JOptionPane's calls
 
     static void showMessageDialog(Component parent, Object message) {
-        showMessageDialog(parent, message, "White Bag Puppy", JOptionPane.INFORMATION_MESSAGE);
+        showMessageDialog(parent, message, AppName.get(), JOptionPane.INFORMATION_MESSAGE);
     }
 
     static void showMessageDialog(Component parent, Object message, String title, int type) {
@@ -29,7 +29,7 @@ final class CuteDialog {
     }
 
     static int showConfirmDialog(Component parent, Object message) {
-        return showConfirmDialog(parent, message, "White Bag Puppy", JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+        return showConfirmDialog(parent, message, AppName.get(), JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
     }
 
     static int showConfirmDialog(Component parent, Object message, String title, int optionType) {
@@ -84,7 +84,7 @@ final class CuteDialog {
     /** Shows the box; returns the index of the button pressed, or -1 if it was closed. */
     private static int show(Component parent, Object message, String title, int type, String[] buttons, int main, JTextField field) {
         Window owner = parent == null ? null : parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
-        JDialog d = new JDialog(owner, title == null ? "White Bag Puppy" : title, Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = new JDialog(owner, title == null ? AppName.get() : title, Dialog.ModalityType.APPLICATION_MODAL);
         final int[] answer = {-1};
         boolean round = false;
         try {
@@ -148,7 +148,7 @@ final class CuteDialog {
         JPanel body = new JPanel();
         body.setOpaque(false);
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-        JLabel head = new JLabel(title == null ? "White Bag Puppy" : title);
+        JLabel head = new JLabel(title == null ? AppName.get() : title);
         head.setFont(Cute.heavy(17));
         head.setForeground(Pixel.INK);
         head.setAlignmentX(Component.LEFT_ALIGNMENT);

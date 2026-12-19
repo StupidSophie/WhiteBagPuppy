@@ -212,7 +212,7 @@ final class Doctor {
             done.await(15, TimeUnit.SECONDS);
         } catch (InterruptedException ignored) {
         }
-        if (newer[0] != null) out.add(new Line(Mark.WARN, "White Bag Puppy " + newer[0] + " is out (you have " + UpdateCheck.VERSION + ")",
+        if (newer[0] != null) out.add(new Line(Mark.WARN, AppName.get() + " " + newer[0] + " is out (you have " + UpdateCheck.VERSION + ")",
                 "Press the update button at the top of Home."));
         else if (problem[0] != null || done.getCount() > 0) out.add(new Line(Mark.INFO, "Couldn't check for updates right now",
                 "You have " + UpdateCheck.VERSION + "."));

@@ -148,6 +148,11 @@ public class DiscordWebhook {
 
     /** The name posts are made under (Loot Puppy changes it). */
     static volatile String USERNAME = "White Bag Puppy";
+
+    /** The name posts go out under: your app name, unless a special build set its own (Loot Puppy). */
+    static String username() {
+        return AppName.DEFAULT.equals(USERNAME) ? AppName.get() : USERNAME;
+    }
     private static final String PAW = "\uD83D\uDC3E";
     private static final String[] BARKS = {
             "*woof woof!* look what i fetched for you~ \uD83E\uDDB4",

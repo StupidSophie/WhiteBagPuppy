@@ -169,6 +169,7 @@ final class RealmStockFeed {
 
     /** Fills the event list from the copy in the jar (no internet) if it hasn't loaded yet; for the Realms tab. */
     static void ensureEventNames() {
+        if (!Features.REALM_FEEDS) return;   // switched off for now (Features)
         synchronized (RealmStockFeed.class) {
             if (!eventTypes.isEmpty()) return;
         }
@@ -198,6 +199,7 @@ final class RealmStockFeed {
 
     /** Every realm event on RealmStock's list, tidied and sorted. */
     static synchronized List<String> eventNames() {
+        if (!Features.REALM_FEEDS) return new ArrayList<>();   // switched off for now: the Kills tab uses the usual events
         java.util.TreeSet<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (String n : eventTypes.values()) {
             String t = tidy(n);
@@ -302,6 +304,7 @@ final class RealmStockFeed {
 
     /** Starts checking the feed in the background (if it's turned on). Safe to call more than once. */
     static synchronized void start() {
+        if (!Features.REALM_FEEDS) return;   // switched off for now (Features)
         if (!enabled() || (poller != null && poller.isAlive())) return;
         status = "Connecting...";
         poller = new Thread(RealmStockFeed::run, "realmstock-feed");

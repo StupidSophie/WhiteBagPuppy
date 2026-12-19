@@ -1058,7 +1058,7 @@ final class MiniOverlay {
             // folded with your numbers on: the zone and timer take the title line, so nothing gets squeezed out
             boolean folded = small || shownRows.isEmpty();
             boolean zoneTitle = folded && foldedDps && watching.getAsBoolean() && current() != null && current().visitMap() != null;
-            String title = zoneTitle ? runText() : "White Bag Puppy";
+            String title = zoneTitle ? runText() : AppName.get();
             {
                 FontMetrics tfm = g.getFontMetrics();
                 String t = title;
