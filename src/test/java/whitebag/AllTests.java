@@ -559,6 +559,10 @@ public final class AllTests {
             boolean same = launcher.contains("#define FLAGS_TEXT L\"" + Jvm.flagsText() + "\"");
             for (String f : Jvm.FLAGS) same &= launcher.contains("\"" + f + "\"");
             expectEq(true, same, "the exe starts Java with the same light settings");
+            java.awt.image.BufferedImage photo = new java.awt.image.BufferedImage(6000, 4000, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.image.BufferedImage kept = WhiteBagNotifier.shrinkToCover(photo, 2560, 1440);
+            expectEq("2560x1707", kept.getWidth() + "x" + kept.getHeight(), "a huge background is kept at just your screen's size");
+            expectEq(true, WhiteBagNotifier.shrinkToCover(kept, 2560, 1440) == kept, "one already that size is left alone");
         } catch (java.io.IOException ex) {
             expectEq("", ex.toString(), "read installer/wbp.c");
         }

@@ -3095,7 +3095,7 @@ public class WhiteBagNotifier {
     }
 
     /** Smoothly resizes the picture (in steps when shrinking a lot, so it stays sharp instead of grainy). */
-    private static java.awt.image.BufferedImage scalePicture(java.awt.image.BufferedImage src, int w, int h) {
+    static java.awt.image.BufferedImage scalePicture(java.awt.image.BufferedImage src, int w, int h) {
         java.awt.image.BufferedImage cur = src;
         int cw = src.getWidth(), ch = src.getHeight();
         do {
@@ -3115,14 +3115,39 @@ public class WhiteBagNotifier {
         return cur;
     }
 
-    /** Loads background.png from the folder the app runs in, or returns null if there isn't one. */
+    /**
+     * Loads background.png from the folder the app runs in, or returns null if there isn't one. A picture bigger than
+     * your biggest screen is shrunk once to just cover it: the window can never show more than that, and the picture
+     * stays in memory the whole time the pup runs (a big photo is 50-100 MB at full size).
+     */
     private static java.awt.image.BufferedImage loadBackground() {
         try {
             File f = new File("background.png");
-            if (f.exists()) return javax.imageio.ImageIO.read(f);
+            if (!f.exists()) return null;
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(f);
+            if (img == null) return null;
+            int sw = 0, sh = 0;
+            try {
+                for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+                    java.awt.DisplayMode m = d.getDisplayMode();   // real pixels, whatever the Windows scaling
+                    sw = Math.max(sw, m.getWidth());
+                    sh = Math.max(sh, m.getHeight());
+                }
+            } catch (Throwable ignored) {
+            }
+            return shrinkToCover(img, sw, sh);
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    /** The picture shrunk (keeping its shape) to just cover a w x h screen; unchanged if it's no bigger than that. */
+    static java.awt.image.BufferedImage shrinkToCover(java.awt.image.BufferedImage img, int w, int h) {
+        if (img == null || w <= 0 || h <= 0) return img;
+        double k = Math.max(w / (double) img.getWidth(), h / (double) img.getHeight());
+        if (k >= 1) return img;
+        int nw = Math.max(1, (int) Math.ceil(img.getWidth() * k)), nh = Math.max(1, (int) Math.ceil(img.getHeight() * k));
+        return scalePicture(img, nw, nh);
     }
 
     /**
