@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.51
 
-- **New:** give the pup your own name in Settings > Look and sounds > App name. It's used for the window and taskbar, the tray icon, Windows notifications, the pup's own pages and the posts it sends to Discord. File names and the exe's install shortcut keep the usual name.
+- **New:** "Call me White Bag Ouppy" in Settings > Look and sounds. The pup goes by White Bag Ouppy in the window and taskbar, the tray icon, Windows notifications, its own pages and the posts it sends to Discord. Untick it to go back to White Bag Puppy.
 
 ## 2.34.50
 

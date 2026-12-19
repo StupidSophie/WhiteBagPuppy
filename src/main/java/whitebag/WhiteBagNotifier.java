@@ -1777,28 +1777,16 @@ public class WhiteBagNotifier {
         });
         section(home, procReadySound, 4);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
-        // the name the pup goes by: window, taskbar, tray, notifications, its own pages and its Discord posts
-        section(home, Pixel.label("App name (instead of \"" + AppName.DEFAULT + "\")"), 6);
-        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        nameRow.setOpaque(false);
-        JTextField nameField = Pixel.field(AppName.isCustom() ? AppName.get() : "", 18, AppName.DEFAULT);
-        Pixel.Button nameSave = new Pixel.Button("Save", false);
-        Pixel.Button nameReset = new Pixel.Button("Use " + AppName.DEFAULT, false);
-        java.util.function.Consumer<String> useName = wanted -> {
-            AppName.set(wanted);
+        // the name the pup goes by (window, taskbar, tray, notifications, its own pages and its Discord posts)
+        Pixel.Check ouppy = new Pixel.Check("Call me " + AppName.OUPPY, AppName.OUPPY.equals(AppName.get()));
+        ouppy.addActionListener(e -> {
+            AppName.set(ouppy.isSelected() ? AppName.OUPPY : AppName.DEFAULT);
             if (AppName.isCustom()) settings.setProperty("app.name", AppName.get());
             else settings.remove("app.name");
             saveSettings();
-            nameField.setText(AppName.isCustom() ? AppName.get() : "");
-            log("*boop* I'm called " + AppName.get() + " now (window, tray, notifications, my pages and my Discord posts).");
-        };
-        nameSave.addActionListener(e -> useName.accept(nameField.getText()));
-        nameField.addActionListener(e -> useName.accept(nameField.getText()));
-        nameReset.addActionListener(e -> useName.accept(""));
-        nameRow.add(nameField);
-        nameRow.add(nameSave);
-        nameRow.add(nameReset);
-        section(home, nameRow, 4);
+            log("*boop* I'm " + AppName.get() + " now!");
+        });
+        section(home, ouppy, 6);
         Pixel.Check chatBadge = new Pixel.Check("Show Chat notification badge", !"false".equals(settings.getProperty("ui.chatBadge", "true")));
         chatBadge.addActionListener(e -> {
             settings.setProperty("ui.chatBadge", String.valueOf(chatBadge.isSelected()));
@@ -2392,7 +2380,7 @@ public class WhiteBagNotifier {
 
     private void buildGui() {
         loadSettings();
-        AppName.set(settings.getProperty("app.name"));
+        AppName.set(AppName.OUPPY.equals(settings.getProperty("app.name")) ? AppName.OUPPY : AppName.DEFAULT);
         AppName.onChange = () -> SwingUtilities.invokeLater(() -> {
             if (frame != null) {
                 frame.setTitle(AppName.get());

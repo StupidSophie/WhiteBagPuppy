@@ -1,13 +1,15 @@
 package whitebag;
 
 /**
- * The name the pup shows itself as: "White Bag Puppy", or your own (Settings > Look and sounds > App name, "app.name").
+ * The name the pup shows itself as: "White Bag Puppy", or "White Bag Ouppy" (Settings > Look and sounds > "Call me White Bag
+ * Ouppy", saved as "app.name").
  * Used for the window and taskbar, the tray icon, Windows notifications, the pup's own pages and the posts it sends to
  * Discord. Not changed: file names (settings, history, the Windows start-up shortcut), the version tag Biscuit reads
  * (WhiteBagPuppy/x.y.z) and the exe's own install shortcut.
  */
 final class AppName {
     static final String DEFAULT = "White Bag Puppy";
+    static final String OUPPY = "White Bag Ouppy";
     static final int MAX = 24;
     private static volatile String name = DEFAULT;
     /** Told when the name changes (the window title and tray follow it). */
