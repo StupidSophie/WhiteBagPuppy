@@ -1,0 +1,52 @@
+<Objects>
+	<!-- Made-up proc items for the longest-cooldown check (Java 2.34.50, ProcWatch.longestCooldown). -->
+	<Object type="0x7a01" id="Test Protective Matrix">
+		<Class>Equipment</Class>
+		<SlotType>6</SlotType>
+		<DisplayId>Protective Matrix</DisplayId>
+		<OnPlayerHitActivate cooldown="180" hpThreshold="0.5">
+			<Effect duration="2">Invulnerable</Effect>
+		</OnPlayerHitActivate>
+		<Activate cooldown="12">Shoot</Activate>
+	</Object>
+	<Object type="0x7a02" id="Test Amulet of Restoration">
+		<Class>Equipment</Class>
+		<SlotType>9</SlotType>
+		<DisplayId>Amulet of Restoration</DisplayId>
+		<Proc>
+			<Inner>
+				<Cooldown> 1800 </Cooldown>
+			</Inner>
+		</Proc>
+	</Object>
+	<Object type="0x7a03" id="Test Neo Heavy Protective Matrix (Shiny)">
+		<Class>Equipment</Class>
+		<SlotType>7</SlotType>
+		<DisplayId>Neo Heavy Protective Matrix (Shiny)</DisplayId>
+		<Thing CoolDown="150000"/>
+		<Cooldown><Not>9999</Not>6000</Cooldown>
+	</Object>
+	<Object type="0x7a04" id="Test Odd Cooldowns" cooldown="60">
+		<Class>Equipment</Class>
+		<SlotType>9</SlotType>
+		<DisplayId>Odd Cooldowns</DisplayId>
+		<A cooldown="2"/>
+		<B cooldown="999999999"/>
+		<C COOLDOWN="30.5"/>
+		<cooldown><![CDATA[75.4]]></cooldown>
+		<Cooldown/>
+		<D cooldown="nope"/>
+	</Object>
+	<Object type="0x7a05" id="Test Half Second">
+		<Class>Equipment</Class>
+		<SlotType>9</SlotType>
+		<DisplayId>Half Second</DisplayId>
+		<E cooldown="7200500"/>
+		<F cooldown="6.5"/>
+	</Object>
+	<Object type="0x7a06" id="Test No Cooldown">
+		<Class>Equipment</Class>
+		<SlotType>9</SlotType>
+		<DisplayId>No Cooldown</DisplayId>
+	</Object>
+</Objects>

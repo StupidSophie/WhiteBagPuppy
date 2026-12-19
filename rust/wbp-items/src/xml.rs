@@ -35,6 +35,9 @@ pub struct Object {
     pub max_stats: [i32; 8],
     /// A weapon's (or ability's) shots (`<Projectile>`), for working out your damage.
     pub projectiles: Vec<Projectile>,
+    /// The longest cooldown its data lists anywhere (a `cooldown` attribute or a `<Cooldown>` with no children), in
+    /// whole seconds, 0 if none looks right (the Java's `ProcWatch.longestCooldown`).
+    pub longest_cooldown: i32,
 }
 
 /// One kind of shot an item fires: its damage range and whether it ignores defence.
@@ -124,6 +127,35 @@ struct Open {
     texture: Option<Texture>,
     /// a `<Projectile>` being read
     projectile: Option<Shot>,
+    /// the longest cooldown seen so far, in seconds
+    cooldown: f64,
+    /// `<Cooldown>` elements inside it still open: their depth, text, and whether they have an element inside
+    cooldowns: Vec<(usize, String, bool)>,
+}
+
+/// A cooldown value as seconds; a number too big to be seconds is taken as milliseconds; 0 if it doesn't look
+/// right (the Java's `ProcWatch.seconds`).
+fn cooldown_seconds(v: &str) -> f64 {
+    let Ok(mut d) = java_trim(v).parse::<f64>() else {
+        return 0.0;
+    };
+    if d > 7200.0 && d / 1000.0 <= 7200.0 {
+        d /= 1000.0;
+    }
+    if (5.0..=7200.0).contains(&d) {
+        d
+    } else {
+        0.0
+    }
+}
+
+fn java_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c <= ' ')
+}
+
+/// The object's finished cooldown, as the Java rounds it.
+fn whole_seconds(d: f64) -> i32 {
+    (d + 0.5).floor() as i32
 }
 
 #[derive(Default)]
@@ -182,6 +214,23 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                 let empty = matches!(ev, Event::Empty(_));
                 let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
                 depth += 1;
+                // cooldowns, anywhere inside an object: an element inside an open <Cooldown> makes it not count
+                // as one, and a "cooldown" attribute counts wherever it is
+                let attr_cd = e
+                    .attributes()
+                    .flatten()
+                    .filter(|a| a.key.as_ref().eq_ignore_ascii_case(b"cooldown"))
+                    .map(|a| cooldown_seconds(&a.unescape_value().unwrap_or_default()))
+                    .fold(0.0, f64::max);
+                for o in stack.iter_mut() {
+                    for c in o.cooldowns.iter_mut() {
+                        c.2 = true;
+                    }
+                    o.cooldown = o.cooldown.max(attr_cd);
+                    if !empty && name.eq_ignore_ascii_case("Cooldown") {
+                        o.cooldowns.push((depth, String::new(), false));
+                    }
+                }
                 if let Some(top) = stack.last_mut() {
                     if depth == top.depth + 1 {
                         // a stat cap is an attribute: <MaxHitPoints max="750">
@@ -250,6 +299,8 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                         seen: Vec::new(),
                         texture: None,
                         projectile: None,
+                        cooldown: attr_cd,
+                        cooldowns: Vec::new(),
                     };
                     for a in e.attributes().flatten() {
                         let v = a
@@ -269,6 +320,7 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                     }
                     if empty {
                         if o.has_type {
+                            o.obj.longest_cooldown = whole_seconds(o.cooldown);
                             out.push(o.obj);
                         }
                     } else {
@@ -281,6 +333,11 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
             }
             Event::Text(t) => {
                 let t = t.unescape().map(|c| c.into_owned()).unwrap_or_default();
+                for o in stack.iter_mut() {
+                    for c in o.cooldowns.iter_mut() {
+                        c.1.push_str(&t);
+                    }
+                }
                 if let Some(top) = stack.last_mut() {
                     if let Some((_, inner)) = top.texture.as_mut().and_then(|x| x.inner.as_mut()) {
                         inner.push_str(&t);
@@ -295,15 +352,29 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                 }
             }
             Event::CData(t) => {
+                for o in stack.iter_mut() {
+                    for c in o.cooldowns.iter_mut() {
+                        c.1.push_str(&String::from_utf8_lossy(&t));
+                    }
+                }
                 if let Some((_, text)) = stack.last_mut().and_then(|o| o.child.as_mut()) {
                     text.push_str(&String::from_utf8_lossy(&t));
                 }
             }
             Event::End(_) => {
+                for o in stack.iter_mut() {
+                    if o.cooldowns.last().is_some_and(|c| c.0 == depth) {
+                        let (_, text, has_child) = o.cooldowns.pop().unwrap();
+                        if !has_child {
+                            o.cooldown = o.cooldown.max(cooldown_seconds(&text));
+                        }
+                    }
+                }
                 if let Some(top) = stack.last_mut() {
                     if depth == top.depth {
-                        let o = stack.pop().unwrap();
+                        let mut o = stack.pop().unwrap();
                         if o.has_type {
+                            o.obj.longest_cooldown = whole_seconds(o.cooldown);
                             out.push(o.obj);
                         }
                     } else if depth == top.depth + 1 {

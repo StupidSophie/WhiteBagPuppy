@@ -89,7 +89,13 @@ fn rust(items: &Items) -> String {
     let mut out = String::new();
     for id in ids {
         let i = items.info(id);
-        out += &format!("{id}\t{}\t{}\t{:06X}\n", i.name, i.badge, i.rarity.rgb());
+        let cd = items.object(id).map_or(0, |o| o.longest_cooldown);
+        out += &format!(
+            "{id}\t{}\t{}\t{:06X}\t{cd}\n",
+            i.name,
+            i.badge,
+            i.rarity.rgb()
+        );
     }
     out
 }
@@ -118,8 +124,8 @@ fn names_and_badges_match_java() {
     let items = Items::from_xml_dir(&dir).unwrap();
     let r = rust(&items);
     // a few that matter, whether or not Java is here
-    assert!(r.contains("3101\tDemon Lord's Skull\tUT\tB98CFF"));
-    assert!(r.contains("2579\tStaff of the Cosmic Whole\tT12\t7DB7FF"));
+    assert!(r.contains("3101\tDemon Lord's Skull\tUT\tB98CFF\t"));
+    assert!(r.contains("2579\tStaff of the Cosmic Whole\tT12\t7DB7FF\t"));
     assert!(r.contains("99999\tItem #99999\t\t"));
     let Some((jar, classes)) = harness() else {
         return;
@@ -140,4 +146,30 @@ fn whole_game_matches_java() {
     };
     let items = Items::from_xml_dir(&dir).unwrap();
     compare(&java(&jar, &classes, &dir, "game"), &rust(&items));
+}
+
+/// The longest cooldown, for proc timers (Java 2.34.50): what each made-up proc item gives.
+#[test]
+fn proc_cooldowns() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/xml");
+    let items = Items::from_xml_dir(&dir).unwrap();
+    let cd = |id: i32| items.object(id).unwrap().longest_cooldown;
+    assert_eq!(cd(0x7a01), 180, "an attribute on a child");
+    assert_eq!(cd(0x7a02), 1800, "a <Cooldown> deep inside");
+    assert_eq!(
+        cd(0x7a03),
+        150,
+        "milliseconds, and a <Cooldown> with an element inside doesn't count"
+    );
+    assert_eq!(
+        cd(0x7a04),
+        75,
+        "the object's own, CDATA, any case, and silly numbers left out"
+    );
+    assert_eq!(
+        cd(0x7a05),
+        7,
+        "7200500 is past 7200 s even as milliseconds; 6.5 rounds up"
+    );
+    assert_eq!(cd(0x7a06), 0);
 }

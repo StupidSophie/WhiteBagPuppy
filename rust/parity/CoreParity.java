@@ -3,7 +3,11 @@ package whitebag;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * The pup's own game logic as the reference for rust/wbp-core: reads inputs written by wbp-core/tests/java_parity.rs
@@ -13,6 +17,9 @@ import java.util.List;
  *   names <file>     each line "name display" (hex): BagTracker.cleanName, DpsTracker.cleanName, DeathNotice.clean
  *   deaths <file>    each line a PlayerDeath notification's message (hex): DeathNotice.of
  *   upgrades <file>  a script for UpgradeWatch: "C id", "F", "D now", "U now stat:value ..." (text values as s+hex)
+ *   procs <file>     a script for ProcWatch (2.34.50), through its Bus: "I id name(hex) cooldown" (an item),
+ *                    "K character(hex)|-", "C objectId", "M" (a new area), "U now id stat:value ...", "T now id|- stat:value
+ *                    ...", "R now" (the rows); each prints the sounds it set off, or the rows
  *
  * Run: java -cp WhiteBagPuppy.jar:. whitebag.CoreParity <command> <file>
  */
@@ -48,8 +55,105 @@ public class CoreParity {
         System.exit(0);
     }
 
+    // ---------------------------------------------------------------------------------------------- procs (2.34.50)
+    static final Map<Integer, String> procNames = new HashMap<>();
+    static final Map<Integer, Integer> procCooldowns = new HashMap<>();
+    static String procCharacter = null;
+    static long procNow = 0;
+    static final List<String> procSaid = new ArrayList<>();
+    static ProcWatch procs;
+    static Bus procBus;
+
+    static packets.data.StatData[] procStats(String[] p, int from) {
+        packets.data.StatData[] st = new packets.data.StatData[p.length - from];
+        for (int k = from; k < p.length; k++) {
+            String[] kv = p[k].split(":", 2);
+            st[k - from] = new packets.data.StatData();
+            st[k - from].statTypeNum = Integer.parseInt(kv[0]);
+            st[k - from].statType = packets.data.enums.StatType.byOrdinal(st[k - from].statTypeNum);
+            st[k - from].statValue = Integer.parseInt(kv[1]);
+        }
+        return st;
+    }
+
+    static String procLine(String line) {
+        if (procs == null) {
+            ProcWatch.clock = () -> procNow;
+            ProcWatch.store = new ProcWatch.MemoryStore();
+            ProcWatch.onProc = f -> procSaid.add("P:" + f.name());
+            ProcWatch.onReady = f -> procSaid.add("R:" + f.name());
+            procs = new ProcWatch(() -> procCharacter);
+            procs.names = id -> procNames.getOrDefault(id, "");
+            procs.cooldowns = (id, f) -> procCooldowns.getOrDefault(id, f.fallbackSeconds);
+            procBus = new Bus();
+            procs.register(procBus);
+        }
+        procSaid.clear();
+        String[] p = line.split(" ");
+        switch (p[0]) {
+            case "I":
+                procNames.put(Integer.parseInt(p[1]), unhex(p[2]));
+                if (Integer.parseInt(p[3]) > 0) procCooldowns.put(Integer.parseInt(p[1]), Integer.parseInt(p[3]));
+                return "";
+            case "K":
+                procCharacter = p[1].equals("-") ? null : unhex(p[1]);
+                return "";
+            case "C": {
+                packets.incoming.CreateSuccessPacket c = new packets.incoming.CreateSuccessPacket();
+                c.objectId = Integer.parseInt(p[1]);
+                procBus.emit(c);
+                break;
+            }
+            case "M":
+                procBus.emit(new packets.incoming.MapInfoPacket());
+                break;
+            case "U": {
+                procNow = Long.parseLong(p[1]);
+                packets.incoming.UpdatePacket u = new packets.incoming.UpdatePacket();
+                packets.data.ObjectData o = new packets.data.ObjectData();
+                o.status = new packets.data.ObjectStatusData();
+                o.status.objectId = Integer.parseInt(p[2]);
+                o.status.stats = procStats(p, 3);
+                u.newObjects = new packets.data.ObjectData[]{o};
+                procBus.emit(u);
+                break;
+            }
+            case "T": {
+                procNow = Long.parseLong(p[1]);
+                packets.incoming.NewTickPacket t = new packets.incoming.NewTickPacket();
+                if (p[2].equals("-")) {
+                    t.status = new packets.data.ObjectStatusData[0];
+                } else {
+                    packets.data.ObjectStatusData o = new packets.data.ObjectStatusData();
+                    o.objectId = Integer.parseInt(p[2]);
+                    o.stats = procStats(p, 3);
+                    t.status = new packets.data.ObjectStatusData[]{o};
+                }
+                procBus.emit(t);
+                break;
+            }
+            case "R": {
+                long now = Long.parseLong(p[1]);
+                StringBuilder b = new StringBuilder("seen=" + procs.lastSeen() + " live=" + ProcWatch.live(procs.lastSeen(), now));
+                for (ProcWatch.Row r : procs.rows())
+                    b.append(" | ").append(r.itemId).append(',').append(r.family.name()).append(',').append(hex(r.name))
+                        .append(',').append(r.procAt).append(',').append(r.until).append(',').append(r.totalMs)
+                        .append(',').append(r.leftMs(now)).append(',').append(r.ready(now))
+                        .append(',').append(String.format(Locale.ROOT, "%.6f", r.leftFraction(now)))
+                        .append(',').append(ProcOverlay.clock(r.leftMs(now))).append(',').append(ProcOverlay.shortClock(r.leftMs(now)))
+                        .append(',').append(hex(ProcOverlay.ago(now - r.procAt)));
+                return b.toString();
+            }
+            default:
+                return "?";
+        }
+        return String.join(" ", procSaid);
+    }
+
     static String one(String cmd, String line, UpgradeWatch w) {
         switch (cmd) {
+            case "procs":
+                return procLine(line);
             case "enchant": {
                 String e = unhex(line);
                 return Enchant.of(e).name() + " " + Enchant.slots(e) + " " + Enchant.unlockedSlots(e);

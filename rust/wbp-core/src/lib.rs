@@ -14,6 +14,7 @@ pub mod enchant;
 pub mod fightlog;
 pub mod lootbook;
 pub mod players;
+pub mod procs;
 pub mod roster;
 pub mod router;
 pub mod upgrades;

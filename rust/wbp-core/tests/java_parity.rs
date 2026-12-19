@@ -541,3 +541,226 @@ fn upgrade_watch_matches_java() {
     assert!(made > 20, "the script should give some upgrades to compare");
     compare("upgrades", &script, &rust);
 }
+
+// ------------------------------------------------------------------------------------------------ proc cooldowns
+
+struct ProcItems;
+
+const PROC_ITEMS: [(i32, &str, i32); 5] = [
+    (100, "Protective Matrix", 0),
+    (101, "Neo Heavy Protective Matrix (Shiny)", 150),
+    (200, "Amulet of Restoration", 0),
+    (201, "Amulet of Restoration (Shiny)", 1500),
+    (300, "Ring of Paramount Attack", 0),
+];
+
+impl wbp_core::procs::ItemLookup for ProcItems {
+    fn name(&self, id: i32) -> String {
+        PROC_ITEMS
+            .iter()
+            .find(|i| i.0 == id)
+            .map_or(String::new(), |i| i.1.to_string())
+    }
+    fn cooldown(&self, id: i32, f: wbp_core::procs::Family) -> i32 {
+        f.cooldown(PROC_ITEMS.iter().find(|i| i.0 == id).map_or(0, |i| i.2))
+    }
+}
+
+fn proc_rows(w: &wbp_core::procs::ProcWatch, now: i64) -> String {
+    use wbp_core::procs::{ago, clock, live, short_clock};
+    let mut b = format!("seen={} live={}", w.last_seen(), live(w.last_seen(), now));
+    for r in w.rows(&ProcItems) {
+        b += &format!(
+            " | {},{},{},{},{},{},{},{},{:.6},{},{},{}",
+            r.item_id,
+            r.family.key(),
+            shex(&r.name),
+            r.proc_at,
+            r.until,
+            r.total_ms,
+            r.left_ms(now),
+            r.ready(now),
+            r.left_fraction(now),
+            clock(r.left_ms(now)),
+            short_clock(r.left_ms(now)),
+            shex(&ago(now - r.proc_at))
+        );
+    }
+    b
+}
+
+fn said(s: &[wbp_core::procs::Signal]) -> String {
+    use wbp_core::procs::Signal;
+    s.iter()
+        .map(|x| match x {
+            Signal::Proc(f) => format!("P:{}", f.key()),
+            Signal::Ready(f) => format!("R:{}", f.key()),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Proc cooldowns (Java 2.34.50): random play against Java's ProcWatch, through its packet listeners.
+#[test]
+fn proc_watch_matches_java() {
+    use wbp_core::procs::{ProcWatch, DAZED, INVULNERABLE};
+    use wbp_proto::packets::{NewTick, Object, ObjectStatus, Pos, Update};
+    let mut r = Rng(0x9_0c5);
+    let mut script = Vec::new();
+    let mut rust = Vec::new();
+    let mut w = ProcWatch::new();
+    for (id, name, cd) in PROC_ITEMS {
+        script.push(format!("I {id} {} {cd}", hex(name)));
+        rust.push(String::new());
+    }
+    let gear_items = [100, 101, 200, 201, 300, 0, -1];
+    let conds = [
+        0,
+        DAZED,
+        INVULNERABLE,
+        INVULNERABLE | DAZED,
+        0x4,
+        INVULNERABLE | 0x4,
+        -1,
+    ];
+    let (mut now, mut max_hp, mut cur) = (1_000i64, 1000, 7);
+    script.push("K 616363742e31".into()); // acct.1
+    w.set_character(Some("acct.1".into()));
+    rust.push(String::new());
+    for _ in 0..12000 {
+        now += if r.chance(92) {
+            [0, 40, 100, 200, 300, 600][r.below(6)]
+        } else {
+            [2100, 9000, 60_000, 200_000, 900_000, 1_800_000][r.below(6)]
+        };
+        let me = if r.chance(92) {
+            cur
+        } else {
+            [7, 8][r.below(2)]
+        };
+        let mut stats = Vec::new();
+        let mut words = Vec::new();
+        let mut stat = |id: u8, v: i32, words: &mut Vec<String>| {
+            stats.push(Stat {
+                id,
+                value: StatValue::Int(v),
+                extra: 0,
+            });
+            words.push(format!("{id}:{v}"));
+        };
+        let roll = r.below(100);
+        if roll < 50 || (55..70).contains(&roll) {
+            // stats about you: gear now and then, HP often, conditions often
+            if r.chance(6) {
+                for slot in 8u8..12 {
+                    if r.chance(50) {
+                        stat(slot, gear_items[r.below(gear_items.len())], &mut words);
+                    }
+                }
+            }
+            if r.chance(10) {
+                max_hp = [600, 800, 1000, 1400][r.below(4)];
+                stat(0, max_hp, &mut words);
+            }
+            if r.chance(60) {
+                let pct = [1.0, 0.9, 0.6, 0.52, 0.5, 0.45, 0.3, 0.21, 0.2, 0.1, 0.05][r.below(11)];
+                stat(1, (max_hp as f64 * pct) as i32, &mut words);
+            }
+            if r.chance(55) {
+                let c = if r.chance(70) {
+                    [0, INVULNERABLE | DAZED, INVULNERABLE][r.below(3)]
+                } else {
+                    conds[r.below(conds.len())]
+                };
+                stat(29, c, &mut words);
+            }
+            if r.chance(5) {
+                stat(12, 5, &mut words);
+            }
+        }
+        let status = ObjectStatus {
+            id: me,
+            pos: Pos::default(),
+            stats: stats.clone(),
+        };
+        let (line, out) = match roll {
+            0..=49 => (
+                format!("T {now} {me} {}", words.join(" ")),
+                said(&w.new_tick(
+                    &NewTick {
+                        tick_id: 0,
+                        tick_time: 0,
+                        server_real_time_ms: 0,
+                        server_last_rtt_ms: 0,
+                        statuses: vec![status],
+                    },
+                    now,
+                    &ProcItems,
+                )),
+            ),
+            50..=54 => (
+                format!("T {now} -"),
+                said(&w.new_tick(
+                    &NewTick {
+                        tick_id: 0,
+                        tick_time: 0,
+                        server_real_time_ms: 0,
+                        server_last_rtt_ms: 0,
+                        statuses: vec![],
+                    },
+                    now,
+                    &ProcItems,
+                )),
+            ),
+            55..=69 => (
+                format!("U {now} {me} {}", words.join(" ")),
+                said(&w.update(
+                    &Update {
+                        pos: Pos::default(),
+                        level_type: 0,
+                        tiles: vec![],
+                        new_objects: vec![Object { kind: 782, status }],
+                        drops: vec![],
+                    },
+                    now,
+                    &ProcItems,
+                )),
+            ),
+            70..=73 => {
+                let id = [7, 8][r.below(2)];
+                cur = id;
+                w.create_success(id);
+                (format!("C {id}"), String::new())
+            }
+            74..=75 => {
+                w.area_changed();
+                ("M".to_string(), String::new())
+            }
+            76 => {
+                let c = ["acct.1", "acct.1", "acct.2", ""][r.below(4)];
+                w.set_character(Some(c.to_string()));
+                let k = if c.is_empty() {
+                    "-".to_string()
+                } else {
+                    hex(c)
+                };
+                (format!("K {k}"), String::new())
+            }
+            _ => (format!("R {now}"), proc_rows(&w, now)),
+        };
+        script.push(line.trim_end().to_string());
+        rust.push(out);
+    }
+    let procs = rust.iter().filter(|l| l.contains("P:")).count();
+    let readies = rust.iter().filter(|l| l.contains("R:")).count();
+    let running = rust.iter().filter(|l| l.contains(",false,")).count();
+    eprintln!(
+        "proc script: {} steps, {procs} procs, {readies} ready again, {running} rows counting down",
+        script.len()
+    );
+    assert!(
+        procs > 20 && readies > 5 && running > 20,
+        "the script should exercise it"
+    );
+    compare("procs", &script, &rust);
+}
