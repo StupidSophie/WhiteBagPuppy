@@ -51,6 +51,26 @@ final class ProcOverlay {
         return "true".equals(settings.getProperty("proc.overlay.compact"));
     }
 
+    static final double MIN_SCALE = 0.6, MAX_SCALE = 2.5;
+
+    /** How big the box is drawn: 1 is normal; drag the corner grip to change it, double-click it for normal again. */
+    double scale() {
+        try {
+            return clampScale(Double.parseDouble(settings.getProperty("proc.overlay.scale", "1")));
+        } catch (NumberFormatException e) {
+            return 1;
+        }
+    }
+
+    static double clampScale(double v) {
+        if (Double.isNaN(v)) return 1;
+        return Math.max(MIN_SCALE, Math.min(MAX_SCALE, v));
+    }
+
+    private void setScale(double v) {
+        settings.setProperty("proc.overlay.scale", String.format(java.util.Locale.ROOT, "%.2f", clampScale(v)));
+    }
+
     boolean hideReady() {
         return "true".equals(settings.getProperty("proc.overlay.hideReady"));
     }
@@ -127,22 +147,63 @@ final class ProcOverlay {
         box = new Box();
         window.setContentPane(box);
         MouseAdapter mouse = new MouseAdapter() {
+            private double startScale;
+            private int startW;
+            private Point startScreen;
+            private boolean resizing;
+
             @Override
             public void mousePressed(MouseEvent e) {
                 grab = e.getPoint();
+                resizing = box.gripHit(e.getPoint());
+                if (resizing) {
+                    startScale = scale();
+                    startW = Math.max(1, box.getWidth());
+                    startScreen = e.getLocationOnScreen();
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && box.gripHit(e.getPoint())) {   // back to normal size
+                    setScale(1);
+                    save.run();
+                    refresh();
+                }
+            }
+
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                box.setCursor(Cursor.getPredefinedCursor(box.gripHit(e.getPoint()) ? Cursor.SE_RESIZE_CURSOR : Cursor.DEFAULT_CURSOR));
             }
 
             @Override
             public void mouseDragged(MouseEvent e) {
                 if (grab == null) return;
                 Point p = e.getLocationOnScreen();
+                if (resizing) {
+                    int dx = p.x - startScreen.x, dy = p.y - startScreen.y;
+                    double byW = (startW + dx) / (double) startW;
+                    double byH = (box.getHeight() + dy) / (double) Math.max(1, box.getHeight());
+                    setScale(startScale * Math.max(byW, Math.abs(dy) > Math.abs(dx) ? byH : byW));
+                    Dimension want = box.getPreferredSize();
+                    if (!window.getSize().equals(want)) window.setSize(want);
+                    box.repaint();
+                    return;
+                }
                 window.setLocation(p.x - grab.x, p.y - grab.y);
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
                 boolean moved = grab != null && grab.distance(e.getPoint()) > 3;
+                boolean wasResizing = resizing;
                 grab = null;
+                resizing = false;
+                if (wasResizing) {
+                    save.run();
+                    return;
+                }
                 if (!moved && box.closeHit(e.getPoint())) {
                     setOn(false);
                     onClosed.run();
@@ -155,7 +216,7 @@ final class ProcOverlay {
         };
         box.addMouseListener(mouse);
         box.addMouseMotionListener(mouse);
-        box.setToolTipText("Proc cooldowns: drag to move, × to turn off (Settings)");
+        box.setToolTipText("Proc cooldowns: drag to move, drag the corner to resize (double-click it for normal size), × to turn off");
         window.setSize(box.getPreferredSize());
         try {
             int x = Integer.parseInt(settings.getProperty("proc.overlay.x", "")), y = Integer.parseInt(settings.getProperty("proc.overlay.y", ""));
@@ -213,14 +274,33 @@ final class ProcOverlay {
         private Rectangle close = new Rectangle();
 
         boolean closeHit(Point p) {
-            return close.contains(p);
+            return close.contains(base(p));
+        }
+
+        /** The bottom-right corner, where dragging resizes. */
+        boolean gripHit(Point p) {
+            Dimension b = baseSize();
+            Point q = base(p);
+            return q.x >= b.width - 14 && q.y >= b.height - 14;
+        }
+
+        private Point base(Point p) {
+            double k = scale();
+            return new Point((int) Math.floor(p.x / k), (int) Math.floor(p.y / k));
+        }
+
+        /** The size at normal scale. */
+        Dimension baseSize() {
+            int n = Math.max(1, shown.size());
+            if (compact()) return new Dimension(8 + n * (ICON + 6) + 18, ICON + 12);
+            return new Dimension(FULL_W, 30 + n * (ICON + 10));
         }
 
         @Override
         public Dimension getPreferredSize() {
-            int n = Math.max(1, shown.size());
-            if (compact()) return new Dimension(8 + n * (ICON + 6) + 18, ICON + 12);
-            return new Dimension(FULL_W, 30 + n * (ICON + 10));
+            Dimension b = baseSize();
+            double k = scale();
+            return new Dimension((int) Math.ceil(b.width * k), (int) Math.ceil(b.height * k));
         }
 
         @Override
@@ -228,11 +308,16 @@ final class ProcOverlay {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            int w = getWidth(), h = getHeight();
             g.setComposite(AlphaComposite.Src);
             g.setColor(new Color(0, 0, 0, 0));
-            g.fillRect(0, 0, w, h);
+            g.fillRect(0, 0, getWidth(), getHeight());
             g.setComposite(AlphaComposite.SrcOver);
+            // drawn at normal size, scaled; item sprites stay crisp pixel art
+            double k = scale();
+            g.scale(k, k);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            Dimension b = baseSize();
+            int w = b.width, h = b.height;
             g.setColor(BG);
             g.fill(new RoundRectangle2D.Float(0, 0, w - 1, h - 1, 14, 14));
             g.setColor(EDGE);
@@ -283,6 +368,9 @@ final class ProcOverlay {
                     y += ICON + 10;
                 }
             }
+            // the resize grip: three short diagonal lines in the corner
+            g.setColor(new Color(255, 255, 255, 70));
+            for (int d = 4; d <= 10; d += 3) g.drawLine(w - 3, h - 3 - d, w - 3 - d, h - 3);
             g.dispose();
         }
 

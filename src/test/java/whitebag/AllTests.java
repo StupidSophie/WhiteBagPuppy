@@ -347,6 +347,11 @@ public final class AllTests {
         expectEq(ProcWatch.Family.AMULET, ProcWatch.familyOf("Amulet of Restoration"), "the amulet is its own family");
         expectEq(null, ProcWatch.familyOf("Heavy Syndicate Attire"), "other armour isn't watched");
         expectEq(false, new ProcOverlay(new java.util.Properties(), () -> { }, java.util.ArrayList::new).isOn(), "the overlay is off until you turn it on");
+        java.util.Properties sized = new java.util.Properties();
+        sized.setProperty("proc.overlay.scale", "1.8");
+        expectEq(1.8, new ProcOverlay(sized, () -> { }, java.util.ArrayList::new).scale(), "the overlay remembers its size");
+        expectEq(ProcOverlay.MAX_SCALE, ProcOverlay.clampScale(9), "and can't be made huge");
+        expectEq(ProcOverlay.MIN_SCALE, ProcOverlay.clampScale(0.1), "or tiny");
 
         long[] now = {1_000_000L};
         java.util.function.LongSupplier oldClock = ProcWatch.clock;
