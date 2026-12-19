@@ -90,9 +90,14 @@ pub fn death_json(d: &Death, now: i64, comfort: usize, has_pic: bool) -> String 
     let lines = comfort_lines(d.total_fame);
     c.push_str(&format!("\n-# {}", lines[comfort % lines.len()]));
     format!(
-        "{{\"username\":\"White Bag Puppy\",\"allowed_mentions\":{{\"parse\":[]}},\"content\":{}{}}}",
+        "{{\"username\":{},\"allowed_mentions\":{{\"parse\":[]}},\"content\":{}{}}}",
+        crate::message::json_str(&wbp_core::app_name::get()),
         json_str(&c),
-        if has_pic { ",\"attachments\":[{\"id\":0,\"filename\":\"death.png\"}]" } else { "" }
+        if has_pic {
+            ",\"attachments\":[{\"id\":0,\"filename\":\"death.png\"}]"
+        } else {
+            ""
+        }
     )
 }
 

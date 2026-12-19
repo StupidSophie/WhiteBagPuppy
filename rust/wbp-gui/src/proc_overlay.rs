@@ -46,18 +46,23 @@ impl Snap {
 /// The rows for the account you're playing now (the one the game spoke to last), and the engine's clock now; none
 /// after 8 s of quiet (the game's closed, or you logged out). The Java's `procRows`.
 pub fn current(snaps: &std::collections::HashMap<usize, Snap>) -> (Vec<Row>, i64) {
-    let best = snaps
-        .values()
-        .max_by_key(|s| s.got.checked_sub(Duration::from_millis((s.now - s.last_seen).max(0) as u64)));
+    let best = snaps.values().max_by_key(|s| {
+        s.got
+            .checked_sub(Duration::from_millis((s.now - s.last_seen).max(0) as u64))
+    });
     match best {
-        Some(s) if s.last_seen > 0 && s.engine_now() - s.last_seen <= QUIET_MS => (s.rows.clone(), s.engine_now()),
+        Some(s) if s.last_seen > 0 && s.engine_now() - s.last_seen <= QUIET_MS => {
+            (s.rows.clone(), s.engine_now())
+        }
         _ => (Vec::new(), 0),
     }
 }
 
 /// The rows to draw: ready ones left out when asked (the Java's `ProcOverlay.visible`).
 pub fn visible(all: Vec<Row>, hide_ready: bool, now: i64) -> Vec<Row> {
-    all.into_iter().filter(|r| !(hide_ready && r.ready(now))).collect()
+    all.into_iter()
+        .filter(|r| !(hide_ready && r.ready(now)))
+        .collect()
 }
 
 pub fn scale(app: &PupApp) -> f64 {
@@ -130,7 +135,11 @@ pub fn show(app: &mut PupApp, ctx: &egui::Context) {
         current(&app.state.procs)
     };
     let compact = app.settings.flag("proc.overlay.compact", false);
-    let rows = visible(rows, app.settings.flag("proc.overlay.hideReady", false), now);
+    let rows = visible(
+        rows,
+        app.settings.flag("proc.overlay.hideReady", false),
+        now,
+    );
     if rows.is_empty() {
         return;
     }
@@ -151,14 +160,20 @@ pub fn show(app: &mut PupApp, ctx: &egui::Context) {
         .with_min_inner_size(size)
         .with_max_inner_size(size);
     let saved = (
-        app.settings.get("proc.overlay.x").and_then(|v| v.trim().parse::<i32>().ok()),
-        app.settings.get("proc.overlay.y").and_then(|v| v.trim().parse::<i32>().ok()),
+        app.settings
+            .get("proc.overlay.x")
+            .and_then(|v| v.trim().parse::<i32>().ok()),
+        app.settings
+            .get("proc.overlay.y")
+            .and_then(|v| v.trim().parse::<i32>().ok()),
     );
     b = match saved {
         (Some(x), Some(y)) => b.with_position(Pos2::new(x as f32, y as f32)),
         _ => {
             // the right of the screen, a little down (the Java's first place)
-            let screen = ctx.input(|i| i.viewport().monitor_size).unwrap_or(Vec2::new(1920.0, 1080.0));
+            let screen = ctx
+                .input(|i| i.viewport().monitor_size)
+                .unwrap_or(Vec2::new(1920.0, 1080.0));
             b.with_position(Pos2::new((screen.x - FULL_W - 30.0).max(0.0), 150.0))
         }
     };
@@ -194,8 +209,10 @@ pub fn show(app: &mut PupApp, ctx: &egui::Context) {
             let moved = app.proc_ui.saved_at.is_none_or(|s| s.distance(at) > 1.0);
             let differs = saved != (Some(at.x.round() as i32), Some(at.y.round() as i32));
             if moved && differs && app.proc_ui.saved_at.is_some() {
-                app.settings.set("proc.overlay.x", (at.x.round() as i32).to_string());
-                app.settings.set("proc.overlay.y", (at.y.round() as i32).to_string());
+                app.settings
+                    .set("proc.overlay.x", (at.x.round() as i32).to_string());
+                app.settings
+                    .set("proc.overlay.y", (at.y.round() as i32).to_string());
                 app.save_settings();
             }
             app.proc_ui.saved_at = Some(at);
@@ -218,7 +235,13 @@ fn draw_box(app: &mut PupApp, ui: &mut egui::Ui, rows: &[Row], now: i64, compact
     let (w, h) = (base.x, base.y);
     let whole = r(0.0, 0.0, w, h);
     let p = ui.painter().clone();
-    p.rect(whole.shrink(0.5), CornerRadius::same((7.0 * kf) as u8), BG, Stroke::new(1.0, EDGE), egui::StrokeKind::Inside);
+    p.rect(
+        whole.shrink(0.5),
+        CornerRadius::same((7.0 * kf) as u8),
+        BG,
+        Stroke::new(1.0, EDGE),
+        egui::StrokeKind::Inside,
+    );
     let close;
     if compact {
         let mut x = 6.0;
@@ -227,19 +250,45 @@ fn draw_box(app: &mut PupApp, ui: &mut egui::Ui, rows: &[Row], now: i64, compact
             x += ICON + 6.0;
         }
         close = r(w - 16.0, 2.0, 14.0, 16.0);
-        p.text(close.center(), egui::Align2::CENTER_CENTER, "×", draw::bold(12.0 * kf), MUTED);
+        p.text(
+            close.center(),
+            egui::Align2::CENTER_CENTER,
+            "×",
+            draw::bold(12.0 * kf),
+            MUTED,
+        );
     } else {
-        p.text(at(12.0, 14.5), egui::Align2::LEFT_CENTER, "Proc cooldowns", draw::bold(12.0 * kf), PINK);
+        p.text(
+            at(12.0, 14.5),
+            egui::Align2::LEFT_CENTER,
+            "Proc cooldowns",
+            draw::bold(12.0 * kf),
+            PINK,
+        );
         close = r(w - 24.0, 4.0, 20.0, 20.0);
-        p.text(close.center(), egui::Align2::CENTER_CENTER, "×", draw::bold(13.0 * kf), TEXT);
+        p.text(
+            close.center(),
+            egui::Align2::CENTER_CENTER,
+            "×",
+            draw::bold(13.0 * kf),
+            TEXT,
+        );
         let mut y = 28.0;
         for row in rows {
             slot(app, ui, &p, row, r(10.0, y, ICON, ICON), now, false, kf);
             let tx = 10.0 + ICON + 10.0;
             let ready = row.ready(now);
-            let right = if ready { "Ready".to_string() } else { clock(row.left_ms(now)) };
+            let right = if ready {
+                "Ready".to_string()
+            } else {
+                clock(row.left_ms(now))
+            };
             let right_font = draw::bold(if ready { 12.0 } else { 16.0 } * kf);
-            let rw = p.layout_no_wrap(right.clone(), right_font.clone(), TEXT).size().x / kf;
+            let rw = p
+                .layout_no_wrap(right.clone(), right_font.clone(), TEXT)
+                .size()
+                .x
+                / kf;
             p.text(
                 at(w - 12.0, y + ICON / 2.0),
                 egui::Align2::RIGHT_CENTER,
@@ -249,7 +298,11 @@ fn draw_box(app: &mut PupApp, ui: &mut egui::Ui, rows: &[Row], now: i64, compact
             );
             let max_text = (w - 12.0 - rw - 8.0 - tx) * kf;
             let shiny = row.name.ends_with("(Shiny)");
-            let name = if shiny { row.name[..row.name.len() - 7].trim() } else { row.name.as_str() };
+            let name = if shiny {
+                row.name[..row.name.len() - 7].trim()
+            } else {
+                row.name.as_str()
+            };
             let mut sub = match row.family {
                 Family::Amulet => "Soul Concentration".to_string(),
                 Family::Matrix => "Invulnerable when low".to_string(),
@@ -260,15 +313,32 @@ fn draw_box(app: &mut PupApp, ui: &mut egui::Ui, rows: &[Row], now: i64, compact
             if shiny {
                 sub = format!("Shiny · {sub}");
             }
-            fit_text(&p, at(tx, y + 12.5), name, draw::bold(13.0 * kf), TEXT, max_text);
-            fit_text(&p, at(tx, y + 29.5), &sub, draw::text(11.0 * kf), MUTED, max_text);
+            fit_text(
+                &p,
+                at(tx, y + 12.5),
+                name,
+                draw::bold(13.0 * kf),
+                TEXT,
+                max_text,
+            );
+            fit_text(
+                &p,
+                at(tx, y + 29.5),
+                &sub,
+                draw::text(11.0 * kf),
+                MUTED,
+                max_text,
+            );
             y += ICON + 10.0;
         }
     }
     // the resize grip: three short diagonal lines in the corner
     let grip_col = Color32::from_white_alpha(70);
     for d in [4.0, 7.0, 10.0] {
-        p.line_segment([at(w - 3.0, h - 3.0 - d), at(w - 3.0 - d, h - 3.0)], Stroke::new(1.0, grip_col));
+        p.line_segment(
+            [at(w - 3.0, h - 3.0 - d), at(w - 3.0 - d, h - 3.0)],
+            Stroke::new(1.0, grip_col),
+        );
     }
     let grip = r(w - 14.0, h - 14.0, 14.0, 14.0);
 
@@ -294,7 +364,11 @@ fn draw_box(app: &mut PupApp, ui: &mut egui::Ui, rows: &[Row], now: i64, compact
         let start_h = h * *start as f32;
         let by_w = (start_w + moved.x) / start_w;
         let by_h = (start_h + moved.y) / start_h;
-        let by = by_w.max(if moved.y.abs() > moved.x.abs() { by_h } else { by_w });
+        let by = by_w.max(if moved.y.abs() > moved.x.abs() {
+            by_h
+        } else {
+            by_w
+        });
         let s = clamp_scale(*start * by as f64);
         app.settings.set("proc.overlay.scale", format!("{s:.2}"));
         if resp.drag_stopped() || !ui.input(|i| i.pointer.any_down()) {
@@ -306,13 +380,24 @@ fn draw_box(app: &mut PupApp, ui: &mut egui::Ui, rows: &[Row], now: i64, compact
         app.settings.set("proc.overlay.scale", "1.00");
         app.save_settings();
     }
-    if resp.clicked() && resp.interact_pointer_pos().is_some_and(|c| close.contains(c)) {
+    if resp.clicked()
+        && resp
+            .interact_pointer_pos()
+            .is_some_and(|c| close.contains(c))
+    {
         turn_off(app);
     }
 }
 
 /// Text cut short with "…" to fit (the Java's `fit`).
-fn fit_text(p: &egui::Painter, left_center: Pos2, s: &str, font: egui::FontId, col: Color32, max: f32) {
+fn fit_text(
+    p: &egui::Painter,
+    left_center: Pos2,
+    s: &str,
+    font: egui::FontId,
+    col: Color32,
+    max: f32,
+) {
     let width = |t: &str| p.layout_no_wrap(t.to_string(), font.clone(), col).size().x;
     let mut t = s.to_string();
     if width(&t) > max {
@@ -326,7 +411,16 @@ fn fit_text(p: &egui::Painter, left_center: Pos2, s: &str, font: egui::FontId, c
 
 /// One item: its sprite, the draining wedge and the outline (pink when ready); the time on it when compact.
 #[allow(clippy::too_many_arguments)]
-fn slot(app: &mut PupApp, ui: &egui::Ui, p: &egui::Painter, row: &Row, rect: Rect, now: i64, time_on_icon: bool, k: f32) {
+fn slot(
+    app: &mut PupApp,
+    ui: &egui::Ui,
+    p: &egui::Painter,
+    row: &Row,
+    rect: Rect,
+    now: i64,
+    time_on_icon: bool,
+    k: f32,
+) {
     let round = CornerRadius::same((5.0 * k) as u8);
     p.rect_filled(rect, round, SLOT);
     let inner = Rect::from_center_size(rect.center(), Vec2::splat((ICON - 8.0) * k));
@@ -337,14 +431,30 @@ fn slot(app: &mut PupApp, ui: &egui::Ui, p: &egui::Painter, row: &Row, rect: Rec
         if time_on_icon {
             let t = short_clock(row.left_ms(now));
             let font = draw::bold(12.0 * k);
-            p.text(rect.center() + Vec2::splat(k), egui::Align2::CENTER_CENTER, &t, font.clone(), Color32::from_black_alpha(170));
+            p.text(
+                rect.center() + Vec2::splat(k),
+                egui::Align2::CENTER_CENTER,
+                &t,
+                font.clone(),
+                Color32::from_black_alpha(170),
+            );
             p.text(rect.center(), egui::Align2::CENTER_CENTER, &t, font, TEXT);
         }
     }
     if ready {
-        p.rect_stroke(rect.shrink(k), round, Stroke::new(2.0 * k, PINK), egui::StrokeKind::Inside);
+        p.rect_stroke(
+            rect.shrink(k),
+            round,
+            Stroke::new(2.0 * k, PINK),
+            egui::StrokeKind::Inside,
+        );
     } else {
-        p.rect_stroke(rect, round, Stroke::new(k, Color32::from_white_alpha(38)), egui::StrokeKind::Inside);
+        p.rect_stroke(
+            rect,
+            round,
+            Stroke::new(k, Color32::from_white_alpha(38)),
+            egui::StrokeKind::Inside,
+        );
     }
 }
 

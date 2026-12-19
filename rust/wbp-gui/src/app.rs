@@ -173,7 +173,11 @@ impl PupApp {
         }
         // a proc, or ready again (Java 2.34.50): its sound, when that's on
         if let Msg::Event(wbp_app::Event::Proc { ready, .. }) = &m {
-            let key = if *ready { "proc.readySound" } else { "proc.sound" };
+            let key = if *ready {
+                "proc.readySound"
+            } else {
+                "proc.sound"
+            };
             if self.settings.flag(key, false) && self.replay.is_none() {
                 let level = crate::sound::Level::of(&self.settings);
                 let dir = crate::sound::folder(&live::data_dir(&self.settings));
@@ -228,6 +232,11 @@ impl PupApp {
             }
             None => {}
         }
+    }
+
+    /// A line in the pup's diary (Home).
+    pub fn note(&mut self, line: String) {
+        self.state.note(line);
     }
 
     /// New diary lines to the Bag Diary, while it's on.

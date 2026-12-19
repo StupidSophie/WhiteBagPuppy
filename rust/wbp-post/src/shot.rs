@@ -11,7 +11,9 @@ pub fn is_game(title: &str, class: &str) -> bool {
     if !(t.contains("rotmg") || t.contains("realm of the mad god")) {
         return false;
     }
-    if ["white bag pup", "chrome", "firefox", "edge"]
+    // the pup's own window, under either name (Java 2.34.51)
+    let me = wbp_core::app_name::get().to_lowercase();
+    if ["white bag pup", me.as_str(), "chrome", "firefox", "edge"]
         .iter()
         .any(|w| t.contains(w))
     {

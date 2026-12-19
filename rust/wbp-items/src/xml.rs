@@ -363,11 +363,8 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
             }
             Event::End(_) => {
                 for o in stack.iter_mut() {
-                    if o.cooldowns.last().is_some_and(|c| c.0 == depth) {
-                        let (_, text, has_child) = o.cooldowns.pop().unwrap();
-                        if !has_child {
-                            o.cooldown = o.cooldown.max(cooldown_seconds(&text));
-                        }
+                    if let Some((_, text, false)) = o.cooldowns.pop_if(|c| c.0 == depth) {
+                        o.cooldown = o.cooldown.max(cooldown_seconds(&text));
                     }
                 }
                 if let Some(top) = stack.last_mut() {

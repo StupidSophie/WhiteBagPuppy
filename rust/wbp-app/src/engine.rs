@@ -588,7 +588,7 @@ impl Engine {
                 wbp_core::procs::Signal::Ready(f) => (f, true),
             };
             self.emit(Event::Proc {
-                account: account.clone(),
+                account,
                 family,
                 ready,
             });

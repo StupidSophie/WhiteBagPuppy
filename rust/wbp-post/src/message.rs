@@ -9,7 +9,8 @@ use wbp_core::enchant::Rarity as Enchant;
 use wbp_items::Items;
 
 /// The name posts are made under.
-pub const USERNAME: &str = "White Bag Puppy";
+/// The usual name posts go out under; they use the app name now (`wbp_core::app_name`, Java 2.34.51).
+pub const USERNAME: &str = wbp_core::app_name::DEFAULT;
 const PAW: &str = "\u{1F43E}";
 const BARKS: [&str; 6] = [
     "*woof woof!* look what i fetched for you~ \u{1F9B4}",
@@ -310,7 +311,10 @@ pub fn bag_json(
     }
     let kind = drop.kind;
     let mut sb = String::from("{");
-    sb.push_str(&format!("\"username\":{},", json_str(USERNAME)));
+    sb.push_str(&format!(
+        "\"username\":{},",
+        json_str(&wbp_core::app_name::get())
+    ));
     mention(&mut sb, mention_id);
     sb.push_str("\"embeds\":[{");
     if pics.icon {
@@ -369,7 +373,10 @@ pub fn bag_json(
 /// A test post, so someone can check their webhook works.
 pub fn test_json(mention_id: Option<&str>, game_shot: bool) -> String {
     let mut sb = String::from("{");
-    sb.push_str(&format!("\"username\":{},", json_str(USERNAME)));
+    sb.push_str(&format!(
+        "\"username\":{},",
+        json_str(&wbp_core::app_name::get())
+    ));
     mention(&mut sb, mention_id);
     sb.push_str("\"embeds\":[{");
     sb.push_str(&format!("\"title\":{},", json_str("\u{1F436} *arf arf!*")));

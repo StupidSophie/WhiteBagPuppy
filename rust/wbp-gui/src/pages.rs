@@ -1030,7 +1030,8 @@ fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
             ui,
             &pal,
             &format!(
-                "White Bag Puppy in Rust {}. Settings are shared with the Java pup: {file}.",
+                "{} in Rust {}. Settings are shared with the Java pup: {file}.",
+                wbp_core::app_name::get(),
                 env!("CARGO_PKG_VERSION")
             ),
         );
@@ -1150,10 +1151,20 @@ fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
              drag its corner to make it bigger or smaller (double-click the corner for normal size); the × turns it off.",
         );
         ui.add_space(8.0);
-        if widgets::switch(ui, &pal, &mut on, "Show proc cooldowns (Protective Matrix, Amulet of Restoration)") {
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut on,
+            "Show proc cooldowns (Protective Matrix, Amulet of Restoration)",
+        ) {
             picked.push(("proc.overlay", on));
         }
-        if widgets::switch(ui, &pal, &mut compact, "Compact layout (icons only, time on the icon)") {
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut compact,
+            "Compact layout (icons only, time on the icon)",
+        ) {
             picked.push(("proc.overlay.compact", compact));
         }
         if widgets::switch(
@@ -1164,7 +1175,12 @@ fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
         ) {
             picked.push(("proc.overlay.hideReady", hide));
         }
-        if widgets::switch(ui, &pal, &mut sound, "Play a sound when one procs (your own: sounds/proc.wav)") {
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut sound,
+            "Play a sound when one procs (your own: sounds/proc.wav)",
+        ) {
             picked.push(("proc.sound", sound));
         }
         if widgets::switch(
@@ -1203,6 +1219,30 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
         app.settings.set("theme.dark", dark.to_string());
         app.save_settings();
         app.restyle(ui.ctx());
+    }
+    // the name it goes by (Java 2.34.51): the title bar, its pages and the posts it sends to Discord
+    let mut ouppy = wbp_core::app_name::get() == wbp_core::app_name::OUPPY;
+    if widgets::switch(
+        ui,
+        &pal,
+        &mut ouppy,
+        &format!("Call me {}", wbp_core::app_name::OUPPY),
+    ) {
+        let name = if ouppy {
+            wbp_core::app_name::OUPPY
+        } else {
+            wbp_core::app_name::DEFAULT
+        };
+        wbp_core::app_name::set(name);
+        if wbp_core::app_name::is_custom() {
+            app.settings.set("app.name", name);
+        } else {
+            app.settings.remove("app.name");
+        }
+        app.save_settings();
+        ui.ctx()
+            .send_viewport_cmd(egui::ViewportCommand::Title(name.to_string()));
+        app.note(format!("*boop* I'm {name} now!"));
     }
     ui.add_space(10.0);
     ui.label(

@@ -1682,7 +1682,7 @@ impl Contest {
         use wbp_post_json::json_str;
         format!(
             "{{\"username\":{},\"embeds\":[{{\"title\":{},\"description\":{},\"color\":{}{}}}]}}",
-            json_str("White Bag Puppy"),
+            json_str(&wbp_core::app_name::get()),
             json_str(if died {
                 "Contest run over"
             } else {

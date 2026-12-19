@@ -113,7 +113,7 @@ impl State {
         self.accounts.get(self.playing)
     }
 
-    fn note(&mut self, line: String) {
+    pub fn note(&mut self, line: String) {
         self.note_for(line, None);
     }
 

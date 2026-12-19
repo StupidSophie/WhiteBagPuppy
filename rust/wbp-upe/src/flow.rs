@@ -225,7 +225,7 @@ pub fn died(
 fn note_json(title: &str, description: &str, color: u32) -> String {
     format!(
         "{{\"username\":{},\"embeds\":[{{\"title\":{},\"description\":{},\"color\":{color}}}]}}",
-        json_str("White Bag Puppy"),
+        json_str(&wbp_core::app_name::get()),
         json_str(title),
         json_str(description)
     )

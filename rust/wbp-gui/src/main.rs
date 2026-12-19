@@ -21,8 +21,8 @@ mod live;
 mod me;
 mod pages;
 mod pats;
-mod proc_overlay;
 mod picture;
+mod proc_overlay;
 mod pup_art;
 mod sidebar;
 mod sound;
@@ -54,16 +54,19 @@ fn main() -> eframe::Result {
     // the window's icon: the one picked on Settings ("app.icon", shared with the Java pup)
     let (settings, _) = wbp_app::Settings::load(&opts.settings);
     let icon = app::icon_data(app_icon::Icon::of(settings.get("app.icon")));
+    // the name it goes by (Java 2.34.51): the title bar, its pages and its posts
+    wbp_core::app_name::set(wbp_core::app_name::from_setting(settings.get("app.name")));
+    let name = wbp_core::app_name::get();
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("White Bag Puppy")
+            .with_title(name.clone())
             .with_inner_size([1100.0, 760.0])
             .with_min_inner_size([640.0, 280.0])
             .with_icon(icon),
         ..Default::default()
     };
     eframe::run_native(
-        "White Bag Puppy",
+        &name,
         native,
         Box::new(move |cc| Ok(Box::new(app::PupApp::new(cc, opts)))),
     )

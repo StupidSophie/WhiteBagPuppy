@@ -5,6 +5,7 @@
 //! against it: `tests/java_parity.rs` feeds both the same inputs. Time is passed in (ms) instead of read from a clock,
 //! so a session can be replayed exactly.
 
+pub mod app_name;
 pub mod bags;
 pub mod characters;
 pub mod chat;
