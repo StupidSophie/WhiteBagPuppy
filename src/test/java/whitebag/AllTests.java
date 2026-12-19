@@ -398,6 +398,18 @@ public final class AllTests {
             expectEq(0, ProcOverlay.visible(w.rows(), true, now[0] + 200_000).size(), "hide-when-ready leaves ready items out");
             expectEq(1, ProcOverlay.visible(w.rows(), false, now[0] + 200_000).size(), "otherwise ready items stay");
             expectEq(true, ProcWatch.live(now[0] - 2000, now[0]), "the box stays while the game is talking");
+            // standing still: the game's ticks say nothing about you, but they still keep the box up
+            ProcWatch still = new ProcWatch(() -> "acct.still");
+            packets.incoming.CreateSuccessPacket cs = new packets.incoming.CreateSuccessPacket();
+            cs.objectId = 77;
+            Bus stillBus = new Bus();
+            still.register(stillBus);
+            stillBus.emit(cs);
+            long t0 = now[0];
+            now[0] += 30_000;
+            still.onNewTick(new packets.incoming.NewTickPacket());
+            expectEq(true, ProcWatch.live(still.lastSeen(), now[0]), "an empty tick keeps the box up while you stand still");
+            now[0] = t0;
             expectEq(false, ProcWatch.live(now[0] - 9000, now[0]), "and hides a few seconds after the game closes");
             // the cooldown runs out while you stay: the ready sound, once
             java.util.List<ProcWatch.Family> ready = new java.util.ArrayList<>();

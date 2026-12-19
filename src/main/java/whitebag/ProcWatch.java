@@ -178,6 +178,9 @@ final class ProcWatch {
 
     void onNewTick(Packet packet) {
         NewTickPacket p = (NewTickPacket) packet;
+        // the game sends a tick several times a second in every area, even when nothing about you changed (standing
+        // still at full HP sends nothing about you): any tick means you're still playing, so the box stays up
+        if (myId != -1) lastSeen = clock.getAsLong();
         if (p.status == null) return;
         for (ObjectStatusData s : p.status) {
             synchronized (this) {
