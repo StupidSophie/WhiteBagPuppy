@@ -6,16 +6,18 @@ import java.io.File;
  * How the pup is started: the Java settings it runs with, and the small White Bag Puppy.exe launcher.
  *
  * <ul>
- *   <li>{@link #FLAGS}: the simple collector needs ~40 MB less than Java's default, the two ratios make Java hand
- *   unused memory back to Windows, the small starting size lets it shrink that far, and no Direct3D for Java's drawing
- *   saves memory too. Kept in step with FLAGS in installer/wbp.c.</li>
+ *   <li>{@link #FLAGS}: the simple collector needs ~40 MB less than Java's default; the ratios make Java hand unused
+ *   memory back to Windows, all at once rather than a bit per clean-up (ShrinkHeapInSteps off), with a smaller area for
+ *   brand-new objects (NewRatio); the small starting size lets it shrink that far; no Direct3D for Java's drawing saves
+ *   memory too. On a test like the pup (170 MB in use after a start-up peak): 986 MB held before, 262 MB after one
+ *   clean-up. Kept in step with FLAGS in installer/wbp.c.</li>
  *   <li>{@link #launcher()}: White Bag Puppy.exe in the install folder runs Java inside itself (so Task Manager shows
  *   "White Bag Puppy", not "OpenJDK Platform binary") and says where it is; restarts and start-up shortcuts use it.</li>
  * </ul>
  */
 final class Jvm {
-    static final String[] FLAGS = {"-Xms32m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30",
-            "-Dsun.java2d.d3d=false"};
+    static final String[] FLAGS = {"-Xms32m", "-XX:+UseSerialGC", "-XX:-ShrinkHeapInSteps", "-XX:NewRatio=4",
+            "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20", "-Dsun.java2d.d3d=false"};
 
     private Jvm() {
     }
