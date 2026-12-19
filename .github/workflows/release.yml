@@ -49,7 +49,7 @@ jobs:
         # the exe goes up as WhiteBagPuppy.exe (GitHub would turn the spaces in "White Bag Puppy.exe" into dots)
         run: |
           cp "build/White Bag Puppy.exe" build/WhiteBagPuppy.exe
-          gh release upload "$TAG" build/WhiteBagPuppy.jar build/WhiteBagPuppy.exe --clobber
+          gh release upload "$TAG" build/WhiteBagPuppy.jar build/WhiteBagPuppy.exe build/WhiteBagPuppyLauncher.exe --clobber   # the launcher: for the self-updater
       - name: Put the exe on femcore.gay
         env:
           FEMCORE_TOKEN: ${{ secrets.FEMCORE_TOKEN }}

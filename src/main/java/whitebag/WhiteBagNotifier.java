@@ -2100,6 +2100,7 @@ public class WhiteBagNotifier {
                     // nothing to back up yet
                 }
                 java.io.File got = Updater.download(url, jar);
+                Updater.downloadLauncher(url, jar); // the small White Bag Puppy.exe too, when the exe installed the pup
                 pendingUpdate = got;
                 pendingTag = tag;
                 SwingUtilities.invokeLater(() -> {
@@ -2177,6 +2178,7 @@ public class WhiteBagNotifier {
                     // nothing to back up yet
                 }
                 java.io.File got = Updater.download(url, jar);
+                Updater.downloadLauncher(url, jar); // the small White Bag Puppy.exe too, when the exe installed the pup
                 Updater.handOver(jar, got);
                 SwingUtilities.invokeLater(() -> {
                     log("*wags* got it! Restarting on the new version...");
@@ -2380,6 +2382,7 @@ public class WhiteBagNotifier {
 
     private void buildGui() {
         loadSettings();
+        Updater.adoptLauncher(UpdateCheck.repo(settings.getProperty("update.repo"))); // Task Manager name, once (see there)
         AppName.set(AppName.OUPPY.equals(settings.getProperty("app.name")) ? AppName.OUPPY : AppName.DEFAULT);
         AppName.onChange = () -> SwingUtilities.invokeLater(() -> {
             if (frame != null) {

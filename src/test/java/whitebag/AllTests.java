@@ -572,6 +572,17 @@ public final class AllTests {
             expectEq(true, FightLog.loaded(), "the history page reads them");
             expectEq(false, FightLog.forgetIfIdle(System.currentTimeMillis()), "and keeps them while it's in use");
             expectEq(true, FightLog.forgetIfIdle(System.currentTimeMillis() + FightLog.FORGET_AFTER_MS + 1), "then lets them go");
+            // the self-updater's launcher: a small Windows program, never the whole installer
+            byte[] exe = new byte[100_000];
+            exe[0] = 'M';
+            exe[1] = 'Z';
+            expectEq(true, Updater.looksLikeLauncher(exe), "the launcher is taken");
+            byte[] installer = java.util.Arrays.copyOf(exe, exe.length);
+            System.arraycopy("WBPPAYL1".getBytes(java.nio.charset.StandardCharsets.US_ASCII), 0, installer, installer.length - 8, 8);
+            expectEq(false, Updater.looksLikeLauncher(installer), "the whole installer isn't");
+            expectEq(false, Updater.looksLikeLauncher("<html>not found</html>".getBytes(java.nio.charset.StandardCharsets.UTF_8)), "nor an error page");
+            String script = Updater.launcherScript(new java.io.File("C:\\Pup"));
+            expectEq(true, script.contains("$s.TargetPath -ieq $javaw") && script.contains("'--startup'"), "only the pup's own shortcuts are moved to it");
         } catch (java.io.IOException ex) {
             expectEq("", ex.toString(), "read installer/wbp.c");
         }

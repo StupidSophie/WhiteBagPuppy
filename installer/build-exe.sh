@@ -28,4 +28,6 @@ cp "$HERE/pup.ico" "$WORK/payload/pup.ico"
 cp "$HERE/payload-README.txt" "$WORK/payload/README.txt"
 
 python3 "$HERE/build.py" "$WORK/payload" "$WORK/stub.exe" "$OUT/White Bag Puppy.exe" "$VERSION"
+# the launcher on its own too: the pup's self-updater fetches it from the release (WhiteBagPuppyLauncher.exe)
+cp "$WORK/stub.exe" "$OUT/WhiteBagPuppyLauncher.exe"
 rm -rf "$WORK"
