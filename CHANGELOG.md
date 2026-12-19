@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.53
+
+- **New:** a bigger wardrobe for the pup: 10 fur colours, and 10 colours for its collar and for outfits (bow tie, bandana, scarf, capes, pyjamas, festive jumper, hoodie and tutu; each outfit remembers its own). Find them under Me > Wardrobe. Some are there for everyone; the rest unlock with badges, like the hats. The pup wears them everywhere it shows up.
+
 ## 2.34.52
 
 - **Fixed:** the pup uses far less memory while idle. It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows sooner, runs Java with lighter settings, keeps a big background.png at your screen's size instead of its full size, and only loads your old DPS boards while the DPS history page is open.
