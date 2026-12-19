@@ -342,7 +342,7 @@ final class KillsPage extends MoreTabs.Page {
             list.add(note("And " + (rows.size() - 60) + " more. Search to find one."));
         }
         gap(10);
-        list.add(note("Counts bosses you hit that died, realm events included (matched against RealmStock's event list). \"% damage\" is the most of a boss's damage "
+        list.add(note("Counts bosses you hit that died, realm events included" + (Features.REALM_FEEDS ? " (matched against RealmStock's event list)." : ".") + " \"% damage\" is the most of a boss's damage "
                 + "you've done in one kill, \"Top dmg\" is how often you did the most damage of the group, "
                 + "and \"Fastest\" is the shortest fight from first hit to kill. Saved in dps-log.txt."));
     }

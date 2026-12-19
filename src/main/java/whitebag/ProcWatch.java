@@ -88,6 +88,13 @@ final class ProcWatch {
 
     /** Told when an item procs (plays the proc sound, when that's on). */
     static volatile java.util.function.Consumer<Family> onProc = f -> { };
+    /**
+     * Told when a cooldown runs out by itself (plays the ready sound, when that's on). Never for the reset you get from
+     * changing area or taking a portal: that clears the cooldown instead of letting it run out.
+     */
+    static volatile java.util.function.Consumer<Family> onReady = f -> { };
+    /** Cooldown key -> the ready time already told about, so each cooldown is told once. */
+    private final java.util.Map<String, Long> toldReady = new java.util.HashMap<>();
     /** Clock, swappable for tests. */
     static java.util.function.LongSupplier clock = System::currentTimeMillis;
 
@@ -171,6 +178,15 @@ final class ProcWatch {
 
     void onNewTick(Packet packet) {
         NewTickPacket p = (NewTickPacket) packet;
+        // the game sends a tick several times a second in every area, even when nothing about you changed (standing
+        // still at full HP sends nothing about you): any tick means you're still playing, so the box stays up
+        if (myId != -1) {
+            long now = clock.getAsLong();
+            lastSeen = now;
+            synchronized (this) {
+                checkReady(now);   // on every tick, so the ready sound is on time even while you stand still
+            }
+        }
         if (p.status == null) return;
         for (ObjectStatusData s : p.status) {
             synchronized (this) {
@@ -185,6 +201,7 @@ final class ProcWatch {
         if (stats == null) return;
         long now = clock.getAsLong();
         lastSeen = now;
+        checkReady(now);
         int newCond = cond;
         boolean hpChanged = false;
         for (StatData d : stats) {
@@ -211,6 +228,22 @@ final class ProcWatch {
         // Amulet of Restoration: Invulnerable below 20% HP (it heals 120 at once, so allow for that)
         double healed = maxHp > 0 ? 120.0 / maxHp : 0;
         if (low <= Family.AMULET.belowHp + healed + 0.05) start(Family.AMULET, now);
+    }
+
+    /** A cooldown you're still wearing the item for ran out while you stayed in the area: say so once. */
+    private void checkReady(long now) {
+        for (Family f : Family.values()) {
+            String key = key(f);
+            if (key == null) continue;
+            long until = store.until(key);
+            if (until <= 0 || now < until || Long.valueOf(until).equals(toldReady.get(key))) continue;
+            toldReady.put(key, until);
+            if (worn(f) <= 0) continue;
+            try {
+                onReady.accept(f);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     /** The lowest your HP has been in the last two seconds, as a fraction (1 when not known). */

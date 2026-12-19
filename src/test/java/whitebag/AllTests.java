@@ -29,6 +29,7 @@ public final class AllTests {
         noStForging();
         noAgentsOfOryx();
         procCooldowns();
+        realmFeedsOff();
         guessBagPlace();
         divineRarity();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -398,7 +399,51 @@ public final class AllTests {
             expectEq(0, ProcOverlay.visible(w.rows(), true, now[0] + 200_000).size(), "hide-when-ready leaves ready items out");
             expectEq(1, ProcOverlay.visible(w.rows(), false, now[0] + 200_000).size(), "otherwise ready items stay");
             expectEq(true, ProcWatch.live(now[0] - 2000, now[0]), "the box stays while the game is talking");
+            // standing still: the game's ticks say nothing about you, but they still keep the box up
+            ProcWatch still = new ProcWatch(() -> "acct.still");
+            packets.incoming.CreateSuccessPacket cs = new packets.incoming.CreateSuccessPacket();
+            cs.objectId = 77;
+            Bus stillBus = new Bus();
+            still.register(stillBus);
+            stillBus.emit(cs);
+            long t0 = now[0];
+            now[0] += 30_000;
+            still.onNewTick(new packets.incoming.NewTickPacket());
+            expectEq(true, ProcWatch.live(still.lastSeen(), now[0]), "an empty tick keeps the box up while you stand still");
+            // a cooldown running out while you stand still: the next tick (a fraction of a second) plays the ready sound
+            java.util.List<ProcWatch.Family> onTime = new java.util.ArrayList<>();
+            java.util.function.Consumer<ProcWatch.Family> keepReady = ProcWatch.onReady;
+            ProcWatch.onReady = onTime::add;
+            still.names = id -> names.getOrDefault(id, "");
+            still.read(procStats(101, -1, 1000, 1000, 0), false);
+            ProcWatch.store.put("acct.still." + ProcWatch.Family.MATRIX.name(), now[0] - 180_000, now[0] + 100);
+            now[0] += 150;
+            still.onNewTick(new packets.incoming.NewTickPacket());
+            ProcWatch.onReady = keepReady;
+            expectEq("[MATRIX]", onTime.toString(), "the ready sound comes on the next tick, not when you next move");
+            now[0] = t0;
             expectEq(false, ProcWatch.live(now[0] - 9000, now[0]), "and hides a few seconds after the game closes");
+            // the cooldown runs out while you stay: the ready sound, once
+            java.util.List<ProcWatch.Family> ready = new java.util.ArrayList<>();
+            java.util.function.Consumer<ProcWatch.Family> oldOnReady = ProcWatch.onReady;
+            ProcWatch.onReady = ready::add;
+            long backTo = now[0];
+            now[0] += 150_001;
+            w.read(procStats(101, 303, 1000, 1000, 0), true);
+            w.read(procStats(101, 303, 1000, 1000, 0), true);
+            expectEq("[MATRIX]", ready.toString(), "ready again in the same area: the ready sound, once");
+            // procs again, then a portal resets it: no ready sound for that
+            w.read(procStats(101, 303, 400, 1000, 0), true);
+            now[0] += 200;
+            w.read(procStats(101, 303, 400, 1000, ProcWatch.INVULNERABLE | ProcWatch.DAZED), true);
+            ready.clear();
+            w.areaChanged();
+            now[0] += 300_000;
+            w.read(procStats(101, 303, 1000, 1000, 0), false);
+            w.read(procStats(101, 303, 1000, 1000, 0), true);
+            expectEq("[]", ready.toString(), "a new area resetting it is silent");
+            ProcWatch.onReady = oldOnReady;
+            now[0] = backTo;
             // a portal or a new area: the game resets proc cooldowns
             w.areaChanged();
             expectEq(true, w.rows().get(0).ready(now[0]), "changing area makes the Matrix ready again");
@@ -461,5 +506,17 @@ public final class AllTests {
         s.statTypeNum = num;
         s.statValue = value;
         return s;
+    }
+
+    /** RealmStock and atti.network are switched off for now (Features.REALM_FEEDS): nothing fetched, no names from them. */
+    static void realmFeedsOff() {
+        System.out.println("Realm feeds switched off");
+        expectEq(false, Features.REALM_FEEDS, "RealmStock and atti.network are off");
+        expectEq(0, RealmStockFeed.eventNames().size(), "no RealmStock event names (the Kills tab uses the usual events)");
+        RealmStockFeed.start();
+        AttiFeed.start();
+        boolean feedThread = false;
+        for (Thread t : Thread.getAllStackTraces().keySet()) feedThread |= t.getName().equals("atti-feed") || t.getName().equals("realmstock-feed");
+        expectEq(false, feedThread, "starting them does nothing");
     }
 }

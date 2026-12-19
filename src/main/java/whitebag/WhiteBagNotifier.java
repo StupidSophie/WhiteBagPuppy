@@ -201,6 +201,7 @@ public class WhiteBagNotifier {
         @Override public void myDeath(Account a, DeathLog.Death d, String gearData) { onMyDeath(a, d, gearData); }
         @Override public void deathNotice(Account a, DeathNotice n) { onDeathNotice(a, n); }
         @Override public void wormholes(Account a, String where, java.util.Map<String, Integer> seen, String fresh) {
+            if (!Features.REALM_FEEDS) return;   // part of the Realms tab's wormhole pings, switched off for now
             java.util.List<String> parts = new java.util.ArrayList<>();
             for (java.util.Map.Entry<String, Integer> e : seen.entrySet()) parts.add(e.getKey() + (e.getValue() > 1 ? " \u00d7" + e.getValue() : ""));
             AttiFeed.myRealm = (where == null ? "your realm" : where) + ": " + String.join(", ", parts);
@@ -1767,6 +1768,14 @@ public class WhiteBagNotifier {
             if (procSound.isSelected()) Squeak.playProc(); // a little preview
         });
         section(home, procSound, 4);
+        Pixel.Check procReadySound = new Pixel.Check("Play a sound when it's ready again (not when a new area resets it; your own: sounds/proc-ready.wav)",
+                "true".equals(settings.getProperty("proc.readySound")));
+        procReadySound.addActionListener(e -> {
+            settings.setProperty("proc.readySound", String.valueOf(procReadySound.isSelected()));
+            saveSettings();
+            if (procReadySound.isSelected()) Squeak.playProcReady(); // a little preview
+        });
+        section(home, procReadySound, 4);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         Pixel.Check chatBadge = new Pixel.Check("Show Chat notification badge", !"false".equals(settings.getProperty("ui.chatBadge", "true")));
         chatBadge.addActionListener(e -> {
@@ -2365,6 +2374,9 @@ public class WhiteBagNotifier {
         procOverlay.start();
         ProcWatch.onProc = f -> {
             if ("true".equals(settings.getProperty("proc.sound"))) Squeak.playProc();
+        };
+        ProcWatch.onReady = f -> {
+            if ("true".equals(settings.getProperty("proc.readySound"))) Squeak.playProcReady();
         };
         GroupPage.prefs = settings; // the pages remember where you were
         GroupPage.save = this::saveSettings;
@@ -3350,6 +3362,7 @@ public class WhiteBagNotifier {
         Runnable ui = () -> {
             a.buildPanels();
             for (JComponent page : new JComponent[]{a.bagLog, a.chatPanel, a.dpsPanel, a.aboutPanel, a.questsPanel, a.vaultPage, a.lootPage, a.bookPage, a.finderPage, a.dungeonPage, a.killsPage, a.puzzlePage, a.badgesPage, a.wardrobePage, a.titlesPage, a.eventsPage, a.famePage, a.tradesPage, a.chestPage, a.holidayPage, a.fameBonusPage, a.playersPage, a.treasuryPage, a.dpsCalcPage, a.charactersPage, a.lootHistoryPage, a.shinyPage, a.contestPage, a.realmsPage}) {
+                if (page == null) continue;   // a tab that's switched off (Features)
                 page.putClientProperty("pixel.ownScroll", Boolean.TRUE); // these scroll inside themselves
             }
             // related pages share a tab, with a switch along the top
@@ -3369,7 +3382,9 @@ public class WhiteBagNotifier {
             GroupPage fame = new GroupPage(new String[]{"Fame", "Fame Bonuses"}, a.famePage, a.fameBonusPage);
             GroupPage badges = new GroupPage(new String[]{"Badges", "Titles", "Wardrobe"}, a.badgesPage, a.titlesPage, a.wardrobePage);
             a.meGroup = new GroupPage(new String[]{"Characters", "Quests", "Fame", "Vault", "Badges"}, chars, a.questsPanel, fame, a.treasuryPage, badges);
-            a.chatGroup = new GroupPage(new String[]{"Chat", "Trades", "Players", "Events", "Realms"}, a.chatPanel, a.tradesPage, a.playersPage, a.eventsPage, a.realmsPage);
+            a.chatGroup = Features.REALM_FEEDS
+                    ? new GroupPage(new String[]{"Chat", "Trades", "Players", "Events", "Realms"}, a.chatPanel, a.tradesPage, a.playersPage, a.eventsPage, a.realmsPage)
+                    : new GroupPage(new String[]{"Chat", "Trades", "Players"}, a.chatPanel, a.tradesPage, a.playersPage);
             for (JComponent page : new JComponent[]{bags, collection, chars, fame, badges, a.lootGroup, a.fightsGroup, a.meGroup, a.chatGroup}) {
                 page.putClientProperty("pixel.ownScroll", Boolean.TRUE);
             }

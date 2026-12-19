@@ -259,6 +259,7 @@ final class AttiFeed {
 
     /** Starts the background checker (safe to call more than once). */
     static synchronized void start() {
+        if (!Features.REALM_FEEDS) return;   // switched off for now (Features)
         if (poller != null && poller.isAlive()) return;
         poller = new Thread(AttiFeed::run, "atti-feed");
         poller.setDaemon(true);

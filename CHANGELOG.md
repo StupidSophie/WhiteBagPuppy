@@ -5,7 +5,8 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.50
 
-- **New:** proc cooldown overlay. When you wear a Protective Matrix (regular, Neo or shiny) or an Amulet of Restoration, a small box shows the item's sprite, a dark wedge that drains as the cooldown runs, and the time left; a pink outline means it's ready again. Like the game, the timers reset when you change area or take a portal. Off by default: turn it on in Settings > Proc cooldowns, where you can also pick a full or compact layout and hide ready items. Drag it anywhere, drag its corner to make it bigger or smaller (double-click the corner for normal size); the × turns it off. It can also play a sound when one procs (off by default; put your own sound in sounds/proc.wav).
+- **New:** proc cooldown overlay. When you wear a Protective Matrix (regular, Neo or shiny) or an Amulet of Restoration, a small box shows the item's sprite, a dark wedge that drains as the cooldown runs, and the time left; a pink outline means it's ready again. Like the game, the timers reset when you change area or take a portal. Off by default: turn it on in Settings > Proc cooldowns, where you can also pick a full or compact layout and hide ready items. Drag it anywhere, drag its corner to make it bigger or smaller (double-click the corner for normal size); the × turns it off. It can also play a sound when one procs, and another when it's ready again after its cooldown runs out (not when a new area resets it). Both are off by default; use your own with sounds/proc.wav and sounds/proc-ready.wav.
+- **Removed (for now):** the Events and Realms tabs, with everything from RealmStock and atti.network: realm event and key-pop pings, realm boss and closing-realm pings, and alien wormhole pings. The pup no longer contacts either site. Server names it already learned stay; it won't learn new ones from realm names for now.
 
 ## 2.34.49
 
