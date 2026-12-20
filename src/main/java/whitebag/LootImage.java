@@ -190,8 +190,13 @@ public final class LootImage {
      * under it. Null if no pictures are available.
      */
     static byte[] deathPng(int classType, int level, List<ItemInfo> gear) {
+        return deathPng(classType, 0, 0, 0, level, gear);
+    }
+
+    /** 2.34.54: the character as they looked when they died: their skin (0 = none) with their dyes, else the plain class. */
+    static byte[] deathPng(int classType, int skin, int tex1, int tex2, int level, List<ItemInfo> gear) {
         // drawn sharp, like the DPS boards
-        BufferedImage who = classType > 0 ? gameIcon(sprites.sprite(classType), SLOT, null) : null;
+        BufferedImage who = gameIcon(lookSprite(classType, skin, tex1, tex2), SLOT, null);
         List<BufferedImage> icons = new ArrayList<>();
         boolean any = who != null;
         for (ItemInfo i : gear) {
@@ -424,6 +429,20 @@ public final class LootImage {
     static BufferedImage gameIcon(BufferedImage src, int box, Color glow) {
         if (src == null || isBlank(src)) return null;
         return sharpIcon(src, box, glow);
+    }
+
+    /** A player's sprite: the skin (else the class), dyed when they wear dyes and the dyes can be drawn. */
+    static BufferedImage lookSprite(int classType, int skin, int tex1, int tex2) {
+        int type = skin > 0 ? skin : classType;
+        if (type <= 0) return null;
+        BufferedImage s = null;
+        try {
+            if (tex1 != 0 || tex2 != 0) s = DyedLook.sprite(type, tex1, tex2);
+        } catch (Throwable ignored) {
+        }
+        if (s == null) s = sprites.sprite(type);
+        if ((s == null || isBlank(s)) && type != classType && classType > 0) return lookSprite(classType, 0, tex1, tex2); // skin not in the game files yet
+        return s;
     }
 
     /** A box blur of radius r (alpha and colour). */

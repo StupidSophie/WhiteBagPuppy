@@ -402,6 +402,7 @@ final class Account {
                 d.gear = c.gear;
                 d.bags = c.bags;
                 d.stats = c.stats;
+                if (c.skin > 0 && c.skin != c.classType) d.skin = c.skin;
             }
             if (live != null && d.charId == me.charId()) {
                 if (d.classType < 0) d.classType = live.objectType;
@@ -410,6 +411,10 @@ final class Account {
                 if (lv > 0) d.level = lv;
                 if (fm >= 0) d.baseFame = fm;
                 d.seasonal = d.seasonal || Owned.seasonal(live);
+                int sk = live.i(packets.data.enums.StatType.SKIN_ID, -1);
+                if (sk > 0 && sk != live.objectType) d.skin = sk;
+                d.tex1 = live.i(packets.data.enums.StatType.TEX1_STAT, 0);
+                d.tex2 = live.i(packets.data.enums.StatType.TEX2_STAT, 0);
                 // equipment straight from the character, when the saved copy doesn't have it (a new character, say)
                 boolean noGear = d.gear == null || d.gear.length < 4;
                 if (!noGear) {

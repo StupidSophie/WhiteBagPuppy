@@ -6,6 +6,7 @@ Download the latest from [Releases](../../releases/latest).
 ## 2.34.54
 
 - **Fixed:** item, bag and character pictures across the pup are now as sharp and clean as the Discord posts. The Loot bags list and the bag tiles in Settings had a thick, blocky outline, and pictures everywhere could look uneven or blurry with Windows display scaling (125%, 150%).
+- **New:** death posts show the character as they looked: their skin and dyes, not just the plain class. The test death post in Settings uses your current character's look.
 
 ## 2.34.53
 
