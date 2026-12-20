@@ -997,7 +997,7 @@ final class AboutMe {
     static BufferedImage sprite(int type, int box) {
         if (type <= 0) return null;
         try {
-            return LootImage.gameIcon(LootImage.sprites.sprite(type), box, null);
+            return Sharp.make(LootImage.sprites.sprite(type), box);
         } catch (Throwable e) {
             return null;
         }
@@ -1025,7 +1025,7 @@ final class AboutMe {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             Pixel.frame(g, 0, 0, 64, 64, Pixel.PINK_SOFT, Pixel.LINE, 2);
-            if (icon != null) g.drawImage(icon, (64 - icon.getWidth()) / 2, (64 - icon.getHeight()) / 2, null);
+            Sharp.draw(g, icon, 32, 32);
             Cute.smooth(g);
             int tx = 80;
             g.setColor(Pixel.INK);
@@ -1058,7 +1058,7 @@ final class AboutMe {
             this.ids = ids;
             this.have = have;
             for (int id : ids) {
-                icons.add(LootImage.gameIcon(LootImage.sprites.sprite(id), 32, null));
+                icons.add(Sharp.make(LootImage.sprites.sprite(id), 32));
                 infos.add(id > 0 ? ItemInfo.of(id) : null);
             }
             setAlignmentX(LEFT_ALIGNMENT);
@@ -1137,7 +1137,7 @@ final class AboutMe {
                 if (ic != null) {
                     Composite old = g.getComposite();
                     if (cross) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f)); // faded when crossed off
-                    g.drawImage(ic, x + (SLOT - ic.getWidth()) / 2, (SLOT - ic.getHeight()) / 2, null);
+                    Sharp.draw(g, ic, x + SLOT / 2.0, SLOT / 2.0);
                     g.setComposite(old);
                 } else if (item != null) {
                     Cute.smooth(g);

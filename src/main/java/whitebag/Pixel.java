@@ -739,12 +739,12 @@ final class Pixel {
             }
             if (sprite == null) {
                 BufferedImage raw = LootImage.sprites.sprite(type.spriteType());
-                if (raw != null) sprite = LootImage.pixelIcon(raw, 40);
+                if (raw != null && !LootImage.isBlank(raw)) sprite = raw;
             }
             if (sprite != null) {
                 Composite c = g.getComposite();
                 if (!on) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
-                g.drawImage(sprite, (s - sprite.getWidth()) / 2, (s - sprite.getHeight()) / 2, null);
+                Sharp.sprite(g, sprite, 42, s / 2.0, (s - 2) / 2.0);
                 g.setComposite(c);
             } else {
                 Graphics2D gb = (Graphics2D) g.create();

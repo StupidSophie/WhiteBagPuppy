@@ -746,7 +746,10 @@ public class WhiteBagNotifier {
                 return;
             }
             log("*runs off to Discord with a test death*");
-            postDeath(deathUrl(), "Test Pup", 782, 20, 1677, 2695, "MV Pattern Helper 3", "3/8", "MV Pattern Helper 3 120, 95  \u00b7  something unseen 30  \u00b7  MV Pattern Helper 3 210", new int[]{3075, 5356, 3122, 2978},
+            // your own character's look, if you're in game, so you can see your skin and dyes on the card
+            MeTracker.Thing me = selected == null ? null : selected.me.character();
+            int[] look = lookOf(me);
+            postDeath(deathUrl(), "", "Test Pup", me != null && me.objectType > 0 ? me.objectType : 782, look, 20, 1677, 2695, "MV Pattern Helper 3", "3/8", "MV Pattern Helper 3 120, 95  \u00b7  something unseen 30  \u00b7  MV Pattern Helper 3 210", new int[]{3075, 5356, 3122, 2978},
                     new String[]{"AAIE_____w==", "", "AAIE_____w==", "AAIE__8="}, true); // a Wizard in Staff of Extreme Prejudice, Wandering Souls, Mad Scientist robe, Ring of the Pyramid
         });
         row.add(Pixel.label("Guild death webhook URL  "));
@@ -889,7 +892,7 @@ public class WhiteBagNotifier {
             if (!raw.isEmpty()) data = raw.split(",", -1);
         }
         int level = n.level > 0 ? n.level : t == null ? -1 : t.i(packets.data.enums.StatType.LEVEL_STAT, -1);
-        postDeath(url, n.name, t == null ? -1 : t.objectType, level, fame, -1, n.killer, "", "", gear, data, false);
+        postDeath(url, "", n.name, t == null ? -1 : t.objectType, lookOf(t), level, fame, -1, n.killer, "", "", gear, data, false);
     }
 
     private static int[] gearOf(MeTracker.Thing t) {
@@ -924,7 +927,7 @@ public class WhiteBagNotifier {
         String[] data = null;
         String raw = t.s(packets.data.enums.StatType.UNIQUE_DATA_STRING);
         if (!raw.isEmpty()) data = raw.split(",", -1);
-        postDeath(url, g.name, t.objectType, level, fame, -1, "", "", "", gear, data, false);
+        postDeath(url, "", g.name, t.objectType, lookOf(t), level, fame, -1, "", "", "", gear, data, false);
     }
 
     /** One of your own characters died: posted with what killed it and the fame it got. */
@@ -945,7 +948,7 @@ public class WhiteBagNotifier {
         }
         // what they died wearing, so Biscuit's /upe leaderboard can show it for the run that just ended
         String gearQuery = BiscuitLinks.deathGear(url, name, d.charId, d.classType, gear);
-        postDeath(url, gearQuery, name.isEmpty() ? "Your character" : name, d.classType, d.level, d.baseFame, d.totalFame, d.killedBy, stats,
+        postDeath(url, gearQuery, name.isEmpty() ? "Your character" : name, d.classType, new int[]{d.skin, d.tex1, d.tex2}, d.level, d.baseFame, d.totalFame, d.killedBy, stats,
                 d.lastHits == null ? "" : d.lastHits, gear, data, false);
     }
 
@@ -963,10 +966,17 @@ public class WhiteBagNotifier {
     /** A death post laid out like Biscuit's graveyard posts: the text, then the character and its gear on a card. */
     private void postDeath(String url, String name, int classType, int level, int baseFame, int totalFame, String killer, String stats,
                            String lastHits, int[] gear, String[] data, boolean test) {
-        postDeath(url, "", name, classType, level, baseFame, totalFame, killer, stats, lastHits, gear, data, test);
+        postDeath(url, "", name, classType, new int[3], level, baseFame, totalFame, killer, stats, lastHits, gear, data, test);
     }
 
-    private void postDeath(String url, String gearQuery, String name, int classType, int level, int baseFame, int totalFame, String killer, String stats,
+    /** The skin (0 = none) and dyes a player in view is wearing, as {skin, tex1, tex2}. */
+    private static int[] lookOf(MeTracker.Thing t) {
+        if (t == null) return new int[3];
+        int sk = t.i(packets.data.enums.StatType.SKIN_ID, -1);
+        return new int[]{sk > 0 && sk != t.objectType ? sk : 0, t.i(packets.data.enums.StatType.TEX1_STAT, 0), t.i(packets.data.enums.StatType.TEX2_STAT, 0)};
+    }
+
+    private void postDeath(String url, String gearQuery, String name, int classType, int[] look, int level, int baseFame, int totalFame, String killer, String stats,
                            String lastHits, int[] gear, String[] data, boolean test) {
         java.util.List<ItemInfo> items = new java.util.ArrayList<>();
         for (int k = 0; k < gear.length; k++) {
@@ -988,7 +998,7 @@ public class WhiteBagNotifier {
         // no "Last hits" line any more (December 2026): they stay in your own Graveyard (Me > Characters)
         String[] lines = totalFame >= 5000 ? COMFORT_BIG : COMFORT;
         c.append("\n-# ").append(lines[new java.util.Random().nextInt(lines.length)]);
-        byte[] pic = LootImage.deathPng(classType, level, items); // the same cards as bag posts, with the character first
+        byte[] pic = LootImage.deathPng(classType, look[0], look[1], look[2], level, items); // the character as they looked (skin and dyes), then their gear
         String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.username()) + ",\"allowed_mentions\":{\"parse\":[]},\"content\":" + DiscordWebhook.str(c.toString())
                 + (pic != null ? ",\"attachments\":[{\"id\":0,\"filename\":\"death.png\"}]" : "") + "}";
         // several pups can see the same death: Biscuit posts it once

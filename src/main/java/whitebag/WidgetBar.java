@@ -353,7 +353,7 @@ final class WidgetBar extends JPanel {
             int x = 8;
             if (icon != null) {
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-                g.drawImage(icon, 4, (h - 22) / 2, 22, 22, null);
+                Sharp.draw(g, icon, 4 + 11, h / 2.0);
                 x = 28;
             } else if (dot != null) {
                 g.setColor(dot);

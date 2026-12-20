@@ -315,7 +315,7 @@ final class BookPage extends MoreTabs.Page {
                     g.fill(new RoundRectangle2D.Double(x, y, ICON, ICON, 8, 8));
                     g.setColor(Cute.CARD_EDGE);
                     g.draw(new RoundRectangle2D.Double(x, y, ICON, ICON, 8, 8));
-                    if (pic != null) g.drawImage(pic, x + (ICON - pic.getWidth()) / 2, y + (ICON - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, x + ICON / 2.0, y + ICON / 2.0);
                     x += ICON + 4;
                 }
                 if (r.ids.size() > PER) {
@@ -476,7 +476,7 @@ final class BookPage extends MoreTabs.Page {
                 BufferedImage[] pics = icons(it.id);
                 BufferedImage pic = got ? pics[0] : pics[1];
                 if (pic != null) {
-                    g.drawImage(pic, x + (SLOT - pic.getWidth()) / 2, y + (SLOT - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, x + SLOT / 2.0, y + SLOT / 2.0);
                 } else {
                     g.setColor(got ? Pixel.INK : Theme.c(0xB9B1C6));
                     g.setFont(Cute.font(Font.BOLD, 11));
