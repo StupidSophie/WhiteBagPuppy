@@ -1,8 +1,9 @@
 name: release
 
 # When a release is published: checks the version, builds and tests the pup from the release's tag, attaches
-# WhiteBagPuppy.jar and "White Bag Puppy.exe" to the release, and (with the FEMCORE_TOKEN secret) puts the exe on
-# femcore.gay. Publishing with no files attached is fine: this attaches them. A jar attached by hand is replaced.
+# WhiteBagPuppy.jar and "White Bag Puppy.exe" to the release. femcore.gay's download fetches the exe from the release
+# itself (Biscuit keeps one copy), so it's no longer committed to the Femcore repo. Publishing with no files attached is
+# fine: this attaches them. A jar attached by hand is replaced.
 on:
   release:
     types: [published]
@@ -50,19 +51,3 @@ jobs:
         run: |
           cp "build/White Bag Puppy.exe" build/WhiteBagPuppy.exe
           gh release upload "$TAG" build/WhiteBagPuppy.jar build/WhiteBagPuppy.exe build/WhiteBagPuppyLauncher.exe --clobber   # the launcher: for the self-updater
-      - name: Put the exe on femcore.gay
-        env:
-          FEMCORE_TOKEN: ${{ secrets.FEMCORE_TOKEN }}
-        run: |
-          if [ -z "$FEMCORE_TOKEN" ]; then
-            echo "::notice::Not updating femcore.gay: add a FEMCORE_TOKEN secret (a token that can push to StupidSophie/Femcore) to do it automatically."
-            exit 0
-          fi
-          git clone --depth 1 "https://x-access-token:${FEMCORE_TOKEN}@github.com/StupidSophie/Femcore.git" femcore
-          cp "build/White Bag Puppy.exe" "femcore/site/downloads/White Bag Puppy.exe"
-          cd femcore
-          git config user.name "White Bag Puppy release"
-          git config user.email "actions@users.noreply.github.com"
-          git add "site/downloads/White Bag Puppy.exe"
-          git commit -m "Site: White Bag Puppy exe ${TAG#v}" || { echo "The site already has this exe."; exit 0; }
-          git push origin HEAD:main
