@@ -60,6 +60,8 @@ final class GuildOnline {
         looks(me, mine);
         int maxed = AboutMe.maxedCount(mine);
         if (maxed >= 0) me.addProperty("maxed", maxed);
+        JsonArray chars = characters(a.key(), name, System.currentTimeMillis() / 1000);
+        if (chars.size() > 0) me.add("chars", chars);
         if (a.players.partySize() > 0) {
             me.addProperty("party", a.players.partySize());
             me.addProperty("pmax", a.players.partyMax());
@@ -133,6 +135,54 @@ final class GuildOnline {
         if (tex2 != 0) o.addProperty("tex2", tex2);
         String look = lookPng(o.has("name") ? o.get("name").getAsString() : "", t.objectType, Math.max(skin, 0) == t.objectType ? 0 : Math.max(skin, 0), tex1, tex2);
         if (look != null) o.addProperty("look", look);
+    }
+
+    /** Characters played in the last week show on femcore.gay; older ones drop off (2.34.56). */
+    static final long CHAR_DAYS = 7;
+
+    /**
+     * This account's characters the pup has seen you play in the last week (Me > Characters), newest first, for the
+     * Characters card on femcore.gay/player/<name>: class, level, fame, maxed stats, skin, gear, seasonal, and (at most
+     * hourly) a small picture of it. At most 20.
+     */
+    static JsonArray characters(String account, String name, long nowSeconds) {
+        JsonArray out = new JsonArray();
+        if (account == null || account.isEmpty()) return out;
+        for (CharacterBags.Char c : CharacterBags.of(account::equals)) {
+            if (nowSeconds - c.at > CHAR_DAYS * 86400 || c.charId <= 0 || c.classType <= 0) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", c.charId);
+            o.addProperty("cls", AboutMe.objectName(c.classType, ""));
+            o.addProperty("at", c.at);
+            if (c.level > 0) o.addProperty("lvl", c.level);
+            if (c.fame >= 0) o.addProperty("fame", c.fame);
+            int m = maxedOf(c.classType, c.stats);
+            if (m >= 0) o.addProperty("maxed", m);
+            if (c.skin > 0 && c.skin != c.classType) o.addProperty("skin", c.skin);
+            if (c.seasonal) o.addProperty("seasonal", true);
+            if (c.gear != null && c.gear.length == 4) {
+                JsonArray g = new JsonArray();
+                for (int id : c.gear) g.add(id);
+                o.add("gear", g);
+            }
+            String look = lookPng(name + "#" + c.charId, c.classType, c.skin > 0 && c.skin != c.classType ? c.skin : 0, 0, 0);
+            if (look != null) o.addProperty("look", look);
+            out.add(o);
+            if (out.size() >= 20) break;
+        }
+        return out;
+    }
+
+    /** How many of a character's 8 base stats are maxed for its class, or -1 when unknown. */
+    static int maxedOf(int classType, int[] stats) {
+        int[] max = ClassMax.of(classType);
+        if (max == null || stats == null || stats.length < 8) return -1;
+        int maxed = 0;
+        for (int k = 0; k < 8; k++) {
+            if (stats[k] < 0 || max[k] <= 0) return -1;
+            if (stats[k] >= max[k]) maxed++;
+        }
+        return maxed;
     }
 
     /** Who we've sent a picture of lately, and of which look: once an hour each, or when the look changes. */

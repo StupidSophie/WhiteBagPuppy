@@ -34,6 +34,7 @@ public final class AllTests {
         safeSettings();
         linkHealth();
         profileFields();
+        characterList();
         realmFeedsOff();
         appName();
         lightOnMemory();
@@ -350,6 +351,35 @@ public final class AllTests {
     }
 
     /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    /** 2.34.56: the characters sent for femcore.gay: played in the last week, newest first, with maxed stats. */
+    static void characterList() throws Exception {
+        System.out.println("Characters for the player page");
+        java.lang.reflect.Field f = CharacterBags.class.getDeclaredField("chars");
+        f.setAccessible(true);
+        Object before = f.get(null);
+        long now = System.currentTimeMillis() / 1000;
+        java.util.Map<String, CharacterBags.Char> m = new java.util.LinkedHashMap<>();
+        int[] max = ClassMax.of(782);
+        CharacterBags.Char wiz = new CharacterBags.Char("acct", 274, 782, "Sophie", true, now - 2 * 86400, new int[]{1, 2, 3, 4}, new int[0]);
+        wiz.level = 20;
+        wiz.fame = 1200;
+        if (max != null) wiz.stats = max.clone();   // all eight maxed
+        CharacterBags.Char old = new CharacterBags.Char("acct", 12, 782, "Sophie", false, now - 10 * 86400, new int[]{1, 2, 3, 4}, new int[0]);
+        CharacterBags.Char other = new CharacterBags.Char("someone else", 99, 782, "Katy", false, now, new int[]{1, 2, 3, 4}, new int[0]);
+        m.put("acct|274", wiz);
+        m.put("acct|12", old);
+        m.put("someone else|99", other);
+        f.set(null, m);
+        try {
+            com.google.gson.JsonArray a = GuildOnline.characters("acct", "Sophie", now);
+            com.google.gson.JsonObject c = a.size() == 1 ? a.get(0).getAsJsonObject() : null;
+            expect(c != null && c.get("id").getAsInt() == 274 && c.get("seasonal").getAsBoolean() && c.get("lvl").getAsInt() == 20
+                    && (max == null || c.get("maxed").getAsInt() == 8), "this account's characters from the last week only: " + a);
+        } finally {
+            f.set(null, before);
+        }
+    }
+
     /** 2.34.56: what the pup tells Biscuit for femcore.gay's player pages, from what the game shows. */
     static void profileFields() {
         System.out.println("Player page details");
