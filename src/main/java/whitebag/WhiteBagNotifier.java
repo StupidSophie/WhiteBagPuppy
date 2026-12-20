@@ -832,6 +832,7 @@ public class WhiteBagNotifier {
             String said = onlineSaid.get(a);
             if (report != null) {
                 int answer = GuildOnline.send(url, report);
+                GuildOnline.lookAccepted(answer / 100 == 2);   // its pictures count as sent only if Biscuit took it
                 onlineLast = answer;
                 onlineLastAt = System.currentTimeMillis();
                 if (answer / 100 == 2) onlineSaid.put(a, a.me.myName());

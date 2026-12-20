@@ -410,11 +410,26 @@ public final class AllTests {
         LootImage.SpriteSource before = LootImage.sprites;
         LootImage.sprites = id -> spr;
         try {
+            GuildOnline.lookReportStart();
             String first = GuildOnline.lookPng("TestPup", 782, 0, 0, 0);
+            GuildOnline.lookAccepted(true);
+            GuildOnline.lookReportStart();
             String again = GuildOnline.lookPng("TestPup", 782, 0, 0, 0);
             String changed = GuildOnline.lookPng("TestPup", 782, 9001, 0, 0);
+            GuildOnline.lookAccepted(true);
             expect(first != null && first.length() < 1000 && again == null && changed != null,
                     "a small picture, not resent within the hour, resent when the look changes");
+            // 2.34.57: a refused report doesn't count; at most 12 pictures per report
+            GuildOnline.lookReportStart();
+            String refused = GuildOnline.lookPng("Refused", 782, 0, 0, 0);
+            GuildOnline.lookAccepted(false);
+            GuildOnline.lookReportStart();
+            String retried = GuildOnline.lookPng("Refused", 782, 0, 0, 0);
+            int got = 0;
+            for (int k = 0; k < 30; k++) if (GuildOnline.lookPng("Crowd" + k, 782, 0, 0, 0) != null) got++;
+            GuildOnline.lookAccepted(true);
+            expect(refused != null && retried != null && got == GuildOnline.LOOKS_PER_REPORT - 1,
+                    "a refused report's pictures go again next time, and a report holds at most 12 (got " + got + " more)");
         } finally {
             LootImage.sprites = before;
         }

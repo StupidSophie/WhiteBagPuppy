@@ -29,6 +29,7 @@ final class GuildOnline {
     static String report(Account a) {
         String name = a.me.myName();
         if (name.isEmpty() || System.currentTimeMillis() - a.lastTick > 30_000) return null;
+        lookReportStart();
         JsonObject me = new JsonObject();
         me.addProperty("name", name);
         int cls = a.me.myClassType();
@@ -188,26 +189,52 @@ final class GuildOnline {
     /** Who we've sent a picture of lately, and of which look: once an hour each, or when the look changes. */
     private static final java.util.Map<String, Long> lookSent = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Map<String, String> lookWas = new java.util.concurrent.ConcurrentHashMap<>();
+    /**
+     * 2.34.57: pictures in the report being built: at most LOOKS_PER_REPORT (the rest go in the next ones), and only
+     * counted as sent once Biscuit took the report (lookAccepted), so a refused report doesn't hold them back an hour.
+     */
+    private static final java.util.Map<String, String> lookPending = new java.util.LinkedHashMap<>();
+    static final int LOOKS_PER_REPORT = 12;
+
+    /** Starts a new report: pictures from one that never went out are forgotten (they'll be added again). */
+    static synchronized void lookReportStart() {
+        lookPending.clear();
+    }
+
+    /** Biscuit answered the report: on a yes its pictures count as sent. */
+    static synchronized void lookAccepted(boolean ok) {
+        if (ok) {
+            long now = System.currentTimeMillis();
+            for (java.util.Map.Entry<String, String> e : lookPending.entrySet()) {
+                lookSent.put(e.getKey(), now);
+                lookWas.put(e.getKey(), e.getValue());
+            }
+            if (lookSent.size() > 500) {
+                lookSent.clear();
+                lookWas.clear();
+            }
+        }
+        lookPending.clear();
+    }
 
     /**
      * The character as they look (skin and dyes), as a small PNG in base64 (a few hundred bytes), so femcore.gay's
      * player pages can show it: Biscuit can't draw dyes. Null when it was sent lately and hasn't changed.
      */
-    static String lookPng(String name, int classType, int skin, int tex1, int tex2) {
+    static synchronized String lookPng(String name, int classType, int skin, int tex1, int tex2) {
         if (name.isEmpty() || classType <= 0) return null;
         String key = name.toLowerCase(java.util.Locale.ROOT), what = classType + "/" + skin + "/" + tex1 + "/" + tex2;
         long now = System.currentTimeMillis();
         Long last = lookSent.get(key);
         if (last != null && now - last < 3_600_000L && what.equals(lookWas.get(key))) return null;
+        if (lookPending.containsKey(key) || lookPending.size() >= LOOKS_PER_REPORT) return null;   // the next report has room
         try {
             java.awt.image.BufferedImage img = LootImage.lookSprite(classType, skin, tex1, tex2);
             if (img == null || LootImage.isBlank(img) || img.getWidth() > 32 || img.getHeight() > 32) return null;
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             javax.imageio.ImageIO.write(img, "png", out);
             if (out.size() > 3000) return null;
-            lookSent.put(key, now);
-            lookWas.put(key, what);
-            if (lookSent.size() > 500) lookSent.clear();
+            lookPending.put(key, what);
             return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
         } catch (Throwable e) {
             return null;
