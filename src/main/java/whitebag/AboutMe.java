@@ -786,6 +786,20 @@ final class AboutMe {
         return -1;
     }
 
+    /** How many of the eight stats are maxed (0-8), or -1 when it can't tell (2.34.56: for femcore.gay's player pages). */
+    static int maxedCount(MeTracker.Thing me) {
+        if (me == null) return -1;
+        int[] max = ClassMax.of(me.objectType);
+        if (max == null) return -1;
+        int maxed = 0;
+        for (int k = 0; k < 8; k++) {
+            int b = base(me, k);
+            if (b < 0 || max[k] <= 0) return -1;
+            if (b >= max[k]) maxed++;
+        }
+        return maxed;
+    }
+
     /** "6/8 stats maxed. Still to drink: 3 DEX, 2 WIS" (HP and MP potions give 5 each). */
     private static String maxSummary(MeTracker.Thing me, int[] max) {
         int maxed = 0;

@@ -30,6 +30,11 @@ public final class AllTests {
         noAgentsOfOryx();
         procCooldowns();
         oneGraveOneDeath();
+        deathBytesHideAccount();
+        safeSettings();
+        linkHealth();
+        profileFields();
+        characterList();
         realmFeedsOff();
         appName();
         lightOnMemory();
@@ -346,6 +351,129 @@ public final class AllTests {
     }
 
     /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    /** 2.34.56: the characters sent for femcore.gay: played in the last week, newest first, with maxed stats. */
+    static void characterList() throws Exception {
+        System.out.println("Characters for the player page");
+        java.lang.reflect.Field f = CharacterBags.class.getDeclaredField("chars");
+        f.setAccessible(true);
+        Object before = f.get(null);
+        long now = System.currentTimeMillis() / 1000;
+        java.util.Map<String, CharacterBags.Char> m = new java.util.LinkedHashMap<>();
+        int[] max = ClassMax.of(782);
+        CharacterBags.Char wiz = new CharacterBags.Char("acct", 274, 782, "Sophie", true, now - 2 * 86400, new int[]{1, 2, 3, 4}, new int[0]);
+        wiz.level = 20;
+        wiz.fame = 1200;
+        if (max != null) wiz.stats = max.clone();   // all eight maxed
+        CharacterBags.Char old = new CharacterBags.Char("acct", 12, 782, "Sophie", false, now - 10 * 86400, new int[]{1, 2, 3, 4}, new int[0]);
+        CharacterBags.Char other = new CharacterBags.Char("someone else", 99, 782, "Katy", false, now, new int[]{1, 2, 3, 4}, new int[0]);
+        m.put("acct|274", wiz);
+        m.put("acct|12", old);
+        m.put("someone else|99", other);
+        f.set(null, m);
+        try {
+            com.google.gson.JsonArray a = GuildOnline.characters("acct", "Sophie", now);
+            com.google.gson.JsonObject c = a.size() == 1 ? a.get(0).getAsJsonObject() : null;
+            expect(c != null && c.get("id").getAsInt() == 274 && c.get("seasonal").getAsBoolean() && c.get("lvl").getAsInt() == 20
+                    && (max == null || c.get("maxed").getAsInt() == 8), "this account's characters from the last week only: " + a);
+        } finally {
+            f.set(null, before);
+        }
+    }
+
+    /** 2.34.56: what the pup tells Biscuit for femcore.gay's player pages, from what the game shows. */
+    static void profileFields() {
+        System.out.println("Player page details");
+        MeTracker.Thing t = new MeTracker.Thing();
+        t.objectType = 782;
+        t.ints.put(packets.data.enums.StatType.NUM_STARS_STAT, 85);
+        t.ints.put(packets.data.enums.StatType.FAME_STAT, 2412345);
+        t.strings.put(packets.data.enums.StatType.GUILD_NAME_STAT, "Femcore");
+        t.ints.put(packets.data.enums.StatType.GUILD_RANK_STAT, 40);
+        t.ints.put(packets.data.enums.StatType.SKIN_ID, 9001);
+        t.ints.put(packets.data.enums.StatType.TEX1_STAT, 0x1000012);
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        GuildOnline.looks(o, t);
+        expect(o.get("stars").getAsInt() == 85 && o.get("afame").getAsInt() == 2412345 && o.get("grank").getAsInt() == 40
+                && o.get("skin").getAsInt() == 9001 && o.get("tex1").getAsInt() == 0x1000012 && !o.has("tex2"),
+                "stars, account fame, guild rank, skin and dyes (only those it knows): " + o);
+        MeTracker.Thing plain = new MeTracker.Thing();
+        plain.objectType = 782;
+        plain.ints.put(packets.data.enums.StatType.SKIN_ID, 782);
+        plain.ints.put(packets.data.enums.StatType.GUILD_RANK_STAT, 10);   // no guild name: no rank
+        com.google.gson.JsonObject p = new com.google.gson.JsonObject();
+        GuildOnline.looks(p, plain);
+        expect(p.size() == 0, "the plain class isn't a skin, and a rank needs a guild: " + p);
+        expect(AboutMe.maxedCount(null) == -1, "no character: maxed unknown");
+        // the character's picture: sent once an hour, or again when the look changes
+        java.awt.image.BufferedImage spr = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        spr.setRGB(3, 3, 0xFFFF5FA2);
+        LootImage.SpriteSource before = LootImage.sprites;
+        LootImage.sprites = id -> spr;
+        try {
+            String first = GuildOnline.lookPng("TestPup", 782, 0, 0, 0);
+            String again = GuildOnline.lookPng("TestPup", 782, 0, 0, 0);
+            String changed = GuildOnline.lookPng("TestPup", 782, 9001, 0, 0);
+            expect(first != null && first.length() < 1000 && again == null && changed != null,
+                    "a small picture, not resent within the hour, resent when the look changes");
+        } finally {
+            LootImage.sprites = before;
+        }
+    }
+
+    /** 2.34.56: settings are saved into a new file that replaces the old one, never emptied in place. */
+    static void safeSettings() throws Exception {
+        System.out.println("Safe settings save");
+        java.io.File dir = java.nio.file.Files.createTempDirectory("wbp-settings").toFile();
+        java.io.File f = new java.io.File(dir, "whitebag-notifier.properties");
+        java.util.Properties p = new java.util.Properties();
+        p.setProperty("webhook.url", "https://femcore.gay/pup/WBP-old");
+        WhiteBagNotifier.storeSettings(p, f);
+        p.setProperty("webhook.url", "https://femcore.gay/pup/WBP-new");
+        WhiteBagNotifier.storeSettings(p, f);
+        java.util.Properties back = new java.util.Properties();
+        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+            back.load(in);
+        }
+        String[] left = dir.list();
+        expect("https://femcore.gay/pup/WBP-new".equals(back.getProperty("webhook.url")) && left != null && left.length == 1,
+                "the new settings replace the old file, nothing left over: " + java.util.Arrays.toString(left));
+    }
+
+    /** 2.34.56: Biscuit refusing the link shows on Home; a post getting through or a new link clears it. */
+    static void linkHealth() {
+        System.out.println("Biscuit link health");
+        String link = "https://femcore.gay/pup/post?code=WBP-abc123&kind=bags";
+        boolean[] changed = {false};
+        LinkHealth.onChange = () -> changed[0] = true;
+        LinkHealth.answered("https://discord.com/api/webhooks/1/x", 403);
+        expect(!LinkHealth.dead() && !changed[0], "a Discord webhook's answer says nothing about the Biscuit link");
+        LinkHealth.answered(link, 500);
+        expect(!LinkHealth.dead(), "Biscuit restarting isn't a dead link");
+        LinkHealth.answered(link, 403);
+        expect(LinkHealth.dead() && changed[0], "refused: Home shows the warning");
+        LinkHealth.answered(link, 200);
+        expect(!LinkHealth.dead(), "a post got through: warning gone");
+        LinkHealth.answered(link, 401);
+        LinkHealth.newLink();
+        expect(!LinkHealth.dead(), "a new link clears it until Biscuit answers");
+        LinkHealth.onChange = null;
+    }
+
+    /** 2.34.56: a saved death message never contains the account id. */
+    static void deathBytesHideAccount() {
+        System.out.println("Death message debug file");
+        byte[] acct = "1234567890".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] b = new byte[5 + 2 + acct.length + 3];
+        b[4] = 42;
+        b[6] = (byte) acct.length;
+        System.arraycopy(acct, 0, b, 7, acct.length);
+        b[b.length - 1] = 9;
+        byte[] out = DeathBytes.blankAccount(b);
+        boolean blank = true;
+        for (int i = 7; i < 7 + acct.length; i++) if (out[i] != 0) blank = false;
+        expect(blank && out[4] == 42 && out[6] == acct.length && out[out.length - 1] == 9, "the account id is zeroed, everything else kept");
+    }
+
     /** 2.34.55: three guildmates together at a boss, one dies, the other two nexus at once: only one death. */
     static void oneGraveOneDeath() throws Exception {
         System.out.println("Gravestones");
