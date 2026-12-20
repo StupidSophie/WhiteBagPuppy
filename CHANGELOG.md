@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.55
+
+- **Fixed:** guild death posts for people who didn't die. When someone died at a boss, guildmates standing next to them who nexused or took the portal at the same moment were posted as dead too. A gravestone now counts as one death, the person standing on it.
+
 ## 2.34.54
 
 - **Fixed:** item, bag and character pictures across the pup are now as sharp and clean as the Discord posts. The Loot bags list and the bag tiles in Settings had a thick, blocky outline, and pictures everywhere could look uneven or blurry with Windows display scaling (125%, 150%).

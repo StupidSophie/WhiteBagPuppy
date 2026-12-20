@@ -870,6 +870,7 @@ public class WhiteBagNotifier {
 
     /** The game's death notice: the main way guild deaths are found (it comes from anywhere, with the killer). */
     private void onDeathNotice(Account a, DeathNotice n) {
+        lastNoticeAt = System.currentTimeMillis();
         MeTracker.Thing t = a.players.find(n.name);
         // in view: if they're not in your guild, it's not a guild death
         String mine = a.me.myGuild();
@@ -902,10 +903,24 @@ public class WhiteBagNotifier {
         return gear;
     }
 
+    /** When the game's last death notice came (anyone's). */
+    private volatile long lastNoticeAt;
+
     /** A gravestone where a guildmate stood: only used if the game's notice doesn't come (it usually comes first). */
     private void onGuildDeath(Account a, PlayersTracker.Gone g, String map) {
         // give the notice a few seconds: it has the killer
         javax.swing.Timer later = new javax.swing.Timer(5000, e -> {
+            // 2.34.55: the game told us about a death just now (someone else's, or this one's would have been posted
+            // already): the gravestone is that death's, and this guildmate only left at the same moment
+            boolean posted;
+            synchronized (deathsPosted) {
+                posted = deathsPosted.containsKey(g.name.toLowerCase(java.util.Locale.ROOT));
+            }
+            if (posted) return; // the game's notice already posted it
+            if (Math.abs(lastNoticeAt - g.at) < 15_000) {
+                log("*sniffs* " + g.name + " vanished next to a gravestone, but the game says it was someone else's: not posting it.");
+                return;
+            }
             if (firstDeath(g.name)) guildDeathFromGrave(a, g, map);
         });
         later.setRepeats(false);
