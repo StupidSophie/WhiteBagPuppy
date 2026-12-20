@@ -7,7 +7,7 @@ Download the latest from [Releases](../../releases/latest).
 
 - **New:** player pages on femcore.gay, with your characters, stars, fame, guild rank, skin and dyes, straight from the pup. The pup tells Biscuit your stars, account fame, guild rank, maxed stats, skin and dyes (and what it sees of guildmates). Nothing from RealmEye needed.
 - **New:** characters you've played this week show on your page, and ones that die are marked as fallen. Each shows its level, fame, maxed stats and skin; one not played for a week drops off.
-- **New:** if Biscuit stops taking your link, Home tells you and takes you straight to where to paste a new one. (Each new /pup link turns the old one off.)
+- **New:** if Biscuit stops taking your link, the pup pops up to tell you and lets you paste a new one straight away. (Each new /pup link turns the old one off; Home keeps a reminder until it's fixed.)
 - **Fixed:** a crash while the pup is saving can no longer wipe your settings and Biscuit link.
 - **New:** death messages the pup can't read are saved (with Save debug files on), so it can be fixed. Your account id is blanked out.
 
