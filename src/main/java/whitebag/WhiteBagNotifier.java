@@ -2678,6 +2678,28 @@ public class WhiteBagNotifier {
         });
         section(home, updateButton, 0);
 
+        // ---- 2.34.57: Biscuit turned the link off (a newer /pup link replaced it): say so where it's seen
+        Pixel.Button deadLink = new Pixel.Button("*whimper* Biscuit isn't taking your link any more. Type /pup link in Discord, "
+                + "then click here and paste it.", true);
+        deadLink.setVisible(false);
+        deadLink.addActionListener(e -> {
+            if (tabs.selected() != 0) tabs.select(0);
+            homeGroup.jump(1);
+            SwingUtilities.invokeLater(() -> {
+                urlField.requestFocusInWindow();
+                urlField.selectAll();
+                urlField.scrollRectToVisible(new Rectangle(0, 0, urlField.getWidth(), urlField.getHeight() + 80));
+            });
+        });
+        LinkHealth.onChange = () -> SwingUtilities.invokeLater(() -> {
+            deadLink.setVisible(LinkHealth.dead());
+            if (LinkHealth.dead()) log("*whimper* Biscuit isn't taking your link any more (a newer /pup link turns the old one off). "
+                    + "Type /pup link in Discord and paste it into Home > Settings.");
+            home.revalidate();
+            home.repaint();
+        });
+        section(home, deadLink, 0);
+
 
         // ---- Discord
         section(hooks, new Pixel.Heading("bag posts", 2), 0);
@@ -3800,8 +3822,8 @@ public class WhiteBagNotifier {
         settings.setProperty("leaderboard.join", "true");
         settings.setProperty("online.on", "true");
         settings.setProperty("sharing.ticked.2_32_17", "true");
-        try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {   // the window isn't built yet, so save directly
-            settings.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        try {   // the window isn't built yet, so save directly
+            storeSettings(settings);
         } catch (Exception e) {
             log("*whimper* couldn't save settings: " + e);
         }
@@ -3965,8 +3987,8 @@ public class WhiteBagNotifier {
             }
         }
         if (moved == 0) return;
-        try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {   // the window isn't built yet, so save directly
-            settings.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        try {   // the window isn't built yet, so save directly
+            storeSettings(settings);
         } catch (Exception e) {
             log("*whimper* couldn't save the new Biscuit address: " + e);
         }
@@ -4062,6 +4084,7 @@ public class WhiteBagNotifier {
         if (!ping.isEmpty() && !DiscordWebhook.isValidDiscordId(ping)) {
             log("*tilts head* the ping user ID should be a number like 123456789012345678. i won't use it until it's fixed.");
         }
+        if (!url.equals(settings.getProperty("webhook.url", ""))) LinkHealth.newLink();
         settings.setProperty("webhook.url", url);
         settings.setProperty("ping.userId", ping);
         // a link pasted without its https:// (Discord sometimes copies it that way) still works
@@ -4099,10 +4122,34 @@ public class WhiteBagNotifier {
     private void writeSettings() {
         Properties p = settingsToWrite.getAndSet(null);
         if (p == null) return;
-        try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {
-            p.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        try {
+            storeSettings(p);
         } catch (Exception e) {
             log("*whimper* couldn't save settings: " + e);
+        }
+    }
+
+    /**
+     * 2.34.57: saves the settings safely: into a new file next to them, which then takes the old one's place. Before,
+     * the file was emptied and rewritten in place, so a crash, a power cut or Windows shutting down mid-save could leave
+     * it empty: every setting gone, your Biscuit link with them.
+     */
+    static void storeSettings(Properties p) throws java.io.IOException {
+        storeSettings(p, new File(SETTINGS_FILE));
+    }
+
+    static void storeSettings(Properties p, File file) throws java.io.IOException {
+        File dir = file.getAbsoluteFile().getParentFile();
+        File tmp = new File(dir, file.getName() + ".saving");
+        try (OutputStream out = new FileOutputStream(tmp)) {
+            p.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+            if (out instanceof FileOutputStream) ((FileOutputStream) out).getFD().sync(); // really on the disk before the swap
+        }
+        try {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

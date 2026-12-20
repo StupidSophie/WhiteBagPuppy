@@ -31,6 +31,8 @@ public final class AllTests {
         procCooldowns();
         oneGraveOneDeath();
         deathBytesHideAccount();
+        safeSettings();
+        linkHealth();
         realmFeedsOff();
         appName();
         lightOnMemory();
@@ -347,6 +349,45 @@ public final class AllTests {
     }
 
     /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    /** 2.34.56: settings are saved into a new file that replaces the old one, never emptied in place. */
+    static void safeSettings() throws Exception {
+        System.out.println("Safe settings save");
+        java.io.File dir = java.nio.file.Files.createTempDirectory("wbp-settings").toFile();
+        java.io.File f = new java.io.File(dir, "whitebag-notifier.properties");
+        java.util.Properties p = new java.util.Properties();
+        p.setProperty("webhook.url", "https://femcore.gay/pup/WBP-old");
+        WhiteBagNotifier.storeSettings(p, f);
+        p.setProperty("webhook.url", "https://femcore.gay/pup/WBP-new");
+        WhiteBagNotifier.storeSettings(p, f);
+        java.util.Properties back = new java.util.Properties();
+        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+            back.load(in);
+        }
+        String[] left = dir.list();
+        expect("https://femcore.gay/pup/WBP-new".equals(back.getProperty("webhook.url")) && left != null && left.length == 1,
+                "the new settings replace the old file, nothing left over: " + java.util.Arrays.toString(left));
+    }
+
+    /** 2.34.56: Biscuit refusing the link shows on Home; a post getting through or a new link clears it. */
+    static void linkHealth() {
+        System.out.println("Biscuit link health");
+        String link = "https://femcore.gay/pup/post?code=WBP-abc123&kind=bags";
+        boolean[] changed = {false};
+        LinkHealth.onChange = () -> changed[0] = true;
+        LinkHealth.answered("https://discord.com/api/webhooks/1/x", 403);
+        expect(!LinkHealth.dead() && !changed[0], "a Discord webhook's answer says nothing about the Biscuit link");
+        LinkHealth.answered(link, 500);
+        expect(!LinkHealth.dead(), "Biscuit restarting isn't a dead link");
+        LinkHealth.answered(link, 403);
+        expect(LinkHealth.dead() && changed[0], "refused: Home shows the warning");
+        LinkHealth.answered(link, 200);
+        expect(!LinkHealth.dead(), "a post got through: warning gone");
+        LinkHealth.answered(link, 401);
+        LinkHealth.newLink();
+        expect(!LinkHealth.dead(), "a new link clears it until Biscuit answers");
+        LinkHealth.onChange = null;
+    }
+
     /** 2.34.56: a saved death message never contains the account id. */
     static void deathBytesHideAccount() {
         System.out.println("Death message debug file");

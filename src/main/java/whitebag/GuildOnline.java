@@ -118,7 +118,9 @@ final class GuildOnline {
             try (OutputStream os = con.getOutputStream()) {
                 os.write(body);
             }
-            return con.getResponseCode();
+            int code = con.getResponseCode();
+            LinkHealth.answered(url, code);   // every minute, so a link turned off shows on Home quickly
+            return code;
         } catch (Exception e) {
             return -1;
         } finally {
