@@ -2682,21 +2682,23 @@ public class WhiteBagNotifier {
         Pixel.Button deadLink = new Pixel.Button("*whimper* Biscuit isn't taking your link any more. Type /pup link in Discord, "
                 + "then click here and paste it.", true);
         deadLink.setVisible(false);
-        deadLink.addActionListener(e -> {
-            if (tabs.selected() != 0) tabs.select(0);
-            homeGroup.jump(1);
-            SwingUtilities.invokeLater(() -> {
-                urlField.requestFocusInWindow();
-                urlField.selectAll();
-                urlField.scrollRectToVisible(new Rectangle(0, 0, urlField.getWidth(), urlField.getHeight() + 80));
-            });
-        });
+        deadLink.addActionListener(e -> pasteBiscuitLink());
         LinkHealth.onChange = () -> SwingUtilities.invokeLater(() -> {
             deadLink.setVisible(LinkHealth.dead());
-            if (LinkHealth.dead()) log("*whimper* Biscuit isn't taking your link any more (a newer /pup link turns the old one off). "
-                    + "Type /pup link in Discord and paste it into Home > Settings.");
             home.revalidate();
             home.repaint();
+            if (!LinkHealth.dead()) return;
+            log("*whimper* Biscuit isn't taking your link any more (a newer /pup link turns the old one off). "
+                    + "Type /pup link in Discord and paste it into Home > Settings.");
+            // a popup once each time it stops working (it only changes back after a post gets through or a new link)
+            String msg = "<html><body style='width:330px'><b>Biscuit isn't taking your link any more.</b><br><br>"
+                    + "Each new <b>/pup link</b> turns the old one off, so your bags, deaths and online status aren't reaching "
+                    + "Biscuit right now.<br><br>1. In the Femcore Discord, type <b>/pup link</b><br>"
+                    + "2. Copy the link Biscuit gives you<br>3. Press <b>Paste my new link</b> here</body></html>";
+            Object[] options = {"Paste my new link", "Later"};
+            int pick = CuteDialog.showOptionDialog(frame, msg, AppName.get(), JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+            if (pick == 0) pasteBiscuitLink();
         });
         section(home, deadLink, 0);
 
