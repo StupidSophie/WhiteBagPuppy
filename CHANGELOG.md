@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.54
 
-- **Fixed:** item and bag pictures in the Loot bags list are now as sharp and clean as the Discord posts. They had a thick, blocky outline and could look blurry with Windows display scaling.
+- **Fixed:** item, bag and character pictures across the pup are now as sharp and clean as the Discord posts. The Loot bags list and the bag tiles in Settings had a thick, blocky outline, and pictures everywhere could look uneven or blurry with Windows display scaling (125%, 150%).
 
 ## 2.34.53
 

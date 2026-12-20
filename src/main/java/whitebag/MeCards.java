@@ -60,7 +60,7 @@ final class MeCards {
                 if (pic != null) {
                     g.setColor(Pixel.SHEET);
                     g.fill(Pixel.round(0, 0, 56, 56, 14));
-                    g.drawImage(pic, (56 - pic.getWidth()) / 2, (56 - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, 28, 28);
                     x = 70;
                 }
                 int rw = 0;

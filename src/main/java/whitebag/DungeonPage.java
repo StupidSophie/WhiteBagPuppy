@@ -512,7 +512,7 @@ final class DungeonPage extends JPanel {
                 BufferedImage pic = got ? pics[0] : pics[1];
                 int tx = x + 20;
                 if (pic != null) {
-                    g.drawImage(pic, tx, top + (LINE - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, tx + pic.getWidth() / 2.0, top + LINE / 2.0);
                     tx += pic.getWidth() + 5;
                 }
                 g.setFont(Cute.font(got ? Font.BOLD : Font.PLAIN, 13));
@@ -557,7 +557,7 @@ final class DungeonPage extends JPanel {
                 BufferedImage pic = got ? pics[0] : pics[1];
                 int tx = x + 20;
                 if (pic != null) {
-                    g.drawImage(pic, tx, top + (LINE - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, tx + pic.getWidth() / 2.0, top + LINE / 2.0);
                     tx += pic.getWidth() + 5;
                 }
                 g.setFont(Cute.font(got ? Font.BOLD : Font.PLAIN, 13));

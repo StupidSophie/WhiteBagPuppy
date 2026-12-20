@@ -235,7 +235,7 @@ final class PuzzlePage extends MoreTabs.Page {
                 java.awt.image.BufferedImage pic = towerPicture(green);
                 int cx = x + CELL / 2;
                 if (pic != null) {
-                    g.drawImage(pic, cx - pic.getWidth() / 2, y + (CELL - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, cx, y + CELL / 2.0);
                 } else {
                 g.setColor(edge);
                 g.fillRoundRect(cx - 18, y + CELL - 22, 36, 10, 4, 4);

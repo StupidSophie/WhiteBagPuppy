@@ -379,7 +379,7 @@ final class ProcOverlay {
             g.setColor(SLOT);
             g.fill(rr);
             BufferedImage s = sprite(r.itemId);
-            if (s != null) g.drawImage(s, x + (ICON - s.getWidth()) / 2, y + (ICON - s.getHeight()) / 2, null);
+            Sharp.draw(g, s, x + ICON / 2.0, y + ICON / 2.0);
             boolean ready = r.ready(now);
             if (!ready) {
                 Shape old = g.getClip();

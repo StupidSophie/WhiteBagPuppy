@@ -193,7 +193,7 @@ final class SearchPopup {
             // the picture in a soft tile
             g.setColor(over || picked == index ? Pixel.SHEET : Pixel.LAV_SOFT);
             g.fill(Pixel.round(8, 7, 36, 36, 10));
-            if (r.icon != null) LogTabs.BoardView.drawCentered(g, r.icon, 8, 7, 36, 26);
+            if (r.icon != null) Sharp.draw(g, r.icon, 8 + 18, 7 + 18);
             else Sidebar.icon(g, r.group.equals("Players") ? "me" : "loot", 18, 17, Pixel.LAV);
             String where = r.where;
             g.setFont(Cute.font(Font.BOLD, 12));

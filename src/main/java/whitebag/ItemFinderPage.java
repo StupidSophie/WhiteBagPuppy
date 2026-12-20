@@ -369,7 +369,7 @@ final class ItemFinderPage extends MoreTabs.Page {
         top.setLayout(new BoxLayout(top, BoxLayout.X_AXIS)); // picture and name side by side, never wrapped away
         top.setOpaque(false);
         BufferedImage pic = it.id > 0 ? AboutMe.sprite(it.id, 64) : null;
-        JLabel picture = new JLabel(pic != null ? new ImageIcon(pic) : null);
+        JLabel picture = new JLabel(pic != null ? Sharp.icon(pic) : null);
         if (pic == null) {
             picture.setText(it.tier);
             picture.setFont(Cute.heavy(20));
@@ -566,7 +566,7 @@ final class ItemFinderPage extends MoreTabs.Page {
                 g.draw(new RoundRectangle2D.Double(x + 1, y + 1, TILE - 2, TILE - 2, 15, 15));
                 BufferedImage pic = it.id > 0 ? AboutMe.sprite(it.id, 36) : null;
                 if (pic != null) {
-                    g.drawImage(pic, x + (TILE - pic.getWidth()) / 2, y + (TILE - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, x + TILE / 2.0, y + TILE / 2.0);
                 } else {
                     g.setColor(Pixel.MUTED);
                     g.setFont(Cute.font(Font.BOLD, 12));

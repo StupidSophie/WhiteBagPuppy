@@ -448,30 +448,6 @@ public final class LootImage {
         return src == null || isBlank(src) ? null : sharpIcon(src, box, null);
     }
 
-    static BufferedImage pixelIcon(BufferedImage src, int box) {
-        if (src == null || isBlank(src)) return null;
-        int w = src.getWidth() + 2, h = src.getHeight() + 2;
-        BufferedImage outlined = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                int sx = x - 1, sy = y - 1;
-                int rgb = inside(src, sx, sy) ? src.getRGB(sx, sy) : 0;
-                if ((rgb >>> 24) > 0) {
-                    outlined.setRGB(x, y, rgb);
-                } else if (opaque(src, sx + 1, sy) || opaque(src, sx - 1, sy) || opaque(src, sx, sy + 1) || opaque(src, sx, sy - 1)) {
-                    outlined.setRGB(x, y, 0xFF000000);
-                }
-            }
-        }
-        int scale = Math.max(1, box / Math.max(w, h));
-        BufferedImage out = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        g.drawImage(outlined, 0, 0, w * scale, h * scale, null);
-        g.dispose();
-        return out;
-    }
-
     /**
      * 2.34.24: the sprite in whole-number blocks of {@code k} first, then a 1px black outline
      * (diagonals too) at that size, so the outline is one screen pixel and not one sprite pixel thick. Cached.
