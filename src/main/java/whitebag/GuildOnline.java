@@ -55,6 +55,11 @@ final class GuildOnline {
         }
         int charId = a.me.charId();
         if (charId > 0) me.addProperty("char", charId);
+        // 2.34.56: for femcore.gay's player pages (instead of RealmEye): stars, account fame, guild rank, skin, dyes, maxed stats
+        MeTracker.Thing mine = a.me.character();
+        looks(me, mine);
+        int maxed = AboutMe.maxedCount(mine);
+        if (maxed >= 0) me.addProperty("maxed", maxed);
         if (a.players.partySize() > 0) {
             me.addProperty("party", a.players.partySize());
             me.addProperty("pmax", a.players.partyMax());
@@ -71,7 +76,11 @@ final class GuildOnline {
             for (PlayersTracker.Player p : a.players.players()) {
                 String n = p.name();
                 if (n.isEmpty() || !guild.equals(p.thing.s(StatType.GUILD_NAME_STAT).trim())) continue;
-                if (done.add(n.toLowerCase(java.util.Locale.ROOT))) seen.add(seenOne(n, p.thing.objectType, where, server));
+                if (done.add(n.toLowerCase(java.util.Locale.ROOT))) {
+                    JsonObject one = seenOne(n, p.thing.objectType, where, server);
+                    looks(one, p.thing);   // what the game shows of them: stars, account fame, guild rank, skin, dyes
+                    seen.add(one);
+                }
                 if (seen.size() >= 40) break;
             }
             for (int i = passed.size() - 1; i >= 0 && seen.size() < 40; i--) { // newest first
@@ -100,6 +109,28 @@ final class GuildOnline {
         JsonObject o = new JsonObject();
         o.add("me", me);
         return o.toString();
+    }
+
+    /**
+     * What the game shows of a player (2.34.56), for femcore.gay's player pages: stars, account fame, guild rank
+     * (0 initiate, 10 member, 20 officer, 30 leader, 40 founder), the skin they're wearing and their two dyes. Only
+     * what's known is added.
+     */
+    static void looks(JsonObject o, MeTracker.Thing t) {
+        if (t == null) return;
+        int stars = t.i(StatType.NUM_STARS_STAT, -1);
+        if (stars >= 0) o.addProperty("stars", stars);
+        int accountFame = t.i(StatType.FAME_STAT, -1);
+        if (accountFame >= 0) o.addProperty("afame", accountFame);
+        if (!t.s(StatType.GUILD_NAME_STAT).trim().isEmpty()) {
+            int rank = t.i(StatType.GUILD_RANK_STAT, -1);
+            if (rank >= 0) o.addProperty("grank", rank);
+        }
+        int skin = t.i(StatType.SKIN_ID, -1);
+        if (skin > 0 && skin != t.objectType) o.addProperty("skin", skin);
+        int tex1 = t.i(StatType.TEX1_STAT, 0), tex2 = t.i(StatType.TEX2_STAT, 0);
+        if (tex1 != 0) o.addProperty("tex1", tex1);
+        if (tex2 != 0) o.addProperty("tex2", tex2);
     }
 
     /** Sends it; the HTTP status, or -1 when Biscuit couldn't be reached. */

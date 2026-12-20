@@ -33,6 +33,7 @@ public final class AllTests {
         deathBytesHideAccount();
         safeSettings();
         linkHealth();
+        profileFields();
         realmFeedsOff();
         appName();
         lightOnMemory();
@@ -349,6 +350,32 @@ public final class AllTests {
     }
 
     /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    /** 2.34.56: what the pup tells Biscuit for femcore.gay's player pages, from what the game shows. */
+    static void profileFields() {
+        System.out.println("Player page details");
+        MeTracker.Thing t = new MeTracker.Thing();
+        t.objectType = 782;
+        t.ints.put(packets.data.enums.StatType.NUM_STARS_STAT, 85);
+        t.ints.put(packets.data.enums.StatType.FAME_STAT, 2412345);
+        t.strings.put(packets.data.enums.StatType.GUILD_NAME_STAT, "Femcore");
+        t.ints.put(packets.data.enums.StatType.GUILD_RANK_STAT, 40);
+        t.ints.put(packets.data.enums.StatType.SKIN_ID, 9001);
+        t.ints.put(packets.data.enums.StatType.TEX1_STAT, 0x1000012);
+        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+        GuildOnline.looks(o, t);
+        expect(o.get("stars").getAsInt() == 85 && o.get("afame").getAsInt() == 2412345 && o.get("grank").getAsInt() == 40
+                && o.get("skin").getAsInt() == 9001 && o.get("tex1").getAsInt() == 0x1000012 && !o.has("tex2"),
+                "stars, account fame, guild rank, skin and dyes (only those it knows): " + o);
+        MeTracker.Thing plain = new MeTracker.Thing();
+        plain.objectType = 782;
+        plain.ints.put(packets.data.enums.StatType.SKIN_ID, 782);
+        plain.ints.put(packets.data.enums.StatType.GUILD_RANK_STAT, 10);   // no guild name: no rank
+        com.google.gson.JsonObject p = new com.google.gson.JsonObject();
+        GuildOnline.looks(p, plain);
+        expect(p.size() == 0, "the plain class isn't a skin, and a rank needs a guild: " + p);
+        expect(AboutMe.maxedCount(null) == -1, "no character: maxed unknown");
+    }
+
     /** 2.34.56: settings are saved into a new file that replaces the old one, never emptied in place. */
     static void safeSettings() throws Exception {
         System.out.println("Safe settings save");
