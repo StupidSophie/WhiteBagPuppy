@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.54
+
+- **Fixed:** item and bag pictures in the Loot bags list are now as sharp and clean as the Discord posts. They had a thick, blocky outline and could look blurry with Windows display scaling.
+
 ## 2.34.53
 
 - **New:** a bigger wardrobe for the pup: 10 fur colours, and 10 colours for its collar and for outfits (bow tie, bandana, scarf, capes, pyjamas, festive jumper, hoodie and tutu; each outfit remembers its own). Find them under Me > Wardrobe. Some are there for everyone; the rest unlock with badges, like the hats. The pup wears them everywhere it shows up.
