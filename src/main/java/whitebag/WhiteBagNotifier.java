@@ -3085,6 +3085,10 @@ public class WhiteBagNotifier {
         log("*wags tail* " + AppName.get() + " " + UpdateCheck.VERSION + " is awake!");
         log("*wags tail* hi! paste your Biscuit link or webhook on Settings (bottom left), send a test post, then press Start watching.");
         packets.packetcapture.PacketProcessor.onBadDeath = () -> log("*tilts head* a death message came in that I couldn't fully read (the game may have changed it). Checking it anyway...");
+        packets.packetcapture.PacketProcessor.onBadDeathBytes = (bytes, stoppedAt) -> {
+            java.io.File f = DeathBytes.save(bytes, stoppedAt);
+            if (f != null) log("*sniff* saved that death message for Sophie as " + f.getName() + " in the pup's folder (your account id is blanked out).");
+        };
         int fix = contest.loadFix();
         if (fix > 0) {
             log("*happy wiggle* fixed your UPE total with the updated scoring rules: " + fix + (fix == 1 ? " missing point" : " missing points") + " added back. New total: " + contest.total() + " points.");

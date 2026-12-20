@@ -30,6 +30,7 @@ public final class AllTests {
         noAgentsOfOryx();
         procCooldowns();
         oneGraveOneDeath();
+        deathBytesHideAccount();
         realmFeedsOff();
         appName();
         lightOnMemory();
@@ -346,6 +347,21 @@ public final class AllTests {
     }
 
     /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    /** 2.34.56: a saved death message never contains the account id. */
+    static void deathBytesHideAccount() {
+        System.out.println("Death message debug file");
+        byte[] acct = "1234567890".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] b = new byte[5 + 2 + acct.length + 3];
+        b[4] = 42;
+        b[6] = (byte) acct.length;
+        System.arraycopy(acct, 0, b, 7, acct.length);
+        b[b.length - 1] = 9;
+        byte[] out = DeathBytes.blankAccount(b);
+        boolean blank = true;
+        for (int i = 7; i < 7 + acct.length; i++) if (out[i] != 0) blank = false;
+        expect(blank && out[4] == 42 && out[6] == acct.length && out[out.length - 1] == 9, "the account id is zeroed, everything else kept");
+    }
+
     /** 2.34.55: three guildmates together at a boss, one dies, the other two nexus at once: only one death. */
     static void oneGraveOneDeath() throws Exception {
         System.out.println("Gravestones");

@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.56
+
+- **New:** if the game sends a death message the pup can't fully read, it's saved for Sophie as a death-message file (with Save debug files on), so the pup can be updated to match. Your account id is blanked out.
+
 ## 2.34.55
 
 - **Fixed:** guild death posts for people who didn't die. When someone died at a boss, guildmates standing next to them who nexused or took the portal at the same moment were posted as dead too. A gravestone now counts as one death, the person standing on it.
