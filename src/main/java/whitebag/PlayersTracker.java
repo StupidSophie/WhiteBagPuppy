@@ -91,7 +91,7 @@ final class PlayersTracker {
     /** Closer than this (tiles) and vanishing means they left; further and they may have just walked out of view. */
     private static final float NEAR_TILES = 12f;
     private final List<Pending> pending = new ArrayList<>();
-    private final java.util.ArrayDeque<float[]> graves = new java.util.ArrayDeque<>(); // x, y, time (ms since start)
+    private final java.util.ArrayDeque<float[]> graves = new java.util.ArrayDeque<>(); // x, y, time (ms since start), 1 once it's someone's
     private final java.util.LinkedList<Gone> gone = new java.util.LinkedList<>();
     private float myX = Float.NaN, myY = Float.NaN;
     private long myJumpAt;
@@ -271,10 +271,9 @@ final class PlayersTracker {
                     if (o == null || o.status == null || o.status.objectId == myId) continue;
                     if (!isPlayer(o.objectType)) {
                         if (o.status.pos != null && isGrave(o.objectType)) {
-                            float[] g = {o.status.pos.x, o.status.pos.y, System.currentTimeMillis() - T0};
+                            float[] g = {o.status.pos.x, o.status.pos.y, System.currentTimeMillis() - T0, 0};
                             graves.addLast(g);
                             while (graves.size() > 30) graves.removeFirst();
-                            for (Pending d : pending) if (near(d.thing, g)) d.died = true;
                         }
                         continue;
                     }
@@ -302,15 +301,37 @@ final class PlayersTracker {
                     if (n.isEmpty()) continue;
                     float dist = Float.isNaN(myX) || Float.isNaN(t.x) ? -1f : (float) Math.hypot(t.x - myX, t.y - myY);
                     Pending d = new Pending(n, t, party.contains(n.toLowerCase(Locale.ROOT)), System.currentTimeMillis(), dist);
-                    long now = System.currentTimeMillis() - T0;
-                    for (float[] g : graves) if (now - g[2] < DECIDE_MS && near(t, g)) d.died = true;
                     // several people vanishing at once is you moving away from them (unless one left a gravestone)
                     if (playerDrops >= 3) d.crowd = true;
                     pending.add(d);
                 }
             }
+            matchGraves();
         }
         if (changed) fire();
+    }
+
+    /**
+     * 2.34.55: one gravestone is one death: whoever vanished closest to it, not everyone standing nearby (people
+     * stand together at a boss, then nexus or take the portal together). Gravestones and people leaving can come in
+     * the same update, so this runs once both are in.
+     */
+    private void matchGraves() {
+        long now = System.currentTimeMillis() - T0;
+        for (float[] g : graves) {
+            if (g[3] != 0 || now - g[2] >= DECIDE_MS) continue;
+            Pending best = null;
+            for (Pending d : pending)
+                if (!d.died && near(d.thing, g) && (best == null || dist(d.thing, g) < dist(best.thing, g))) best = d;
+            if (best != null) {
+                best.died = true;
+                g[3] = 1;
+            }
+        }
+    }
+
+    private static double dist(MeTracker.Thing t, float[] g) {
+        return Math.hypot(t.x - g[0], t.y - g[1]);
     }
 
     private static boolean near(MeTracker.Thing t, float[] g) {

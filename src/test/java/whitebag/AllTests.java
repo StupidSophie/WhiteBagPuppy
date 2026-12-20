@@ -29,6 +29,7 @@ public final class AllTests {
         noStForging();
         noAgentsOfOryx();
         procCooldowns();
+        oneGraveOneDeath();
         realmFeedsOff();
         appName();
         lightOnMemory();
@@ -345,6 +346,56 @@ public final class AllTests {
     }
 
     /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    /** 2.34.55: three guildmates together at a boss, one dies, the other two nexus at once: only one death. */
+    static void oneGraveOneDeath() throws Exception {
+        System.out.println("Gravestones");
+        PlayersTracker pt = new PlayersTracker(() -> { });
+        java.util.List<PlayersTracker.Gone> gone = new java.util.ArrayList<>();
+        pt.onGone = gone::add;
+        java.lang.reflect.Field graveF = PlayersTracker.class.getDeclaredField("GRAVE");
+        graveF.setAccessible(true);
+        @SuppressWarnings("unchecked") java.util.Map<Integer, Boolean> graveTypes = (java.util.Map<Integer, Boolean>) graveF.get(null);
+        graveTypes.put(0x7777, true);
+        java.lang.reflect.Method upd = PlayersTracker.class.getDeclaredMethod("onUpdate", packets.Packet.class);
+        java.lang.reflect.Method decide = PlayersTracker.class.getDeclaredMethod("decide");
+        upd.setAccessible(true);
+        decide.setAccessible(true);
+        String[] names = {"MININADALS", "Wakamo", "Astolfo"};
+        float[][] at = {{10f, 10f}, {10.6f, 10.4f}, {11.2f, 9.3f}};
+        packets.incoming.UpdatePacket in = new packets.incoming.UpdatePacket();
+        in.newObjects = new packets.data.ObjectData[3];
+        for (int k = 0; k < 3; k++) in.newObjects[k] = playerObject(100 + k, names[k], at[k][0], at[k][1]);
+        upd.invoke(pt, in);
+        // the gravestone appears where MININADALS stood, and all three vanish in the same update
+        packets.incoming.UpdatePacket die = TestKit.object(500, 0x7777);
+        die.newObjects[0].status.pos.x = 10f;
+        die.newObjects[0].status.pos.y = 10f;
+        die.drops = new int[]{101, 102, 100}; // the bystanders listed first
+        upd.invoke(pt, die);
+        Thread.sleep(2600);
+        decide.invoke(pt);
+        int died = 0;
+        String who = "";
+        for (PlayersTracker.Gone g : gone) if (g.died) { died++; who = g.name; }
+        expect(died == 1 && who.equals("MININADALS"), "one gravestone, one death (the one standing on it): got " + died + " " + who);
+    }
+
+    private static packets.data.ObjectData playerObject(int id, String name, float x, float y) {
+        packets.data.ObjectData o = new packets.data.ObjectData();
+        o.objectType = 782;
+        o.status = new packets.data.ObjectStatusData();
+        o.status.objectId = id;
+        o.status.pos = new packets.data.WorldPosData();
+        o.status.pos.x = x;
+        o.status.pos.y = y;
+        packets.data.StatData n = new packets.data.StatData();
+        n.statType = packets.data.enums.StatType.NAME_STAT;
+        n.statTypeNum = packets.data.enums.StatType.NAME_STAT.get();
+        n.stringStatValue = name;
+        o.status.stats = new packets.data.StatData[]{n};
+        return o;
+    }
+
     static void procCooldowns() {
         System.out.println("Proc cooldowns");
         expectEq(ProcWatch.Family.MATRIX, ProcWatch.familyOf("Neo Heavy Protective Matrix (Shiny)"), "a shiny Neo Matrix is a Matrix");
