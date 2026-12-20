@@ -265,16 +265,20 @@ final class LogTabs {
         BagRow(BagDrop drop, boolean unused) {
             this.drop = drop;
             this.items = drop.items();
+            // 2.34.54: raw sprites, drawn sharp at paint time (like the boards and the Discord pictures): a thin outline
+            // and whole-number blocks on the screen's own pixels, not a thick outline stretched by Windows' display scale
             BufferedImage bi = null;
             try {
-                bi = LootImage.pixelIcon(LootImage.sprites.sprite(drop.bagObjectType()), 44);
+                bi = LootImage.sprites.sprite(drop.bagObjectType());
+                if (bi != null && LootImage.isBlank(bi)) bi = null;
             } catch (Throwable ignored) {
             }
             bagIcon = bi;
             for (ItemInfo i : items) {
                 BufferedImage ic = null;
                 try {
-                    ic = LootImage.pixelIcon(LootImage.sprites.sprite(i.id), 32);
+                    ic = LootImage.sprites.sprite(i.id);
+                    if (ic != null && LootImage.isBlank(ic)) ic = null;
                 } catch (Throwable ignored) {
                 }
                 icons.add(ic);
@@ -318,7 +322,7 @@ final class LogTabs {
 
             // the bag, in a slot
             Pixel.frame(g, 0, top, 60, 60, Pixel.PINK_SOFT, Pixel.LINE, 2);
-            if (bagIcon != null) g.drawImage(bagIcon, (60 - bagIcon.getWidth()) / 2, top + (60 - bagIcon.getHeight()) / 2, null);
+            if (bagIcon != null) BoardView.drawSprite(g, bagIcon, 0, top, 60, 40);
             else Cute.drawBag(g, 10, top + 8, 40, new Color(0xFFFDFE), false, false);
 
             int tx = 76;
@@ -357,7 +361,7 @@ final class LogTabs {
                 Pixel.frame(g, x, y, SLOT, SLOT, enchanted ? Cute.mix(Theme.WHITE, edge, 0.14) : Pixel.SHEET, edge, 2);
                 BufferedImage ic = icons.get(i);
                 if (ic != null) {
-                    g.drawImage(ic, x + (SLOT - ic.getWidth()) / 2, y + (SLOT - ic.getHeight()) / 2, null);
+                    BoardView.drawSprite(g, ic, x, y, SLOT, 32);
                 } else {
                     Cute.smooth(g);
                     g.setFont(Cute.font(Font.BOLD, 9));
