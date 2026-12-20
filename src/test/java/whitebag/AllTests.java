@@ -374,6 +374,20 @@ public final class AllTests {
         GuildOnline.looks(p, plain);
         expect(p.size() == 0, "the plain class isn't a skin, and a rank needs a guild: " + p);
         expect(AboutMe.maxedCount(null) == -1, "no character: maxed unknown");
+        // the character's picture: sent once an hour, or again when the look changes
+        java.awt.image.BufferedImage spr = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        spr.setRGB(3, 3, 0xFFFF5FA2);
+        LootImage.SpriteSource before = LootImage.sprites;
+        LootImage.sprites = id -> spr;
+        try {
+            String first = GuildOnline.lookPng("TestPup", 782, 0, 0, 0);
+            String again = GuildOnline.lookPng("TestPup", 782, 0, 0, 0);
+            String changed = GuildOnline.lookPng("TestPup", 782, 9001, 0, 0);
+            expect(first != null && first.length() < 1000 && again == null && changed != null,
+                    "a small picture, not resent within the hour, resent when the look changes");
+        } finally {
+            LootImage.sprites = before;
+        }
     }
 
     /** 2.34.56: settings are saved into a new file that replaces the old one, never emptied in place. */
