@@ -34,6 +34,7 @@ final class GuildOnline {
         me.addProperty("name", name);
         int cls = a.me.myClassType();
         if (cls > 0) me.addProperty("cls", AboutMe.objectName(cls, ""));
+        noteClass(cls);
         int fame = a.me.fameNow();
         if (fame >= 0) me.addProperty("fame", fame);
         String map = a.visitMap();
@@ -65,6 +66,7 @@ final class GuildOnline {
         if (chars.size() > 0) me.add("chars", chars);
         extras(me, a, name, mine);
         graves(me);
+        classes(me);
         if (a.players.partySize() > 0) {
             me.addProperty("party", a.players.partySize());
             me.addProperty("pmax", a.players.partyMax());
@@ -102,6 +104,7 @@ final class GuildOnline {
         JsonObject s = new JsonObject();
         s.addProperty("name", name);
         if (cls > 0) s.addProperty("cls", AboutMe.objectName(cls, ""));
+        noteClass(cls);
         if (where != null && !where.isEmpty()) s.addProperty("map", where);
         if (!server.isEmpty()) s.addProperty("server", server);
         return s;
@@ -306,6 +309,35 @@ final class GuildOnline {
      * 2.34.58: the game's default gravestones, drawn from its own files, for femcore.gay's graveyard: level 1, levels 2-19,
      * level 20 (0/8), then 1/8 to 8/8. Tier = index here. Shared pictures, so each is sent at most once an hour.
      */
+    /**
+     * 2.34.60: each class's plain picture, for femcore.gay members the pups know only by class (seen in passing, not
+     * nearby), so they show as a Wizard rather than a heart. Classes are learned from the players the pup reports.
+     */
+    private static final java.util.Set<Integer> classesSeen = java.util.Collections.synchronizedSet(new java.util.TreeSet<>());
+
+    static void noteClass(int cls) {
+        if (cls > 0 && classesSeen.size() < 40) classesSeen.add(cls);
+    }
+
+    static void classes(JsonObject me) {
+        JsonArray c = new JsonArray();
+        Integer[] all;
+        synchronized (classesSeen) {
+            all = classesSeen.toArray(new Integer[0]);
+        }
+        for (int type : all) {
+            String name = AboutMe.objectName(type, "");
+            if (name.isEmpty()) continue;
+            String pic = lookPng("class#" + type, type, 0, 0, 0);
+            if (pic == null) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("cls", name);
+            o.addProperty("pic", pic);
+            c.add(o);
+        }
+        if (c.size() > 0) me.add("classes", c);
+    }
+
     static final int[] GRAVES = {0x723, 0x724, 0x725, 0x726, 0x727, 0x728, 0x729, 0x72a, 0x72b, 0x734, 0x735};
 
     static void graves(JsonObject me) {
