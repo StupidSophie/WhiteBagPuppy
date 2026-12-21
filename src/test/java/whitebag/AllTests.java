@@ -35,6 +35,7 @@ public final class AllTests {
         linkHealth();
         profileFields();
         characterList();
+        profileExtras();
         realmFeedsOff();
         appName();
         lightOnMemory();
@@ -351,6 +352,66 @@ public final class AllTests {
     }
 
     /** Proc cooldown overlay: spots Protective Matrix and Amulet of Restoration procs from your status effects. */
+    /** 2.34.57: exaltations, pets and skins for the player page tabs: sent when changed, else every 30 minutes. */
+    static void profileExtras() throws Exception {
+        System.out.println("Exaltations, pets and skins for the player page");
+        Host h = new Host();
+        Account a = new Account(0, h.proxy);
+        java.lang.reflect.Field key = Account.class.getDeclaredField("key");
+        key.setAccessible(true);
+        key.set(a, "acct-x");
+        java.lang.reflect.Field id = MeTracker.class.getDeclaredField("accountId");
+        id.setAccessible(true);
+        id.set(a.me, "acct-x");
+        java.lang.reflect.Field ex = History.class.getDeclaredField("exalts");
+        ex.setAccessible(true);
+        Object exBefore = ex.get(null);
+        java.util.List<History.Exalt> list = new java.util.ArrayList<>();
+        History.Exalt e = new History.Exalt();
+        e.account = "acct-x";
+        e.cls = 798;
+        e.v[0] = 75;
+        e.v[4] = 31;
+        list.add(e);
+        History.Exalt other = new History.Exalt();
+        other.account = "someone else";
+        other.cls = 782;
+        list.add(other);
+        ex.set(null, list);
+        PetInfo pet = new PetInfo();
+        pet.instanceId = 555;
+        pet.type = 0x1234;
+        pet.rarity = 3;
+        pet.maxLevel = 90;
+        pet.abilityType[0] = 407;
+        pet.abilityLevel[0] = 90;
+        synchronized (PetInfo.class) {
+            PetInfo.byInstance.put(555, pet);
+            PetInfo.petOfChar.put("acct-x:274", 555);
+            PetInfo.petOfChar.put("someone else:1", 999);
+        }
+        try {
+            com.google.gson.JsonObject me = new com.google.gson.JsonObject();
+            GuildOnline.extras(me, a, "Sophie", null);
+            com.google.gson.JsonArray pets = me.has("pets") ? me.getAsJsonArray("pets") : new com.google.gson.JsonArray();
+            boolean exOk = !me.has("exalts") || me.getAsJsonObject("exalts").size() <= 1;   // only this account's (class names need the game's list, missing in tests)
+            com.google.gson.JsonObject p0 = pets.size() == 1 ? pets.get(0).getAsJsonObject() : null;
+            expect(exOk && p0 != null && p0.get("id").getAsInt() == 555 && p0.get("max").getAsInt() == 90
+                    && p0.getAsJsonArray("abilities").get(0).getAsJsonObject().get("lvl").getAsInt() == 90,
+                    "this account's pets with their abilities, and its exaltations: " + me);
+            com.google.gson.JsonObject again = new com.google.gson.JsonObject();
+            GuildOnline.extras(again, a, "Sophie", null);
+            expect(!again.has("pets"), "not sent again until something changes (or 30 minutes)");
+        } finally {
+            ex.set(null, exBefore);
+            synchronized (PetInfo.class) {
+                PetInfo.byInstance.remove(555);
+                PetInfo.petOfChar.remove("acct-x:274");
+                PetInfo.petOfChar.remove("someone else:1");
+            }
+        }
+    }
+
     /** 2.34.56: the characters sent for femcore.gay: played in the last week, newest first, with maxed stats. */
     static void characterList() throws Exception {
         System.out.println("Characters for the player page");
