@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.58
+
+- **New:** femcore.gay's graveyard shows each death with the game's own gravestone for how maxed the character was, from 1/8 to 8/8.
+
 ## 2.34.57
 
 - **New:** your femcore.gay player page gets Exaltations, Pets and Skins tabs, filled in by the pup as you play.
