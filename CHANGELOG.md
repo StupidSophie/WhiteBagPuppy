@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.62
+
+- **Fixed:** in Bags > History, bags from places with long names (like Advanced Kogbold Steamworks) no longer overlap the next bag.
+
 ## 2.34.61
 
 - **Changed:** the Kills page is tidier: your kill counts as four tiles (all time, this session, today, last 7 days), and a striped table with the numbers lined up. Hover a column name to see what it means.

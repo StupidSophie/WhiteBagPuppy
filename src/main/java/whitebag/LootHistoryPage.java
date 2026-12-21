@@ -235,7 +235,16 @@ final class LootHistoryPage extends MoreTabs.Page {
             l.setForeground(Pixel.INK);
             // Reserve enough vertical room for the wrapped bag name, timestamp and source lines.
             // The dot and item strip can be shorter; the row follows the text height.
-            l.setPreferredSize(new Dimension(260, 72));
+            // 2.34.61: as tall as the text really is at that width (a long dungeon name wraps to more lines, which
+            // spilled into the next bag when it was a fixed 72)
+            int textH = 72;
+            Object view = l.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey);
+            if (view instanceof javax.swing.text.View) {
+                javax.swing.text.View v = (javax.swing.text.View) view;
+                v.setSize(260, 0);
+                textH = Math.max(textH, (int) Math.ceil(v.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + 4);
+            }
+            l.setPreferredSize(new Dimension(260, textH));
             row.add(l);
             if (!e.items.isEmpty()) row.add(new AboutMe.ItemStrip(e.items.subList(0, Math.min(8, e.items.size())), null));
             list.add(left(row));
