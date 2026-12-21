@@ -2702,7 +2702,12 @@ public class WhiteBagNotifier {
         calloutPage.setOpaque(false);
         section(calloutPage, new Pixel.Heading("dungeon callout", 2), 0);
         section(calloutPage, new DungeonCalloutPanel(settings, this::saveSettings), 8);
-        sheet.add(new GroupPage(new String[]{"Enchant alerts", "Dungeon callout"}, enchantPage, calloutPage), "alerts");
+        JPanel eventsAlertPage = new JPanel();
+        eventsAlertPage.setLayout(new BoxLayout(eventsAlertPage, BoxLayout.Y_AXIS));
+        eventsAlertPage.setOpaque(false);
+        section(eventsAlertPage, new Pixel.Heading("realm events", 2), 0);
+        section(eventsAlertPage, new RealmEventsPanel(settings, this::saveSettings, () -> selected == null ? null : selected.events), 8);
+        sheet.add(new GroupPage(new String[]{"Enchant alerts", "Dungeon callout", "Realm events"}, enchantPage, calloutPage, eventsAlertPage), "alerts");
         selected = addAccount(); // the first account's pages, ready before any game is seen
 
         // ---- update notice (hidden until GitHub has a newer release)
@@ -3493,9 +3498,15 @@ public class WhiteBagNotifier {
 
     /** A realm event: listed on the Events tab; the ones you ticked also squeak and go in the diary. */
     private void onEvent(Account account, EventTracker.Entry e) {
-        if (!EventTracker.pings(e.name)) return;
+        if ("false".equals(settings.getProperty("realm.events.on", "true")) || !EventTracker.pings(e.name)) return;
         e.pinged = true;
-        Squeak.playEvent(e.name);
+        RealmEventsPanel.play(settings.getProperty("realm.events.sound", "Howl"), e.name);
+        if (!"false".equals(settings.getProperty("realm.events.toast", "true"))) {
+            String how = e.how.isEmpty() ? "" : e.how.iterator().next();
+            String why = how.equals("your quest arrow") ? "Your quest arrow points to it" : how.equals("came into view") ? "It's on your screen"
+                    : how.equals("Oryx announced it") ? "Oryx announced it" : how.equals("game notification") ? "The game announced it" : "Spotted";
+            DungeonCallout.showToast(e.name + " is up!", why + (e.map.isEmpty() ? "" : " · " + e.map), false);
+        }
         log((accounts.size() > 1 ? account.prefix() : "") + "*ears up* " + e.name + "!" + (e.map.isEmpty() ? "" : " in " + e.map)
                 + " (" + String.join(", ", e.how) + ")");
         SwingUtilities.invokeLater(() -> bumpTab(account, java.util.Arrays.asList(tabNames).indexOf("chat")));

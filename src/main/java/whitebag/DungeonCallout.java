@@ -266,6 +266,11 @@ final class DungeonCallout {
      * the keyboard.
      */
     static void showToast(String dungeon, String text) {
+        showToast(dungeon + " call copied!  Ctrl+V in game", text, true);
+    }
+
+    /** The same little card for anything: a bold line, and a quieter one under it (in a typewriter font if mono). */
+    static void showToast(String title, String text, boolean mono) {
         SwingUtilities.invokeLater(() -> {
             if (toast != null) toast.dispose();
             JWindow w = new JWindow();
@@ -288,8 +293,8 @@ final class DungeonCallout {
                     Pixel.paw(g, 32, 33, 22);
                     g.setFont(Cute.heavy(14));
                     g.setColor(Pixel.INK);
-                    g.drawString(dungeon + " call copied!  Ctrl+V in game", 66, 27);
-                    g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+                    g.drawString(title, 66, 27);
+                    g.setFont(mono ? new Font(Font.MONOSPACED, Font.PLAIN, 12) : Cute.font(Font.PLAIN, 12));
                     g.setColor(Pixel.MUTED);
                     FontMetrics fm = g.getFontMetrics();
                     String t = text;

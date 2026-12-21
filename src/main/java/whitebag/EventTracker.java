@@ -201,6 +201,11 @@ final class EventTracker {
         bus.register(PacketType.GLOBAL_NOTIFICATION, this::onGlobal);
     }
 
+    /** The map you're in now, as entries name it ("Realm of the Mad God (Medusa)"). */
+    synchronized String map() {
+        return map;
+    }
+
     synchronized List<Entry> entries() {
         return new ArrayList<>(entries);
     }
