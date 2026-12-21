@@ -1914,12 +1914,6 @@ public class WhiteBagNotifier {
         JLabel packNote = Pixel.note("Each bag colour has its own sound in every pack (press one to hear the white bag). "
                 + "Your own sound files in the sounds folder still play instead, at this volume too.");
         section(home, packNote, 4);
-        // 2.34.63: enchant alerts
-        section(home, Pixel.label("Enchant alerts"), 14);
-        section(home, new EnchantAlertsPanel(settings, this::saveSettings), 4);
-        // 2.34.63: dungeon callout
-        section(home, Pixel.label("Dungeon callout"), 14);
-        section(home, new DungeonCalloutPanel(settings, this::saveSettings), 4);
 
         section(home, Pixel.label("Background"), 12);
         section(home, Backgrounds.picker(backgroundPreset, backgroundPicture != null, backgroundPicture, p -> {
@@ -2661,7 +2655,7 @@ public class WhiteBagNotifier {
         pages = new CardLayout();
         sheet = new Pixel.Sheet(pages);
         sheet.setAlignmentX(Component.LEFT_ALIGNMENT);
-        tabNames = new String[]{"home", "loot", "fights", "me", "chat", "UPE"};
+        tabNames = new String[]{"home", "loot", "fights", "me", "chat", "alerts", "UPE"};
         tabs = new Pixel.Tabs(tabNames, i -> showPage());
         // account switcher (only shown once a second game account turns up)
         // the tabs are picked from the sidebar now; the old folder tabs stay out of sight and keep count of what's new
@@ -2678,6 +2672,18 @@ public class WhiteBagNotifier {
         hooks.setOpaque(false);
         homeGroup = new GroupPage(new String[]{"Watch", "Settings"}, home, hooks);
         sheet.add(homeGroup, "home");
+        // 2.34.63: Alerts: enchant alerts and the dungeon callout, one page each
+        JPanel enchantPage = new JPanel();
+        enchantPage.setLayout(new BoxLayout(enchantPage, BoxLayout.Y_AXIS));
+        enchantPage.setOpaque(false);
+        section(enchantPage, new Pixel.Heading("enchant alerts", 2), 0);
+        section(enchantPage, new EnchantAlertsPanel(settings, this::saveSettings), 8);
+        JPanel calloutPage = new JPanel();
+        calloutPage.setLayout(new BoxLayout(calloutPage, BoxLayout.Y_AXIS));
+        calloutPage.setOpaque(false);
+        section(calloutPage, new Pixel.Heading("dungeon callout", 2), 0);
+        section(calloutPage, new DungeonCalloutPanel(settings, this::saveSettings), 8);
+        sheet.add(new GroupPage(new String[]{"Enchant alerts", "Dungeon callout"}, enchantPage, calloutPage), "alerts");
         selected = addAccount(); // the first account's pages, ready before any game is seen
 
         // ---- update notice (hidden until GitHub has a newer release)
@@ -3070,7 +3076,7 @@ public class WhiteBagNotifier {
         windowScroll.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
         windowScroll.getHorizontalScrollBar().setPreferredSize(new Dimension(0, 12));
         backdrop.add(windowScroll, BorderLayout.CENTER);
-        sidebar = new Sidebar(tabs, new String[]{"Home", "Loot", "Fights", "Me", "Chat", "UPE"}, header::currentFrame,
+        sidebar = new Sidebar(tabs, new String[]{"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"}, header::currentFrame,
                 () -> status == null ? "" : status.text(),
                 this::sidebarDetail,
                 () -> processor != null,
@@ -3802,7 +3808,7 @@ public class WhiteBagNotifier {
         return bits.isEmpty() ? "Waiting for the game" : String.join(" · ", bits);
     }
 
-    private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "UPE"};
+    private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"};
 
     /** The page title and its switch in the top bar, for the page on show. */
     private void refreshTopBar() {
@@ -3919,7 +3925,7 @@ public class WhiteBagNotifier {
             for (Component c : sheet.getComponents()) if (c instanceof SetupWizard) sheet.remove(c);
         }
         String name = tabNames[tabs.selected()];
-        pages.show(sheet, name.equals("home") ? name : name + "@" + selected.index);
+        pages.show(sheet, name.equals("home") || name.equals("alerts") ? name : name + "@" + selected.index);
         refreshTopBar();
         if (!name.equals(settings.getProperty("ui.tab", "home"))) {
             settings.setProperty("ui.tab", name); // opens here next time
