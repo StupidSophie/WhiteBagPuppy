@@ -933,7 +933,7 @@ final class AboutMe {
         return t;
     }
 
-    private static final int[] EXALT_STEPS = {5, 15, 30, 50, 75};
+    static final int[] EXALT_STEPS = {5, 15, 30, 50, 75};
 
     private static int exaltLevel(int v) {
         int l = 0;

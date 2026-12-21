@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.57
+
+- **New:** your femcore.gay player page gets Exaltations, Pets and Skins tabs, filled in by the pup as you play.
+- **Fixed:** right after starting, the pup could show you as offline on femcore.gay for a minute while it sent everyone's character pictures. They now go a few at a time.
+
 ## 2.34.56
 
 - **New:** player pages on femcore.gay, with your characters, stars, fame, guild rank, skin and dyes, straight from the pup. The pup tells Biscuit your stars, account fame, guild rank, maxed stats, skin and dyes (and what it sees of guildmates). Nothing from RealmEye needed.
