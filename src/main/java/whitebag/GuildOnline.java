@@ -64,6 +64,7 @@ final class GuildOnline {
         JsonArray chars = characters(a.key(), name, System.currentTimeMillis() / 1000);
         if (chars.size() > 0) me.add("chars", chars);
         extras(me, a, name, mine);
+        graves(me);
         if (a.players.partySize() > 0) {
             me.addProperty("party", a.players.partySize());
             me.addProperty("pmax", a.players.partyMax());
@@ -289,6 +290,26 @@ final class GuildOnline {
             }
         }
         for (java.util.Map.Entry<String, com.google.gson.JsonElement> e : x.entrySet()) me.add(e.getKey(), e.getValue());
+    }
+
+    /**
+     * 2.34.58: the game's default gravestones, drawn from its own files, for femcore.gay's graveyard: level 1, levels 2-19,
+     * level 20 (0/8), then 1/8 to 8/8. Tier = index here. Shared pictures, so each is sent at most once an hour.
+     */
+    static final int[] GRAVES = {0x723, 0x724, 0x725, 0x726, 0x727, 0x728, 0x729, 0x72a, 0x72b, 0x734, 0x735};
+
+    static void graves(JsonObject me) {
+        JsonArray g = new JsonArray();
+        for (int t = 0; t < GRAVES.length; t++) {
+            if (!PlayersTracker.isGrave(GRAVES[t])) continue;   // not a gravestone in this game version: skip it
+            String pic = spritePng("grave#" + GRAVES[t], GRAVES[t]);
+            if (pic == null) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("tier", t);
+            o.addProperty("pic", pic);
+            g.add(o);
+        }
+        if (g.size() > 0) me.add("graves", g);
     }
 
     /** A sprite (a pet, say) as a small PNG in base64, under the same picture budget as lookPng. */
