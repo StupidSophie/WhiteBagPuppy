@@ -30,6 +30,8 @@ final class FightHistoryPage extends MoreTabs.Page {
     private final Pixel.Check someoneDied = new Pixel.Check("Someone died", false);
     private final Pixel.Check killsOnly = new Pixel.Check("Only kills", false);
     private int kind = 0, when = 0;
+    /** Fights opened or closed by hand (when it ended | its title). */
+    private final java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
 
     FightHistoryPage(Predicate<String> mine) {
         this.mine = mine;
@@ -141,16 +143,29 @@ final class FightHistoryPage extends MoreTabs.Page {
                     : "No fights match that. Try fewer words, or untick a box."));
             return;
         }
-        SimpleDateFormat date = new SimpleDateFormat("EEE d MMM yyyy, h:mm a", Locale.ENGLISH);
+        // 2.34.61: under a heading per day, each fight a card that opens into its board (the newest starts open)
+        SimpleDateFormat time = new SimpleDateFormat("h:mm a", Locale.ENGLISH), day = new SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        String lastDay = null;
         for (int i = 0; i < Math.min(SHOW, found.size()); i++) {
             FightLog.Fight f = found.get(i);
-            JLabel where = new JLabel((f.map.isEmpty() ? "" : RunLog.label(f.map) + "  ·  ") + date.format(new Date(f.at)));
-            where.setFont(Cute.font(Font.PLAIN, 12));
-            where.setForeground(Pixel.MUTED);
-            where.setAlignmentX(LEFT_ALIGNMENT);
-            list.add(where);
-            list.add(new LogTabs.BoardView(f.board, false));
-            gap(6);
+            java.time.LocalDate d = java.time.Instant.ofEpochMilli(f.at).atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+            String dayName = d.equals(today) ? "Today" : d.equals(today.minusDays(1)) ? "Yesterday" : day.format(new Date(f.at));
+            if (!dayName.equals(lastDay)) {
+                if (lastDay != null) gap(10);
+                JLabel h = new JLabel(dayName);
+                h.setFont(Cute.font(Font.BOLD, 13));
+                h.setForeground(Pixel.MUTED);
+                h.setBorder(new EmptyBorder(0, 4, 6, 0));
+                h.setAlignmentX(LEFT_ALIGNMENT);
+                list.add(h);
+                lastDay = dayName;
+            }
+            String where = (f.map.isEmpty() ? "" : RunLog.label(f.map) + " · ") + time.format(new Date(f.at));
+            String key = f.at + "|" + f.board.title;
+            Boolean o = opened.get(key);
+            list.add(new LogTabs.FightCard(f.board, where, o != null ? o : i == 0, v -> opened.put(key, v)));
+            gap(8);
         }
         if (found.size() > SHOW) {
             gap(4);

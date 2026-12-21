@@ -60,7 +60,7 @@ final class CharactersPage extends MoreTabs.Page {
                     + "with their gear, inventory and how close they are to maxed."));
             return;
         }
-        list.add(note("Each character as the puppy last saw it. Characters that die while the puppy is watching move to the Graveyard by themselves; if you deleted one, press Forget under it."));
+        list.add(note("Each character as the puppy last saw it. Characters that die while the puppy is watching move to the Graveyard by themselves; if you deleted one, press Forget on its card."));
         section("regular", regular);
         section("seasonal", seasonal);
     }
@@ -102,10 +102,19 @@ final class CharactersPage extends MoreTabs.Page {
         if (known) {
             b.add(Box.createVerticalStrut(12));
             if (max != null) {
-                b.add(MeCards.maxedDots(maxed));
+                JComponent dots = MeCards.maxedDots(maxed);
+                if (maxed == 8) {
+                    String[] names = {"HP", "MP", "ATT", "DEF", "SPD", "DEX", "VIT", "WIS"};
+                    StringBuilder tip = new StringBuilder("<html>");
+                    for (int k = 0; k < 8; k++) tip.append(k == 0 ? "" : k == 4 ? "<br>" : " · ").append(names[k]).append(' ').append(c.stats[k]);
+                    dots.setToolTipText(tip.append("</html>").toString());
+                }
+                b.add(dots);
                 b.add(Box.createVerticalStrut(8));
             }
-            b.add(MeCards.stats(c.stats, max));
+            // 2.34.62: a maxed character's stats are all MAX, which the dots already say: the grid only when there's
+            // something to see (the numbers are still on the dots' tooltip)
+            if (max == null || maxed < 8) b.add(MeCards.stats(c.stats, max));
         }
         b.add(Box.createVerticalStrut(12));
         b.add(MeCards.label("Equipped"));
@@ -140,18 +149,11 @@ final class CharactersPage extends MoreTabs.Page {
                 b.add(left(note("Next bonus: " + next)));
             }
         }
-        b.add(Box.createVerticalStrut(12));
-        Pixel.Button forget = new Pixel.Button("Forget", false);
-        forget.setToolTipText("Take this character off the list (if you deleted it)");
-        forget.addActionListener(e -> {
+        b.add(Box.createVerticalStrut(8));
+        b.add(MeCards.forgetLink("Take this character off the list (if you deleted it)", () -> {
             CharacterBags.forget(c.account, c.charId);
             changed();
-        });
-        JPanel fr = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        fr.setOpaque(false);
-        fr.add(forget);
-        fr.setMaximumSize(new Dimension(Integer.MAX_VALUE, fr.getPreferredSize().height));
-        b.add(left(fr));
+        }));
         return b;
     }
 

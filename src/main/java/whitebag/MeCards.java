@@ -184,6 +184,42 @@ final class MeCards {
         return c;
     }
 
+    /**
+     * 2.34.62: a quiet "Forget" link at the bottom right of a character's block (it was a full-size button on a row of
+     * its own on every card). Underlined on hover.
+     */
+    static JComponent forgetLink(String tip, Runnable forget) {
+        JLabel l = new JLabel("Forget");
+        l.setFont(Cute.font(Font.BOLD, 12));
+        l.setForeground(Pixel.MUTED);
+        l.setToolTipText(tip);
+        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        l.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                forget.run();
+            }
+
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                l.setText("<html><u>Forget</u></html>");
+                l.setForeground(Pixel.PINK_INK);
+            }
+
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                l.setText("Forget");
+                l.setForeground(Pixel.MUTED);
+            }
+        });
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        row.setOpaque(false);
+        row.add(l);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        return row;
+    }
+
     /** A small caps label inside a block ("EQUIPPED"). */
     static JLabel label(String text) {
         JLabel l = new JLabel(text.toUpperCase(Locale.ROOT));
