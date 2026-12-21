@@ -896,7 +896,8 @@ final class LogTabs {
                 int t = 46, tx = 10, ty = (H - t) / 2;
                 g.setColor(Pixel.LAV_SOFT);
                 g.fill(Pixel.round(tx, ty, t, t, 12));
-                java.awt.image.BufferedImage pic = b.enemyType > 0 ? LootImage.sprites.sprite(b.enemyType) : null;
+                int et = BoardView.enemyOf(b);
+                java.awt.image.BufferedImage pic = et > 0 ? LootImage.sprites.sprite(et) : null;
                 if (pic != null && !LootImage.isBlank(pic)) BoardView.drawSprite(g, pic, tx, ty, t, t - 10);
                 else {
                     g.setColor(Pixel.LAV);
@@ -1010,6 +1011,38 @@ final class LogTabs {
         /** The keys this board shows: only what can open the way from here (Chamber: the incantation; Wine Cellar: it
          *  and the runes; Sanctuary: the runes), plus anything someone was seen using. */
         private final List<String> keyKinds;
+
+        /**
+         * The enemy's object type, for its picture. Fights saved before 2.34.13 (9 Dec) didn't keep it, so for those it's
+         * found by name among the game's enemies (built once, the first time an old fight is drawn). -1 if unknown.
+         */
+        static int enemyOf(DpsTracker.Board b) {
+            if (b.enemyType > 0) return b.enemyType;
+            if (b.title == null || b.title.isEmpty() || !LootImage.gameSpritesReady) return -1;
+            java.util.Map<String, Integer> m = enemiesByName;
+            if (m == null) m = buildEnemies();
+            Integer t = m.get(b.title.trim().toLowerCase(Locale.ROOT));
+            return t == null ? -1 : t;
+        }
+
+        private static volatile java.util.Map<String, Integer> enemiesByName;
+
+        private static synchronized java.util.Map<String, Integer> buildEnemies() {
+            if (enemiesByName != null) return enemiesByName;
+            java.util.Map<String, Integer> m = new java.util.HashMap<>();
+            for (int t = 1; t < 0x10000; t++) {
+                try {
+                    if (!"Character".equals(assets.IdToAsset.getClazz(t))) continue;
+                    for (String n : new String[]{assets.IdToAsset.getDisplayName(t), assets.IdToAsset.objectName(t)}) {
+                        if (n != null && !n.trim().isEmpty()) m.putIfAbsent(n.trim().toLowerCase(Locale.ROOT), t);
+                    }
+                } catch (Throwable ignored) {
+                    // not an object, or a gap in the ids
+                }
+            }
+            enemiesByName = m;
+            return m;
+        }
 
         static List<String> keyKinds(DpsTracker.Board b, boolean oryx) {
             String map = b.map == null ? "" : b.map.toLowerCase(Locale.ROOT);
@@ -1365,7 +1398,8 @@ final class LogTabs {
             g.fillOval(w - 330, y + 50, 140, 140);
             g.setClip(old);
             int x = 20;
-            java.awt.image.BufferedImage boss = b.enemyType > 0 ? AboutMe.sprite(b.enemyType, 64) : null;
+            int et = enemyOf(b);
+            java.awt.image.BufferedImage boss = et > 0 ? AboutMe.sprite(et, 64) : null;
             if (boss != null) {
                 drawCentered(g, boss, x, y + 16, 64, 64);
                 x += 80;
