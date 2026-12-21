@@ -2678,6 +2678,25 @@ public class WhiteBagNotifier {
         enchantPage.setOpaque(false);
         section(enchantPage, new Pixel.Heading("enchant alerts", 2), 0);
         section(enchantPage, new EnchantAlertsPanel(settings, this::saveSettings), 8);
+        // Divine items (moved here from Watch in 2.34.63; the same setting)
+        section(enchantPage, Pixel.label("Divine items"), 20);
+        JPanel divineRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        divineRow.setOpaque(false);
+        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
+                !"false".equals(settings.getProperty("divine.sound", "true")));
+        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
+        divineSound.addActionListener(e -> {
+            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
+            saveSettings();
+            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
+        });
+        Pixel.Button hearDivine = new Pixel.Button("Woof", false);
+        hearDivine.setToolTipText("Hear the Divine sound (your own divine.wav in the sounds folder plays instead, if you add one)");
+        hearDivine.addActionListener(e -> Squeak.playDivine());
+        divineRow.add(divineSound);
+        divineRow.add(hearDivine);
+        section(enchantPage, divineRow, 6);
+        section(enchantPage, Pixel.note("Any Divine item, in any bag colour, even bags you don't post to Discord."), 4);
         JPanel calloutPage = new JPanel();
         calloutPage.setLayout(new BoxLayout(calloutPage, BoxLayout.Y_AXIS));
         calloutPage.setOpaque(false);
@@ -2819,16 +2838,7 @@ public class WhiteBagNotifier {
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
         bagsCard.add(Box.createVerticalStrut(14));
         bagsCard.add(fitsWidth(grid));
-        applyWatched();
-        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
-                !"false".equals(settings.getProperty("divine.sound", "true")));
-        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
-        divineSound.addActionListener(e -> {
-            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
-            saveSettings();
-            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
-        });
-        section(bagsCard, divineSound, 12);
+        applyWatched();   // (the Divine item sound moved to Alerts > Enchant alerts in 2.34.63)
 
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
