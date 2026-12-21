@@ -6,6 +6,7 @@ Download the latest from [Releases](../../releases/latest).
 ## 2.34.61
 
 - **Changed:** the Kills page is tidier: your kill counts as four tiles (all time, this session, today, last 7 days), and a striped table with the numbers lined up. Hover a column name to see what it means.
+- **Changed:** the DPS and History tabs show each fight as a small card (the boss, how it went, and where you placed) that opens into the full board when clicked, so a run with many enemies or a long history no longer makes one huge page. History groups fights under Today, Yesterday and dates, and the Oryx rune boxes only show when someone used one.
 
 ## 2.34.60
 

@@ -611,6 +611,9 @@ final class LogTabs {
         /** 0 = everything, 1 = bosses only, 2 = minibosses only */
         private int kindFilter = 0;
         private static final String[] KIND_FILTERS = {"All", "Bosses", "Minibosses"};
+        /** Cards opened or closed by hand in the run being shown. */
+        private final java.util.Map<String, Boolean> opened = new java.util.HashMap<>();
+        private String openRun = "";
 
         DpsPanel(DpsTracker tracker) {
             super(new BorderLayout(0, 12));
@@ -685,8 +688,18 @@ final class LogTabs {
             newer.setEnabled(index > 0);
             boards.removeAll();
             List<DpsTracker.Board> list = filtered(tracker.boards(run));
+            // 2.34.61: each enemy as a card; the first is open, and whatever you open or close stays that way while
+            // the board updates (it redraws every half second during a fight)
+            String runKey = run.mapName + "@" + run.startMs;
+            if (!runKey.equals(openRun)) {
+                openRun = runKey;
+                opened.clear();
+            }
             for (int i = 0; i < list.size(); i++) {
-                boards.add(new BoardView(list.get(i), i > 0));
+                String key = list.get(i).title + "#" + i;
+                Boolean o = opened.get(key);
+                if (i > 0) boards.add(Box.createVerticalStrut(8));
+                boards.add(new FightCard(list.get(i), null, o != null ? o : i == 0, v -> opened.put(key, v)));
             }
             if (list.isEmpty()) {
                 JLabel none = Pixel.note(kindFilter == 1 ? "No bosses fought in this run." : "No minibosses fought in this run.");
@@ -767,6 +780,202 @@ final class LogTabs {
     }
 
     /**
+     * 2.34.61: one fight as a compact card (the enemy, how it went, and where you placed), which opens into its full
+     * {@link BoardView} when clicked. Keeps the DPS and History tabs short: a run's every enemy, or twenty old fights,
+     * used to be stacked as full boards.
+     */
+    static final class FightCard extends JPanel {
+        private static final int H = 66;
+        private final DpsTracker.Board b;
+        private final String when;
+        private boolean open;
+        private BoardView board;
+        private final java.util.function.Consumer<Boolean> remember;
+
+        FightCard(DpsTracker.Board b, String when, boolean open, java.util.function.Consumer<Boolean> remember) {
+            this.b = b;
+            this.when = when == null ? "" : when;
+            this.remember = remember;
+            setOpaque(false);
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+            setAlignmentX(LEFT_ALIGNMENT);
+            Head head = new Head();
+            add(head);
+            setOpen(open);
+        }
+
+        private void setOpen(boolean o) {
+            open = o;
+            if (board != null) {
+                remove(board);
+                board = null;
+            }
+            if (open) {
+                board = new BoardView(b, false).withoutBanner();
+                add(board);
+            }
+            revalidate();
+            repaint();
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        private final class Head extends JComponent {
+            private boolean hover;
+
+            Head() {
+                setAlignmentX(LEFT_ALIGNMENT);
+                setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                setToolTipText(null);
+                addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override
+                    public void mouseClicked(java.awt.event.MouseEvent e) {
+                        setOpen(!open);
+                        if (remember != null) remember.accept(open);
+                    }
+
+                    @Override
+                    public void mouseEntered(java.awt.event.MouseEvent e) {
+                        hover = true;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseExited(java.awt.event.MouseEvent e) {
+                        hover = false;
+                        repaint();
+                    }
+                });
+            }
+
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(400, H + 6);
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, H + 6);
+            }
+
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                int w = getWidth();
+                Color card = Theme.DARK ? new Color(0x262036) : Color.WHITE;
+                Color edge = open || hover ? Pixel.LAV : (Theme.DARK ? new Color(0x332A42) : new Color(0xEBE3F6));
+                g.setColor(edge);
+                g.fill(Pixel.round(0, 3, w, H, 18));
+                g.setColor(card);
+                g.fill(Pixel.round(0, 0, w, H, 18));
+                g.setColor(edge);
+                g.setStroke(new BasicStroke(1.5f));
+                g.draw(Pixel.round(0.75, 0.75, w - 1.5, H - 1.5, 18));
+                // the enemy's picture on a soft tile
+                int t = 46, tx = 10, ty = (H - t) / 2;
+                g.setColor(Pixel.LAV_SOFT);
+                g.fill(Pixel.round(tx, ty, t, t, 12));
+                java.awt.image.BufferedImage pic = b.enemyType > 0 ? LootImage.sprites.sprite(b.enemyType) : null;
+                if (pic != null && !LootImage.isBlank(pic)) BoardView.drawSprite(g, pic, tx, ty, t, t - 10);
+                else {
+                    g.setColor(Pixel.LAV);
+                    Pixel.paw(g, tx + t / 2, ty + t / 2 + 2, 22);
+                }
+                // right: where you placed (or who won it), then the arrow
+                int right = w - 14;
+                g.setColor(Pixel.MUTED);
+                g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                int cx = right - 6, cy = H / 2;
+                java.awt.geom.Path2D chev = new java.awt.geom.Path2D.Double();
+                if (open) {
+                    chev.moveTo(cx - 5, cy - 2);
+                    chev.lineTo(cx, cy + 3);
+                    chev.lineTo(cx + 5, cy - 2);
+                } else {
+                    chev.moveTo(cx - 2, cy - 5);
+                    chev.lineTo(cx + 3, cy);
+                    chev.lineTo(cx - 2, cy + 5);
+                }
+                g.draw(chev);
+                g.setStroke(new BasicStroke(1f));
+                right -= 24;
+                DpsTracker.Row you = null;
+                int place = 0;
+                for (int i = 0; i < b.rows.size(); i++) if (b.rows.get(i).you) { you = b.rows.get(i); place = i + 1; break; }
+                String pillHead, pillText;
+                boolean pink = you != null;
+                if (you != null) {
+                    pillHead = "YOU";
+                    pillText = ordinal(place) + " · " + String.format(Locale.ROOT, "%.1f%%", you.percent);
+                } else if (!b.rows.isEmpty()) {
+                    pillHead = "TOP DAMAGE";
+                    pillText = b.rows.get(0).name + " · " + String.format(Locale.ROOT, "%.1f%%", b.rows.get(0).percent);
+                } else {
+                    pillHead = pillText = "";
+                }
+                int pillW = 0;
+                if (!pillText.isEmpty()) {
+                    g.setFont(Cute.font(Font.BOLD, 14));
+                    FontMetrics pf = g.getFontMetrics();
+                    pillW = Math.max(pf.stringWidth(pillText), g.getFontMetrics(Cute.font(Font.BOLD, 10)).stringWidth(pillHead)) + 24;
+                    int px = right - pillW, py = (H - 44) / 2;
+                    g.setColor(pink ? Pixel.PINK_SOFT : Pixel.LAV_SOFT);
+                    g.fill(Pixel.round(px, py, pillW, 44, 14));
+                    g.setColor(pink ? Pixel.PINK_INK : Pixel.PRIMARY_DEEP);
+                    g.setFont(Cute.font(Font.BOLD, 10));
+                    g.drawString(pillHead, px + 12, py + 16);
+                    g.setFont(Cute.font(Font.BOLD, 14));
+                    g.setColor(Pixel.INK);
+                    g.drawString(pillText, px + 12, py + 34);
+                    right = px - 12;
+                }
+                // middle: the enemy, a tag for how it ended, and a line about the fight
+                int x = tx + t + 14;
+                int room = Math.max(40, right - x);
+                g.setFont(Cute.heavy(16));
+                FontMetrics tf = g.getFontMetrics();
+                String tag = b.killed ? "KILLED" : "GOT AWAY";
+                Font tagFont = Cute.font(Font.BOLD, 10);
+                int tagW = g.getFontMetrics(tagFont).stringWidth(tag) + 14;
+                String title = BoardView.fit(g, b.title, room - tagW - 8);
+                g.setColor(Pixel.INK);
+                g.drawString(title, x, 28);
+                int gx = x + tf.stringWidth(title) + 8;
+                g.setColor(b.killed ? Pixel.MINT_SOFT : Pixel.LINE);
+                g.fill(Pixel.round(gx, 14, tagW, 18, 9));
+                g.setFont(tagFont);
+                g.setColor(b.killed ? Pixel.MINT_INK : Pixel.MUTED);
+                g.drawString(tag, gx + 7, 27);
+                StringBuilder line = new StringBuilder();
+                if (b.seconds >= 1) {
+                    long sec = Math.round(b.seconds);
+                    line.append(sec >= 60 ? sec / 60 + ":" + String.format(Locale.ROOT, "%02d", sec % 60) : sec + "s");
+                }
+                int players = 0;
+                for (DpsTracker.Row r : b.rows) if (!DpsTracker.UNKNOWN.equals(r.name)) players++;
+                if (players > 0) line.append(line.length() > 0 ? " · " : "").append(players).append(players == 1 ? " player" : " players");
+                if (b.maxHp > 0) line.append(line.length() > 0 ? " · " : "").append(shortNum(b.maxHp)).append(" HP");
+                if (open && b.seconds >= 1 && b.total > 0)
+                    line.append(" · team ").append(String.format(Locale.ROOT, "%,d", Math.round(b.total / b.seconds))).append(" DPS");
+                if (!when.isEmpty()) line.append(line.length() > 0 ? " · " : "").append(when);
+                g.setFont(Cute.font(Font.PLAIN, 12));
+                g.setColor(Pixel.MUTED);
+                g.drawString(BoardView.fit(g, line.toString(), room), x, 48);
+                g.dispose();
+            }
+        }
+
+        static String ordinal(int n) {
+            int m = n % 100;
+            return n + (m >= 11 && m <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th");
+        }
+    }
+
+    /**
      * One DPS board, drawn like a little results card: a banner with the boss and the team's numbers, a podium for the
      * top three (standing on gold, silver and bronze steps with their gear), who used the Wine Cellar Incantation and
      * the Oryx runes, a few moments (most guarded hits, deaths, who left), then every player as a rounded row with
@@ -807,6 +1016,14 @@ final class LogTabs {
         private static Color edge() { return Theme.DARK ? new Color(0x332A42) : new Color(0xF1DDEA); }
         private static Color hurt() { return Theme.DARK ? new Color(0xFF7FB2) : new Color(0xD63F7E); }
 
+        /** Without its banner, inside a {@link FightCard} that already says the same (2.34.61). */
+        private boolean noBanner;
+
+        BoardView withoutBanner() {
+            noBanner = true;
+            return this;
+        }
+
         BoardView(DpsTracker.Board b, boolean divider) {
             this.b = b;
             this.divider = divider;
@@ -817,7 +1034,8 @@ final class LogTabs {
             if (podium.size() < 2) podium.clear();
             boolean oryx = b.title != null && b.title.toLowerCase(Locale.ROOT).contains("oryx") && b.kind == DpsTracker.Kind.BOSS;
             keyKinds = keyKinds(b, oryx);
-            showKeys = !keyKinds.isEmpty();
+            // 2.34.61: only when someone was seen using one (a row of "not seen" pills on every Oryx fight was noise)
+            showKeys = !keyKinds.isEmpty() && b.keyMap != null && !b.keyMap.isEmpty();
             // moments: most guarded hits, least and most damage taken (only players who stayed the whole fight count
             // for damage taken: someone who left after ten seconds took little because they weren't there)
             DpsTracker.Row guard = null, least = null, most = null;
@@ -869,7 +1087,7 @@ final class LogTabs {
 
         private int top() { return divider ? 18 : 0; }
 
-        private int podiumY() { return top() + BANNER + 12; }
+        private int podiumY() { return top() + (noBanner ? 8 : BANNER + 12); }
 
         private int keysY() { return podiumY() + (podium.isEmpty() ? 0 : PODIUM + 10); }
 
@@ -1106,7 +1324,7 @@ final class LogTabs {
                 g.setColor(Pixel.LINE);
                 g.fillRect(0, 4, w, 1);
             }
-            drawBanner(g, w, top());
+            if (!noBanner) drawBanner(g, w, top());
             if (!podium.isEmpty()) drawPodium(g, w, podiumY());
             if (showKeys) drawKeys(g, keysY());
             if (showMoments) drawMoments(g, momentsY());
