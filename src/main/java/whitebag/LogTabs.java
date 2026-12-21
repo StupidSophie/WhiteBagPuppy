@@ -432,20 +432,25 @@ final class LogTabs {
         private final JTextField search = Pixel.field("", 12, "Search chat");
         private int filter = 0;
         private boolean placeholder = false;
-        private final SimpleAttributeSet time = style(Pixel.MUTED, false, false);
+        private final SimpleAttributeSet time = sized(style(Pixel.MUTED, false, false), 11);
+        /** A guild or party notice with nobody's name ("Sophie has come online."), quieter than chat. */
+        private final SimpleAttributeSet notice = style(Pixel.MUTED, false, true);
+        /** A little space under every message (2.34.61). */
+        private final SimpleAttributeSet para = new SimpleAttributeSet();
         private final SimpleAttributeSet body = style(Pixel.INK, false, false);
         private final SimpleAttributeSet nameStyle = style(Pixel.INK, true, false);
         private final SimpleAttributeSet mine = style(Pixel.PINK_INK, true, false);
         private final SimpleAttributeSet npc = style(Theme.c(0xB4642A), true, false);
         private final SimpleAttributeSet npcText = style(Theme.c(0x8A6650), false, true);
-        private final SimpleAttributeSet guild = style(Theme.c(0x1F8A72), true, false);
-        private final SimpleAttributeSet party = style(Theme.c(0x6A4BD6), true, false);
-        private final SimpleAttributeSet whisper = style(Pixel.PINK_INK, true, false);
+        private final SimpleAttributeSet guild = sized(style(Theme.c(0x1F8A72), true, false), 11);
+        private final SimpleAttributeSet party = sized(style(Theme.c(0x6A4BD6), true, false), 11);
+        private final SimpleAttributeSet whisper = sized(style(Pixel.PINK_INK, true, false), 11);
         private final SimpleAttributeSet highlight = style(Pixel.INK, false, false);
 
         ChatPanel(ChatLog log) {
             super(new BorderLayout(0, 12));
             this.log = log;
+            StyleConstants.setSpaceBelow(para, 5);
             setOpaque(false);
             StyleConstants.setBackground(highlight, Pixel.PINK_SOFT);
 
@@ -517,6 +522,11 @@ final class LogTabs {
             rebuild();
         }
 
+        private static SimpleAttributeSet sized(SimpleAttributeSet s, int size) {
+            StyleConstants.setFontSize(s, size);
+            return s;
+        }
+
         private static SimpleAttributeSet style(Color c, boolean bold, boolean italic) {
             SimpleAttributeSet s = new SimpleAttributeSet();
             StyleConstants.setForeground(s, c);
@@ -574,21 +584,27 @@ final class LogTabs {
                 chatSwitch.show(chatCards, "chat");
             }
             boolean aboutMe = !l.fromMe && !ChatPings.serverNotice(l) && (l.aboutMe(log.myName()) || ChatPings.reason(l, log.myName()) != null);
+            int start = pane.getStyledDocument().getLength();
             put(clock(l.timeMs) + "   ", time);
-            switch (l.kind) {
-                case GUILD: put("Guild  ", guild); break;
-                case PARTY: put("Party  ", party); break;
-                case WHISPER: put(l.fromMe ? "To " + l.other + "  " : "From " + l.other + "  ", whisper); break;
+            // 2.34.61: the channel only under All (on the Guild filter every line saying "Guild" was noise), smaller
+            if (filter == 0 || l.kind == ChatLog.Kind.WHISPER) switch (l.kind) {
+                case GUILD: put("GUILD   ", guild); break;
+                case PARTY: put("PARTY   ", party); break;
+                case WHISPER: put(l.fromMe ? "TO " + l.other.toUpperCase(Locale.ROOT) + "   " : "FROM " + l.other.toUpperCase(Locale.ROOT) + "   ", whisper); break;
                 default:
             }
             if (l.kind == ChatLog.Kind.SYSTEM) {
                 if (!l.name.isEmpty()) put(l.name + ": ", npc);
                 put(l.text, npcText);
+            } else if (l.name.trim().isEmpty()) {
+                put(l.text, notice);   // "Sophie has come online." had a stray ": " in front of it
             } else {
-                if (l.kind != ChatLog.Kind.WHISPER || l.fromMe) put(l.name + ": ", l.fromMe ? mine : nameStyle);
+                if (l.kind != ChatLog.Kind.WHISPER || l.fromMe) put(l.name + "  ", l.fromMe ? mine : nameStyle);
                 put(l.text, aboutMe ? highlight : body);
             }
             put("\n", body);
+            StyledDocument d = pane.getStyledDocument();
+            d.setParagraphAttributes(start, d.getLength() - start, para, false);
         }
 
         private void put(String s, SimpleAttributeSet a) {

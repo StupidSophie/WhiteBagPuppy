@@ -8,6 +8,7 @@ Download the latest from [Releases](../../releases/latest).
 - **Changed:** the Kills page is tidier: your kill counts as four tiles (all time, this session, today, last 7 days), and a striped table with the numbers lined up. Hover a column name to see what it means.
 - **Changed:** the DPS and History tabs show each fight as a small card (the boss, how it went, and where you placed) that opens into the full board when clicked, so a run with many enemies or a long history no longer makes one huge page. History groups fights under Today, Yesterday and dates, and the Oryx rune boxes only show when someone used one.
 - **Changed:** tidier Loot and Me tabs. Bags' "All time" is now **History** (there was also an "All time" filter right under it), and its character and enemy pickers sit beside the search. Maxed characters no longer show eight boxes that all say MAX (hover the dots for the numbers). Characters and Vault have a small **Forget** link instead of a big button on every card. An empty Chat shows the sleeping pup.
+- **Changed:** Chat is easier to read: a little space between messages, quieter times and channel tags (only on All, where they tell channels apart), no colon after names, and guild notices like "Sophie has come online." in soft italics instead of with a stray colon in front.
 
 ## 2.34.60
 
