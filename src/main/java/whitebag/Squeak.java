@@ -106,6 +106,22 @@ final class Squeak {
         playAsync(pcm(bell(1568, 0.12), bell(2093, 0.3)), true);
     }
 
+    /** Your own sounds/&lt;name&gt;.wav (or .mp3...) if there is one; true if it played. */
+    static boolean playFileNamed(String name) {
+        if (!enabled) return true;   // sounds are off: nothing should play
+        for (String ext : EXTENSIONS) {
+            java.io.File f = new java.io.File(SOUND_DIR, name + ext);
+            if (f.isFile() && playFile(f)) return true;
+        }
+        return false;
+    }
+
+    /** 2.34.63, for enchant alerts: a little rising fanfare. */
+    static void playFanfare() {
+        if (!enabled) return;
+        playAsync(pcm(bell(1047, 0.1), bell(1319, 0.1), bell(1568, 0.1), silence(0.03), bell(2093, 0.45)), true);
+    }
+
     /** A shiny item dropped: sounds/shiny.wav, else a sparkly run of bells. */
     static void playShiny() {
         if (!enabled) return;

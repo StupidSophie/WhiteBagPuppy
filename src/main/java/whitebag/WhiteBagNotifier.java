@@ -337,6 +337,17 @@ public class WhiteBagNotifier {
             postContestTotal(true);
             refreshContest();
         }
+        @Override public void entered(Account a, String map, String server, DungeonMods.Here mods) {
+            if (!"true".equals(settings.getProperty("callout.on", "false")) || !RunLog.isDungeon(map)) return;
+            String text = DungeonCallout.build(settings, map, server, mods);
+            if (text == null) return;
+            if (DungeonCallout.copy(text)) {
+                log((accounts.size() > 1 ? a.prefix() : "") + "*wags* copied your " + map + " call: " + text + "  (Ctrl+V in game, then Enter)");
+                DungeonCallout.showToast(map, text);
+            } else {
+                log("*tilts head* couldn't put the " + map + " call on your clipboard: " + text);
+            }
+        }
         @Override public void closeCall(Account a, CloseCalls.Call c) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*phew* close call! Down to " + c.percent() + "% HP"
                     + (c.by.isEmpty() ? "" : " from " + c.by) + (c.where.isEmpty() ? "" : " in " + c.where)
@@ -1903,6 +1914,12 @@ public class WhiteBagNotifier {
         JLabel packNote = Pixel.note("Each bag colour has its own sound in every pack (press one to hear the white bag). "
                 + "Your own sound files in the sounds folder still play instead, at this volume too.");
         section(home, packNote, 4);
+        // 2.34.63: enchant alerts
+        section(home, Pixel.label("Enchant alerts"), 14);
+        section(home, new EnchantAlertsPanel(settings, this::saveSettings), 4);
+        // 2.34.63: dungeon callout
+        section(home, Pixel.label("Dungeon callout"), 14);
+        section(home, new DungeonCalloutPanel(settings, this::saveSettings), 4);
 
         section(home, Pixel.label("Background"), 12);
         section(home, Backgrounds.picker(backgroundPreset, backgroundPicture != null, backgroundPicture, p -> {
@@ -3363,6 +3380,15 @@ public class WhiteBagNotifier {
 
     private void onBag(Account account, BagDrop drop) {
         drop.note = droughtNote(drop);
+        // 2.34.63: an enchant from your enchant alerts
+        EnchantAlerts.Match wanted = EnchantAlerts.match(EnchantAlerts.parse(settings.getProperty("enchant.alerts", "")), drop);
+        if (wanted != null) {
+            drop.enchantAlert = wanted.line();
+            if (!"false".equals(settings.getProperty("enchant.discord", "true"))) {
+                String line = "\u2728 **Enchant you wanted:** " + wanted.line();
+                drop.detail = drop.detail == null || drop.detail.isEmpty() ? line : drop.detail + "\n" + line;
+            }
+        }
         if (overlay != null) overlay.noteBag(drop);
         SwingUtilities.invokeLater(() -> header.setLastWhite(lastDrop("white")));
         String items = String.join(", ", drop.itemNames());
@@ -3392,6 +3418,11 @@ public class WhiteBagNotifier {
         }
         // the sound first: the screenshot and post can take a moment (2.34.26)
         Squeak.play(drop.type);
+        if (wanted != null) {
+            log("*ears perk up* an enchant you wanted: " + wanted.line() + "!");
+            String sound = wanted.rule.sound;
+            new javax.swing.Timer(700, e -> EnchantAlerts.play(sound)) {{ setRepeats(false); }}.start(); // after the bag's own sound
+        }
         trayBag(drop);
         if (rareEnough && DiscordWebhook.isValidUrl(url)) {
             String postTo = url;

@@ -14,6 +14,9 @@ public final class AllTests {
         java.awt.GraphicsEnvironment.isHeadless();
         packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
         packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
+        enchantAlerts();
+        everythingIncluded();
+        dungeonCallout();
         upgradeRules();
         upgradeAfterBusyMoment();
         upgradeAfterRealGap();
@@ -894,5 +897,102 @@ public final class AllTests {
         expectEq("Golden fur", Wardrobe.unlockedBy("gold25"), "and that badge says so");
         expectEq(PixelPup.Fur.values().length, Wardrobe.FURS.size(), "every fur has an entry");
         expectEq(PixelPup.Colour.values().length, Wardrobe.COLOURS.size(), "every colour has an entry");
+    }
+
+    // 2.34.63: enchant alerts
+    static void enchantAlerts() {
+        expectEq(3, EnchantAlerts.tierOf("Loot Bonus III"), "tier from the roman numeral");
+        expectEq(4, EnchantAlerts.tierOf("Attack Bonus IV"), "IV is 4");
+        expectEq(0, EnchantAlerts.tierOf("Path of the Magus"), "a unique enchant has no tier");
+        expectEq("Loot Bonus", EnchantAlerts.familyOf("Loot Bonus III"), "family without its tier");
+        java.util.List<EnchantAlerts.Rule> rules = EnchantAlerts.parse("Loot Bonus|3|Sparkle;" + EnchantAlerts.ANY_UNIQUE + "|0|Fanfare");
+        expectEq(2, rules.size(), "two rules saved");
+        expectEq("Loot Bonus|3|Sparkle;" + EnchantAlerts.ANY_UNIQUE + "|0|Fanfare", EnchantAlerts.format(rules), "saved the same way back");
+        expect(EnchantAlerts.matches(rules.get(0), "Loot Bonus IV"), "IV meets III or better");
+        expect(!EnchantAlerts.matches(rules.get(0), "Loot Bonus II"), "II doesn't");
+        expect(!EnchantAlerts.matches(rules.get(0), "Attack Bonus V"), "another enchant doesn't");
+        expect(EnchantAlerts.matches(rules.get(1), "Path of the Magus"), "any unique enchant");
+        expect(!EnchantAlerts.matches(rules.get(1), "Loot Bonus III"), "a tiered one isn't unique");
+        java.util.Map<Integer, String[]> names = new java.util.HashMap<>();
+        names.put(10, new String[]{"Attack Bonus II", ""});
+        names.put(11, new String[]{"Loot Bonus III", ""});
+        java.util.List<ItemInfo> items = java.util.Arrays.asList(ItemInfo.of(1), ItemInfo.of(2));
+        java.util.List<java.util.List<Integer>> ench = java.util.Arrays.asList(java.util.Arrays.asList(10), java.util.Arrays.asList(10, 11));
+        EnchantAlerts.Match m = EnchantAlerts.match(rules, items, ench, names);
+        expect(m != null && m.enchant.equals("Loot Bonus III") && m.rule == rules.get(0), "finds the wanted enchant on the second item");
+        expect(EnchantAlerts.match(EnchantAlerts.parse(""), items, ench, names) == null, "no rules, no alert");
+        expect(EnchantAlerts.parse("|bad;x").isEmpty(), "junk is ignored");
+    }
+
+    // 2.34.63: the With everything included stats
+    static void everythingIncluded() {
+        expect(Math.abs(AboutMe.hpRegen(40) - 11.6) < 1e-9, "HP regen out of combat at 40 VIT is 11.6/s");
+        expect(Math.abs(AboutMe.mpRegen(50) - 7.0) < 1e-9, "MP regen out of combat at 50 WIS is 7/s");
+        MeTracker.Thing me = THING.get();
+        packets.data.enums.StatType[][] st = {
+                {packets.data.enums.StatType.MAX_HP_STAT, packets.data.enums.StatType.MAX_HP_BOOST_STAT},
+                {packets.data.enums.StatType.MAX_MP_STAT, packets.data.enums.StatType.MAX_MP_BOOST_STAT},
+                {packets.data.enums.StatType.ATTACK_STAT, packets.data.enums.StatType.ATTACK_BOOST_STAT},
+                {packets.data.enums.StatType.DEFENSE_STAT, packets.data.enums.StatType.DEFENSE_BOOST_STAT},
+                {packets.data.enums.StatType.SPEED_STAT, packets.data.enums.StatType.SPEED_BOOST_STAT},
+                {packets.data.enums.StatType.DEXTERITY_STAT, packets.data.enums.StatType.DEXTERITY_BOOST_STAT},
+                {packets.data.enums.StatType.VITALITY_STAT, packets.data.enums.StatType.VITALITY_BOOST_STAT},
+                {packets.data.enums.StatType.WISDOM_STAT, packets.data.enums.StatType.WISDOM_BOOST_STAT}};
+        int[] total = {1045, 360, 78, 71, 62, 63, 95, 60}, boost = {245, 60, 23, 31, 12, 13, 15, 5};
+        for (int k = 0; k < 8; k++) {
+            me.ints.put(st[k][0], total[k]);
+            me.ints.put(st[k][1], boost[k]);
+        }
+        int[] ex = {75, 75, 75, 75, 75, 75, 75, 5};   // all fully exalted but WIS (level 1)
+        int[][] b = AboutMe.breakdown(me, ex);
+        expect(b != null, "a breakdown when the stats are known");
+        expectEq(1045, b[0][0], "HP total");
+        expectEq(25, b[0][2], "HP exalt: 5 levels x 5");
+        expectEq(220, b[0][1], "HP gear is the rest of the boost");
+        expectEq(5, b[2][2], "ATT exalt +5");
+        expectEq(18, b[2][1], "ATT gear +18");
+        expectEq(1, b[7][2], "WIS exalt level 1");
+        expectEq(4, b[7][1], "WIS gear +4");
+        expect(AboutMe.breakdown(THING.get(), ex) == null, "nothing to show before the stats arrive");
+    }
+
+    private static final java.util.function.Supplier<MeTracker.Thing> THING = () -> { MeTracker.Thing t = new MeTracker.Thing(); t.objectType = 0x031e; return t; };
+
+    // 2.34.63: the dungeon callout
+    static void dungeonCallout() {
+        expectEq("USE", DungeonCallout.serverShort("USEast"), "USEast is USE");
+        expectEq("EUW2", DungeonCallout.serverShort("EUWest2"), "EUWest2 is EUW2");
+        expectEq("USSW", DungeonCallout.serverShort("USSouthWest"), "USSouthWest is USSW");
+        expectEq("Asia", DungeonCallout.serverShort("Asia"), "Asia stays Asia");
+        expectEq(java.util.Arrays.asList("synd", "souv"), DungeonCallout.modCalls(java.util.Arrays.asList("MERCB", "WEAKBOSS_3", "SOUVENIR_1", "MERCA")),
+                "Syndicate once, Souvenir by its tier, Weak Boss isn't called");
+        expect(DungeonCallout.modCalls(java.util.Arrays.asList("SOUVENIRX")).isEmpty(), "a different modifier that only starts the same isn't");
+        java.util.Properties p = new java.util.Properties();
+        java.util.List<String> mods = java.util.Arrays.asList("MERCA");
+        expectEq("/p snake 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "the usual call");
+        p.setProperty("callout.server", "true");
+        p.setProperty("callout.dust", "true");
+        expectEq("/p USE snake 25% lb 10% db synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "with the server and dust");
+        p.setProperty("callout.min", "25");
+        expectEq("/p USE snake 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "10% dust is below the 25% minimum");
+        p.setProperty("callout.name", "full");
+        p.setProperty("callout.to", "g");
+        expectEq("/g USE Snake Pit 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "full name to the guild");
+        expectEq("/g USE Mystery Place", DungeonCallout.call(p, "Mystery Place", "USEast", java.util.Collections.emptyList(), 0, 0),
+                "a dungeon without a nickname uses its name");
+        java.util.Properties bare = new java.util.Properties();
+        bare.setProperty("callout.name", "none");
+        bare.setProperty("callout.mods", "false");
+        bare.setProperty("callout.loot", "false");
+        expect(DungeonCallout.call(bare, "Snake Pit", "USEast", mods, 25, 10) == null, "nothing left to call");
+        expectEq(100, DungeonCallout.PUPPY.length, "100 puppy lines");
+        java.util.Set<String> unique = new java.util.HashSet<>(java.util.Arrays.asList(DungeonCallout.PUPPY));
+        expectEq(100, unique.size(), "all different");
+        String full = new String(new char[118]).replace('\0', 'x');
+        expectEq("", DungeonCallout.puppyLine(full), "no line when it won't fit the chat limit");
+        for (int k = 0; k < 50; k++) {
+            String c = DungeonCallout.build(new java.util.Properties(), "Snake Pit", "USEast", null);
+            expect(c != null && c.length() <= DungeonCallout.MAX && c.startsWith("/p snake "), "a whole call fits: " + c);
+        }
     }
 }

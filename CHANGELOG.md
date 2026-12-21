@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.63
+
+- **New:** enchant alerts (Settings, under Bag sounds). Pick the enchants you care about, like Loot Bonus III or better or any unique enchant, each with its own sound. When a bag drops with one, the pup plays it, tags the bag in gold in your bag list, and can say so in the Discord post.
+- **New:** dungeon callout (Settings). When you load into a dungeon, the pup copies a short call like "/p USE snake 25% lb synd" with a random puppy line on the end, for you to paste in game with Ctrl+V. It never types or sends anything itself, and it's off until you turn it on.
+- **New:** "With everything included" on Me > Characters > This character: each stat's real total with what your gear and exalts add, your weapon's DPS, and HP and MP regen.
+
 ## 2.34.62
 
 - **Fixed:** in Bags > History, bags from places with long names (like Advanced Kogbold Steamworks) no longer overlap the next bag.
