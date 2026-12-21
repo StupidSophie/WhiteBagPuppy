@@ -270,15 +270,19 @@ final class GuildOnline {
         int hash = x.toString().hashCode();
         long now = System.currentTimeMillis();
         Long last = extrasAt.get(key);
-        if (last != null && now - last < 30 * 60_000L && Integer.valueOf(hash).equals(extrasWas.get(key))) return;
-        extrasAt.put(key, now);
-        extrasWas.put(key, hash);
-        // pictures: pets and skins (shared, so once for everyone), a few per report like the characters'
+        boolean due = last == null || now - last >= 30 * 60_000L || !Integer.valueOf(hash).equals(extrasWas.get(key));
+        // pictures: pets and skins (shared, so once for everyone), a few per report like the characters'. 2.34.59: tried on
+        // every report, not only when the list goes out: the character pictures often filled that one report, so they were
+        // skipped and not tried again for half an hour, again and again
+        boolean pics = false;
         for (com.google.gson.JsonElement el : pets) {
             JsonObject o = el.getAsJsonObject();
             if (o.has("look")) {
                 String pic = spritePng("pet#" + o.get("look").getAsInt(), o.get("look").getAsInt());
-                if (pic != null) o.addProperty("pic", pic);
+                if (pic != null) {
+                    o.addProperty("pic", pic);
+                    pics = true;
+                }
             }
         }
         for (java.util.Map.Entry<Integer, Integer> e : skins.entrySet()) {
@@ -286,9 +290,15 @@ final class GuildOnline {
             if (pic == null) continue;
             for (com.google.gson.JsonElement el : sk) {
                 JsonObject o = el.getAsJsonObject();
-                if (o.get("id").getAsInt() == e.getKey()) o.addProperty("pic", pic);
+                if (o.get("id").getAsInt() == e.getKey()) {
+                    o.addProperty("pic", pic);
+                    pics = true;
+                }
             }
         }
+        if (!due && !pics) return;
+        extrasAt.put(key, now);
+        extrasWas.put(key, hash);
         for (java.util.Map.Entry<String, com.google.gson.JsonElement> e : x.entrySet()) me.add(e.getKey(), e.getValue());
     }
 
@@ -317,7 +327,7 @@ final class GuildOnline {
         key = key.toLowerCase(java.util.Locale.ROOT);
         long now = System.currentTimeMillis();
         Long last = lookSent.get(key);
-        if (last != null && now - last < 3_600_000L) return null;
+        if (last != null && now - last < SHARED_EVERY) return null;
         if (lookPending.containsKey(key) || lookPending.size() >= LOOKS_PER_REPORT) return null;
         try {
             java.awt.image.BufferedImage img = LootImage.sprites.sprite(objectType);
@@ -353,6 +363,8 @@ final class GuildOnline {
      */
     private static final java.util.Map<String, String> lookPending = new java.util.LinkedHashMap<>();
     static final int LOOKS_PER_REPORT = 12;
+    /** Pets', skins' and gravestones' pictures are the same for everyone: again every 6 hours, in case Biscuit lost them. */
+    static final long SHARED_EVERY = 6 * 3_600_000L;
 
     /** Starts a new report: pictures from one that never went out are forgotten (they'll be added again). */
     static synchronized void lookReportStart() {
@@ -384,7 +396,8 @@ final class GuildOnline {
         String key = name.toLowerCase(java.util.Locale.ROOT), what = classType + "/" + skin + "/" + tex1 + "/" + tex2;
         long now = System.currentTimeMillis();
         Long last = lookSent.get(key);
-        if (last != null && now - last < 3_600_000L && what.equals(lookWas.get(key))) return null;
+        long every = key.contains("#") ? SHARED_EVERY : 3_600_000L;   // skin#: the same picture for everyone
+        if (last != null && now - last < every && what.equals(lookWas.get(key))) return null;
         if (lookPending.containsKey(key) || lookPending.size() >= LOOKS_PER_REPORT) return null;   // the next report has room
         try {
             java.awt.image.BufferedImage img = LootImage.lookSprite(classType, skin, tex1, tex2);

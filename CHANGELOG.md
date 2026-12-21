@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.59
+
+- **Fixed:** skin and pet pictures on femcore.gay player pages often never showed (just hearts), because the pup kept skipping them when a report was full of character pictures. They now go out over the next few minutes.
+
 ## 2.34.58
 
 - **New:** femcore.gay's graveyard shows each death with the game's own gravestone for how maxed the character was, from 1/8 to 8/8.
