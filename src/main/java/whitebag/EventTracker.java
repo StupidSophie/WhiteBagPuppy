@@ -42,7 +42,8 @@ final class EventTracker {
     static final List<String> DEFAULT_EVENTS = Collections.unmodifiableList(Arrays.asList(
             "Cube God", "Skull Shrine", "Pentaract Tower", "Grand Sphinx", "Lord of the Lost Lands", "Hermit God",
             "Ghost Ship", "Dragon Head", "Lucky Ent God", "Lucky Djinn", "Avatar of the Forgotten King",
-            "Killer Bee Nest", "Jade Statue", "Garnet Statue", "Crystal Prisoner", "Legion General"));
+            "Killer Bee Nest", "Jade Statue", "Garnet Statue", "Crystal Prisoner", "Legion General",
+            "Commander Calbrik", "UFO"));   // 2.34.63: the Alien Invasion
 
     static final class Entry {
         final String name;
@@ -77,6 +78,23 @@ final class EventTracker {
         events = list == null ? DEFAULT_EVENTS : split(list);
         String ping = settings.getProperty("ping");
         pinged = ping == null ? new HashSet<>(events) : new HashSet<>(split(ping));
+        // 2.34.63: the Alien Invasion's two joined the list; add them once to a list saved before (pinging, like the rest)
+        if (list != null && !"true".equals(settings.getProperty("added.alien"))) {
+            List<String> more = new ArrayList<>(events);
+            Set<String> on = new HashSet<>(pinged);
+            for (String e : new String[]{"Commander Calbrik", "UFO"}) {
+                boolean have = false;
+                for (String x : more) if (norm(x).equals(norm(e))) have = true;
+                if (!have) {
+                    more.add(e);
+                    on.add(e);
+                }
+            }
+            events = more;
+            pinged = on;
+            settings.setProperty("added.alien", "true");
+            save();
+        }
     }
 
     private static List<String> split(String s) {

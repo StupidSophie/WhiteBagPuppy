@@ -17,6 +17,7 @@ public final class AllTests {
         enchantAlerts();
         everythingIncluded();
         dungeonCallout();
+        alienEvents();
         upgradeRules();
         upgradeAfterBusyMoment();
         upgradeAfterRealGap();
@@ -994,5 +995,13 @@ public final class AllTests {
             String c = DungeonCallout.build(new java.util.Properties(), "Snake Pit", "USEast", null);
             expect(c != null && c.length() <= DungeonCallout.MAX && c.startsWith("/p snake "), "a whole call fits: " + c);
         }
+    }
+
+    // 2.34.63: Commander Calbrik and the UFO are realm events
+    static void alienEvents() {
+        expect(EventTracker.DEFAULT_EVENTS.contains("Commander Calbrik") && EventTracker.DEFAULT_EVENTS.contains("UFO"), "both in the list");
+        expectEq("Commander Calbrik", EventTracker.alertFor("Commander Calbrik"), "Calbrik matches");
+        expectEq("UFO", EventTracker.alertFor("UFO"), "the UFO matches");
+        expect(EventTracker.alertFor("Ufological Society") == null, "not part of another word");
     }
 }
