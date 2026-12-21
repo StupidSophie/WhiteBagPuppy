@@ -141,6 +141,7 @@ final class EnchantAlerts {
 
     /** Plays a rule's sound (sounds/enchant.wav, if you put one there, plays instead of any of them). */
     static void play(String sound) {
+        if (Squeak.isMine(sound) && Squeak.playMine(sound)) return;
         String s = sound == null ? "" : sound.toLowerCase(Locale.ROOT);
         if (Squeak.playFileNamed("enchant")) return;
         switch (s) {

@@ -45,10 +45,9 @@ final class RealmEventsPanel extends JPanel {
         JPanel sound = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         sound.setOpaque(false);
         sound.add(small("Sound"));
-        JComboBox<String> pick = new JComboBox<>(SOUNDS);
-        pick.setSelectedItem(settings.getProperty("realm.events.sound", "Howl"));
-        pick.setPreferredSize(new Dimension(110, 30));
-        pick.setToolTipText("Howl is the pup's event sound (your own sound files for an event still play instead)");
+        JComboBox<String> pick = SoundMenu.of(SOUNDS, settings.getProperty("realm.events.sound", "Howl"));
+        pick.setPreferredSize(new Dimension(150, 30));
+        pick.setToolTipText("Howl is the pup's event sound. Sound files you add to the sounds folder show up here too");
         pick.addActionListener(e -> {
             settings.setProperty("realm.events.sound", (String) pick.getSelectedItem());
             save.run();
@@ -58,6 +57,7 @@ final class RealmEventsPanel extends JPanel {
         Pixel.Button hear = new Pixel.Button("Woof", false);
         hear.addActionListener(e -> play((String) pick.getSelectedItem(), "Cube God"));
         sound.add(hear);
+        sound.add(SoundMenu.folderLink());
         add(row(sound));
         add(Box.createVerticalStrut(12));
 
@@ -99,7 +99,8 @@ final class RealmEventsPanel extends JPanel {
 
     /** The chosen sound for an event (Howl is the pup's own event sound, or your file for it). */
     static void play(String sound, String event) {
-        if (sound == null || "Howl".equals(sound)) {
+        if (Squeak.isMine(sound) && Squeak.playMine(sound)) return;
+        if (sound == null || "Howl".equals(sound) || Squeak.isMine(sound)) {
             Squeak.playEvent(event);
             return;
         }

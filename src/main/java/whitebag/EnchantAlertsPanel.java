@@ -25,7 +25,11 @@ final class EnchantAlertsPanel extends JPanel {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setAlignmentX(LEFT_ALIGNMENT);
         add(left(Pixel.note("Ping me when a bag has an item with one of these enchants, each with its own sound.")));
-        add(left(Pixel.note("Your own enchant.wav in the sounds folder plays instead, if you add one.")));
+        JPanel own = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        own.setOpaque(false);
+        own.add(Pixel.note("Add .wav files to the sounds folder to pick them as a sound.  "));
+        own.add(SoundMenu.folderLink());
+        add(left(own));
         add(Box.createVerticalStrut(8));
         rows.setOpaque(false);
         rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
@@ -97,9 +101,8 @@ final class EnchantAlertsPanel extends JPanel {
             tier.setSelectedIndex(Math.min(r.minTier, EnchantAlerts.TIERS.length - 1));
             tier.setEnabled(!EnchantAlerts.ANY_UNIQUE.equals(r.family));
             tier.setPreferredSize(new Dimension(130, 30));
-            JComboBox<String> sound = new JComboBox<>(EnchantAlerts.SOUNDS);
-            sound.setSelectedItem(r.sound);
-            sound.setPreferredSize(new Dimension(110, 30));
+            JComboBox<String> sound = SoundMenu.of(EnchantAlerts.SOUNDS, r.sound);
+            sound.setPreferredSize(new Dimension(130, 30));
             fam.addActionListener(e -> {
                 rules.set(i, new EnchantAlerts.Rule((String) fam.getSelectedItem(), tier.getSelectedIndex(), (String) sound.getSelectedItem()));
                 changed();

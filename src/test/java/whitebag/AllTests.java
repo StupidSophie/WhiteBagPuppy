@@ -15,6 +15,7 @@ public final class AllTests {
         packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
         packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
         enchantAlerts();
+        ownSounds();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -1003,5 +1004,16 @@ public final class AllTests {
         expectEq("Commander Calbrik", EventTracker.alertFor("Commander Calbrik"), "Calbrik matches");
         expectEq("UFO", EventTracker.alertFor("UFO"), "the UFO matches");
         expect(EventTracker.alertFor("Ufological Society") == null, "not part of another word");
+    }
+
+    static void ownSounds() {
+        expect(Squeak.isMine("Air Horn.wav"), "a .wav file is your own sound");
+        expect(Squeak.isMine("bonk.AIFF"), "extensions in capitals count");
+        expect(!Squeak.isMine("Sparkle") && !Squeak.isMine("Howl") && !Squeak.isMine(null), "built-in sounds aren't files");
+        expect(!Squeak.isMine("song.mp3"), "mp3 can't be played, so it isn't offered");
+        java.util.List<EnchantAlerts.Rule> back = EnchantAlerts.parse(EnchantAlerts.format(java.util.Arrays.asList(
+                new EnchantAlerts.Rule("Loot Bonus", 2, "Air Horn.wav"))));
+        expectEq("Air Horn.wav", back.get(0).sound, "a chosen sound file is saved and read back by name");
+        expect(!Squeak.playMine("../secret.wav") || !Squeak.enabled, "a path outside the folder is never played");
     }
 }
