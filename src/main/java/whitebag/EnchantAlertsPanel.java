@@ -53,6 +53,12 @@ final class EnchantAlertsPanel extends JPanel {
         fill();
     }
 
+    /** As tall as it is now: rows come and go, so a height fixed when the page was built would cut them off. */
+    @Override
+    public Dimension getMaximumSize() {
+        return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+    }
+
     private static JComponent left(JComponent c) {
         c.setAlignmentX(LEFT_ALIGNMENT);
         return c;
@@ -129,5 +135,11 @@ final class EnchantAlertsPanel extends JPanel {
         }
         rows.revalidate();
         rows.repaint();
+        revalidate();
+        Container page = getParent();
+        if (page != null) {
+            page.revalidate();
+            page.repaint();
+        }
     }
 }

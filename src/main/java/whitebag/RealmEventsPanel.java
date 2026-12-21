@@ -150,6 +150,8 @@ final class RealmEventsPanel extends JPanel {
         }
         seen.revalidate();
         seen.repaint();
+        revalidate();
+        if (getParent() != null) getParent().revalidate();
     }
 
     /** One event in "Seen in this realm": its name, how the pup knows and when, and Up now or Defeated. */
@@ -207,6 +209,12 @@ final class RealmEventsPanel extends JPanel {
         l.setFont(Cute.font(Font.BOLD, 12));
         l.setForeground(Pixel.MUTED);
         return l;
+    }
+
+    /** As tall as it is now: rows come and go, so a height fixed when the page was built would cut them off. */
+    @Override
+    public Dimension getMaximumSize() {
+        return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
     }
 
     private static JComponent left(JComponent c) {

@@ -142,6 +142,12 @@ final class DungeonCalloutPanel extends JPanel {
         return l;
     }
 
+    /** As tall as it is now: rows come and go, so a height fixed when the page was built would cut them off. */
+    @Override
+    public Dimension getMaximumSize() {
+        return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+    }
+
     private static JComponent left(JComponent c) {
         c.setAlignmentX(LEFT_ALIGNMENT);
         return c;
