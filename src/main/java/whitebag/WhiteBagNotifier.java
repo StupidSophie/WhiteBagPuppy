@@ -3467,7 +3467,7 @@ public class WhiteBagNotifier {
             }
             // related pages share a tab, with a switch along the top
             // related pages share a tab, with a switch along the top (and a second switch for close relatives)
-            GroupPage bags = a.bagsGroup = new GroupPage(new String[]{"This session", "All time"}, a.bagLog, a.lootHistoryPage);
+            GroupPage bags = a.bagsGroup = new GroupPage(new String[]{"This session", "History"}, a.bagLog, a.lootHistoryPage);
             GroupPage collection = a.collectionGroup = new GroupPage(new String[]{"Items", "Shinies", "Dungeons", "Holidays", "Quest Chests"},
                     a.bookPage, a.shinyPage, a.dungeonPage, a.holidayPage, a.chestPage);
             a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder"}, bags, a.lootPage, collection, a.finderPage);

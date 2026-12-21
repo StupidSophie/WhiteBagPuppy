@@ -59,7 +59,12 @@ final class LogTabs {
 
     /** Empty page: the sleeping pup and one line saying what will appear here. */
     static class Empty extends JComponent {
-        private final String line;
+        private String line;
+
+        void setLine(String l) {
+            line = l;
+            repaint();
+        }
 
         Empty(String line) {
             this.line = line;
@@ -421,6 +426,9 @@ final class LogTabs {
         private static final String[] FILTERS = {"All", "Guild", "Party", "Whispers", "NPCs"};
         private final ChatLog log;
         private final JTextPane pane = new JTextPane();
+        private final CardLayout chatSwitch = new CardLayout();
+        private final JPanel chatCards = new JPanel(chatSwitch);
+        private final Empty emptyChat = new Empty("");
         private final JTextField search = Pixel.field("", 12, "Search chat");
         private int filter = 0;
         private boolean placeholder = false;
@@ -498,7 +506,14 @@ final class LogTabs {
                 public void changedUpdate(DocumentEvent e) { rebuild(); }
             });
             add(north, BorderLayout.NORTH);
-            add(Pixel.scroll(pane), BorderLayout.CENTER);
+            // 2.34.62: an empty chat shows the sleeping pup, like the other tabs, instead of a line of text in the box
+            chatCards.setOpaque(false);
+            JPanel nothing = new JPanel(new BorderLayout());
+            nothing.setBackground(Pixel.SHEET);
+            nothing.add(emptyChat, BorderLayout.CENTER);
+            chatCards.add(Pixel.scroll(pane), "chat");
+            chatCards.add(Pixel.scroll(nothing), "empty");
+            add(chatCards, BorderLayout.CENTER);
             rebuild();
         }
 
@@ -545,9 +560,10 @@ final class LogTabs {
             for (ChatLog.Line l : shown.subList(Math.max(0, shown.size() - 1500), shown.size())) append(l);
             if (shown.isEmpty()) {
                 boolean filtered = filter != 0 || !search.getText().trim().isEmpty();
-                put(filtered ? "No messages match this filter yet." : "Chat shows up here once you're in game and watching.", time);
+                emptyChat.setLine(filtered ? "No messages match this filter yet." : "Chat shows up here once you're in game and watching.");
                 placeholder = true;
             }
+            chatSwitch.show(chatCards, shown.isEmpty() ? "empty" : "chat");
             pane.setCaretPosition(pane.getDocument().getLength());
         }
 
@@ -555,6 +571,7 @@ final class LogTabs {
             if (placeholder) {
                 pane.setText("");
                 placeholder = false;
+                chatSwitch.show(chatCards, "chat");
             }
             boolean aboutMe = !l.fromMe && !ChatPings.serverNotice(l) && (l.aboutMe(log.myName()) || ChatPings.reason(l, log.myName()) != null);
             put(clock(l.timeMs) + "   ", time);

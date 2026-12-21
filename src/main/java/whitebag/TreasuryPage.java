@@ -360,19 +360,11 @@ final class TreasuryPage extends MoreTabs.Page {
             MeCards.items(b, p.items, MeCards.perRow((width() - (cols - 1) * 14) / cols));
         }
         if (p.account != null && p.charId >= 0) { // a character: Forget takes it off (one you don't play, or deleted)
-            b.add(Box.createVerticalStrut(10));
-            Pixel.Button forget = new Pixel.Button("Forget", false);
-            forget.setToolTipText("Take this character off the pup (if it isn't yours, or you deleted it)");
-            forget.addActionListener(e -> {
+            b.add(Box.createVerticalStrut(6));
+            b.add(MeCards.forgetLink("Take this character off the pup (if it isn't yours, or you deleted it)", () -> {
                 CharacterBags.forget(p.account, p.charId);
                 changed();
-            });
-            JPanel fr = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-            fr.setOpaque(false);
-            fr.add(forget);
-            fr.setMaximumSize(new Dimension(Integer.MAX_VALUE, fr.getPreferredSize().height));
-            fr.setAlignmentX(LEFT_ALIGNMENT);
-            b.add(fr);
+            }));
         }
         return b;
     }

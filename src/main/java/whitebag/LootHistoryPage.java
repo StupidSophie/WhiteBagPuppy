@@ -48,6 +48,11 @@ final class LootHistoryPage extends MoreTabs.Page {
         r1.setOpaque(false);
         r1.add(search);
         r1.setAlignmentX(LEFT_ALIGNMENT);
+        // 2.34.62: the class and enemy pickers sit beside the search (they were a third row of their own)
+        r1.add(Box.createHorizontalStrut(10));
+        r1.add(who);
+        r1.add(Box.createHorizontalStrut(10));
+        r1.add(enemyBox);
         JPanel r2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         r2.setOpaque(false);
         r2.add(new LogTabs.Segments(COLOURS, 0, i -> {
@@ -59,8 +64,6 @@ final class LootHistoryPage extends MoreTabs.Page {
             changed();
         }));
         r2.setAlignmentX(LEFT_ALIGNMENT);
-        JPanel r3 = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        r3.setOpaque(false);
         for (JComboBox<String> c : java.util.Arrays.asList(who, enemyBox)) {
             c.setFont(Cute.font(Font.PLAIN, 13));
             c.setMaximumRowCount(20);
@@ -70,14 +73,10 @@ final class LootHistoryPage extends MoreTabs.Page {
         }
         who.setToolTipText("Only bags looted on this class (saved for bags from 2.30.40 on)");
         enemyBox.setToolTipText("Only bags this enemy dropped (saved for bags from 2.30.40 on)");
-        r3.add(who);
-        r3.add(enemyBox);
-        r3.setAlignmentX(LEFT_ALIGNMENT);
+        enemyBox.setPrototypeDisplayValue("Lord of the Lost Lands");   // long enemy names don't stretch the row
         top.add(r1);
         top.add(Box.createVerticalStrut(8));
         top.add(r2);
-        top.add(Box.createVerticalStrut(8));
-        top.add(r3);
         add(top, BorderLayout.NORTH);
         search.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent e) { changed(); }
