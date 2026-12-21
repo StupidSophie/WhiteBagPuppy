@@ -125,7 +125,10 @@ final class DungeonCalloutPanel extends JPanel {
         copy.setToolTipText("Copy this preview, to see how it looks in game chat");
         copy.addActionListener(e -> DungeonCallout.copy(preview));
         Pixel.Button another = new Pixel.Button("Another puppy line", false);
-        another.addActionListener(e -> refresh());
+        another.addActionListener(e -> {
+            puppy = "";   // a new one
+            refresh();
+        });
         buttons.add(copy);
         buttons.add(another);
         add(row(buttons));
@@ -165,13 +168,18 @@ final class DungeonCalloutPanel extends JPanel {
         refresh();
     }
 
+    /** The preview's puppy line: kept while you change the switches, new on Another puppy line (or if it no longer fits). */
+    private String puppy = "";
+
     private void refresh() {
         String built = DungeonCallout.call(settings, EXAMPLE_MAP, EXAMPLE_SERVER, EXAMPLE_MODS, 25, 10);
         if (built == null) {
             preview = "";
+        } else if ("false".equals(settings.getProperty("callout.puppy", "true"))) {
+            preview = built;
         } else {
-            String p = !"false".equals(settings.getProperty("callout.puppy", "true")) ? DungeonCallout.puppyLine(built) : "";
-            preview = p.isEmpty() ? built : built + " " + p;
+            if (puppy.isEmpty() || built.length() + 1 + puppy.length() > DungeonCallout.MAX) puppy = DungeonCallout.puppyLine(built);
+            preview = puppy.isEmpty() ? built : built + " " + puppy;
         }
         if (previewBox != null) previewBox.repaint();
     }
