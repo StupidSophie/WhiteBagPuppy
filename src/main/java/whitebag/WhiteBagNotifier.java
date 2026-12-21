@@ -343,7 +343,7 @@ public class WhiteBagNotifier {
             if (text == null) return;
             if (DungeonCallout.copy(text)) {
                 log((accounts.size() > 1 ? a.prefix() : "") + "*wags* copied your " + map + " call: " + text + "  (Ctrl+V in game, then Enter)");
-                DungeonCallout.showToast(map, text);
+                if (!"false".equals(settings.getProperty("callout.toast", "true"))) DungeonCallout.showToast(map, text);
             } else {
                 log("*tilts head* couldn't put the " + map + " call on your clipboard: " + text);
             }

@@ -7,7 +7,7 @@ Download the latest from [Releases](../../releases/latest).
 
 - **New:** an **Alerts** tab (the bell on the left) with enchant alerts and the dungeon callout.
 - **New:** enchant alerts (Alerts > Enchant alerts). Pick the enchants you care about, like Loot Bonus III or better or any unique enchant, each with its own sound. When a bag drops with one, the pup plays it, tags the bag in gold in your bag list, and can say so in the Discord post.
-- **New:** dungeon callout (Alerts > Dungeon callout). When you load into a dungeon, the pup copies a short call like "/p USE snake 25% lb synd" with a random puppy line on the end, for you to paste in game with Ctrl+V. It never types or sends anything itself, and it's off until you turn it on.
+- **New:** dungeon callout (Alerts > Dungeon callout). When you load into a dungeon, the pup copies a short call like "/p USE snake 25% lb synd" with a random puppy line on the end, for you to paste in game with Ctrl+V. It never types or sends anything itself, and it's off until you turn it on. A small pop-up says it's copied (you can turn that off).
 - **New:** "With everything included" on Me > Characters > This character: each stat's real total with what your gear and exalts add, your weapon's DPS, and HP and MP regen.
 
 ## 2.34.62

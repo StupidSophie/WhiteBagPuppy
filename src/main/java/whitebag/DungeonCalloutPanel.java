@@ -25,7 +25,11 @@ final class DungeonCalloutPanel extends JPanel {
 
         Pixel.Check on = new Pixel.Check("Copy a call when I enter a dungeon", "true".equals(settings.getProperty("callout.on", "false")));
         on.addActionListener(e -> set("callout.on", String.valueOf(on.isSelected())));
-        add(row(on));
+        JPanel switches = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        switches.setOpaque(false);
+        switches.add(on);
+        switches.add(check("Show a pop-up when it's copied", "callout.toast", true));
+        add(row(switches));
         add(Box.createVerticalStrut(4));
         add(left(Pixel.note("The pup copies the call: paste it in game with Ctrl+V and press Enter yourself.")));
         add(left(Pixel.note("It replaces whatever you had copied, so it's off until you turn it on.")));

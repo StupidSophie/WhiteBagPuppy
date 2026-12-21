@@ -17,7 +17,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>
  * The nicknames and modifier calls are the ones players use, after RealmHound's dungeon callouts (MIT licence).
  * Settings: callout.on, callout.to (p / g / none), callout.name (short / full / none), callout.server, callout.loot,
- * callout.dust, callout.mods, callout.min (smallest boost worth calling, in percent), callout.puppy.
+ * callout.dust, callout.mods, callout.min (smallest boost worth calling, in percent), callout.puppy, callout.toast (the
+ * "copied" pop-up in the corner; the log says it either way).
  */
 final class DungeonCallout {
     private DungeonCallout() {
