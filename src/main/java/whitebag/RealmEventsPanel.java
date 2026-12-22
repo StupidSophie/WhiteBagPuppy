@@ -20,7 +20,7 @@ final class RealmEventsPanel extends JPanel {
     private final Properties settings;
     private final Runnable save;
     private final Supplier<EventTracker> tracker;
-    private final JPanel which = new JPanel(new GridLayout(0, 3, 10, 8));
+    private final JPanel which = new JPanel(new WidgetBar.WrapLayout(8, 8));
     private final JPanel seen = new JPanel();
     private final JLabel seenTitle = new JLabel();
 
@@ -64,18 +64,28 @@ final class RealmEventsPanel extends JPanel {
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
         head.setAlignmentX(LEFT_ALIGNMENT);
-        head.add(small("Which events"), BorderLayout.WEST);
-        JPanel allNone = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        allNone.setOpaque(false);
-        Pixel.Button all = new Pixel.Button("All", false), none = new Pixel.Button("None", false);
-        all.addActionListener(e -> setAll(true));
-        none.addActionListener(e -> setAll(false));
-        allNone.add(all);
-        allNone.add(none);
-        head.add(allNone, BorderLayout.EAST);
+        head.add(small("Alert me for"), BorderLayout.WEST);
+        JPanel links = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
+        links.setOpaque(false);
+        links.add(MeCards.quietLink("Add the usual ones", "Turn on the pup's usual realm events", () -> {
+            for (String e : EventTracker.DEFAULT_EVENTS) EventTracker.enable(e);
+            fillWhich();
+        }));
+        links.add(MeCards.quietLink("Clear all", "Stop alerting for every event", () -> {
+            for (String e : EventTracker.enabled()) EventTracker.disable(e);
+            fillWhich();
+        }));
+        head.add(links, BorderLayout.EAST);
         head.setMaximumSize(new Dimension(Integer.MAX_VALUE, head.getPreferredSize().height + 6));
         add(head);
-        add(Box.createVerticalStrut(6));
+        add(Box.createVerticalStrut(8));
+        EventSearch search = new EventSearch(name -> {
+            EventTracker.enable(name);
+            fillWhich();
+        });
+        search.setAlignmentX(LEFT_ALIGNMENT);
+        add(search);
+        add(Box.createVerticalStrut(10));
         which.setOpaque(false);
         which.setAlignmentX(LEFT_ALIGNMENT);
         add(which);
@@ -113,21 +123,23 @@ final class RealmEventsPanel extends JPanel {
         }
     }
 
-    private void setAll(boolean on) {
-        for (String e : EventTracker.events()) EventTracker.setPing(e, on);
-        fillWhich();
-    }
-
     private void fillWhich() {
         which.removeAll();
-        for (String e : EventTracker.events()) {
-            Pixel.Check c = new Pixel.Check(e, EventTracker.pings(e));
-            c.addActionListener(x -> EventTracker.setPing(e, c.isSelected()));
-            which.add(c);
+        List<String> on = EventTracker.enabled();
+        if (on.isEmpty()) which.add(Pixel.note("No events yet. Search above to add one, or press Add the usual ones."));
+        for (String e : on) {
+            which.add(new EventSearch.Chip(e, () -> {
+                EventTracker.disable(e);
+                fillWhich();
+            }));
         }
-        which.setMaximumSize(new Dimension(Integer.MAX_VALUE, which.getPreferredSize().height));
         which.revalidate();
         which.repaint();
+        revalidate();
+        if (getParent() != null) {
+            getParent().revalidate();
+            getParent().repaint();
+        }
     }
 
     private void fillSeen() {

@@ -17,6 +17,7 @@ public final class AllTests {
         enchantAlerts();
         ownSounds();
         searchCombo();
+        eventSearch();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -1025,5 +1026,30 @@ public final class AllTests {
         expectEq(java.util.Arrays.asList("XP Loot Bonus"), SearchCombo.matches(all, "XP L"), "case doesn't matter");
         expectEq(java.util.Arrays.asList("Wisdom Bonus", "Wisdom to Life Bonus"), SearchCombo.matches(all, " wis "), "spaces around it are ignored");
         expect(SearchCombo.matches(all, "zzz").isEmpty(), "no matches");
+    }
+
+    static void eventSearch() {
+        java.util.List<String> usual = java.util.Arrays.asList("Cube God", "Lucky Djinn", "Lucky Ent God");
+        java.util.List<String> game = java.util.Arrays.asList("Hemomancer", "Henchman of the Hemomancer", "Lucky Leprechaun", "Cube God");
+        java.util.List<String> on = java.util.Arrays.asList("Lucky Djinn");
+        java.util.List<String[]> s = EventSearch.suggest("lucky", usual, usual, game, on);
+        expectEq("Lucky Ent God", s.get(0)[0], "a realm event you can add comes first");
+        expectEq(EventSearch.EVENT, s.get(0)[1], "tagged as a realm event");
+        expectEq("Lucky Leprechaun", s.get(1)[0], "then the game files");
+        expectEq(EventSearch.GAME, s.get(1)[1], "tagged as from the game files");
+        expectEq("Lucky Djinn", s.get(s.size() - 1)[0], "one that's already on goes last");
+        expectEq(EventSearch.ON, s.get(s.size() - 1)[1], "and says it's on");
+        int cubes = 0;
+        for (String[] x : EventSearch.suggest("cube", usual, usual, game, on)) if (x[0].equals("Cube God")) cubes++;
+        expectEq(1, cubes, "a name in both lists shows once");
+        java.util.List<String[]> mine = EventSearch.suggest("frost queen", usual, usual, game, on);
+        expectEq(1, mine.size(), "nothing matches, so just your own words");
+        expectEq("Frost Queen", mine.get(0)[0], "your own words with capitals");
+        expectEq(EventSearch.YOURS, mine.get(0)[1], "tagged as your own");
+        expect(EventSearch.suggest("", usual, usual, game, on).isEmpty(), "nothing typed, nothing suggested");
+        expect(EventSearch.suggest("hemomancer", usual, usual, game, on).stream().noneMatch(x -> x[1].equals(EventSearch.YOURS)),
+                "an exact game name doesn't also offer it as your own");
+        expectEq("Lord of the Lost Lands", EventSearch.tidyName("lord of the lost lands"), "small words stay small");
+        expectEq("UFO", EventSearch.tidyName("UFO"), "capitals you typed are kept");
     }
 }
