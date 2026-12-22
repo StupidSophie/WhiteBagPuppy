@@ -22,6 +22,7 @@ public final class AllTests {
         enchantItemKinds();
         settingsSearch();
         alertSounds();
+        totalLoot();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -1132,5 +1133,39 @@ public final class AllTests {
         expectEq("egg", Squeak.bagId(BagType.EGG), "egg baskets are egg (like egg.wav)");
         expect(!SoundsPanel.KEY.equals("sound."), "doesn't share sound.<bag>, which is the bag's sound on or off");
         Squeak.chosen.clear();
+    }
+
+    static void totalLoot() {
+        java.util.List<LootStats.Entry> bags = new java.util.ArrayList<>();
+        long now = 2_000_000_000L;
+        int[][] drops = {{1, 1}, {1, 2}, {2, 1}, {3, 2}, {1, 3}};     // {item, bag: 1 white, 2 red, 3 old white}
+        for (int[] d : drops) {
+            try {
+                java.lang.reflect.Constructor<LootStats.Entry> c = LootStats.Entry.class.getDeclaredConstructor();
+                c.setAccessible(true);
+                LootStats.Entry e = c.newInstance();
+                e.at = d[1] == 3 ? now - 40 * 86400L : now - 3600;
+                e.type = d[1] == 2 ? BagType.RED : BagType.WHITE;
+                e.items.add(d[0] == 3 ? 30 : d[0] == 2 ? 20 : (bags.size() % 2 == 0 ? 10 : 11));   // 10 and 11: two ids, one item
+                bags.add(e);
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        }
+        java.util.function.IntFunction<String> names = id -> id == 10 || id == 11 ? "Doom Bow" : id == 20 ? "Shiny Doom Bow" : "Potion of Life";
+        java.util.function.IntPredicate shiny = id -> id == 20;
+        java.util.List<TotalLootPage.Total> all = TotalLootPage.totals(bags, 0, 0, 1, "", names, shiny);
+        expectEq("Shiny Doom Bow", all.get(0).name, "shinies first");
+        expectEq("Doom Bow", all.get(1).name, "then the most");
+        expectEq(3, all.get(1).count, "two ids with one name count as one item");
+        expectEq(3, all.size(), "three different items");
+        expectEq(2, TotalLootPage.totals(bags, 0, 2, 0, "", names, shiny).size(), "red bags only: the bow and the potion, not the shiny");
+        int month = 0;
+        for (TotalLootPage.Total t : TotalLootPage.totals(bags, now - 30 * 86400L, 0, 0, "", names, shiny)) month += t.count;
+        expectEq(4, month, "the bag from 40 days ago isn't in this month");
+        expectEq(2, TotalLootPage.totals(bags, 0, 0, 0, "doom", names, shiny).size(), "search by name");
+        expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
+        expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
+        expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
     }
 }

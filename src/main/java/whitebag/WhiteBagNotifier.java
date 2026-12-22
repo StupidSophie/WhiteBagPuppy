@@ -3536,7 +3536,13 @@ public class WhiteBagNotifier {
             GroupPage bags = a.bagsGroup = new GroupPage(new String[]{"This session", "History"}, a.bagLog, a.lootHistoryPage);
             GroupPage collection = a.collectionGroup = new GroupPage(new String[]{"Items", "Shinies", "Dungeons", "Holidays", "Quest Chests"},
                     a.bookPage, a.shinyPage, a.dungeonPage, a.holidayPage, a.chestPage);
-            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder"}, bags, a.lootPage, collection, a.finderPage);
+            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder", "Total loot"}, bags, a.lootPage, collection,
+                    a.finderPage, a.totalPage);
+            a.totalPage.showBags = name -> {   // click an item: those bags, in Bags > History
+                a.lootGroup.jump(0);
+                a.bagsGroup.jump(1);
+                a.lootHistoryPage.search(name);
+            };
             a.finderPage.showInCollection = q -> {
                 a.lootGroup.jump(2);
                 a.collectionGroup.jump(0);
