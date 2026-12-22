@@ -19,6 +19,9 @@ public final class AllTests {
         searchCombo();
         eventSearch();
         calloutModNames();
+        enchantItemKinds();
+        settingsSearch();
+        alertSounds();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -912,7 +915,8 @@ public final class AllTests {
         expectEq("Loot Bonus", EnchantAlerts.familyOf("Loot Bonus III"), "family without its tier");
         java.util.List<EnchantAlerts.Rule> rules = EnchantAlerts.parse("Loot Bonus|3|Sparkle;" + EnchantAlerts.ANY_UNIQUE + "|0|Fanfare");
         expectEq(2, rules.size(), "two rules saved");
-        expectEq("Loot Bonus|3|Sparkle;" + EnchantAlerts.ANY_UNIQUE + "|0|Fanfare", EnchantAlerts.format(rules), "saved the same way back");
+        expectEq("Loot Bonus|3|Sparkle|0;" + EnchantAlerts.ANY_UNIQUE + "|0|Fanfare|0", EnchantAlerts.format(rules),
+                "saved back (now with which items: 0 is any)");
         expect(EnchantAlerts.matches(rules.get(0), "Loot Bonus IV"), "IV meets III or better");
         expect(!EnchantAlerts.matches(rules.get(0), "Loot Bonus II"), "II doesn't");
         expect(!EnchantAlerts.matches(rules.get(0), "Attack Bonus V"), "another enchant doesn't");
@@ -1076,5 +1080,57 @@ public final class AllTests {
         for (int k = 0; k < 12; k++) lots.add("LONGMODIFIERNAME" + (char) ('A' + k) + "_3");
         p.setProperty("callout.modnames", "true");
         expect(DungeonCallout.call(p, "Deadwater Docks", "EUWest", lots, 3, 25).length() <= DungeonCallout.MAX, "never over the chat limit");
+    }
+
+    static void enchantItemKinds() {
+        java.util.List<EnchantAlerts.Rule> old = EnchantAlerts.parse("Loot Bonus|3|Sparkle");
+        expectEq(0, old.get(0).kind, "a rule saved before 2.34.64 is for any item");
+        java.util.List<EnchantAlerts.Rule> rings = EnchantAlerts.parse("Loot Bonus|3|Sparkle|4");
+        expectEq(4, rings.get(0).kind, "rings only, read back");
+        expectEq("Loot Bonus|3|Sparkle|4", EnchantAlerts.format(rings), "and saved the same");
+        expectEq(0, EnchantAlerts.parse("Loot Bonus|3|Sparkle|99").get(0).kind, "a kind it doesn't know is any item");
+        java.util.Map<Integer, String[]> names = new java.util.HashMap<>();
+        names.put(7, new String[]{"Loot Bonus III", ""});
+        java.util.List<ItemInfo> bag = java.util.Arrays.asList(new ItemInfo(100, "Doom Bow", "", java.awt.Color.WHITE), new ItemInfo(200, "Ring of Decades", "", java.awt.Color.WHITE));
+        java.util.List<java.util.List<Integer>> ench = java.util.Arrays.asList(java.util.Arrays.asList(7), java.util.Arrays.asList(7));
+        java.util.function.IntUnaryOperator kind = id -> id == 100 ? 1 : id == 200 ? 4 : 0;
+        EnchantAlerts.Match m = EnchantAlerts.match(rings, bag, ench, names, kind);
+        expect(m != null && m.item.equals("Ring of Decades"), "rings only: skips the bow, pings for the ring");
+        java.util.List<EnchantAlerts.Rule> armor = EnchantAlerts.parse("Loot Bonus|3|Sparkle|3");
+        expect(EnchantAlerts.match(armor, bag, ench, names, kind) == null, "armor only: neither is armor, so no ping");
+        expect(EnchantAlerts.match(armor, bag, ench, names, id -> 0) != null, "an item it can't place still pings (never miss one)");
+        expect(EnchantAlerts.match(old, bag, ench, names, kind).item.equals("Doom Bow"), "any item: the first one");
+        expectEq(4, EnchantAlerts.kindOfSlot(9), "slot 9 is a ring even without game files");
+        expectEq(3, EnchantAlerts.kindOfSlot(14), "robes are armor");
+    }
+
+    static void settingsSearch() {
+        expect(SettingsSearch.wordsIn("divine sound", "Play a sound when a Divine item drops"), "every word, any order");
+        expect(!SettingsSearch.wordsIn("divine bark", "Play a sound when a Divine item drops"), "a word that isn't there");
+        javax.swing.JPanel a = new javax.swing.JPanel(), b = new javax.swing.JPanel();
+        a.add(new Pixel.Check("Play a sound when a Divine item drops", true));
+        b.add(new Pixel.Heading("realm events", 2));
+        GroupPage g = new GroupPage(new String[]{"Enchant alerts", "Realm events"}, a, b);
+        java.util.List<Object[]> roots = new java.util.ArrayList<>();
+        roots.add(new Object[]{5, "Alerts", g});
+        java.util.List<SettingsSearch.Hit> hits = SettingsSearch.find("divine sound", roots, 4);
+        expectEq(1, hits.size(), "found the switch on a page that isn't showing");
+        expectEq("Alerts \u203A Enchant alerts", hits.get(0).where, "and says where it is");
+        java.util.List<SettingsSearch.Hit> ev = SettingsSearch.find("realm events", roots, 4);
+        expectEq("Realm events", ev.get(0).text, "the page's own name first");
+        expect(SettingsSearch.find("x", roots, 4).isEmpty(), "one letter finds nothing");
+    }
+
+    static void alertSounds() {
+        Squeak.chosen.clear();
+        expect(!Squeak.playChosen("gold") || !Squeak.enabled, "nothing picked: the usual sound plays");
+        Squeak.chosen.put("gold", Squeak.OWN);
+        expect(!Squeak.playChosen("gold") || !Squeak.enabled, "Pup's own: the usual sound plays");
+        expect(java.util.Arrays.asList(Squeak.BUILT_IN).contains("Howl") && java.util.Arrays.asList(Squeak.BUILT_IN).contains("Warning"),
+                "every pup sound can be picked anywhere");
+        expectEq("gold", Squeak.bagId(BagType.BOOSTED_GOLD), "boosted bags use their colour's sound");
+        expectEq("egg", Squeak.bagId(BagType.EGG), "egg baskets are egg (like egg.wav)");
+        expect(!SoundsPanel.KEY.equals("sound."), "doesn't share sound.<bag>, which is the bag's sound on or off");
+        Squeak.chosen.clear();
     }
 }

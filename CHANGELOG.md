@@ -3,6 +3,13 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.64
+
+- **New:** a sound for every alert in one place (Alerts > Sounds). Each bag colour, Divine and shiny items, your name in chat, danger and your Matrix or amulet can be the pup's own sound, any of the pup's other sounds, or a .wav you put in the sounds folder. "Pup's own" works like before, so files like gold.wav still play.
+- **Enchant alerts by item type:** each enchant now has Any item, Weapons, Abilities, Armor or Rings, like "Loot Bonus III, rings only". The pup tells them apart from the game files, so new classes' items work too. Your enchants are set to Any item, so nothing changes until you pick one.
+- **Search finds settings:** type in the top search (like "callout" or "divine sound") and a Settings group shows where it is. Pick one and the pup goes straight there and gives it a little pink glow.
+- **Fixed:** a bag with its sound switched off on Home stayed quiet only with the pup's own squeak; your own sound file for it still played. Now off means off.
+
 ## 2.34.63
 
 - **New:** an **Alerts** tab (the bell on the left) with enchant alerts and the dungeon callout. The Divine item sound moved there too (Alerts > Enchant alerts), set the same as before.

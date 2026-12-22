@@ -44,6 +44,47 @@ final class Squeak {
     /** 0 to 100: how loud every sound is (the volume slider on Home). */
     static volatile int volume = 100;
 
+    /** The pup's own sounds you can pick for any alert, besides "Pup's own" and your files. */
+    static final String[] BUILT_IN = {"Squeak", "Sparkle", "Chime", "Ding", "Bark", "Fanfare", "Howl", "Warning"};
+    static final String OWN = "Pup's own";
+
+    /**
+     * 2.34.64: the sound picked for each alert on Alerts > Sounds (id -> choice: a built-in name or a file in the
+     * sounds folder). Not there, or "Pup's own", plays what it always did (your named file, else its own sound).
+     */
+    static final java.util.Map<String, String> chosen = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Plays the sound picked for this alert, if one is; true if it played (then the usual sound doesn't). */
+    static boolean playChosen(String id) {
+        if (!enabled) return true;
+        String c = chosen.get(id);
+        if (c == null || c.isEmpty() || OWN.equals(c)) return false;
+        if (isMine(c)) return playMine(c);
+        return playBuiltIn(c);
+    }
+
+    /** One of {@link #BUILT_IN} as the pup makes it, never swapped for your own file; false if there's no such sound. */
+    static boolean playBuiltIn(String name) {
+        if (!enabled) return true;
+        String n = name == null ? "" : name.trim().toLowerCase(java.util.Locale.ROOT);
+        switch (n) {
+            case "squeak": playAsync(squeak(1.0), true); return true;
+            case "sparkle": playAsync(pcm(bell(1568, 0.09), bell(1976, 0.09), bell(2349, 0.09), bell(3136, 0.4)), true); return true;
+            case "chime": playAsync(pcm(bell(1760, 0.12), bell(2093, 0.12), bell(2637, 0.12), bell(3520, 0.42)), true); return true;
+            case "ding": playAsync(pcm(bell(1568, 0.12), bell(2093, 0.3)), true); return true;
+            case "bark": playAsync(bagSound(BagType.WHITE), true); return true;
+            case "fanfare": playAsync(pcm(bell(1047, 0.1), bell(1319, 0.1), bell(1568, 0.1), silence(0.03), bell(2093, 0.45)), true); return true;
+            case "howl": playAsync(pcm(bell(1318, 0.28), bell(1760, 0.32), silence(0.04), squeakPcm(1.05)), true); return true;
+            case "warning": playAsync(pcm(bell(523, 0.2), bell(392, 0.2), bell(523, 0.2), bell(392, 0.4)), true); return true;
+            default: return false;
+        }
+    }
+
+    /** The Alerts > Sounds id for a bag: its colour (boosted bags share their colour's sound). */
+    static String bagId(BagType type) {
+        return soundName(LootStats.colour(type));
+    }
+
     /** The squeak, somewhere between a bit lower and a bit higher than normal. */
     static void play() {
         if (!enabled) return;
@@ -63,9 +104,10 @@ final class Squeak {
             play();
             return;
         }
+        if (muted.contains(type)) return;
+        if (playChosen(bagId(type))) return;
         java.io.File custom = customSound(type);
         if (custom != null && playFile(custom)) return;
-        if (muted.contains(type)) return;
         playAsync(bagSound(type), true);
     }
 
@@ -99,6 +141,7 @@ final class Squeak {
     /** Someone said your name or one of your words in chat: sounds/chat-ping.wav, else a quick two-note ding. */
     static void playPing() {
         if (!enabled) return;
+        if (playChosen("chat-ping")) return;
         for (String ext : EXTENSIONS) {
             java.io.File f = new java.io.File(SOUND_DIR, "chat-ping" + ext);
             if (f.isFile() && playFile(f)) return;
@@ -125,6 +168,7 @@ final class Squeak {
     /** A shiny item dropped: sounds/shiny.wav, else a sparkly run of bells. */
     static void playShiny() {
         if (!enabled) return;
+        if (playChosen("shiny")) return;
         for (String ext : EXTENSIONS) {
             java.io.File f = new java.io.File(SOUND_DIR, "shiny" + ext);
             if (f.isFile() && playFile(f)) return;
@@ -135,6 +179,7 @@ final class Squeak {
     /** A Divine item dropped: sounds/divine.wav, else a bright, distinctive four-note chime. */
     static void playDivine() {
         if (!enabled) return;
+        if (playChosen("divine")) return;
         for (String ext : EXTENSIONS) {
             java.io.File f = new java.io.File(SOUND_DIR, "divine" + ext);
             if (f.isFile() && playFile(f)) return;
@@ -145,6 +190,7 @@ final class Squeak {
     /** Your Protective Matrix or Amulet of Restoration procced: sounds/proc.wav, else a quick rising shield chime. */
     static void playProc() {
         if (!enabled) return;
+        if (playChosen("proc")) return;
         for (String ext : EXTENSIONS) {
             java.io.File f = new java.io.File(SOUND_DIR, "proc" + ext);
             if (f.isFile() && playFile(f)) return;
@@ -155,6 +201,7 @@ final class Squeak {
     /** Your Matrix or amulet is ready again (its cooldown ran out): sounds/proc-ready.wav, else a soft two-note "ding-dong". */
     static void playProcReady() {
         if (!enabled) return;
+        if (playChosen("proc-ready")) return;
         for (String ext : EXTENSIONS) {
             java.io.File f = new java.io.File(SOUND_DIR, "proc-ready" + ext);
             if (f.isFile() && playFile(f)) return;
@@ -165,6 +212,7 @@ final class Squeak {
     /** Something that's killed you before is here: sounds/danger.wav, else two low warning bells. */
     static void playDanger() {
         if (!enabled) return;
+        if (playChosen("danger")) return;
         for (String ext : EXTENSIONS) {
             java.io.File f = new java.io.File(SOUND_DIR, "danger" + ext);
             if (f.isFile() && playFile(f)) return;

@@ -366,6 +366,11 @@ final class Pixel {
         private int tone = TONE_LAV;
         private static final int BADGE = 32;
 
+        /** The title's words (for the settings search). */
+        String words() {
+            return text;
+        }
+
         Heading(String text, int scale) {
             this.text = text;
             this.scale = scale;
