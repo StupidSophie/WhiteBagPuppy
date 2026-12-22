@@ -16,6 +16,7 @@ public final class AllTests {
         packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
         enchantAlerts();
         ownSounds();
+        searchCombo();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -1015,5 +1016,14 @@ public final class AllTests {
                 new EnchantAlerts.Rule("Loot Bonus", 2, "Air Horn.wav"))));
         expectEq("Air Horn.wav", back.get(0).sound, "a chosen sound file is saved and read back by name");
         expect(!Squeak.playMine("../secret.wav") || !Squeak.enabled, "a path outside the folder is never played");
+    }
+
+    static void searchCombo() {
+        java.util.List<String> all = java.util.Arrays.asList("Any unique enchant", "Loot Bonus", "Wisdom Bonus", "Wisdom to Life Bonus", "XP Loot Bonus");
+        expectEq(all, SearchCombo.matches(all, ""), "nothing typed shows everything");
+        expectEq(java.util.Arrays.asList("Loot Bonus", "XP Loot Bonus"), SearchCombo.matches(all, "loot"), "starts-with first, then a word that starts with it");
+        expectEq(java.util.Arrays.asList("XP Loot Bonus"), SearchCombo.matches(all, "XP L"), "case doesn't matter");
+        expectEq(java.util.Arrays.asList("Wisdom Bonus", "Wisdom to Life Bonus"), SearchCombo.matches(all, " wis "), "spaces around it are ignored");
+        expect(SearchCombo.matches(all, "zzz").isEmpty(), "no matches");
     }
 }

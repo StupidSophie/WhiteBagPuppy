@@ -93,20 +93,24 @@ final class EnchantAlertsPanel extends JPanel {
 
             List<String> names = new ArrayList<>(families);
             if (!names.contains(r.family)) names.add(r.family);   // one the game files don't list (yet)
-            JComboBox<String> fam = new JComboBox<>(names.toArray(new String[0]));
-            fam.setSelectedItem(r.family);
-            fam.setPreferredSize(new Dimension(190, 30));
-            fam.setToolTipText("The enchant (any tier of it), or every unique enchant");
+            final JComboBox<String>[] tierRef = new JComboBox[1], soundRef = new JComboBox[1];
+            JComboBox<String> fam = SearchCombo.of(names, r.family, picked -> {
+                rules.set(i, new EnchantAlerts.Rule(picked, tierRef[0].getSelectedIndex(), (String) soundRef[0].getSelectedItem()));
+                changed();
+            });
+            fam.setPreferredSize(new Dimension(220, 30));
+            fam.setMinimumSize(fam.getPreferredSize());
+            fam.setToolTipText("Type to search, or pick the enchant (any tier of it) or every unique enchant");
             JComboBox<String> tier = new JComboBox<>(EnchantAlerts.TIERS);
             tier.setSelectedIndex(Math.min(r.minTier, EnchantAlerts.TIERS.length - 1));
             tier.setEnabled(!EnchantAlerts.ANY_UNIQUE.equals(r.family));
             tier.setPreferredSize(new Dimension(130, 30));
+            tier.setMinimumSize(tier.getPreferredSize());
             JComboBox<String> sound = SoundMenu.of(EnchantAlerts.SOUNDS, r.sound);
             sound.setPreferredSize(new Dimension(130, 30));
-            fam.addActionListener(e -> {
-                rules.set(i, new EnchantAlerts.Rule((String) fam.getSelectedItem(), tier.getSelectedIndex(), (String) sound.getSelectedItem()));
-                changed();
-            });
+            sound.setMinimumSize(sound.getPreferredSize());
+            tierRef[0] = tier;
+            soundRef[0] = sound;
             tier.addActionListener(e -> {
                 rules.set(i, new EnchantAlerts.Rule(r.family, tier.getSelectedIndex(), (String) sound.getSelectedItem()));
                 settings.setProperty("enchant.alerts", EnchantAlerts.format(rules));

@@ -26,18 +26,57 @@ public final class RoundCombo extends BasicComboBoxUI {
         c.setForeground(Pixel.INK);
         c.setBackground(Pixel.SHEET);
         c.setBorder(new EmptyBorder(6, 10, 6, 6));
-        comboBox.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean sel, boolean focus) {
-                JLabel l = (JLabel) super.getListCellRendererComponent(list, value, index, sel, false);
-                l.setFont(Cute.font(Font.PLAIN, 13));
-                l.setBorder(new EmptyBorder(5, index < 0 ? 0 : 10, 5, 10));
-                l.setOpaque(index >= 0);
-                l.setBackground(sel ? Pixel.PINK_SOFT : Pixel.SHEET);
-                l.setForeground(Pixel.INK);
-                return l;
+        comboBox.setRenderer(new Row(comboBox));
+    }
+
+    /** A list row: a rounded pink pill under the one you're on, and a little heart by the current choice. */
+    static final class Row extends JLabel implements ListCellRenderer<Object> {
+        private final JComboBox<?> box;
+        private boolean over, current, inList;
+
+        Row(JComboBox<?> box) {
+            this.box = box;
+            setFont(Cute.font(Font.PLAIN, 13));
+        }
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean sel, boolean focus) {
+            inList = index >= 0;
+            over = inList && sel;
+            current = inList && value != null && value.equals(box.getSelectedItem());
+            setText(value == null ? " " : value.toString());
+            setForeground(over ? Pixel.PINK_INK : Pixel.INK);
+            setFont(Cute.font(current ? Font.BOLD : Font.PLAIN, 13));
+            setBorder(new EmptyBorder(6, inList ? 26 : 0, 6, 12));
+            setOpaque(false);
+            return this;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            if (inList) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                if (over) {
+                    g.setColor(Pixel.PINK_SOFT);
+                    g.fill(Pixel.round(5, 1, getWidth() - 10, getHeight() - 2, 9));
+                }
+                if (current) heart(g, 10, getHeight() / 2.0 - 4.5, Pixel.PINK);
+                g.dispose();
             }
-        });
+            super.paintComponent(g0);
+        }
+    }
+
+    /** A tiny heart, 10 by 9, with its top left at x, y. */
+    static void heart(Graphics2D g, double x, double y, Color c) {
+        Path2D.Double h = new Path2D.Double();
+        h.moveTo(x + 5, y + 9);
+        h.curveTo(x - 1.5, y + 4.5, x + 0.5, y - 1.5, x + 5, y + 2);
+        h.curveTo(x + 9.5, y - 1.5, x + 11.5, y + 4.5, x + 5, y + 9);
+        h.closePath();
+        g.setColor(c);
+        g.fill(h);
     }
 
     @Override
@@ -73,7 +112,8 @@ public final class RoundCombo extends BasicComboBoxUI {
         int w = c.getWidth(), h = c.getHeight();
         g.setColor(c.isEnabled() ? Pixel.SHEET : Pixel.LAV_SOFT);
         g.fill(Pixel.round(0, 0, w, h, Math.min(10, h / 2.0)));
-        boolean focus = comboBox.hasFocus() || isPopupVisible(comboBox);
+        boolean focus = comboBox.hasFocus() || isPopupVisible(comboBox)
+                || (comboBox.isEditable() && comboBox.getEditor().getEditorComponent().hasFocus());
         g.setColor(focus ? Pixel.PINK : Pixel.LINE);
         g.setStroke(new BasicStroke(focus ? 2f : 1.2f));
         float o = focus ? 1f : 0.6f;
@@ -90,9 +130,36 @@ public final class RoundCombo extends BasicComboBoxUI {
 
     @Override
     protected ComboPopup createPopup() {
-        BasicComboPopup p = new BasicComboPopup(comboBox);
-        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Pixel.LINE), new EmptyBorder(4, 0, 4, 0)));
-        p.getList().setBackground(Pixel.SHEET);
+        BasicComboPopup p = new BasicComboPopup(comboBox) {
+            @Override
+            protected JScrollPane createScroller() {
+                JScrollPane sp = super.createScroller();
+                sp.setBorder(BorderFactory.createEmptyBorder());
+                sp.setOpaque(false);
+                sp.getViewport().setOpaque(false);
+                sp.getVerticalScrollBar().setUI(new Pixel.ThinBar());
+                sp.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
+                sp.getVerticalScrollBar().setOpaque(false);
+                return sp;
+            }
+
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                g.setColor(Pixel.SHEET);
+                g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 12));
+                g.setColor(Pixel.LINE);
+                g.setStroke(new BasicStroke(1.5f));
+                g.draw(Pixel.round(0.75, 0.75, getWidth() - 1.5, getHeight() - 1.5, 11));
+                g.dispose();
+            }
+        };
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(5, 2, 5, 2));
+        p.getList().setOpaque(false);
+        p.getList().setBackground(new Color(0, 0, 0, 0));
+        p.getList().setFixedCellHeight(-1);
         return p;
     }
 }
