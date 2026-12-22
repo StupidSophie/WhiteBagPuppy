@@ -42,7 +42,8 @@ final class EventTracker {
     static final List<String> DEFAULT_EVENTS = Collections.unmodifiableList(Arrays.asList(
             "Cube God", "Skull Shrine", "Pentaract Tower", "Grand Sphinx", "Lord of the Lost Lands", "Hermit God",
             "Ghost Ship", "Dragon Head", "Lucky Ent God", "Lucky Djinn", "Avatar of the Forgotten King",
-            "Killer Bee Nest", "Jade Statue", "Garnet Statue", "Crystal Prisoner", "Legion General"));
+            "Killer Bee Nest", "Jade Statue", "Garnet Statue", "Crystal Prisoner", "Legion General",
+            "Commander Calbrik", "UFO"));   // 2.34.63: the Alien Invasion
 
     static final class Entry {
         final String name;
@@ -77,6 +78,23 @@ final class EventTracker {
         events = list == null ? DEFAULT_EVENTS : split(list);
         String ping = settings.getProperty("ping");
         pinged = ping == null ? new HashSet<>(events) : new HashSet<>(split(ping));
+        // 2.34.63: the Alien Invasion's two joined the list; add them once to a list saved before (pinging, like the rest)
+        if (list != null && !"true".equals(settings.getProperty("added.alien"))) {
+            List<String> more = new ArrayList<>(events);
+            Set<String> on = new HashSet<>(pinged);
+            for (String e : new String[]{"Commander Calbrik", "UFO"}) {
+                boolean have = false;
+                for (String x : more) if (norm(x).equals(norm(e))) have = true;
+                if (!have) {
+                    more.add(e);
+                    on.add(e);
+                }
+            }
+            events = more;
+            pinged = on;
+            settings.setProperty("added.alien", "true");
+            save();
+        }
     }
 
     private static List<String> split(String s) {
@@ -156,6 +174,103 @@ final class EventTracker {
         RealmStockFeed.changed();
     }
 
+    /** The events that alert you, in list order. */
+    static List<String> enabled() {
+        List<String> out = new ArrayList<>();
+        for (String e : events) if (pinged.contains(e)) out.add(e);
+        return out;
+    }
+
+    /** The event in the list with this name (case and spacing ignored), or null. */
+    private static String listed(String name) {
+        String n = norm(name);
+        for (String e : events) if (norm(e).equals(n)) return e;
+        return null;
+    }
+
+    /** Alerts you for this event, adding it to the list first if it's new (any name from the game, seasonal ones too). */
+    static synchronized void enable(String name) {
+        String t = name == null ? "" : name.trim().replaceAll("\\s+", " ");
+        if (t.isEmpty() || t.length() > 80 || t.contains(",")) return;
+        String have = listed(t);
+        if (have == null) {
+            List<String> more = new ArrayList<>(events);
+            more.add(t);
+            events = more;
+            have = t;
+        }
+        Set<String> p = new HashSet<>(pinged);
+        p.add(have);
+        pinged = p;
+        save();
+        RealmStockFeed.changed();
+    }
+
+    /** Stops alerting for this event; one you added yourself leaves the list too (the usual ones stay, just quiet). */
+    static synchronized void disable(String name) {
+        String have = listed(name);
+        if (have == null) return;
+        Set<String> p = new HashSet<>(pinged);
+        p.remove(have);
+        pinged = p;
+        boolean usual = false;
+        for (String d : DEFAULT_EVENTS) if (norm(d).equals(norm(have))) usual = true;
+        if (!usual) {
+            List<String> fewer = new ArrayList<>(events);
+            fewer.remove(have);
+            events = fewer;
+        }
+        save();
+        RealmStockFeed.changed();
+    }
+
+    private static volatile List<String> gameNames;
+
+    /**
+     * Every monster's name in your game files (they come with each game update, so seasonal bosses are there too),
+     * for the event search. Empty until the game files are loaded.
+     */
+    static List<String> gameMonsters() {
+        List<String> have = gameNames;
+        if (have != null && !have.isEmpty()) return have;
+        java.util.TreeMap<String, String> byNorm = new java.util.TreeMap<>();
+        try {
+            java.lang.reflect.Field f = IdToAsset.class.getDeclaredField("objectID");
+            f.setAccessible(true);
+            Map<?, ?> all = (Map<?, ?>) f.get(null);
+            for (Object k : new ArrayList<>(all.keySet())) {
+                int type = (Integer) k;
+                String clazz;
+                try {
+                    clazz = IdToAsset.getClazz(type);
+                } catch (Throwable e) {
+                    continue;
+                }
+                if (clazz == null || !clazz.trim().equalsIgnoreCase("Character")) continue;
+                String name = "";
+                try {
+                    name = IdToAsset.getDisplayName(type);
+                } catch (Throwable ignored) {
+                }
+                if (name == null || name.isEmpty() || name.startsWith("{")) {
+                    try {
+                        name = IdToAsset.objectName(type);
+                    } catch (Throwable ignored) {
+                    }
+                }
+                if (name == null) continue;
+                name = name.replace('_', ' ').replaceAll("\\s+", " ").trim();
+                if (name.length() < 3 || name.length() > 48 || name.contains("{") || name.contains(",") || !name.matches(".*[A-Za-z].*")) continue;
+                byNorm.putIfAbsent(norm(name), name);
+            }
+        } catch (Throwable ignored) {
+        }
+        List<String> out = new ArrayList<>(byNorm.values());
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        gameNames = out;
+        return out;
+    }
+
     // ---------------------------------------------------------------- per account
 
     private static final long SAME_EVENT_MS = 3 * 60_000L;
@@ -181,6 +296,11 @@ final class EventTracker {
         bus.register(PacketType.TEXT, this::onText);
         bus.register(PacketType.NOTIFICATION, this::onNotification);
         bus.register(PacketType.GLOBAL_NOTIFICATION, this::onGlobal);
+    }
+
+    /** The map you're in now, as entries name it ("Realm of the Mad God (Medusa)"). */
+    synchronized String map() {
+        return map;
     }
 
     synchronized List<Entry> entries() {

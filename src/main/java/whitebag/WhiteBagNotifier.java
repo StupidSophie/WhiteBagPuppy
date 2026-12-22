@@ -337,6 +337,17 @@ public class WhiteBagNotifier {
             postContestTotal(true);
             refreshContest();
         }
+        @Override public void entered(Account a, String map, String server, DungeonMods.Here mods) {
+            if (!"true".equals(settings.getProperty("callout.on", "false")) || !RunLog.isDungeon(map)) return;
+            String text = DungeonCallout.build(settings, map, server, mods);
+            if (text == null) return;
+            if (DungeonCallout.copy(text)) {
+                log((accounts.size() > 1 ? a.prefix() : "") + "*wags* copied your " + map + " call: " + text + "  (Ctrl+V in game, then Enter)");
+                if (!"false".equals(settings.getProperty("callout.toast", "true"))) DungeonCallout.showToast(map, text);
+            } else {
+                log("*tilts head* couldn't put the " + map + " call on your clipboard: " + text);
+            }
+        }
         @Override public void closeCall(Account a, CloseCalls.Call c) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*phew* close call! Down to " + c.percent() + "% HP"
                     + (c.by.isEmpty() ? "" : " from " + c.by) + (c.where.isEmpty() ? "" : " in " + c.where)
@@ -2644,7 +2655,7 @@ public class WhiteBagNotifier {
         pages = new CardLayout();
         sheet = new Pixel.Sheet(pages);
         sheet.setAlignmentX(Component.LEFT_ALIGNMENT);
-        tabNames = new String[]{"home", "loot", "fights", "me", "chat", "UPE"};
+        tabNames = new String[]{"home", "loot", "fights", "me", "chat", "alerts", "UPE"};
         tabs = new Pixel.Tabs(tabNames, i -> showPage());
         // account switcher (only shown once a second game account turns up)
         // the tabs are picked from the sidebar now; the old folder tabs stay out of sight and keep count of what's new
@@ -2661,6 +2672,42 @@ public class WhiteBagNotifier {
         hooks.setOpaque(false);
         homeGroup = new GroupPage(new String[]{"Watch", "Settings"}, home, hooks);
         sheet.add(homeGroup, "home");
+        // 2.34.63: Alerts: enchant alerts and the dungeon callout, one page each
+        JPanel enchantPage = new JPanel();
+        enchantPage.setLayout(new BoxLayout(enchantPage, BoxLayout.Y_AXIS));
+        enchantPage.setOpaque(false);
+        section(enchantPage, new Pixel.Heading("enchant alerts", 2), 0);
+        section(enchantPage, new EnchantAlertsPanel(settings, this::saveSettings), 8);
+        // Divine items (moved here from Watch in 2.34.63; the same setting)
+        section(enchantPage, Pixel.label("Divine items"), 20);
+        JPanel divineRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        divineRow.setOpaque(false);
+        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
+                !"false".equals(settings.getProperty("divine.sound", "true")));
+        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
+        divineSound.addActionListener(e -> {
+            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
+            saveSettings();
+            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
+        });
+        Pixel.Button hearDivine = new Pixel.Button("Woof", false);
+        hearDivine.setToolTipText("Hear the Divine sound (your own divine.wav in the sounds folder plays instead, if you add one)");
+        hearDivine.addActionListener(e -> Squeak.playDivine());
+        divineRow.add(divineSound);
+        divineRow.add(hearDivine);
+        section(enchantPage, divineRow, 6);
+        section(enchantPage, Pixel.note("Any Divine item, in any bag colour, even bags you don't post to Discord."), 4);
+        JPanel calloutPage = new JPanel();
+        calloutPage.setLayout(new BoxLayout(calloutPage, BoxLayout.Y_AXIS));
+        calloutPage.setOpaque(false);
+        section(calloutPage, new Pixel.Heading("dungeon callout", 2), 0);
+        section(calloutPage, new DungeonCalloutPanel(settings, this::saveSettings), 8);
+        JPanel eventsAlertPage = new JPanel();
+        eventsAlertPage.setLayout(new BoxLayout(eventsAlertPage, BoxLayout.Y_AXIS));
+        eventsAlertPage.setOpaque(false);
+        section(eventsAlertPage, new Pixel.Heading("realm events", 2), 0);
+        section(eventsAlertPage, new RealmEventsPanel(settings, this::saveSettings, () -> selected == null ? null : selected.events), 8);
+        sheet.add(new GroupPage(new String[]{"Enchant alerts", "Dungeon callout", "Realm events"}, enchantPage, calloutPage, eventsAlertPage), "alerts");
         selected = addAccount(); // the first account's pages, ready before any game is seen
 
         // ---- update notice (hidden until GitHub has a newer release)
@@ -2796,16 +2843,7 @@ public class WhiteBagNotifier {
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
         bagsCard.add(Box.createVerticalStrut(14));
         bagsCard.add(fitsWidth(grid));
-        applyWatched();
-        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
-                !"false".equals(settings.getProperty("divine.sound", "true")));
-        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
-        divineSound.addActionListener(e -> {
-            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
-            saveSettings();
-            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
-        });
-        section(bagsCard, divineSound, 12);
+        applyWatched();   // (the Divine item sound moved to Alerts > Enchant alerts in 2.34.63)
 
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
@@ -3053,7 +3091,7 @@ public class WhiteBagNotifier {
         windowScroll.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
         windowScroll.getHorizontalScrollBar().setPreferredSize(new Dimension(0, 12));
         backdrop.add(windowScroll, BorderLayout.CENTER);
-        sidebar = new Sidebar(tabs, new String[]{"Home", "Loot", "Fights", "Me", "Chat", "UPE"}, header::currentFrame,
+        sidebar = new Sidebar(tabs, new String[]{"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"}, header::currentFrame,
                 () -> status == null ? "" : status.text(),
                 this::sidebarDetail,
                 () -> processor != null,
@@ -3363,6 +3401,15 @@ public class WhiteBagNotifier {
 
     private void onBag(Account account, BagDrop drop) {
         drop.note = droughtNote(drop);
+        // 2.34.63: an enchant from your enchant alerts
+        EnchantAlerts.Match wanted = EnchantAlerts.match(EnchantAlerts.parse(settings.getProperty("enchant.alerts", "")), drop);
+        if (wanted != null) {
+            drop.enchantAlert = wanted.line();
+            if (!"false".equals(settings.getProperty("enchant.discord", "true"))) {
+                String line = "\u2728 **Enchant you wanted:** " + wanted.line();
+                drop.detail = drop.detail == null || drop.detail.isEmpty() ? line : drop.detail + "\n" + line;
+            }
+        }
         if (overlay != null) overlay.noteBag(drop);
         SwingUtilities.invokeLater(() -> header.setLastWhite(lastDrop("white")));
         String items = String.join(", ", drop.itemNames());
@@ -3392,6 +3439,11 @@ public class WhiteBagNotifier {
         }
         // the sound first: the screenshot and post can take a moment (2.34.26)
         Squeak.play(drop.type);
+        if (wanted != null) {
+            log("*ears perk up* an enchant you wanted: " + wanted.line() + "!");
+            String sound = wanted.rule.sound;
+            new javax.swing.Timer(700, e -> EnchantAlerts.play(sound)) {{ setRepeats(false); }}.start(); // after the bag's own sound
+        }
         trayBag(drop);
         if (rareEnough && DiscordWebhook.isValidUrl(url)) {
             String postTo = url;
@@ -3446,9 +3498,15 @@ public class WhiteBagNotifier {
 
     /** A realm event: listed on the Events tab; the ones you ticked also squeak and go in the diary. */
     private void onEvent(Account account, EventTracker.Entry e) {
-        if (!EventTracker.pings(e.name)) return;
+        if ("false".equals(settings.getProperty("realm.events.on", "true")) || !EventTracker.pings(e.name)) return;
         e.pinged = true;
-        Squeak.playEvent(e.name);
+        RealmEventsPanel.play(settings.getProperty("realm.events.sound", "Howl"), e.name);
+        if (!"false".equals(settings.getProperty("realm.events.toast", "true"))) {
+            String how = e.how.isEmpty() ? "" : e.how.iterator().next();
+            String why = how.equals("your quest arrow") ? "Your quest arrow points to it" : how.equals("came into view") ? "It's on your screen"
+                    : how.equals("Oryx announced it") ? "Oryx announced it" : how.equals("game notification") ? "The game announced it" : "Spotted";
+            DungeonCallout.showToast(e.name + " is up!", why + (e.map.isEmpty() ? "" : " · " + e.map), false);
+        }
         log((accounts.size() > 1 ? account.prefix() : "") + "*ears up* " + e.name + "!" + (e.map.isEmpty() ? "" : " in " + e.map)
                 + " (" + String.join(", ", e.how) + ")");
         SwingUtilities.invokeLater(() -> bumpTab(account, java.util.Arrays.asList(tabNames).indexOf("chat")));
@@ -3771,7 +3829,7 @@ public class WhiteBagNotifier {
         return bits.isEmpty() ? "Waiting for the game" : String.join(" · ", bits);
     }
 
-    private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "UPE"};
+    private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"};
 
     /** The page title and its switch in the top bar, for the page on show. */
     private void refreshTopBar() {
@@ -3888,7 +3946,7 @@ public class WhiteBagNotifier {
             for (Component c : sheet.getComponents()) if (c instanceof SetupWizard) sheet.remove(c);
         }
         String name = tabNames[tabs.selected()];
-        pages.show(sheet, name.equals("home") ? name : name + "@" + selected.index);
+        pages.show(sheet, name.equals("home") || name.equals("alerts") ? name : name + "@" + selected.index);
         refreshTopBar();
         if (!name.equals(settings.getProperty("ui.tab", "home"))) {
             settings.setProperty("ui.tab", name); // opens here next time

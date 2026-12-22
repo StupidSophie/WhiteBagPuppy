@@ -106,6 +106,22 @@ final class Squeak {
         playAsync(pcm(bell(1568, 0.12), bell(2093, 0.3)), true);
     }
 
+    /** Your own sounds/&lt;name&gt;.wav (or .mp3...) if there is one; true if it played. */
+    static boolean playFileNamed(String name) {
+        if (!enabled) return true;   // sounds are off: nothing should play
+        for (String ext : EXTENSIONS) {
+            java.io.File f = new java.io.File(SOUND_DIR, name + ext);
+            if (f.isFile() && playFile(f)) return true;
+        }
+        return false;
+    }
+
+    /** 2.34.63, for enchant alerts: a little rising fanfare. */
+    static void playFanfare() {
+        if (!enabled) return;
+        playAsync(pcm(bell(1047, 0.1), bell(1319, 0.1), bell(1568, 0.1), silence(0.03), bell(2093, 0.45)), true);
+    }
+
     /** A shiny item dropped: sounds/shiny.wav, else a sparkly run of bells. */
     static void playShiny() {
         if (!enabled) return;
@@ -187,6 +203,45 @@ final class Squeak {
         return null;
     }
 
+    /** True if a sound menu choice is one of your files (it has a sound file's extension), not a built-in sound. */
+    static boolean isMine(String choice) {
+        if (choice == null) return false;
+        String c = choice.toLowerCase(java.util.Locale.ROOT);
+        for (String ext : EXTENSIONS) if (c.endsWith(ext)) return true;
+        return false;
+    }
+
+    /** Every sound file in the sounds folder, by name, for the sound menus. */
+    static java.util.List<String> mine() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        java.io.File[] files = SOUND_DIR.listFiles();
+        if (files == null) return out;
+        for (java.io.File f : files) {
+            String n = f.getName();
+            if (f.isFile() && isMine(n) && n.indexOf('|') < 0 && n.indexOf(';') < 0) out.add(n);
+        }
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        return out;
+    }
+
+    /** Plays sounds/&lt;file&gt; picked in a sound menu; false if it's gone or can't be read. */
+    static boolean playMine(String file) {
+        if (!enabled) return true;
+        if (!isMine(file) || file.contains("/") || file.contains("\\")) return false;
+        java.io.File f = new java.io.File(SOUND_DIR, file);
+        return f.isFile() && playFile(f);
+    }
+
+    /** Opens the sounds folder in File Explorer (making it first if it's missing). */
+    static void openFolder() {
+        try {
+            prepareSoundFolder();
+            java.awt.Desktop.getDesktop().open(SOUND_DIR.getAbsoluteFile());
+        } catch (Exception e) {
+            System.out.println("Couldn't open the sounds folder: " + e.getMessage());
+        }
+    }
+
     /** Plays a sound file; returns false if it can't be read (then the built-in sound plays instead). */
     private static boolean playFile(java.io.File f) {
         try {
@@ -221,15 +276,18 @@ final class Squeak {
             // rewrite our own note when it's from an older version (it's ours: it starts with this line)
             if (readme.exists()) {
                 String old = new String(java.nio.file.Files.readAllBytes(readme.toPath()), java.nio.charset.StandardCharsets.UTF_8);
-                if ((old.contains("proc-ready.wav") && old.contains("Chat > Events") == Features.REALM_FEEDS) || !old.startsWith("Put your own bag sounds in this folder")) return;
+                if ((old.contains("sound menus") && old.contains("Chat > Events") == Features.REALM_FEEDS) || !old.startsWith("Put your own bag sounds in this folder")) return;
             }
             String text = "Put your own bag sounds in this folder and the pup plays them instead of its squeaks.\r\n\r\n"
+                    + "Any sound file here, named anything, also shows up in the sound menus (Alerts > Enchant alerts\r\n"
+                    + "and Alerts > Realm events), so you can pick it there.\r\n\r\n"
                     + "Name each file after the bag colour:\r\n"
                     + "  white.wav, red.wav, orange.wav, gold.wav, egg.wav, blue.wav, cyan.wav\r\n\r\n"
                     + "Boosted bags use the same sound, unless you add one just for them:\r\n"
                     + "  boosted-white.wav, boosted-red.wav, boosted-orange.wav, boosted-gold.wav, boosted-egg.wav, boosted-blue.wav, boosted-cyan.wav\r\n\r\n"
                     + "Special alerts: divine.wav for a Divine item drop, shiny.wav for a shiny item, danger.wav for danger,\r\n"
-                    + "proc.wav when your Protective Matrix or Amulet of Restoration procs, proc-ready.wav when it's ready again.\r\n"
+                    + "proc.wav when your Protective Matrix or Amulet of Restoration procs, proc-ready.wav when it's ready again,\r\n"
+                    + "chat-ping.wav when someone says your name in chat, enchant.wav for enchant alerts set to a built-in sound.\r\n"
                     + (Features.REALM_FEEDS
                         ? "Chat > Events: event.wav for realm events, key-pop.wav for key pops, realm-closed.wav for closing realms,\r\n"
                         + "or one file per event or dungeon named after it, like cube-god.wav or the-shatters.wav.\r\n\r\n"

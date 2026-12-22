@@ -243,6 +243,8 @@ final class LogTabs {
     }
 
     /** One bag: an inventory slot with the bag, where and when, then its items as slots. */
+    static final Color ENCHANT_SOFT = Theme.c(0xFFF1D2), ENCHANT_INK = Theme.c(0xB9781E);
+
     static class BagRow extends JComponent {
         private static final int SLOT = 44;
         private final BagDrop drop;
@@ -307,7 +309,7 @@ final class LogTabs {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(400, (drop.note == null ? 124 : 142));
+            return new Dimension(400, (drop.note == null ? 124 : 142) + (drop.enchantAlert == null ? 0 : 18));
         }
 
         @Override
@@ -346,6 +348,19 @@ final class LogTabs {
                 g.setFont(Cute.font(Font.BOLD, 12));
                 g.drawString(noEmoji(drop.note), tx, top + 50);
                 y = top + 60;
+            }
+            if (drop.enchantAlert != null) {   // 2.34.63: an enchant from your enchant alerts, in gold with a tag
+                String tag = "ENCHANT YOU WANTED";
+                g.setFont(Cute.font(Font.BOLD, 9));
+                int tw = g.getFontMetrics().stringWidth(tag) + 14;
+                int ty = y + (drop.note == null ? 6 : 0);
+                g.setColor(ENCHANT_SOFT);
+                g.fill(Pixel.round(tx, ty - 11, tw, 16, 8));
+                g.setColor(ENCHANT_INK);
+                g.drawString(tag, tx + 7, ty + 1);
+                g.setFont(Cute.font(Font.BOLD, 12));
+                g.drawString(drop.enchantAlert, tx + tw + 8, ty + 1);
+                y = ty + 16;
             }
 
             int cellX = tx;

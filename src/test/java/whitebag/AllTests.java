@@ -14,6 +14,14 @@ public final class AllTests {
         java.awt.GraphicsEnvironment.isHeadless();
         packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
         packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
+        enchantAlerts();
+        ownSounds();
+        searchCombo();
+        eventSearch();
+        calloutModNames();
+        everythingIncluded();
+        dungeonCallout();
+        alienEvents();
         upgradeRules();
         upgradeAfterBusyMoment();
         upgradeAfterRealGap();
@@ -894,5 +902,179 @@ public final class AllTests {
         expectEq("Golden fur", Wardrobe.unlockedBy("gold25"), "and that badge says so");
         expectEq(PixelPup.Fur.values().length, Wardrobe.FURS.size(), "every fur has an entry");
         expectEq(PixelPup.Colour.values().length, Wardrobe.COLOURS.size(), "every colour has an entry");
+    }
+
+    // 2.34.63: enchant alerts
+    static void enchantAlerts() {
+        expectEq(3, EnchantAlerts.tierOf("Loot Bonus III"), "tier from the roman numeral");
+        expectEq(4, EnchantAlerts.tierOf("Attack Bonus IV"), "IV is 4");
+        expectEq(0, EnchantAlerts.tierOf("Path of the Magus"), "a unique enchant has no tier");
+        expectEq("Loot Bonus", EnchantAlerts.familyOf("Loot Bonus III"), "family without its tier");
+        java.util.List<EnchantAlerts.Rule> rules = EnchantAlerts.parse("Loot Bonus|3|Sparkle;" + EnchantAlerts.ANY_UNIQUE + "|0|Fanfare");
+        expectEq(2, rules.size(), "two rules saved");
+        expectEq("Loot Bonus|3|Sparkle;" + EnchantAlerts.ANY_UNIQUE + "|0|Fanfare", EnchantAlerts.format(rules), "saved the same way back");
+        expect(EnchantAlerts.matches(rules.get(0), "Loot Bonus IV"), "IV meets III or better");
+        expect(!EnchantAlerts.matches(rules.get(0), "Loot Bonus II"), "II doesn't");
+        expect(!EnchantAlerts.matches(rules.get(0), "Attack Bonus V"), "another enchant doesn't");
+        expect(EnchantAlerts.matches(rules.get(1), "Path of the Magus"), "any unique enchant");
+        expect(!EnchantAlerts.matches(rules.get(1), "Loot Bonus III"), "a tiered one isn't unique");
+        java.util.Map<Integer, String[]> names = new java.util.HashMap<>();
+        names.put(10, new String[]{"Attack Bonus II", ""});
+        names.put(11, new String[]{"Loot Bonus III", ""});
+        java.util.List<ItemInfo> items = java.util.Arrays.asList(ItemInfo.of(1), ItemInfo.of(2));
+        java.util.List<java.util.List<Integer>> ench = java.util.Arrays.asList(java.util.Arrays.asList(10), java.util.Arrays.asList(10, 11));
+        EnchantAlerts.Match m = EnchantAlerts.match(rules, items, ench, names);
+        expect(m != null && m.enchant.equals("Loot Bonus III") && m.rule == rules.get(0), "finds the wanted enchant on the second item");
+        expect(EnchantAlerts.match(EnchantAlerts.parse(""), items, ench, names) == null, "no rules, no alert");
+        expect(EnchantAlerts.parse("|bad;x").isEmpty(), "junk is ignored");
+    }
+
+    // 2.34.63: the With everything included stats
+    static void everythingIncluded() {
+        expect(Math.abs(AboutMe.hpRegen(40) - 11.6) < 1e-9, "HP regen out of combat at 40 VIT is 11.6/s");
+        expect(Math.abs(AboutMe.mpRegen(50) - 7.0) < 1e-9, "MP regen out of combat at 50 WIS is 7/s");
+        MeTracker.Thing me = THING.get();
+        packets.data.enums.StatType[][] st = {
+                {packets.data.enums.StatType.MAX_HP_STAT, packets.data.enums.StatType.MAX_HP_BOOST_STAT},
+                {packets.data.enums.StatType.MAX_MP_STAT, packets.data.enums.StatType.MAX_MP_BOOST_STAT},
+                {packets.data.enums.StatType.ATTACK_STAT, packets.data.enums.StatType.ATTACK_BOOST_STAT},
+                {packets.data.enums.StatType.DEFENSE_STAT, packets.data.enums.StatType.DEFENSE_BOOST_STAT},
+                {packets.data.enums.StatType.SPEED_STAT, packets.data.enums.StatType.SPEED_BOOST_STAT},
+                {packets.data.enums.StatType.DEXTERITY_STAT, packets.data.enums.StatType.DEXTERITY_BOOST_STAT},
+                {packets.data.enums.StatType.VITALITY_STAT, packets.data.enums.StatType.VITALITY_BOOST_STAT},
+                {packets.data.enums.StatType.WISDOM_STAT, packets.data.enums.StatType.WISDOM_BOOST_STAT}};
+        int[] total = {1045, 360, 78, 71, 62, 63, 95, 60}, boost = {245, 60, 23, 31, 12, 13, 15, 5};
+        for (int k = 0; k < 8; k++) {
+            me.ints.put(st[k][0], total[k]);
+            me.ints.put(st[k][1], boost[k]);
+        }
+        int[] ex = {75, 75, 75, 75, 75, 75, 75, 5};   // all fully exalted but WIS (level 1)
+        int[][] b = AboutMe.breakdown(me, ex);
+        expect(b != null, "a breakdown when the stats are known");
+        expectEq(1045, b[0][0], "HP total");
+        expectEq(25, b[0][2], "HP exalt: 5 levels x 5");
+        expectEq(220, b[0][1], "HP gear is the rest of the boost");
+        expectEq(5, b[2][2], "ATT exalt +5");
+        expectEq(18, b[2][1], "ATT gear +18");
+        expectEq(1, b[7][2], "WIS exalt level 1");
+        expectEq(4, b[7][1], "WIS gear +4");
+        expect(AboutMe.breakdown(THING.get(), ex) == null, "nothing to show before the stats arrive");
+    }
+
+    private static final java.util.function.Supplier<MeTracker.Thing> THING = () -> { MeTracker.Thing t = new MeTracker.Thing(); t.objectType = 0x031e; return t; };
+
+    // 2.34.63: the dungeon callout
+    static void dungeonCallout() {
+        expectEq("USE", DungeonCallout.serverShort("USEast"), "USEast is USE");
+        expectEq("EUW2", DungeonCallout.serverShort("EUWest2"), "EUWest2 is EUW2");
+        expectEq("USSW", DungeonCallout.serverShort("USSouthWest"), "USSouthWest is USSW");
+        expectEq("Asia", DungeonCallout.serverShort("Asia"), "Asia stays Asia");
+        expectEq(java.util.Arrays.asList("synd", "souv"), DungeonCallout.modCalls(java.util.Arrays.asList("MERCB", "WEAKBOSS_3", "SOUVENIR_1", "MERCA")),
+                "Syndicate once, Souvenir by its tier, Weak Boss isn't called");
+        expect(DungeonCallout.modCalls(java.util.Arrays.asList("SOUVENIRX")).isEmpty(), "a different modifier that only starts the same isn't");
+        java.util.Properties p = new java.util.Properties();
+        java.util.List<String> mods = java.util.Arrays.asList("MERCA");
+        expectEq("/p snake 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "the usual call");
+        p.setProperty("callout.server", "true");
+        p.setProperty("callout.dust", "true");
+        expectEq("/p USE snake 25% lb 10% db synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "with the server and dust");
+        p.setProperty("callout.min", "25");
+        expectEq("/p USE snake 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "10% dust is below the 25% minimum");
+        p.setProperty("callout.name", "full");
+        p.setProperty("callout.to", "g");
+        expectEq("/g USE Snake Pit 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "full name to the guild");
+        expectEq("/g USE Mystery Place", DungeonCallout.call(p, "Mystery Place", "USEast", java.util.Collections.emptyList(), 0, 0),
+                "a dungeon without a nickname uses its name");
+        java.util.Properties bare = new java.util.Properties();
+        bare.setProperty("callout.name", "none");
+        bare.setProperty("callout.mods", "false");
+        bare.setProperty("callout.loot", "false");
+        bare.setProperty("callout.modnames", "false");
+        expect(DungeonCallout.call(bare, "Snake Pit", "USEast", mods, 25, 10) == null, "nothing left to call");
+        expectEq(100, DungeonCallout.PUPPY.length, "100 puppy lines");
+        java.util.Set<String> unique = new java.util.HashSet<>(java.util.Arrays.asList(DungeonCallout.PUPPY));
+        expectEq(100, unique.size(), "all different");
+        String full = new String(new char[118]).replace('\0', 'x');
+        expectEq("", DungeonCallout.puppyLine(full), "no line when it won't fit the chat limit");
+        for (int k = 0; k < 50; k++) {
+            String c = DungeonCallout.build(new java.util.Properties(), "Snake Pit", "USEast", null);
+            expect(c != null && c.length() <= DungeonCallout.MAX && c.startsWith("/p snake "), "a whole call fits: " + c);
+        }
+    }
+
+    // 2.34.63: Commander Calbrik and the UFO are realm events
+    static void alienEvents() {
+        expect(EventTracker.DEFAULT_EVENTS.contains("Commander Calbrik") && EventTracker.DEFAULT_EVENTS.contains("UFO"), "both in the list");
+        expectEq("Commander Calbrik", EventTracker.alertFor("Commander Calbrik"), "Calbrik matches");
+        expectEq("UFO", EventTracker.alertFor("UFO"), "the UFO matches");
+        expect(EventTracker.alertFor("Ufological Society") == null, "not part of another word");
+    }
+
+    static void ownSounds() {
+        expect(Squeak.isMine("Air Horn.wav"), "a .wav file is your own sound");
+        expect(Squeak.isMine("bonk.AIFF"), "extensions in capitals count");
+        expect(!Squeak.isMine("Sparkle") && !Squeak.isMine("Howl") && !Squeak.isMine(null), "built-in sounds aren't files");
+        expect(!Squeak.isMine("song.mp3"), "mp3 can't be played, so it isn't offered");
+        java.util.List<EnchantAlerts.Rule> back = EnchantAlerts.parse(EnchantAlerts.format(java.util.Arrays.asList(
+                new EnchantAlerts.Rule("Loot Bonus", 2, "Air Horn.wav"))));
+        expectEq("Air Horn.wav", back.get(0).sound, "a chosen sound file is saved and read back by name");
+        expect(!Squeak.playMine("../secret.wav") || !Squeak.enabled, "a path outside the folder is never played");
+    }
+
+    static void searchCombo() {
+        java.util.List<String> all = java.util.Arrays.asList("Any unique enchant", "Loot Bonus", "Wisdom Bonus", "Wisdom to Life Bonus", "XP Loot Bonus");
+        expectEq(all, SearchCombo.matches(all, ""), "nothing typed shows everything");
+        expectEq(java.util.Arrays.asList("Loot Bonus", "XP Loot Bonus"), SearchCombo.matches(all, "loot"), "starts-with first, then a word that starts with it");
+        expectEq(java.util.Arrays.asList("XP Loot Bonus"), SearchCombo.matches(all, "XP L"), "case doesn't matter");
+        expectEq(java.util.Arrays.asList("Wisdom Bonus", "Wisdom to Life Bonus"), SearchCombo.matches(all, " wis "), "spaces around it are ignored");
+        expect(SearchCombo.matches(all, "zzz").isEmpty(), "no matches");
+    }
+
+    static void eventSearch() {
+        java.util.List<String> usual = java.util.Arrays.asList("Cube God", "Lucky Djinn", "Lucky Ent God");
+        java.util.List<String> game = java.util.Arrays.asList("Hemomancer", "Henchman of the Hemomancer", "Lucky Leprechaun", "Cube God");
+        java.util.List<String> on = java.util.Arrays.asList("Lucky Djinn");
+        java.util.List<String[]> s = EventSearch.suggest("lucky", usual, usual, game, on);
+        expectEq("Lucky Ent God", s.get(0)[0], "a realm event you can add comes first");
+        expectEq(EventSearch.EVENT, s.get(0)[1], "tagged as a realm event");
+        expectEq("Lucky Leprechaun", s.get(1)[0], "then the game files");
+        expectEq(EventSearch.GAME, s.get(1)[1], "tagged as from the game files");
+        expectEq("Lucky Djinn", s.get(s.size() - 1)[0], "one that's already on goes last");
+        expectEq(EventSearch.ON, s.get(s.size() - 1)[1], "and says it's on");
+        int cubes = 0;
+        for (String[] x : EventSearch.suggest("cube", usual, usual, game, on)) if (x[0].equals("Cube God")) cubes++;
+        expectEq(1, cubes, "a name in both lists shows once");
+        java.util.List<String[]> mine = EventSearch.suggest("frost queen", usual, usual, game, on);
+        expectEq(1, mine.size(), "nothing matches, so just your own words");
+        expectEq("Frost Queen", mine.get(0)[0], "your own words with capitals");
+        expectEq(EventSearch.YOURS, mine.get(0)[1], "tagged as your own");
+        expect(EventSearch.suggest("", usual, usual, game, on).isEmpty(), "nothing typed, nothing suggested");
+        expect(EventSearch.suggest("hemomancer", usual, usual, game, on).stream().noneMatch(x -> x[1].equals(EventSearch.YOURS)),
+                "an exact game name doesn't also offer it as your own");
+        expectEq("Lord of the Lost Lands", EventSearch.tidyName("lord of the lost lands"), "small words stay small");
+        expectEq("UFO", EventSearch.tidyName("UFO"), "capitals you typed are kept");
+    }
+
+    static void calloutModNames() {
+        java.util.Properties p = new java.util.Properties();
+        p.setProperty("callout.to", "g");
+        p.setProperty("callout.server", "true");
+        p.setProperty("callout.dust", "true");
+        p.setProperty("callout.min", "0");
+        java.util.List<String> mods = java.util.Arrays.asList("RESILIENT_4", "VIGOROUS_1", "FRENZIED_1");
+        String c = DungeonCallout.call(p, "Deadwater Docks", "EUWest", mods, 3, 25);
+        expect(c.contains("Resilient IV, Vigorous I, Frenzied I"), "names every modifier with its tier: " + c);
+        expect(c.startsWith("/g EUW "), "the rest of the call is as before: " + c);
+        expectEq(java.util.Arrays.asList("Resilient IV"), DungeonCallout.modNames(java.util.Arrays.asList("RESILIENT_4", "MERCA"), true, true),
+                "one with a call word (synd) isn't named as well");
+        expectEq(java.util.Arrays.asList("Resilient"), DungeonCallout.modNames(java.util.Arrays.asList("RESILIENT_4"), true, false), "tiers off");
+        expectEq("Resilient, Vigorous, Frenzied", DungeonCallout.fitNames(mods, true, 30), "too long with tiers: names only");
+        expectEq("Resilient +2 more", DungeonCallout.fitNames(mods, true, 20), "still too long: the first ones and how many more");
+        p.setProperty("callout.modnames", "false");
+        expect(!DungeonCallout.call(p, "Deadwater Docks", "EUWest", mods, 3, 25).contains("Resilient"), "the switch turns names off");
+        java.util.List<String> lots = new java.util.ArrayList<>();
+        for (int k = 0; k < 12; k++) lots.add("LONGMODIFIERNAME" + (char) ('A' + k) + "_3");
+        p.setProperty("callout.modnames", "true");
+        expect(DungeonCallout.call(p, "Deadwater Docks", "EUWest", lots, 3, 25).length() <= DungeonCallout.MAX, "never over the chat limit");
     }
 }

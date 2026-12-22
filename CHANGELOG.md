@@ -3,6 +3,18 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.63
+
+- **New:** an **Alerts** tab (the bell on the left) with enchant alerts and the dungeon callout. The Divine item sound moved there too (Alerts > Enchant alerts), set the same as before.
+- **New:** enchant alerts (Alerts > Enchant alerts). Pick the enchants you care about, like Loot Bonus III or better or any unique enchant, each with its own sound. When a bag drops with one, the pup plays it, tags the bag in gold in your bag list, and can say so in the Discord post.
+- **New:** dungeon callout (Alerts > Dungeon callout). When you load into a dungeon, the pup copies a short call like "/p USE snake 25% lb synd" with a random puppy line on the end, for you to paste in game with Ctrl+V. It never types or sends anything itself, and it's off until you turn it on. A small pop-up says it's copied (you can turn that off).
+- **Dungeon callout names the modifiers:** "Modifier names" (on to start) adds them as the game shows them, like `/g EUW ddocks 3% lb 25% db Resilient IV, Vigorous I, Frenzied I`. It stays under the 128-letter chat limit: tiers go first if it's long, then it says "+2 more", and the puppy line gets whatever room is left.
+- **Realm events, tidier:** instead of a switch for every event, search for the ones you want and they show as little pink chips (the x takes one off). The search knows the pup's realm events and every monster in your game files, so seasonal bosses that come with a game update are there too, and you can add any name you type. Add the usual ones and Clear all are one click.
+- **Cuter drop-downs everywhere:** a rounded list with a soft edge, a pink pill on the one you're pointing at, a little heart by the current choice, and the thin pup scrollbar. The enchant box on Enchant alerts is now searchable: type part of a name ("wis", "xp loot") and press Enter or click one.
+- **New:** your own sounds in the sound menus. Any .wav (or .aiff/.au) you drop in the sounds folder shows up in the Enchant alerts and Realm events sound menus, named after the file, with a Sounds folder link to open it. No restart needed.
+- **New:** realm events (Alerts > Realm events). The pup tells you when it spots an event from what the game shows you: your quest arrow when you arrive in a realm, a boss coming into view, or Oryx announcing it. Pick which events (Commander Calbrik and the UFO are on the list now), the sound, and a pop-up, and see what's been spotted in the realm you're in. No outside feeds.
+- **New:** "With everything included" on Me > Characters > This character: each stat's real total with what your gear and exalts add, your weapon's DPS, and HP and MP regen.
+
 ## 2.34.62
 
 - **Fixed:** in Bags > History, bags from places with long names (like Advanced Kogbold Steamworks) no longer overlap the next bag.

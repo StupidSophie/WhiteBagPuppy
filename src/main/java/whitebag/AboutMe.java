@@ -119,6 +119,8 @@ final class AboutMe {
                     gap(4);
                     list.add(exaltGrid(ex));
                 }
+                // 2.34.63: your real stats with gear and exalts counted in, weapon DPS, regen and boosts
+                for (java.awt.Component c : everythingIncluded(tracker, me, ex)) list.add(c);
                 gap(12);
                 list.add(small("Equipped"));
                 gap(4);
@@ -819,6 +821,112 @@ final class AboutMe {
     }
 
     /** Exaltation progress per stat (counts up to 75); each level gives +1 to the stat, or +5 for HP and MP. */
+    /** Out-of-combat HP regen per second from VIT (in combat it's half): 2 * (1 + 0.12 * VIT). */
+    static double hpRegen(int vit) {
+        return 2.0 * (1.0 + 0.12 * vit);
+    }
+
+    /** Out-of-combat MP regen per second from WIS (in combat it's half): 2 * (0.5 + 0.06 * WIS). */
+    static double mpRegen(int wis) {
+        return 2.0 * (0.5 + 0.06 * wis);
+    }
+
+    /**
+     * Each stat as {total, gear, exalt}: the game sends the total and a boost (gear and exalts together); the exalt part
+     * comes from your exaltation level for the class (+1 a level, +5 for HP and MP), and gear is the rest. Null if the
+     * stats aren't known yet.
+     */
+    static int[][] breakdown(MeTracker.Thing me, int[] ex) {
+        int[][] out = new int[8][];
+        for (int k = 0; k < 8; k++) {
+            int total = me.i(STATS[k][0], -1);
+            if (total < 0) return null;
+            int boost = me.i(STATS[k][1], 0);
+            int lvl = ex == null ? 0 : exaltLevel(Math.max(0, ex[k]));
+            int exalt = Math.min(Math.max(0, boost), k < 2 ? lvl * 5 : lvl);
+            out[k] = new int[]{total, boost - exalt, exalt};
+        }
+        return out;
+    }
+
+    private static List<java.awt.Component> everythingIncluded(MeTracker tracker, MeTracker.Thing me, int[] ex) {
+        List<java.awt.Component> out = new ArrayList<>();
+        int[][] b = breakdown(me, ex);
+        if (b == null) return out;
+        WeaponDps weapon = WeaponDps.of(me.i(StatType.INVENTORY_0_STAT, -1));
+        out.add(Box.createVerticalStrut(16));
+        out.add(heading("with everything included", weapon == null ? null : AboutMe.objectName(weapon.id, "")));
+        out.add(Box.createVerticalStrut(2));
+        out.add(note("Your real stats right now. Under each: what your gear and exalts add on top."));
+        out.add(Box.createVerticalStrut(10));
+        JPanel grid = new JPanel(new GridLayout(2, 4, 10, 10));
+        grid.setOpaque(false);
+        for (int k = 0; k < 8; k++) {
+            StringBuilder under = new StringBuilder();
+            if (b[k][1] != 0) under.append("gear ").append(b[k][1] > 0 ? "+" : "").append(b[k][1]);
+            if (b[k][2] != 0) under.append(under.length() > 0 ? " · " : "").append("exalt +").append(b[k][2]);
+            if (under.length() == 0) under.append("no bonus");
+            grid.add(Pixel.statTile(STAT_NAMES[k], String.format(Locale.ROOT, "%,d", b[k][0]), under.toString(), Pixel.TONE_LAV));
+        }
+        out.add(fit(grid, 210));
+        out.add(Box.createVerticalStrut(10));
+        JPanel more = new JPanel(new GridLayout(1, 3, 10, 0));
+        more.setOpaque(false);
+        int att = b[2][0], dex = b[5][0], vit = b[6][0], wis = b[7][0];
+        int exaltDmg = Math.max(0, me.i(StatType.EXALTATION_BONUS_DAMAGE, 0));
+        if (weapon != null) {
+            more.add(Pixel.statTile("Weapon DPS", String.format(Locale.ROOT, "%,d", Math.round(weapon.dps(att, dex, exaltDmg, 0))),
+                    String.format(Locale.ROOT, "vs 0 DEF · %,d vs 50", Math.round(weapon.dps(att, dex, exaltDmg, 50))), Pixel.TONE_PINK));
+        } else {
+            more.add(Pixel.statTile("Weapon DPS", "?", "no weapon read yet", Pixel.TONE_PINK));
+        }
+        more.add(Pixel.statTile("HP regen", String.format(Locale.ROOT, "%.1f/s", hpRegen(vit)),
+                String.format(Locale.ROOT, "out of combat · %.1f in", hpRegen(vit) / 2), Pixel.TONE_MINT));
+        more.add(Pixel.statTile("MP regen", String.format(Locale.ROOT, "%.1f/s", mpRegen(wis)),
+                String.format(Locale.ROOT, "out of combat · %.1f in", mpRegen(wis) / 2), Pixel.TONE_PEACH));
+        out.add(fit(more, 104));
+        long drop = tracker.lootDropLeft(), tier = tracker.lootTierLeft();
+        if (drop > 0 || tier > 0) {
+            out.add(Box.createVerticalStrut(10));
+            JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            chips.setOpaque(false);
+            if (drop > 0) chips.add(pill("Loot drop boost · " + duration(drop) + " left"));
+            if (tier > 0) chips.add(pill("Loot tier boost · " + duration(tier) + " left"));
+            out.add(fit(chips, chips.getPreferredSize().height));
+        }
+        out.add(Box.createVerticalStrut(4));
+        out.add(note("Enchant regen bonuses, ability buffs and status effects aren't counted. Weapon DPS is the same as on the DPS calculator."));
+        return out;
+    }
+
+    private static JComponent fit(JComponent c, int h) {
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        c.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+        return c;
+    }
+
+    /** A small lavender pill ("Loot drop boost · 12m left"). */
+    private static JComponent pill(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(Cute.font(Font.BOLD, 12));
+        l.setForeground(Pixel.PRIMARY_DEEP);
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 5)) {
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                g.setColor(Pixel.LAV_SOFT);
+                g.fill(Pixel.round(0, 0, getWidth(), getHeight(), getHeight()));
+                g.setColor(Pixel.LAV);
+                g.draw(Pixel.round(0.5, 0.5, getWidth() - 1, getHeight() - 1, getHeight()));
+                g.dispose();
+            }
+        };
+        p.setOpaque(false);
+        p.add(l);
+        return p;
+    }
+
     private static JComponent exaltGrid(int[] ex) {
         JPanel grid = new JPanel(new GridLayout(2, 4, 18, 4));
         grid.setOpaque(false);

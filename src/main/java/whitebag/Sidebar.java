@@ -432,6 +432,18 @@ final class Sidebar extends JComponent {
                 p.quadTo(1.5, 2.5, 3, 2.5);
                 g.draw(p);
                 break;
+            case "alerts": // a bell (2.34.63)
+                p.moveTo(3, 12);
+                p.lineTo(13, 12);
+                p.quadTo(11.6, 10.4, 11.6, 7.4);
+                p.quadTo(11.6, 3.2, 8, 3.2);
+                p.quadTo(4.4, 3.2, 4.4, 7.4);
+                p.quadTo(4.4, 10.4, 3, 12);
+                p.closePath();
+                g.draw(p);
+                g.fill(new Ellipse2D.Double(6.6, 12.4, 2.8, 2.6));
+                g.fill(new Ellipse2D.Double(7.1, 1.2, 1.8, 1.8));
+                break;
             case "upe": // a star
                 for (int i = 0; i < 10; i++) {
                     double a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 == 0 ? 7.5 : 3.2;

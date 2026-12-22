@@ -189,7 +189,12 @@ final class MeCards {
      * its own on every card). Underlined on hover.
      */
     static JComponent forgetLink(String tip, Runnable forget) {
-        JLabel l = new JLabel("Forget");
+        return quietLink("Forget", tip, forget);
+    }
+
+    /** A quiet text link (underlined on hover) on the right of its row. */
+    static JComponent quietLink(String word, String tip, Runnable forget) {
+        JLabel l = new JLabel(word);
         l.setFont(Cute.font(Font.BOLD, 12));
         l.setForeground(Pixel.MUTED);
         l.setToolTipText(tip);
@@ -202,13 +207,13 @@ final class MeCards {
 
             @Override
             public void mouseEntered(java.awt.event.MouseEvent e) {
-                l.setText("<html><u>Forget</u></html>");
+                l.setText("<html><u>" + word + "</u></html>");
                 l.setForeground(Pixel.PINK_INK);
             }
 
             @Override
             public void mouseExited(java.awt.event.MouseEvent e) {
-                l.setText("Forget");
+                l.setText(word);
                 l.setForeground(Pixel.MUTED);
             }
         });

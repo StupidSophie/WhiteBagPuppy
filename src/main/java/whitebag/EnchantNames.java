@@ -26,6 +26,12 @@ final class EnchantNames {
         return t.get(type);
     }
 
+    /** Every enchantment the game files know: type to {name, description}. */
+    static Map<Integer, String[]> all() {
+        Map<Integer, String[]> t = table;
+        return t == null ? load() : t;
+    }
+
     /** "Attack Bonus I: Increases Attack by 1.4" (or just the name, or "Unknown enchant (0x1a)"). */
     static String line(int type) {
         String[] d = of(type);

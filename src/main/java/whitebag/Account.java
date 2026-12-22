@@ -52,6 +52,10 @@ final class Account {
         default void guildDeath(Account a, PlayersTracker.Gone g, String map) {
         }
 
+        /** 2.34.63: you loaded into a map (for the dungeon callout). */
+        default void entered(Account a, String map, String server, DungeonMods.Here mods) {
+        }
+
         default void closeCall(Account a, CloseCalls.Call c) {
         }
 
@@ -297,6 +301,11 @@ final class Account {
                 if (!here.isEmpty()) host.log(prefix() + "*sniff sniff* " + here.map + " mods: " + here.diary());
             } catch (Throwable e) {
                 mods = null;
+            }
+            try {
+                host.entered(this, BagTracker.cleanName(m.name, m.displayName), server, mods);
+            } catch (Throwable e) {
+                host.log(prefix() + "*whimper* the dungeon callout tripped: " + e);
             }
             if (lootPage != null) lootPage.changed();
             if (lootHistoryPage != null) lootHistoryPage.changed();
