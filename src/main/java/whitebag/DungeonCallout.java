@@ -190,6 +190,62 @@ final class DungeonCallout {
         return out;
     }
 
+    private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
+
+    /** True if this modifier already has a call word (synd, souv...), so its name isn't needed too. */
+    private static boolean hasCall(String token) {
+        String c = DungeonMods.canonical(token);
+        for (String[] m : MOD_CALLS)
+            if (c.equals(m[0]) || (c.startsWith(m[0]) && c.substring(m[0].length()).chars().allMatch(Character::isDigit))) return true;
+        return false;
+    }
+
+    /**
+     * The modifiers' own names, like the game shows them ("Resilient IV", "Vigorous I"), in the dungeon's order, each
+     * once; ones with a call word are left out when those are on. With tiers off, just "Resilient".
+     */
+    static List<String> modNames(List<String> tokens, boolean skipCalled, boolean tiers) {
+        List<String> out = new ArrayList<>();
+        for (String t : tokens) {
+            if (t == null || t.trim().isEmpty() || (skipCalled && hasCall(t))) continue;
+            String name = DungeonMods.lookup(t).name.trim();
+            String tier = "";
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.*?)\\s+([IVX]+|\\d+)$").matcher(name);
+            if (m.matches()) {
+                name = m.group(1);
+                tier = m.group(2);
+            } else {
+                java.util.regex.Matcher d = java.util.regex.Pattern.compile("[_\\s-]?(\\d+)$").matcher(t.trim());
+                if (d.find()) {
+                    try {
+                        int n = Integer.parseInt(d.group(1));
+                        tier = n > 0 && n < ROMAN.length ? ROMAN[n] : String.valueOf(n);
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+            String label = tiers && !tier.isEmpty() ? name + " " + tier : name;
+            if (!label.isEmpty() && !out.contains(label)) out.add(label);
+        }
+        return out;
+    }
+
+    /** Joins the names to fit in room: with tiers, then without, then the first ones and "+N more". "" if none fit. */
+    static String fitNames(List<String> tokens, boolean skipCalled, int room) {
+        List<String> full = modNames(tokens, skipCalled, true);
+        if (full.isEmpty() || room <= 0) return "";
+        String all = String.join(", ", full);
+        if (all.length() <= room) return all;
+        List<String> bare = modNames(tokens, skipCalled, false);
+        String plain = String.join(", ", bare);
+        if (plain.length() <= room) return plain;
+        for (int k = bare.size() - 1; k >= 1; k--) {
+            String part = String.join(", ", bare.subList(0, k)) + " +" + (bare.size() - k) + " more";
+            if (part.length() <= room) return part;
+        }
+        return "";
+    }
+
     /** The call without a puppy line, or null when there's nothing to call (the dungeon name left out and no extras). */
     static String call(Properties s, String map, String server, List<String> tokens, int loot, int dust) {
         List<String> parts = new ArrayList<>();
@@ -214,7 +270,13 @@ final class DungeonCallout {
         }
         if (!"false".equals(s.getProperty("callout.loot", "true")) && loot > 0 && loot >= min) parts.add(loot + "% lb");
         if ("true".equals(s.getProperty("callout.dust", "false")) && dust > 0 && dust >= min) parts.add(dust + "% db");
-        if (!"false".equals(s.getProperty("callout.mods", "true"))) parts.addAll(modCalls(tokens));
+        boolean calls = !"false".equals(s.getProperty("callout.mods", "true"));
+        if (calls) parts.addAll(modCalls(tokens));
+        if (!"false".equals(s.getProperty("callout.modnames", "true"))) {
+            int room = MAX - String.join(" ", parts).length() - 1;
+            String names = fitNames(tokens, calls, room);
+            if (!names.isEmpty()) parts.add(names);
+        }
         if (parts.size() == body) return null;
         return String.join(" ", parts);
     }

@@ -18,6 +18,7 @@ public final class AllTests {
         ownSounds();
         searchCombo();
         eventSearch();
+        calloutModNames();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -988,6 +989,7 @@ public final class AllTests {
         bare.setProperty("callout.name", "none");
         bare.setProperty("callout.mods", "false");
         bare.setProperty("callout.loot", "false");
+        bare.setProperty("callout.modnames", "false");
         expect(DungeonCallout.call(bare, "Snake Pit", "USEast", mods, 25, 10) == null, "nothing left to call");
         expectEq(100, DungeonCallout.PUPPY.length, "100 puppy lines");
         java.util.Set<String> unique = new java.util.HashSet<>(java.util.Arrays.asList(DungeonCallout.PUPPY));
@@ -1051,5 +1053,28 @@ public final class AllTests {
                 "an exact game name doesn't also offer it as your own");
         expectEq("Lord of the Lost Lands", EventSearch.tidyName("lord of the lost lands"), "small words stay small");
         expectEq("UFO", EventSearch.tidyName("UFO"), "capitals you typed are kept");
+    }
+
+    static void calloutModNames() {
+        java.util.Properties p = new java.util.Properties();
+        p.setProperty("callout.to", "g");
+        p.setProperty("callout.server", "true");
+        p.setProperty("callout.dust", "true");
+        p.setProperty("callout.min", "0");
+        java.util.List<String> mods = java.util.Arrays.asList("RESILIENT_4", "VIGOROUS_1", "FRENZIED_1");
+        String c = DungeonCallout.call(p, "Deadwater Docks", "EUWest", mods, 3, 25);
+        expect(c.contains("Resilient IV, Vigorous I, Frenzied I"), "names every modifier with its tier: " + c);
+        expect(c.startsWith("/g EUW "), "the rest of the call is as before: " + c);
+        expectEq(java.util.Arrays.asList("Resilient IV"), DungeonCallout.modNames(java.util.Arrays.asList("RESILIENT_4", "MERCA"), true, true),
+                "one with a call word (synd) isn't named as well");
+        expectEq(java.util.Arrays.asList("Resilient"), DungeonCallout.modNames(java.util.Arrays.asList("RESILIENT_4"), true, false), "tiers off");
+        expectEq("Resilient, Vigorous, Frenzied", DungeonCallout.fitNames(mods, true, 30), "too long with tiers: names only");
+        expectEq("Resilient +2 more", DungeonCallout.fitNames(mods, true, 20), "still too long: the first ones and how many more");
+        p.setProperty("callout.modnames", "false");
+        expect(!DungeonCallout.call(p, "Deadwater Docks", "EUWest", mods, 3, 25).contains("Resilient"), "the switch turns names off");
+        java.util.List<String> lots = new java.util.ArrayList<>();
+        for (int k = 0; k < 12; k++) lots.add("LONGMODIFIERNAME" + (char) ('A' + k) + "_3");
+        p.setProperty("callout.modnames", "true");
+        expect(DungeonCallout.call(p, "Deadwater Docks", "EUWest", lots, 3, 25).length() <= DungeonCallout.MAX, "never over the chat limit");
     }
 }

@@ -14,7 +14,7 @@ final class DungeonCalloutPanel extends JPanel {
     private final JComponent previewBox;
 
     private static final String EXAMPLE_MAP = "Snake Pit", EXAMPLE_SERVER = "USEast";
-    private static final List<String> EXAMPLE_MODS = Arrays.asList("MERCA", "WEAKBOSS_3");
+    private static final List<String> EXAMPLE_MODS = Arrays.asList("MERCA", "RESILIENT_4", "VIGOROUS_1");
 
     DungeonCalloutPanel(Properties settings, Runnable save) {
         this.settings = settings;
@@ -54,8 +54,13 @@ final class DungeonCalloutPanel extends JPanel {
         extras.add(check("Server (USE)", "callout.server", false));
         extras.add(check("Loot boost (lb)", "callout.loot", true));
         extras.add(check("Dust boost (db)", "callout.dust", false));
-        extras.add(check("Modifiers (synd)", "callout.mods", true));
         add(row(extras));
+        add(Box.createVerticalStrut(8));
+        JPanel modRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        modRow.setOpaque(false);
+        modRow.add(check("Modifier calls (synd)", "callout.mods", true));
+        modRow.add(check("Modifier names (Resilient IV)", "callout.modnames", true));
+        add(row(modRow));
         add(Box.createVerticalStrut(10));
 
         add(left(small("Only call loot or dust boost from")));
@@ -76,7 +81,7 @@ final class DungeonCalloutPanel extends JPanel {
         add(row(pup));
         add(Box.createVerticalStrut(12));
 
-        add(left(small("Preview (an example: Snake Pit on USEast, Syndicate, 25% loot, 10% dust)")));
+        add(left(small("Preview (an example: Snake Pit on USEast, Syndicate, Resilient IV, Vigorous I, 25% loot, 10% dust)")));
         add(Box.createVerticalStrut(4));
         previewBox = new JComponent() {
             {
