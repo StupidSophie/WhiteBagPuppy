@@ -110,6 +110,7 @@ final class Account {
     CharactersPage charactersPage;
     LootHistoryPage lootHistoryPage;
     ShinyPage shinyPage;
+    TotalLootPage totalPage;
     ContestPage contestPage;
     DpsCalcPage dpsCalcPage;
     private String visitMap;
@@ -241,6 +242,7 @@ final class Account {
             host.contestBag(this, d); // the contest goes by character number, not by which account the pup thinks this is
             if (lootPage != null) lootPage.changed();
             if (lootHistoryPage != null) lootHistoryPage.changed();
+            if (totalPage != null) totalPage.changed();
             if (shinyPage != null && !shinies.isEmpty()) shinyPage.changed();
             if (bookPage != null) bookPage.changed();
             if (dungeonPage != null) dungeonPage.changed();
@@ -309,6 +311,7 @@ final class Account {
             }
             if (lootPage != null) lootPage.changed();
             if (lootHistoryPage != null) lootHistoryPage.changed();
+            if (totalPage != null) totalPage.changed();
             if (bookPage != null) bookPage.changed();
             if (dungeonPage != null) dungeonPage.changed();
         });
@@ -534,6 +537,7 @@ final class Account {
         treasuryPage = new TreasuryPage(vault, this::isMine);
         charactersPage = new CharactersPage(this::isMine);
         shinyPage = new ShinyPage(this::isMine);
+        totalPage = new TotalLootPage(this::isMine);
         if (host.contestCtl() != null) contestPage = new ContestPage(this, host.contestCtl());
         lootHistoryPage = new LootHistoryPage(this::isMine);
         dpsCalcPage = new DpsCalcPage(me, vault, this::isMine);

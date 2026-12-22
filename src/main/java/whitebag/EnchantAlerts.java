@@ -14,8 +14,9 @@ import java.util.regex.Pattern;
  * each with its own sound; when a bag drops with an item carrying one, the pup plays that sound, tags the bag in the bag
  * list and (if you like) says so in the Discord post.
  * <p>
- * Saved in the settings as {@code enchant.alerts}: rules split by ";", each "family|min tier|sound", where the family
- * is an enchant's name without its tier ("Loot Bonus") or {@link #ANY_UNIQUE}, and min tier 0 means any tier.
+ * Saved in the settings as {@code enchant.alerts}: rules split by ";", each "family|min tier|sound|kind", where the
+ * family is an enchant's name without its tier ("Loot Bonus") or {@link #ANY_UNIQUE}, min tier 0 means any tier, and
+ * kind is which items (0 any, then {@link #KINDS}; rules saved before 2.34.64 have no kind, so any item).
  */
 final class EnchantAlerts {
     private EnchantAlerts() {
@@ -25,17 +26,51 @@ final class EnchantAlerts {
     static final String ANY_UNIQUE = "Any unique enchant";
     static final String[] SOUNDS = {"Sparkle", "Chime", "Ding", "Bark", "Fanfare"};
     static final String[] TIERS = {"Any tier", "I or better", "II or better", "III or better", "IV or better", "V or better"};
+    /** 2.34.64: which items a rule is for. */
+    static final String[] KINDS = {"Any item", "Weapons", "Abilities", "Armor", "Rings"};
 
     static final class Rule {
         final String family;
         final int minTier;
         final String sound;
+        /** 0 any item, 1 weapons, 2 abilities, 3 armor, 4 rings. */
+        final int kind;
 
         Rule(String family, int minTier, String sound) {
+            this(family, minTier, sound, 0);
+        }
+
+        Rule(String family, int minTier, String sound, int kind) {
             this.family = family;
             this.minTier = Math.max(0, minTier);
             this.sound = sound;
+            this.kind = kind < 0 || kind >= KINDS.length ? 0 : kind;
         }
+    }
+
+    /**
+     * What kind of item a slot type is: 1 weapon, 2 ability, 3 armor, 4 ring, 0 if it can't tell. From each class's
+     * four equipment slots in the game files (weapon, ability, armor, ring), so new classes' items work too.
+     */
+    static int kindOfSlot(int slotType) {
+        if (slotType <= 0) return 0;
+        try {
+            for (int c : ClassMax.classTypes()) {
+                int[] s = ClassMax.slots(c);
+                if (s == null) continue;
+                for (int k = 0; k < Math.min(4, s.length); k++) if (s[k] == slotType) return k + 1;
+            }
+        } catch (RuntimeException ignored) {
+        }
+        if (slotType == 9) return 4;                                                   // no game files yet
+        if (slotType == 6 || slotType == 7 || slotType == 14) return 3;
+        if (slotType == 1 || slotType == 2 || slotType == 3 || slotType == 8 || slotType == 17 || slotType == 24) return 1;
+        return 0;
+    }
+
+    /** True if the rule wants this item (an item it can't place always counts, so an alert is never missed). */
+    static boolean wantsItem(Rule r, int itemKind) {
+        return r.kind == 0 || itemKind == 0 || r.kind == itemKind;
     }
 
     /** What matched in a bag: the enchant's name, the item it's on, and the rule (for its sound). */
@@ -101,7 +136,14 @@ final class EnchantAlerts {
             } catch (NumberFormatException e) {
                 tier = 0;
             }
-            out.add(new Rule(f[0].trim(), tier, f[2].trim()));
+            int kind = 0;
+            if (f.length > 3) {
+                try {
+                    kind = Integer.parseInt(f[3].trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            out.add(new Rule(f[0].trim(), tier, f[2].trim(), kind));
         }
         return out;
     }
@@ -110,7 +152,7 @@ final class EnchantAlerts {
         StringBuilder b = new StringBuilder();
         for (Rule r : rules) {
             if (b.length() > 0) b.append(';');
-            b.append(r.family.replace(";", "").replace("|", "")).append('|').append(r.minTier).append('|').append(r.sound);
+            b.append(r.family.replace(";", "").replace("|", "")).append('|').append(r.minTier).append('|').append(r.sound).append('|').append(r.kind);
         }
         return b.toString();
     }
@@ -124,12 +166,26 @@ final class EnchantAlerts {
 
     /** The first enchant in the bag that one of the rules wants, or null. Items and enchants are in bag order. */
     static Match match(List<Rule> rules, List<ItemInfo> items, List<List<Integer>> enchants, Map<Integer, String[]> names) {
+        return match(rules, items, enchants, names, id -> {
+            ItemXml.Info x = ItemXml.of(id);
+            return x == null ? 0 : kindOfSlot(x.slotType);
+        });
+    }
+
+    /** As above, with how to tell an item's kind (by id) given, so it can be tested without game files. */
+    static Match match(List<Rule> rules, List<ItemInfo> items, List<List<Integer>> enchants, Map<Integer, String[]> names,
+                       java.util.function.IntUnaryOperator kindOf) {
         if (rules.isEmpty()) return null;
         for (int i = 0; i < Math.min(items.size(), enchants.size()); i++) {
+            int kind = -1;
             for (int type : enchants.get(i)) {
                 String[] d = names.get(type);
                 if (d == null || d[0] == null) continue;
-                for (Rule r : rules) if (matches(r, d[0])) return new Match(d[0], items.get(i).name, r);
+                for (Rule r : rules) {
+                    if (!matches(r, d[0])) continue;
+                    if (r.kind != 0 && kind < 0) kind = kindOf.applyAsInt(items.get(i).id);
+                    if (wantsItem(r, Math.max(0, kind))) return new Match(d[0], items.get(i).name, r);
+                }
             }
         }
         return null;
@@ -144,13 +200,7 @@ final class EnchantAlerts {
         if (Squeak.isMine(sound) && Squeak.playMine(sound)) return;
         String s = sound == null ? "" : sound.toLowerCase(Locale.ROOT);
         if (Squeak.playFileNamed("enchant")) return;
-        switch (s) {
-            case "chime": Squeak.playDivine(); break;
-            case "ding": Squeak.playPing(); break;
-            case "bark": Squeak.play(BagType.WHITE); break;
-            case "fanfare": Squeak.playFanfare(); break;
-            default: Squeak.playShiny();
-        }
+        if (!Squeak.playBuiltIn(s)) Squeak.playBuiltIn("Sparkle");
     }
 
     static List<Rule> none() {

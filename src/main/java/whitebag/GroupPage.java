@@ -43,6 +43,12 @@ final class GroupPage extends JPanel {
         return names.clone();
     }
 
+    /** Which of this group's pages holds c (-1 if none). */
+    int pageOf(Component c) {
+        for (int i = 0; i < pages.length; i++) if (c == pages[i] || SwingUtilities.isDescendingFrom(c, pages[i])) return i;
+        return -1;
+    }
+
     /** Shows page i, with its switch lit up (for jumping here from elsewhere). */
     void jump(int i) {
         if (segments != null) segments.choose(i);

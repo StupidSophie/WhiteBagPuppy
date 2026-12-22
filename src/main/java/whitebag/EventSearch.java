@@ -149,7 +149,10 @@ final class EventSearch extends JPanel {
         }
         list.setSelectedIndex(0);
         popup.setPopupSize(new Dimension(getWidth(), list.getPreferredSize().height + 12));
-        if (!popup.isVisible()) popup.show(this, 0, getHeight() + 4);
+        if (!popup.isVisible()) {
+            popup.show(this, 0, getHeight() + 4);
+            Pixel.clearPopupCorners(list);
+        }
         else popup.pack();
         popup.setPopupSize(new Dimension(getWidth(), list.getPreferredSize().height + 12));
         popup.revalidate();

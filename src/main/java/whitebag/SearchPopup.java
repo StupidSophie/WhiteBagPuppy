@@ -152,6 +152,7 @@ final class SearchPopup {
             popup.repaint();
         } else {
             popup.show(field, field.getWidth() - w, field.getHeight() + 6);
+            Pixel.clearPopupCorners(list);
         }
         field.requestFocusInWindow();
     }

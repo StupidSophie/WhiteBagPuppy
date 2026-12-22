@@ -93,37 +93,46 @@ final class EnchantAlertsPanel extends JPanel {
 
             List<String> names = new ArrayList<>(families);
             if (!names.contains(r.family)) names.add(r.family);   // one the game files don't list (yet)
-            final JComboBox<String>[] tierRef = new JComboBox[1], soundRef = new JComboBox[1];
+            final JComboBox<String>[] tierRef = new JComboBox[1], soundRef = new JComboBox[1], kindRef = new JComboBox[1];
             JComboBox<String> fam = SearchCombo.of(names, r.family, picked -> {
-                rules.set(i, new EnchantAlerts.Rule(picked, tierRef[0].getSelectedIndex(), (String) soundRef[0].getSelectedItem()));
+                rules.set(i, new EnchantAlerts.Rule(picked, tierRef[0].getSelectedIndex(), (String) soundRef[0].getSelectedItem(),
+                        kindRef[0].getSelectedIndex()));
                 changed();
             });
-            fam.setPreferredSize(new Dimension(220, 30));
+            fam.setPreferredSize(new Dimension(200, 30));
             fam.setMinimumSize(fam.getPreferredSize());
             fam.setToolTipText("Type to search, or pick the enchant (any tier of it) or every unique enchant");
             JComboBox<String> tier = new JComboBox<>(EnchantAlerts.TIERS);
             tier.setSelectedIndex(Math.min(r.minTier, EnchantAlerts.TIERS.length - 1));
             tier.setEnabled(!EnchantAlerts.ANY_UNIQUE.equals(r.family));
-            tier.setPreferredSize(new Dimension(130, 30));
+            tier.setPreferredSize(new Dimension(122, 30));
             tier.setMinimumSize(tier.getPreferredSize());
+            JComboBox<String> kind = new JComboBox<>(EnchantAlerts.KINDS);
+            kind.setSelectedIndex(r.kind);
+            kind.setToolTipText("Only for this kind of item (Any item: weapons, abilities, armor and rings)");
+            kind.setPreferredSize(new Dimension(112, 30));
+            kind.setMinimumSize(kind.getPreferredSize());
             JComboBox<String> sound = SoundMenu.of(EnchantAlerts.SOUNDS, r.sound);
-            sound.setPreferredSize(new Dimension(130, 30));
+            sound.setPreferredSize(new Dimension(120, 30));
             sound.setMinimumSize(sound.getPreferredSize());
             tierRef[0] = tier;
             soundRef[0] = sound;
-            tier.addActionListener(e -> {
-                rules.set(i, new EnchantAlerts.Rule(r.family, tier.getSelectedIndex(), (String) sound.getSelectedItem()));
+            kindRef[0] = kind;
+            Runnable keep = () -> {
+                rules.set(i, new EnchantAlerts.Rule(rules.get(i).family, tier.getSelectedIndex(), (String) sound.getSelectedItem(),
+                        kind.getSelectedIndex()));
                 settings.setProperty("enchant.alerts", EnchantAlerts.format(rules));
                 save.run();
-            });
+            };
+            tier.addActionListener(e -> keep.run());
+            kind.addActionListener(e -> keep.run());
             sound.addActionListener(e -> {
-                rules.set(i, new EnchantAlerts.Rule(r.family, tier.getSelectedIndex(), (String) sound.getSelectedItem()));
-                settings.setProperty("enchant.alerts", EnchantAlerts.format(rules));
-                save.run();
+                keep.run();
                 EnchantAlerts.play((String) sound.getSelectedItem());
             });
             line.add(fam, g);
             line.add(tier, g);
+            line.add(kind, g);
             line.add(sound, g);
             Pixel.Button hear = new Pixel.Button("Woof", false);
             hear.setToolTipText("Hear this one's sound");

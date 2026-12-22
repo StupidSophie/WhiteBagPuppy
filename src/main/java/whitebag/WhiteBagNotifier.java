@@ -2707,7 +2707,14 @@ public class WhiteBagNotifier {
         eventsAlertPage.setOpaque(false);
         section(eventsAlertPage, new Pixel.Heading("realm events", 2), 0);
         section(eventsAlertPage, new RealmEventsPanel(settings, this::saveSettings, () -> selected == null ? null : selected.events), 8);
-        sheet.add(new GroupPage(new String[]{"Enchant alerts", "Dungeon callout", "Realm events"}, enchantPage, calloutPage, eventsAlertPage), "alerts");
+        JPanel soundsPage = new JPanel();
+        soundsPage.setLayout(new BoxLayout(soundsPage, BoxLayout.Y_AXIS));
+        soundsPage.setOpaque(false);
+        section(soundsPage, new Pixel.Heading("sounds", 2), 0);
+        section(soundsPage, new SoundsPanel(settings, this::saveSettings), 8);
+        alertsGroup = new GroupPage(new String[]{"Enchant alerts", "Dungeon callout", "Realm events", "Sounds"},
+                enchantPage, calloutPage, eventsAlertPage, soundsPage);
+        sheet.add(alertsGroup, "alerts");
         selected = addAccount(); // the first account's pages, ready before any game is seen
 
         // ---- update notice (hidden until GitHub has a newer release)
@@ -2878,6 +2885,7 @@ public class WhiteBagNotifier {
         status = new Pixel.Status();
         status.set("Asleep", false);
         Squeak.enabled = Boolean.parseBoolean(settings.getProperty("sounds", "true"));
+        SoundsPanel.load(settings);   // the sound picked for each alert (Alerts > Sounds)
         Squeak.pack = Squeak.Pack.of(settings.getProperty("sound.pack"));
         ChatPings.words = ChatPings.parse(settings.getProperty("chat.pings", ""));
         ChatPings.name = Boolean.parseBoolean(settings.getProperty("chat.pingName", "true"));
@@ -3528,7 +3536,13 @@ public class WhiteBagNotifier {
             GroupPage bags = a.bagsGroup = new GroupPage(new String[]{"This session", "History"}, a.bagLog, a.lootHistoryPage);
             GroupPage collection = a.collectionGroup = new GroupPage(new String[]{"Items", "Shinies", "Dungeons", "Holidays", "Quest Chests"},
                     a.bookPage, a.shinyPage, a.dungeonPage, a.holidayPage, a.chestPage);
-            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder"}, bags, a.lootPage, collection, a.finderPage);
+            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder", "Total loot"}, bags, a.lootPage, collection,
+                    a.finderPage, a.totalPage);
+            a.totalPage.showBags = name -> {   // click an item: those bags, in Bags > History
+                a.lootGroup.jump(0);
+                a.bagsGroup.jump(1);
+                a.lootHistoryPage.search(name);
+            };
             a.finderPage.showInCollection = q -> {
                 a.lootGroup.jump(2);
                 a.collectionGroup.jump(0);
@@ -3609,6 +3623,20 @@ public class WhiteBagNotifier {
             out.add(new SearchPopup.Result("Players", name, "Near you now" + (cls.isEmpty() ? "" : " · " + cls), "Players", pic, () -> {
                 tabs.select(java.util.Arrays.asList(tabNames).indexOf("chat"));
                 a.chatGroup.jump(2);
+            }));
+        }
+        java.util.List<Object[]> roots = new java.util.ArrayList<>();
+        java.util.List<String> order = java.util.Arrays.asList(tabNames);
+        Object[][] tabsHere = {{"home", homeGroup}, {"alerts", alertsGroup}, {"loot", a.lootGroup}, {"fights", a.fightsGroup},
+                {"me", a.meGroup}, {"chat", a.chatGroup}};
+        for (Object[] t : tabsHere) {
+            int i = order.indexOf((String) t[0]);
+            if (i >= 0 && t[1] instanceof JComponent) roots.add(new Object[]{i, i < TITLES.length ? TITLES[i] : (String) t[0], t[1]});
+        }
+        for (SettingsSearch.Hit h : SettingsSearch.find(q, roots, 4)) {
+            out.add(new SearchPopup.Result("Settings", h.text, h.where, "Settings", null, () -> {
+                tabs.select(h.tab);
+                SettingsSearch.go(h);
             }));
         }
         out.add(new SearchPopup.Result("Everything", "Search for \"" + q + "\"", "Your loot history, the collection and dungeons", "Loot", null,
@@ -3830,6 +3858,8 @@ public class WhiteBagNotifier {
     }
 
     private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"};
+    /** The Alerts tab's pages (for the settings search). */
+    private GroupPage alertsGroup;
 
     /** The page title and its switch in the top bar, for the page on show. */
     private void refreshTopBar() {

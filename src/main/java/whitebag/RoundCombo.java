@@ -144,6 +144,12 @@ public final class RoundCombo extends BasicComboBoxUI {
             }
 
             @Override
+            public void show() {
+                super.show();
+                Pixel.clearPopupCorners(this);
+            }
+
+            @Override
             protected void paintComponent(Graphics g0) {
                 Graphics2D g = (Graphics2D) g0.create();
                 Cute.smooth(g);

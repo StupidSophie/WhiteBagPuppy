@@ -366,6 +366,11 @@ final class Pixel {
         private int tone = TONE_LAV;
         private static final int BADGE = 32;
 
+        /** The title's words (for the settings search). */
+        String words() {
+            return text;
+        }
+
         Heading(String text, int scale) {
             this.text = text;
             this.scale = scale;
@@ -681,6 +686,51 @@ final class Pixel {
         l.setFont(Cute.font(Font.BOLD, 13));
         l.setForeground(INK);
         return l;
+    }
+
+    /**
+     * A rounded pop-up that runs past the window's edge gets a little window of its own, which Windows fills black
+     * behind the rounded corners. Makes that window see-through (or the page colour where it can't be). Call after it
+     * shows; nothing to do when the pop-up sits inside the main window.
+     */
+    static void clearPopupCorners(Component inside) {
+        clearHolders(inside);
+        SwingUtilities.invokeLater(() -> {
+            clearHolders(inside);
+            Window w = SwingUtilities.getWindowAncestor(inside);
+            if (w == null || w instanceof Frame || w instanceof Dialog) return;   // inside the main window: fine already
+            try {
+                GraphicsDevice gd = w.getGraphicsConfiguration().getDevice();
+                if (gd.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
+                    w.setBackground(new Color(0, 0, 0, 0));
+                } else {
+                    w.setBackground(PAGE);
+                }
+            } catch (RuntimeException e) {
+                w.setBackground(PAGE);
+            }
+            if (w instanceof RootPaneContainer) {
+                Container cp = ((RootPaneContainer) w).getContentPane();
+                if (cp instanceof JComponent) ((JComponent) cp).setOpaque(false);
+                JRootPane rp = ((RootPaneContainer) w).getRootPane();
+                if (rp != null) rp.setOpaque(false);
+            }
+            w.repaint();
+        });
+    }
+
+    /**
+     * Inside the window, Java puts a pop-up in a plain square panel painted the theme's background (black-ish when
+     * dark), which shows behind rounded corners too: makes everything between the pop-up and the window see-through.
+     */
+    private static void clearHolders(Component inside) {
+        for (Container p = inside.getParent(); p != null && !(p instanceof JLayeredPane) && !(p instanceof Window)
+                && !(p instanceof JRootPane); p = p.getParent()) {
+            if (p instanceof JComponent && ((JComponent) p).isOpaque()) {
+                ((JComponent) p).setOpaque(false);
+                p.repaint();
+            }
+        }
     }
 
     static JLabel note(String text) {

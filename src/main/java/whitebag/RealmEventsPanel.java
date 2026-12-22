@@ -114,13 +114,7 @@ final class RealmEventsPanel extends JPanel {
             Squeak.playEvent(event);
             return;
         }
-        switch (sound) {
-            case "Chime": Squeak.playDivine(); break;
-            case "Ding": Squeak.playPing(); break;
-            case "Bark": Squeak.play(BagType.WHITE); break;
-            case "Fanfare": Squeak.playFanfare(); break;
-            default: Squeak.playShiny();
-        }
+        if (!Squeak.playBuiltIn(sound)) Squeak.playBuiltIn("Sparkle");
     }
 
     private void fillWhich() {
