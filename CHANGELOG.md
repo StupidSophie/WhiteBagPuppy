@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.65
+
+- **Fixed:** the mini UPE box in Timed mode sometimes only popped up after you left the dungeon. It waited for Biscuit's count to go up, which only happens after she reads the post; now it pops up the moment a drop scores.
+- **Fixed:** Auto-hide now pops out for new points too (for your chosen number of seconds), then tucks back to its edge tab. Before, it only opened when your mouse was over it, so a drop never showed.
+- **Fixed:** after using Auto-hide, Timed could pop up as just the thin edge tab, or not at all. It's the whole box again.
+
 ## 2.34.64
 
 - **New:** a sound for every alert in one place (Alerts > Sounds). Each bag colour, Divine and shiny items, your name in chat, danger and your Matrix or amulet can be the pup's own sound, any of the pup's other sounds, or a .wav you put in the sounds folder. "Pup's own" works like before, so files like gold.wav still play.
