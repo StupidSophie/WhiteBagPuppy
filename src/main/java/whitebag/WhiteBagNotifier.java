@@ -1821,7 +1821,7 @@ public class WhiteBagNotifier {
         section(home, widgetsBox, 2);
         // accent colour (restarts, like dark mode)
         section(home, new Pixel.Heading("proc cooldowns", 2), 26);
-        Pixel.Check procOn = new Pixel.Check("Show proc cooldowns (Protective Matrix, Amulet of Restoration)", procOverlay.isOn());
+        Pixel.Check procOn = new Pixel.Check("Show proc cooldowns (Protective Matrix, Amulet of Restoration, Coral Juice Refinery)", procOverlay.isOn());
         procOn.addActionListener(e -> procOverlay.setOn(procOn.isSelected()));
         procOverlay.onClosed = () -> SwingUtilities.invokeLater(() -> procOn.setSelected(false));
         section(home, procOn, 6);

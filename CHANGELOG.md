@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.70
+
+- **Coral Juice Refinery cooldown:** the proc cooldown overlay (the one with the Protective Matrix) now shows your Coral Juice Refinery too. The 15 second countdown starts when you drink from it, and it can be anywhere in your inventory or backpack. Taking a portal doesn't reset it, and the "ready again" sound plays when it's back if you have that on.
+
 ## 2.34.69
 
 - **Callouts say join:** the dungeon callout now reads like "/p Join USE Snake Pit 25% lb". You can turn it off with "Say Join" in the callout settings.
