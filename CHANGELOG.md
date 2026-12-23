@@ -3,6 +3,16 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.67
+
+- **Fixed:** Fame Bonuses could ignore the game's own dungeon counts. A 2026 game update made the list of character stats bigger, and Neo wormholes, the legacy dungeons, Bilgewater's Grotto, the Ivory Wyvern and Primordial Cavern come after the rest. The pup now reads both the old and new layouts and all of those dungeons, so the counts fill in from the game again.
+- **New dungeon:** Primordial Cavern, in the Dungeons page, Fame Bonuses (300 to 6,000 fame) and dungeon callouts ("primordial").
+- **Keys show their modifiers:** a dungeon key in a bag shows its grade and modifiers in the log and when you hover over it, for example "Shatters Key (grade B: Weak Boss III, Loot Boost)".
+- **A boss's Mark counts:** if the pup misses a dungeon boss dying (lag, or you nexused right after), a Mark of that boss dropping for you still ticks the dungeon in Fame Bonuses.
+- **Sturdier rarity reading:** an item's rarity code is read record by record, so a code laid out differently is no longer "unreadable".
+
+Thanks to RealmHound for working out the stats layout, the item code records and the Mark idea.
+
 ## 2.34.66
 
 - **Fixed:** the Divine item sound often didn't play. It started at the same moment as the bag's own sound, and Windows could drop one of the two. It now plays just after, like the shiny sound, and the diary says "*gasps* a Divine item!" with its name.

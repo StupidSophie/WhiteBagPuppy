@@ -127,7 +127,26 @@ public enum CharacterStatistics {
     WHITE_SNAKE_INVASION_II(99, 59887, "White Snake Invasion II"),
     WHITE_SNAKE_INVASION_III(100, 59888, "White Snake Invasion III"),
     WINE_CELLAR(84, 578, "Wine Cellar"),
-    WOODLAND_LABYRINTH(61, 1884, "Woodland Labyrinth");
+    WOODLAND_LABYRINTH(61, 1884, "Woodland Labyrinth"),
+    // 2.34.67: read after everything above, in the game's order (RealmCharacterStats.LATE_ORDER). The second number
+    // only needs to be unique here; names match the Fame Bonuses list.
+    NEO_MALOGIA(155, -155, "Neo Malogia"),
+    NEO_UNTARIS(156, -156, "Neo Untaris"),
+    NEO_FORAX(157, -157, "Neo Forax"),
+    NEO_KATALUND(158, -158, "Neo Katalund"),
+    LEGACY_PIRATE_CAVE(136, -136, "Legacy Pirate Cave"),
+    LEGACY_LAIR_OF_SHAITAN(137, -137, "Legacy Lair of Shaitan"),
+    LEGACY_THE_SHATTERS(138, -138, "Legacy The Shatters"),
+    LEGACY_FOREST_MAZE(144, -144, "Legacy Forest Maze"),
+    LEGACY_SPIDER_DEN(145, -145, "Legacy Spider Den"),
+    LEGACY_SPRITE_WORLD(146, -146, "Legacy Sprite World"),
+    LEGACY_ABYSS_OF_DEMONS(147, -147, "Legacy Abyss of Demons"),
+    LEGACY_UNDEAD_LAIR(148, -148, "Legacy Undead Lair"),
+    BILGEWATERS_GROTTO(149, -149, "Bilgewater's Grotto"),
+    LEGACY_THE_CRAWLING_DEPTHS(150, -150, "Legacy The Crawling Depths"),
+    LEGACY_WOODLAND_LABYRINTH(151, -151, "Legacy Woodland Labyrinth"),
+    THE_IVORY_WYVERN(159, -159, "The Ivory Wyvern"),
+    PRIMORDIAL_CAVERN(139, -139, "Primordial Cavern");
 
     int pcStatId;
     int spriteId;

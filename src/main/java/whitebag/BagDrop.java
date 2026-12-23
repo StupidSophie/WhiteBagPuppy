@@ -197,7 +197,21 @@ public class BagDrop {
 
     public List<String> itemNames() {
         List<String> names = new ArrayList<>();
-        for (ItemInfo i : items()) names.add(i.name);
+        List<ItemInfo> items = items();
+        List<String> data = itemData();
+        for (int i = 0; i < items.size(); i++) {
+            // 2.34.67: a key shows its dungeon modifiers ("Shatters Key (grade B: Weakboss III, Loot Boost)")
+            String key = i < data.size() ? DungeonMods.keyText(Enchant.read(data.get(i))) : "";
+            names.add(key.isEmpty() ? items.get(i).name : items.get(i).name + " (" + key + ")");
+        }
         return names;
+    }
+
+    /** Each item's code, in the same order as {@link #items()} (null where there's none). */
+    List<String> itemData() {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < SLOTS; i++) if (slots[i] > 0) out.add(uniqueData[i]);
+        for (int i = 0; i < extra.size(); i++) out.add(i < extraData.size() ? extraData.get(i) : null);
+        return out;
     }
 }

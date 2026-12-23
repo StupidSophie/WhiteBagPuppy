@@ -56,8 +56,98 @@ public final class AllTests {
         pupColours();
         guessBagPlace();
         divineRarity();
+        realmHoundFixes();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
+    }
+
+    /** 2.34.67 (from RealmHound): the game's newer stat layout, Primordial Cavern, every record in an item's code, Marks. */
+    static void realmHoundFixes() throws Exception {
+        System.out.println("RealmHound fixes");
+        // --- item codes: records 1 (key), 2 (slots), 3, 4, 5 in any order
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        o.write(0);                                   // version
+        o.write(1); o.write('B'); o.write(2);          // key: grade B, 2 mods
+        o.write(0x55); o.write(0); o.write(0x0b); o.write(0);
+        String key = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(o.toByteArray());
+        Enchant.Code kc = Enchant.read(key);
+        expect(kc != null && kc.grade == 'B', "a key's grade is read");
+        expectEq("[85, 11]", String.valueOf(kc == null ? null : kc.keyMods), "and its two modifiers");
+        expectEq(0, Enchant.unlockedSlots(key), "a key has no enchantment slots (not unreadable)");
+        expectEq("grade B: mod 85, mod 11", DungeonMods.keyText(kc), "shown with numbers when mods.xml isn't here");
+
+        java.io.File md = java.nio.file.Files.createTempDirectory("mods").toFile();
+        java.nio.file.Files.write(new java.io.File(md, "mods.xml").toPath(), ("<Mods><DungeonModifier id=\"WEAKBOSS_3\" type=\"0x55\">"
+                + "<DisplayId>Weak Boss III</DisplayId></DungeonModifier></Mods>").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        DungeonMods.Mod wb = DungeonMods.load(md).get("#85");
+        expectEq("Weak Boss III", wb == null ? null : wb.name, "a key's modifier number is found in mods.xml by its type");
+
+        o.reset();
+        o.write(0);
+        o.write(4); o.write(2);                         // rerolled twice, before the slots
+        o.write(2); o.write(3);                         // 3 slots: an enchant, an empty, a locked one
+        o.write(0x11); o.write(0x01); o.write(0xFF); o.write(0xFF); o.write(0xFE); o.write(0xFF);
+        o.write(5); o.write(1); o.write(0); o.write(7); o.write(0);   // one meter
+        String odd = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(o.toByteArray());
+        expectEq(Enchant.UNCOMMON.ordinal() + 1, Enchant.unlockedSlots(odd), "slots read when they aren't first (two unlocked)");
+        expectEq(Enchant.RARE, Enchant.of(odd), "so it's Rare");
+        expectEq("[273, -1]", String.valueOf(Enchant.slots(odd)), "the enchant and the empty slot, not the locked one");
+        expect(Enchant.read("AAIE") == null, "a code cut short is unreadable");
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE_w________8="), "the usual 4-slot codes still read");
+
+        // --- character stats: 32 flag bytes (current) and 16 (old), extra dungeons after Infernal Abyss
+        int manor = tomato.realmshark.enums.CharacterStatistics.MANOR_OF_THE_IMMORTALS.getPcStatId();
+        String now = pcStats(32, new int[]{manor, 155, 139, 137}, new int[]{3, 2, 24, 5});
+        tomato.realmshark.RealmCharacterStats st = new tomato.realmshark.RealmCharacterStats();
+        st.decode(now);
+        expect(st.completionCounts() != null, "a current (32 flag byte) character's stats are all read");
+        expectEq(3, st.getDungeonInfoByName("Manor of the Immortals"), "Manor count");
+        expectEq(24, st.getDungeonInfoByName("Primordial Cavern"), "Primordial Cavern (read last)");
+        expectEq(2, st.getDungeonInfoByName("Neo Malogia"), "Neo Malogia");
+        expectEq(5, st.getDungeonInfoByName("Legacy Lair of Shaitan"), "Legacy Lair of Shaitan (read after the legacy block)");
+        String old = pcStats(16, new int[]{manor}, new int[]{9});
+        st = new tomato.realmshark.RealmCharacterStats();
+        st.decode(old);
+        expect(st.completionCounts() != null, "an old (16 flag byte) string still reads");
+        expectEq(9, st.getDungeonInfoByName("Manor of the Immortals"), "old Manor count");
+
+        // --- Primordial Cavern is a dungeon the pup knows, with its fame tiers
+        expectEq("Primordial Cavern", FameDungeons.dungeonOf("Primordial Cavern"), "Primordial Cavern counts for Fame Bonuses");
+        FameDungeons.Bonuses.Tiers pt = FameDungeons.Bonuses.tiers().get("Primordial Cavern");
+        expect(pt != null && pt.fame[0] == 300 && pt.fame[4] == 6000, "its tiers are 300 to 6,000 fame");
+
+        // --- a Mark in the same dungeon as the run counts; elsewhere it doesn't
+        expect(Account.markOnRun("The Shatters", "The Shatters"), "a Mark dropped in the run's dungeon");
+        expect(!Account.markOnRun(null, "The Shatters"), "no Mark, no tick");
+        expect(!Account.markOnRun("Lost Halls", "The Shatters"), "a Mark from another dungeon");
+    }
+
+    /** A character stats string: 4-byte flag, the flag bytes, then each value (compressed), in the game's order. */
+    private static String pcStats(int flagBytes, int[] ids, int[] values) {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        o.write(1); o.write(0); o.write(0); o.write(0);
+        byte[] flags = new byte[flagBytes];
+        for (int id : ids) flags[id / 8] |= (byte) (1 << (id % 8));
+        o.write(flags, 0, flags.length);
+        // values go in read order: the normal stats first (in ids' order here, all from the early list), then LATE_ORDER
+        java.util.Map<Integer, Integer> v = new java.util.HashMap<>();
+        for (int i = 0; i < ids.length; i++) v.put(ids[i], values[i]);
+        java.util.Set<Integer> late = new java.util.HashSet<>();
+        for (int id : tomato.realmshark.RealmCharacterStats.LATE_ORDER) late.add(id);
+        for (int i = 0; i < ids.length; i++) if (!late.contains(ids[i])) compressed(o, values[i]);
+        for (int id : tomato.realmshark.RealmCharacterStats.LATE_ORDER) if (v.containsKey(id)) compressed(o, v.get(id));
+        return java.util.Base64.getUrlEncoder().encodeToString(o.toByteArray());
+    }
+
+    private static void compressed(java.io.ByteArrayOutputStream o, int value) {
+        int first = value & 63;
+        value >>>= 6;
+        o.write(first | (value > 0 ? 128 : 0));
+        while (value > 0) {
+            int b = value & 127;
+            value >>>= 7;
+            o.write(b | (value > 0 ? 128 : 0));
+        }
     }
 
     private static int n(List<UpgradeWatch.Upgrade> l) {

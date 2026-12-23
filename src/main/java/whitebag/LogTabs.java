@@ -803,7 +803,10 @@ final class LogTabs {
         String name = AboutMe.names(java.util.Collections.singletonList(id));
         StringBuilder b = new StringBuilder("<html><b>").append(esc(name)).append("</b>");
         java.util.List<Integer> slots = Enchant.slots(data);
-        if (slots == null) {
+        String key = DungeonMods.keyText(Enchant.read(data));
+        if (!key.isEmpty()) {
+            b.append("<br>").append(esc(key));   // 2.34.67: a key's grade and modifiers
+        } else if (slots == null) {
             b.append("<br>No enchantment slots");
         } else if (slots.isEmpty()) {
             b.append("<br>No enchantments");
