@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.68
+
+- **The UPE starts on a fresh character:** "Use the character I'm on now" only works on a brand-new character. It has to be level 5 or below, have 50 fame or less, be the newest character the pup has seen on that account, and not wear a UT or ST. If it isn't, the pup says exactly why and your current run stays as it is.
+- **Fresh badge:** a run started this way shows "Fresh character at the start: level 1, 0 fame" on the UPE page and in your UPE total posts.
+
 ## 2.34.67
 
 - **Fixed:** Fame Bonuses could ignore the game's own dungeon counts. A 2026 game update made the list of character stats bigger, and Neo wormholes, the legacy dungeons, Bilgewater's Grotto, the Ivory Wyvern and Primordial Cavern come after the rest. The pup now reads both the old and new layouts and all of those dungeons, so the counts fill in from the game again.

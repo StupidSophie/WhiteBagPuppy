@@ -57,6 +57,7 @@ public final class AllTests {
         guessBagPlace();
         divineRarity();
         realmHoundFixes();
+        upeFreshCharacter();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -120,6 +121,34 @@ public final class AllTests {
         expect(Account.markOnRun("The Shatters", "The Shatters"), "a Mark dropped in the run's dungeon");
         expect(!Account.markOnRun(null, "The Shatters"), "no Mark, no tick");
         expect(!Account.markOnRun("Lost Halls", "The Shatters"), "a Mark from another dungeon");
+    }
+
+    /** 2.34.68: the UPE only starts on a fresh character (small allowance: level 5, 50 fame), with nothing UT/ST worn. */
+    static void upeFreshCharacter() throws Exception {
+        System.out.println("UPE fresh character");
+        java.util.List<ItemInfo> none = new java.util.ArrayList<>();
+        expectEq(0, Contest.freshProblems(1, 0, 32, 31, none).size(), "a brand-new character is fine");
+        expectEq(0, Contest.freshProblems(5, 50, 32, 32, none).size(), "level 5 and 50 fame are still allowed");
+        expectEq(0, Contest.freshProblems(-1, -1, 3, -1, none).size(), "nothing known isn't held against it");
+        java.util.List<String> bad = Contest.freshProblems(18, 2412, 12, 31, none);
+        expectEq(3, bad.size(), "an old character fails level, fame and newest");
+        expectEq("Level 18 (5 or less)", bad.get(0), "level says why");
+        expectEq("Fame 2,412 (50 or less)", bad.get(1), "fame says why");
+        expectEq("Not your newest character: #12 (I've seen #31)", bad.get(2), "newest says why");
+        expectEq(1, Contest.freshProblems(6, 0, 1, -1, none).size(), "level 6 is one too many");
+        ItemInfo ut = new ItemInfo(1, "Doom Bow", "UT", null), plain = new ItemInfo(2, "Short Sword", "T0", null);
+        java.util.List<String> worn = Contest.freshProblems(1, 0, 40, 40, java.util.Arrays.asList(plain, ut));
+        expectEq("[Wearing UT: Doom Bow]", worn.toString(), "a UT worn from the vault doesn't count as fresh");
+
+        java.util.Properties p = new java.util.Properties();
+        java.io.File f = java.io.File.createTempFile("upe", ".txt");
+        f.deleteOnExit();
+        Contest c = new Contest(p, f.getPath());
+        c.pick("acc", 32, "Sophie", "Wizard", "level 1, 0 fame");
+        expectEq("level 1, 0 fame", c.fresh(), "the run remembers how fresh it was");
+        expect(c.summaryText(false).contains("Fresh at start: level 1, 0 fame"), "Biscuit's total post says so");
+        c.pick("acc", 33, "Sophie", "Wizard");
+        expectEq("", c.fresh(), "a run picked without the check has no badge");
     }
 
     /** A character stats string: 4-byte flag, the flag bytes, then each value (compressed), in the game's order. */
