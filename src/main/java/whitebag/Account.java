@@ -23,6 +23,10 @@ final class Account {
 
         void log(String text);
 
+        /** 2.34.66: a brown, pink or purple bag (not posted or logged): enchant alerts still look inside. */
+        default void quietBag(Account a, BagDrop drop) {
+        }
+
         /** Something about the account list changed (a new account, or a new name). */
         void accountsChanged();
 
@@ -212,6 +216,20 @@ final class Account {
                 if (bookPage != null) bookPage.changed();
                 if (dungeonPage != null) dungeonPage.changed();
             }
+        };
+        // 2.34.66: brown, pink and purple bags: not posted or logged, just looked inside
+        bags.onQuietBag = d -> {
+            boolean divine = false;
+            java.util.List<String> shinies = new java.util.ArrayList<>();
+            for (ItemInfo it : d.items()) {
+                if (it.enchant == Enchant.DIVINE) divine = true;
+                if (LootBook.isShiny(it.id)) shinies.add(it.name);
+            }
+            if (divine) host.divine(this, d);
+            if (!shinies.isEmpty()) host.shiny(this, d, shinies);
+            host.quietBag(this, d);
+            if (!d.unreadable.isEmpty()) host.log("*tilts head* couldn't read the rarity of " + d.unreadable
+                    + ", so a Divine sound might not play for it. Tick Save debug files and send Sophie enchant-debug.txt if this keeps happening.");
         };
         bags.onAnyBag = d -> {
             // anything you'd never looted before? (checked before this bag is logged)

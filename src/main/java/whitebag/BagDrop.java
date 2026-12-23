@@ -83,6 +83,14 @@ public class BagDrop {
         }
     }
 
+    /** A quiet bag's name ("Purple"): one only looked inside for Divine items, enchant alerts and shinies; else null. */
+    volatile String quiet;
+
+    /** The bag's name as shown: a quiet bag's own, else the bag type's. */
+    String shownName() {
+        return quiet != null ? quiet : bagName;
+    }
+
     /** Items whose rarity code couldn't be read (shown in the diary once, so a missed Divine never goes unseen). */
     volatile String unreadable = "";
 
@@ -102,7 +110,7 @@ public class BagDrop {
         unreadable = bad.toString();
         if (!DebugFiles.on) return;
         StringBuilder line = new StringBuilder(new java.text.SimpleDateFormat("d MMM HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()));
-        line.append("  bag ").append(type).append(" items");
+        line.append("  bag ").append(quiet != null ? quiet.toUpperCase(java.util.Locale.ROOT).replace(' ', '_') : type.name()).append(" items");
         for (int id : slots) line.append(' ').append(id);
         line.append("  codes ").append(raw);
         for (int i = 0; i < Math.min(SLOTS, parts.length); i++) if (slots[i] > 0) line.append("  [").append(i).append("]=").append(Enchant.of(parts[i]));

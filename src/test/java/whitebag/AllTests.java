@@ -20,6 +20,7 @@ public final class AllTests {
         eventSearch();
         calloutModNames();
         divineCodes();
+        quietBags();
         enchantItemKinds();
         settingsSearch();
         alertSounds();
@@ -1179,5 +1180,41 @@ public final class AllTests {
         expectEq(Enchant.NONE, Enchant.of("not a code!"), "rubbish is still no rarity");
         expectEq(-1, Enchant.unlockedSlots("not a code!"), "and counts as unreadable");
         expectEq(java.util.Arrays.asList(4095, -1, -1, -1), Enchant.slots("AAIE/w////////8="), "the enchant and empty slots read back");
+    }
+
+    /** 2.34.66: a purple bag isn't posted or logged, but a Divine in it is still found (Sophie's missed Divine drops). */
+    static void quietBags() throws Exception {
+        expectEq("Purple", BagType.quietName(1287), "purple bags are quiet bags");
+        expectEq("Boosted Brown", BagType.quietName(1709), "so are boosted brown ones");
+        expect(BagType.quietName(1292) == null && BagType.byObjectType(1287) == null, "white stays a normal bag; purple isn't a bag type");
+        java.util.List<BagDrop> quiet = new java.util.concurrent.CopyOnWriteArrayList<>(), normal = new java.util.concurrent.CopyOnWriteArrayList<>();
+        BagTracker t = new BagTracker(normal::add);
+        t.onQuietBag = quiet::add;
+        t.onAnyBag = normal::add;
+        java.lang.reflect.Method up = BagTracker.class.getDeclaredMethod("onUpdate", packets.Packet.class);
+        up.setAccessible(true);
+        packets.incoming.UpdatePacket u = new packets.incoming.UpdatePacket();
+        packets.data.ObjectData o = new packets.data.ObjectData();
+        o.objectType = 1287;
+        o.status = new packets.data.ObjectStatusData();
+        o.status.objectId = 4242;
+        o.status.pos = new packets.data.WorldPosData();
+        packets.data.StatData item = new packets.data.StatData();
+        item.statTypeNum = 8;          // the first slot
+        item.statValue = 2655;
+        packets.data.StatData codes = new packets.data.StatData();
+        codes.statTypeNum = 80;        // the rarity codes: a Divine (four slots, one enchant) in slot 0
+        codes.stringStatValue = "AAIE3AP_______8FAA==,,,,,,,";
+        o.status.stats = new packets.data.StatData[]{item, codes};
+        u.newObjects = new packets.data.ObjectData[]{o};
+        up.invoke(t, u);
+        packets.incoming.UpdatePacket gone = new packets.incoming.UpdatePacket();
+        gone.drops = new int[]{4242};
+        up.invoke(t, gone);
+        for (int i = 0; i < 40 && quiet.isEmpty(); i++) Thread.sleep(50);
+        expectEq(1, quiet.size(), "the purple bag is looked inside");
+        expectEq(0, normal.size(), "but never posted or logged");
+        expectEq(Enchant.DIVINE, quiet.get(0).items().get(0).enchant, "and its Divine is found");
+        expectEq("Purple", quiet.get(0).shownName(), "and called a purple bag");
     }
 }

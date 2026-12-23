@@ -357,12 +357,21 @@ public class WhiteBagNotifier {
             java.util.List<String> names = new java.util.ArrayList<>();
             for (ItemInfo it : drop.items()) if (it.enchant == Enchant.DIVINE) names.add(it.name);
             log((accounts.size() > 1 ? a.prefix() : "") + "*gasps* a Divine item! " + String.join(", ", names)
-                    + (drop.mapName == null || drop.mapName.isEmpty() ? "" : " in " + drop.mapName) + ".");
+                    + " (" + drop.shownName().toLowerCase(java.util.Locale.ROOT) + " bag"
+                    + (drop.mapName == null || drop.mapName.isEmpty() ? "" : ", " + drop.mapName) + ").");
             if (!"false".equals(settings.getProperty("divine.sound", "true"))) {
                 // 2.34.66: after the bag's own sound, like the shiny and enchant alert sounds. Started together, Windows
                 // could drop one of them (Java couldn't open a second sound while the first was starting), and it was this one.
                 new javax.swing.Timer(1000, e -> Squeak.playDivine()) {{ setRepeats(false); }}.start();
             }
+        }
+        @Override public void quietBag(Account a, BagDrop drop) {
+            EnchantAlerts.Match wanted = EnchantAlerts.match(EnchantAlerts.parse(settings.getProperty("enchant.alerts", "")), drop);
+            if (wanted == null) return;
+            log((accounts.size() > 1 ? a.prefix() : "") + "*sniff sniff* an enchant you wanted: " + wanted.line() + " (in a "
+                    + drop.shownName().toLowerCase(java.util.Locale.ROOT) + " bag" + (drop.mapName == null || drop.mapName.isEmpty() ? "" : ", " + drop.mapName) + ")");
+            String sound = wanted.rule.sound;
+            new javax.swing.Timer(300, e -> EnchantAlerts.play(sound)) {{ setRepeats(false); }}.start();
         }
         @Override public void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*sparkly zoomies* SHINY! " + String.join(", ", shinies) + " in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "! (Loot > Collection > Shinies)");
