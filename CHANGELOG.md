@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.71
+
+- **New Midnight look:** a clean, flat, near-black look. Settings > Look and sounds > Look now has a picker for Plushie (the usual), Glass and Midnight. Midnight uses neutral greys, thin hairline cards with no ears or shadows, flat buttons and the modern Outfit font. It's always dark, whatever the Dark mode switch says. The usual look stays exactly as it was.
+
 ## 2.34.70
 
 - **Coral Juice Refinery cooldown:** the proc cooldown overlay (the one with the Protective Matrix) now shows your Coral Juice Refinery too. The 15 second countdown starts when you drink from it, and it can be anywhere in your inventory or backpack. Taking a portal doesn't reset it, and the "ready again" sound plays when it's back if you have that on.

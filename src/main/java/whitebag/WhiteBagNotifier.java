@@ -167,7 +167,7 @@ public class WhiteBagNotifier {
     private GroupPage homeGroup, lastSwitchOwner;
     private JLabel pageTitle, greeting;
     /** Settings > the Glass look switch (2.33). */
-    private Pixel.Check glassLookBox;
+    private JComponent lookPicker;
     private JPanel switchSlot;
     private JTextField searchBox;
     private JPanel topBar, titleRow, findBox;
@@ -1750,19 +1750,21 @@ public class WhiteBagNotifier {
             if (ok == JOptionPane.YES_OPTION) restartPup();
             else log("*nods* " + (dark.isSelected() ? "dark" : "light") + " mode starts next time you open the pup.");
         });
-        // 2.33: the Glass look (frosted cards over a soft glow, the Outfit font); like dark mode it needs a restart
-        Pixel.Check glassLook = new Pixel.Check("Glass look (new: frosted cards, a soft pink glow and a modern font)", Theme.GLASS);
-        glassLook.addActionListener(e -> {
-            settings.setProperty("theme.look", glassLook.isSelected() ? "glass" : "plushie");
-            if (!glassLook.isSelected() && "GLOW".equals(settings.getProperty("background.preset"))) settings.remove("background.preset");
+        // 2.33: the Glass look; 2.34.71: the Midnight look. Pick one (the usual Plushie look, Glass or Midnight); like
+        // dark mode it needs a restart
+        String[] looks = {"plushie", "glass", "midnight"};
+        int lookNow = Theme.MIDNIGHT ? 2 : Theme.GLASS ? 1 : 0;
+        lookPicker = new LogTabs.Segments(new String[]{"Plushie (the usual)", "Glass", "Midnight"}, lookNow, i -> {
+            settings.setProperty("theme.look", looks[i]);
+            if (i != 1 && "GLOW".equals(settings.getProperty("background.preset"))) settings.remove("background.preset");
             saveSettings();
-            if (glassLook.isSelected() == Theme.GLASS) return;
-            int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to the " + (glassLook.isSelected() ? "Glass" : "Plushie")
-                    + " look.\nRestart now?", "Glass look", JOptionPane.YES_NO_OPTION);
+            if (i == lookNow) return;
+            String name = i == 2 ? "Midnight" : i == 1 ? "Glass" : "Plushie";
+            int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to the " + name + " look.\nRestart now?",
+                    "Look", JOptionPane.YES_NO_OPTION);
             if (ok == JOptionPane.YES_OPTION) restartPup();
-            else log("*nods* the " + (glassLook.isSelected() ? "Glass" : "Plushie") + " look starts next time you open the pup.");
+            else log("*nods* the " + name + " look starts next time you open the pup.");
         });
-        glassLookBox = glassLook;
         // the mini overlay: a small always-on-top window over the game
         overlay = new MiniOverlay(() -> accounts, new MiniOverlay.Settings() {
             @Override public String get(String key, String fallback) { return settings.getProperty(key, fallback); }
@@ -1885,7 +1887,9 @@ public class WhiteBagNotifier {
         });
         section(home, chatBadge, 6);
         section(home, dark, 6);
-        section(home, glassLookBox, 4);
+        section(home, Pixel.label("Look"), 12);
+        section(home, lookPicker, 4);
+        section(home, Pixel.note("Midnight is a clean, flat, near-black look. It's always dark, whatever Dark mode says."), 4);
         section(home, Pixel.label("Accent colour"), 12);
         JPanel accents = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         accents.setOpaque(false);
