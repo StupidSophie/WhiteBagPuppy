@@ -166,6 +166,30 @@ public final class AllTests {
             expectEq(true, w.rows().get(0).ready(now[0]), "ready after 15 seconds");
             expectEq("[REFINERY]", ready.toString(), "the ready sound, once");
             expectEq("0:15", ProcOverlay.clock(15_000), "shown as 0:15 while cooling");
+
+            // separate switches: hide one item, the others stay
+            java.util.Properties ps = new java.util.Properties();
+            java.util.List<ProcWatch.Row> rows = java.util.Arrays.asList(
+                    new ProcWatch.Row(1, ProcWatch.Family.MATRIX, "Protective Matrix", 0, 0, 0),
+                    new ProcWatch.Row(2, ProcWatch.Family.AMULET, "Amulet of Restoration", 0, 0, 0),
+                    new ProcWatch.Row(3, ProcWatch.Family.REFINERY, "Coral Juice Refinery", 0, 0, 0));
+            expectEq(3, WhiteBagNotifier.shownProcs(rows, ps).size(), "all three show unless switched off");
+            ps.setProperty("proc.show.AMULET", "false");
+            expectEq("[MATRIX, REFINERY]", String.valueOf(WhiteBagNotifier.shownProcs(rows, ps).stream().map(r -> r.family).collect(java.util.stream.Collectors.toList())),
+                    "the amulet switched off is left out");
+            // separate sounds: the old shared switch until you set one, then each on its own
+            ps.setProperty("proc.readySound", "true");
+            expect(WhiteBagNotifier.procSetting(ps, "proc.readySound", ProcWatch.Family.REFINERY), "the old ready switch still counts");
+            ps.setProperty("proc.readySound.REFINERY", "false");
+            expect(!WhiteBagNotifier.procSetting(ps, "proc.readySound", ProcWatch.Family.REFINERY), "the refinery's own switch wins");
+            expect(WhiteBagNotifier.procSetting(ps, "proc.readySound", ProcWatch.Family.MATRIX), "the Matrix keeps the old one");
+            expectEq("proc-ready-refinery", Squeak.procId(ProcWatch.Family.REFINERY, true), "the refinery's ready sound file name");
+            expectEq("proc-matrix", Squeak.procId(ProcWatch.Family.MATRIX, false), "the Matrix's proc sound file name");
+            java.util.Properties picked = new java.util.Properties();
+            picked.setProperty(SoundsPanel.KEY + "proc", "Bark");
+            expectEq("Bark", SoundsPanel.saved(picked, "proc-amulet"), "a sound picked for Matrix or amulet carries over");
+            picked.setProperty(SoundsPanel.KEY + "proc-amulet", "Howl");
+            expectEq("Howl", SoundsPanel.saved(picked, "proc-amulet"), "until the amulet gets its own");
         } finally {
             ProcWatch.clock = oldClock;
             ProcWatch.store = oldStore;

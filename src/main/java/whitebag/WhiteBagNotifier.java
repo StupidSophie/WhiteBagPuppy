@@ -1831,21 +1831,41 @@ public class WhiteBagNotifier {
         Pixel.Check procHide = new Pixel.Check("Hide items when they're ready (off: a pink outline shows they're ready)", procOverlay.hideReady());
         procHide.addActionListener(e -> procOverlay.setHideReady(procHide.isSelected()));
         section(home, procHide, 4);
-        Pixel.Check procSound = new Pixel.Check("Play a sound when one procs (your own: sounds/proc.wav)", "true".equals(settings.getProperty("proc.sound")));
-        procSound.addActionListener(e -> {
-            settings.setProperty("proc.sound", String.valueOf(procSound.isSelected()));
-            saveSettings();
-            if (procSound.isSelected()) Squeak.playProc(); // a little preview
-        });
-        section(home, procSound, 4);
-        Pixel.Check procReadySound = new Pixel.Check("Play a sound when it's ready again (not when a new area resets it; your own: sounds/proc-ready.wav)",
-                "true".equals(settings.getProperty("proc.readySound")));
-        procReadySound.addActionListener(e -> {
-            settings.setProperty("proc.readySound", String.valueOf(procReadySound.isSelected()));
-            saveSettings();
-            if (procReadySound.isSelected()) Squeak.playProcReady(); // a little preview
-        });
-        section(home, procReadySound, 4);
+        // 2.34.70: each item on its own: show it, its proc sound, its ready sound (sounds to pick: Alerts > Sounds)
+        Object[][] procItems = {{ProcWatch.Family.MATRIX, "Protective Matrix"}, {ProcWatch.Family.AMULET, "Amulet of Restoration"},
+                {ProcWatch.Family.REFINERY, "Coral Juice Refinery"}};
+        for (Object[] it : procItems) {
+            ProcWatch.Family f = (ProcWatch.Family) it[0];
+            JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            line.setOpaque(false);
+            Pixel.Check show = new Pixel.Check((String) it[1], !"false".equals(settings.getProperty("proc.show." + f.name())));
+            show.addActionListener(e -> {
+                settings.setProperty("proc.show." + f.name(), String.valueOf(show.isSelected()));
+                saveSettings();
+            });
+            line.add(show);
+            if (!f.used) {   // the refinery has no proc sound: you press it yourself
+                Pixel.Check ps = new Pixel.Check("Proc sound", procSetting(settings, "proc.sound", f));
+                ps.addActionListener(e -> {
+                    settings.setProperty("proc.sound." + f.name(), String.valueOf(ps.isSelected()));
+                    saveSettings();
+                    if (ps.isSelected()) Squeak.playProc(f); // a little preview
+                });
+                line.add(Box.createHorizontalStrut(14));
+                line.add(ps);
+            }
+            Pixel.Check rs = new Pixel.Check("Ready sound", procSetting(settings, "proc.readySound", f));
+            rs.addActionListener(e -> {
+                settings.setProperty("proc.readySound." + f.name(), String.valueOf(rs.isSelected()));
+                saveSettings();
+                if (rs.isSelected()) Squeak.playProcReady(f); // a little preview
+            });
+            line.add(Box.createHorizontalStrut(14));
+            line.add(rs);
+            section(home, line, 4);
+        }
+        section(home, Pixel.note("Pick each item's sounds on Alerts > Sounds, or add your own, like proc-matrix.wav or proc-ready-refinery.wav."), 4);
+        section(home, Pixel.note("Ready sounds don't play when a new area resets the Matrix or amulet."), 2);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         // the name the pup goes by (window, taskbar, tray, notifications, its own pages and its Discord posts)
         Pixel.Check ouppy = new Pixel.Check("Call me " + AppName.OUPPY, AppName.OUPPY.equals(AppName.get()));
@@ -2464,10 +2484,10 @@ public class WhiteBagNotifier {
         upeMini.start();
         procOverlay.start();
         ProcWatch.onProc = f -> {
-            if ("true".equals(settings.getProperty("proc.sound"))) Squeak.playProc();
+            if (procSetting(settings, "proc.sound", f)) Squeak.playProc(f);
         };
         ProcWatch.onReady = f -> {
-            if ("true".equals(settings.getProperty("proc.readySound"))) Squeak.playProcReady();
+            if (procSetting(settings, "proc.readySound", f)) Squeak.playProcReady(f);
         };
         GroupPage.prefs = settings; // the pages remember where you were
         GroupPage.save = this::saveSettings;
@@ -3294,7 +3314,23 @@ public class WhiteBagNotifier {
         Account best = null;
         for (Account a : accounts) if (a.procs != null && (best == null || a.procs.lastSeen() > best.procs.lastSeen())) best = a;
         if (best == null || !ProcWatch.live(best.procs.lastSeen(), System.currentTimeMillis())) return new java.util.ArrayList<>();
-        return best.procs.rows();
+        return shownProcs(best.procs.rows(), settings);
+    }
+
+    /** 2.34.70: only the items switched on to show ("proc.show.MATRIX" and so on, all on unless turned off). */
+    static java.util.List<ProcWatch.Row> shownProcs(java.util.List<ProcWatch.Row> rows, java.util.Properties s) {
+        java.util.List<ProcWatch.Row> out = new java.util.ArrayList<>();
+        for (ProcWatch.Row r : rows) if (!"false".equals(s.getProperty("proc.show." + r.family.name()))) out.add(r);
+        return out;
+    }
+
+    /**
+     * 2.34.70: a sound switch for one item ("proc.sound.MATRIX"): your choice for that item, else the old shared switch
+     * ("proc.sound"), so nothing changes until you set them one by one.
+     */
+    static boolean procSetting(java.util.Properties s, String key, ProcWatch.Family f) {
+        String own = s.getProperty(key + "." + f.name());
+        return own != null ? "true".equals(own) : "true".equals(s.getProperty(key));
     }
 
     private static void section(JPanel page, JComponent c, int gapAbove) {

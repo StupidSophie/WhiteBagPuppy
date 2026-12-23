@@ -187,6 +187,48 @@ final class Squeak {
         playAsync(pcm(bell(1760, 0.12), bell(2093, 0.12), bell(2637, 0.12), bell(3520, 0.42)), true);
     }
 
+    /**
+     * 2.34.70: each proc item has its own sounds. Alerts > Sounds picks them ("proc-matrix", "proc-amulet",
+     * "proc-ready-refinery"…); not picked, your file of that name (proc-matrix.wav) plays, then the shared choice and
+     * proc.wav as before, then the pup's own sound for that item.
+     */
+    static String procId(ProcWatch.Family f, boolean ready) {
+        return (ready ? "proc-ready-" : "proc-") + f.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    static void playProc(ProcWatch.Family f) {
+        if (!enabled) return;
+        if (playChosen(procId(f, false)) || playNamed(procId(f, false))) return;
+        if (chosen.containsKey("proc") && playChosen("proc")) return;
+        if (playNamed("proc")) return;
+        switch (f) {
+            case AMULET: playAsync(pcm(bell(523, 0.1), bell(659, 0.1), bell(784, 0.1), bell(1047, 0.35)), true); break;
+            case REFINERY: playAsync(pcm(bell(988, 0.06), bell(1319, 0.2)), true); break;
+            default: playAsync(pcm(bell(784, 0.08), bell(1175, 0.08), bell(1568, 0.3)), true);
+        }
+    }
+
+    static void playProcReady(ProcWatch.Family f) {
+        if (!enabled) return;
+        if (playChosen(procId(f, true)) || playNamed(procId(f, true))) return;
+        if (chosen.containsKey("proc-ready") && playChosen("proc-ready")) return;
+        if (playNamed("proc-ready")) return;
+        switch (f) {
+            case AMULET: playAsync(pcm(bell(880, 0.14), bell(1175, 0.14), bell(880, 0.4)), true); break;
+            case REFINERY: playAsync(pcm(bell(1568, 0.08), bell(1976, 0.08), bell(2349, 0.25)), true); break;
+            default: playAsync(pcm(bell(1319, 0.14), bell(1047, 0.4)), true);
+        }
+    }
+
+    /** Your own file sounds/&lt;name&gt;.wav (or another kind), if it's there; true if it played. */
+    private static boolean playNamed(String name) {
+        for (String ext : EXTENSIONS) {
+            java.io.File f = new java.io.File(SOUND_DIR, name + ext);
+            if (f.isFile() && playFile(f)) return true;
+        }
+        return false;
+    }
+
     /** Your Protective Matrix or Amulet of Restoration procced: sounds/proc.wav, else a quick rising shield chime. */
     static void playProc() {
         if (!enabled) return;
@@ -334,7 +376,9 @@ final class Squeak {
                     + "Boosted bags use the same sound, unless you add one just for them:\r\n"
                     + "  boosted-white.wav, boosted-red.wav, boosted-orange.wav, boosted-gold.wav, boosted-egg.wav, boosted-blue.wav, boosted-cyan.wav\r\n\r\n"
                     + "Special alerts: divine.wav for a Divine item drop, shiny.wav for a shiny item, danger.wav for danger,\r\n"
-                    + "proc.wav when your Protective Matrix or Amulet of Restoration procs, proc-ready.wav when it's ready again,\r\n"
+                    + "proc-matrix.wav / proc-amulet.wav when your Protective Matrix or Amulet of Restoration procs,\r\n"
+                    + "proc-ready-matrix.wav / proc-ready-amulet.wav / proc-ready-refinery.wav when one is ready again\r\n"
+                    + "(proc.wav and proc-ready.wav still work for all of them),\r\n"
                     + "chat-ping.wav when someone says your name in chat, enchant.wav for enchant alerts set to a built-in sound.\r\n"
                     + (Features.REALM_FEEDS
                         ? "Chat > Events: event.wav for realm events, key-pop.wav for key pops, realm-closed.wav for closing realms,\r\n"
