@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.69
 
-- **Callouts say join:** the dungeon callout now reads like "/p join USE Snake Pit 25% lb". You can turn it off with "Say join" in the callout settings.
+- **Callouts say join:** the dungeon callout now reads like "/p Join USE Snake Pit 25% lb". You can turn it off with "Say Join" in the callout settings.
 
 ## 2.34.68
 

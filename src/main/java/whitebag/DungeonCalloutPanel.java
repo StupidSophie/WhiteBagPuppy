@@ -51,7 +51,7 @@ final class DungeonCalloutPanel extends JPanel {
 
         JPanel extras = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         extras.setOpaque(false);
-        extras.add(check("Say join", "callout.join", true));
+        extras.add(check("Say Join", "callout.join", true));
         extras.add(check("Server (USE)", "callout.server", false));
         extras.add(check("Loot boost (lb)", "callout.loot", true));
         extras.add(check("Dust boost (db)", "callout.dust", false));
