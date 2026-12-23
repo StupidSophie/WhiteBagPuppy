@@ -1100,6 +1100,21 @@ public final class AllTests {
         expect(DungeonCallout.modCalls(java.util.Arrays.asList("SOUVENIRX")).isEmpty(), "a different modifier that only starts the same isn't");
         java.util.Properties p = new java.util.Properties();
         java.util.List<String> mods = java.util.Arrays.asList("MERCA");
+        // 2.34.69: "join" goes after the channel by default
+        expectEq("/p join snake 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "join is there by default");
+        java.util.Properties jp = new java.util.Properties();
+        jp.setProperty("callout.server", "true");
+        jp.setProperty("callout.name", "full");
+        jp.setProperty("callout.loot", "false");
+        jp.setProperty("callout.mods", "false");
+        jp.setProperty("callout.modnames", "false");
+        expectEq("/p join USE Snake Pit", DungeonCallout.call(jp, "Snake Pit", "USEast", mods, 25, 10), "Sophie's example");
+        jp.setProperty("callout.to", "none");
+        expectEq("join USE Snake Pit", DungeonCallout.call(jp, "Snake Pit", "USEast", mods, 25, 10), "no channel still says join");
+        jp.setProperty("callout.name", "none");
+        jp.setProperty("callout.server", "false");
+        expect(DungeonCallout.call(jp, "Snake Pit", "USEast", mods, 25, 10) == null, "join alone isn't a call");
+        p.setProperty("callout.join", "false");
         expectEq("/p snake 25% lb synd", DungeonCallout.call(p, "Snake Pit", "USEast", mods, 25, 10), "the usual call");
         p.setProperty("callout.server", "true");
         p.setProperty("callout.dust", "true");
@@ -1124,7 +1139,7 @@ public final class AllTests {
         expectEq("", DungeonCallout.puppyLine(full), "no line when it won't fit the chat limit");
         for (int k = 0; k < 50; k++) {
             String c = DungeonCallout.build(new java.util.Properties(), "Snake Pit", "USEast", null);
-            expect(c != null && c.length() <= DungeonCallout.MAX && c.startsWith("/p snake "), "a whole call fits: " + c);
+            expect(c != null && c.length() <= DungeonCallout.MAX && c.startsWith("/p join snake "), "a whole call fits: " + c);
         }
     }
 
@@ -1190,7 +1205,7 @@ public final class AllTests {
         java.util.List<String> mods = java.util.Arrays.asList("RESILIENT_4", "VIGOROUS_1", "FRENZIED_1");
         String c = DungeonCallout.call(p, "Deadwater Docks", "EUWest", mods, 3, 25);
         expect(c.contains("Resilient IV, Vigorous I, Frenzied I"), "names every modifier with its tier: " + c);
-        expect(c.startsWith("/g EUW "), "the rest of the call is as before: " + c);
+        expect(c.startsWith("/g join EUW "), "the rest of the call is as before: " + c);
         expectEq(java.util.Arrays.asList("Resilient IV"), DungeonCallout.modNames(java.util.Arrays.asList("RESILIENT_4", "MERCA"), true, true),
                 "one with a call word (synd) isn't named as well");
         expectEq(java.util.Arrays.asList("Resilient"), DungeonCallout.modNames(java.util.Arrays.asList("RESILIENT_4"), true, false), "tiers off");

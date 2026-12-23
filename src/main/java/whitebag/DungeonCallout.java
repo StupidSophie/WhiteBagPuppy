@@ -16,7 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * game and press Enter yourself (the pup never types or sends anything). A little card says it's copied.
  * <p>
  * The nicknames and modifier calls are the ones players use, after RealmHound's dungeon callouts (MIT licence).
- * Settings: callout.on, callout.to (p / g / none), callout.name (short / full / none), callout.server, callout.loot,
+ * Settings: callout.on, callout.to (p / g / none), callout.join ("join" after the channel), callout.name (short / full / none), callout.server, callout.loot,
  * callout.dust, callout.mods, callout.min (smallest boost worth calling, in percent), callout.puppy, callout.toast (the
  * "copied" pop-up in the corner; the log says it either way).
  */
@@ -252,6 +252,8 @@ final class DungeonCallout {
         String to = s.getProperty("callout.to", "p");
         if ("p".equals(to)) parts.add("/p");
         else if ("g".equals(to)) parts.add("/g");
+        // 2.34.69: "/p join USE Snake Pit": says what the call is for (on by default)
+        if (!"false".equals(s.getProperty("callout.join", "true"))) parts.add("join");
         if ("true".equals(s.getProperty("callout.server", "false"))) {
             String sv = serverShort(server);
             if (!sv.isEmpty()) parts.add(sv);
