@@ -129,13 +129,24 @@ final class SleekNav extends JComponent {
         g.setColor(new Color(0xF2F2F4));
         g.fill(Pixel.round(22, 22, 26, 26, 7));
         pup(g, 22, 22, 26);
-        g.setFont(Cute.font(Font.BOLD, 14));
-        g.setColor(INK);
-        g.drawString(AppName.get(), 58, 40);
         g.setFont(Cute.font(Font.PLAIN, 11));
-        g.setColor(MUTED);
         String v = UpdateCheck.VERSION;
-        g.drawString(v, w - 14 - g.getFontMetrics().stringWidth(v), 40);
+        int vw = g.getFontMetrics().stringWidth(v);
+        g.setFont(Cute.font(Font.BOLD, 14));
+        String name = AppName.get();
+        boolean beside = 58 + g.getFontMetrics().stringWidth(name) + 10 + vw <= w - 14;
+        g.setColor(INK);
+        if (beside) { // the version on the right when there's room
+            g.drawString(name, 58, 40);
+            g.setFont(Cute.font(Font.PLAIN, 11));
+            g.setColor(MUTED);
+            g.drawString(v, w - 14 - vw, 40);
+        } else { // a long version (or name) goes under the name, so they never overlap
+            g.drawString(fit(g, name, w - 14 - 58), 58, 33);
+            g.setFont(Cute.font(Font.PLAIN, 11));
+            g.setColor(MUTED);
+            g.drawString(v, 58, 48);
+        }
         // a search box that jumps to the pup's search
         searchHit = new Rectangle(12, 64, w - 24, 36);
         g.setColor(FIELD);
