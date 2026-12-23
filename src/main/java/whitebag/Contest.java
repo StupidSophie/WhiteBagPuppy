@@ -1136,6 +1136,37 @@ final class Contest {
         return num("contest.items", 0);
     }
 
+    // ---------------------------------------------------------------- 2.34.68: the UPE starts on a fresh character
+    static final int FRESH_MAX_LEVEL = 5, FRESH_MAX_FAME = 50;
+
+    /**
+     * What stops a character from being a fresh UPE character (empty if it's fine): level over 5, more than 50 fame,
+     * an older character than the newest one the pup has seen on the account, or a UT/ST worn in the four gear slots.
+     * {@code level} and {@code fame} are -1 when unknown (then they aren't held against it); {@code newestSeen} is the
+     * highest character number seen on the account, -1 if none.
+     */
+    static List<String> freshProblems(int level, int fame, int charId, int newestSeen, List<ItemInfo> worn) {
+        List<String> out = new ArrayList<>();
+        if (level > FRESH_MAX_LEVEL) out.add("Level " + level + " (" + FRESH_MAX_LEVEL + " or less)");
+        if (fame > FRESH_MAX_FAME) out.add(String.format(Locale.ROOT, "Fame %,d (%d or less)", fame, FRESH_MAX_FAME));
+        if (newestSeen > charId) out.add("Not your newest character: #" + charId + " (I've seen #" + newestSeen + ")");
+        for (ItemInfo it : worn) {
+            if (it != null && ("UT".equals(it.rarity) || "ST".equals(it.rarity))) out.add("Wearing " + it.rarity + ": " + it.name);
+        }
+        return out;
+    }
+
+    /** How the character looked when its run started ("level 1, 0 fame"), or "" for runs from before this check. */
+    String fresh() {
+        return p.getProperty("contest.fresh", "").trim();
+    }
+
+    /** Like {@link #pick}, saving how fresh the character was. */
+    void pick(String account, int charId, String name, String cls, String fresh) {
+        pick(account, charId, name, cls);
+        if (fresh != null && !fresh.isEmpty()) p.setProperty("contest.fresh", fresh);
+    }
+
     void pick(String account, int charId, String name, String cls) {
         p.setProperty("contest.account", account == null ? "" : account);
         p.setProperty("contest.charId", String.valueOf(charId));
@@ -1145,6 +1176,7 @@ final class Contest {
         setTotal("0");
         p.setProperty("contest.items", "0");
         p.remove("contest.diedTo");
+        p.remove("contest.fresh");
         have = new HashMap<>();
         last = "";
         write(Collections.singletonList("== " + who() + " started " + new java.util.Date() + " =="));
@@ -1285,6 +1317,7 @@ final class Contest {
             }
             setTotal(String.valueOf(plan[1]));
             p.remove("contest.diedTo");
+            p.remove("contest.fresh");   // the run put back was picked before; how fresh it was isn't known here
             have = null;
             counted = null;
             int items = 0;
@@ -1467,6 +1500,7 @@ final class Contest {
         sb.append(died ? "💀 **RIP " + who + "**" + (to.isEmpty() ? "" : " (killed by " + to + ")") + "\n"
                 : "🏆 **" + who + "'s UPE so far**\n");
         sb.append("**Total: ").append(shownTotal).append(" points** from ").append(shownItems).append(shownItems == 1 ? " item" : " items").append("\n");
+        if (!fresh().isEmpty()) sb.append("✅ Fresh at start: ").append(fresh()).append("\n");
         if (!best.isEmpty()) {
             sb.append("\n**Best drops**\n");
             for (int i = 0; i < Math.min(10, best.size()); i++)

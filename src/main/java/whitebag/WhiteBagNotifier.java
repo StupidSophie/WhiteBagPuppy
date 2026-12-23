@@ -64,12 +64,28 @@ public class WhiteBagNotifier {
             MeTracker.Thing ch = a.me.character();
             if (a.key() == null || charId < 0 || ch == null) return false;
             String name = DpsTracker.cleanName(ch.s(packets.data.enums.StatType.NAME_STAT));
-            contest.pick(a.key(), charId, name, AboutMe.objectName(ch.objectType, ""));
+            int lv = ch.i(packets.data.enums.StatType.LEVEL_STAT, -1), fm = ch.i(packets.data.enums.StatType.CURR_FAME_STAT, -1);
+            String fresh = lv < 0 ? "" : "level " + lv + ", " + Math.max(0, fm) + " fame";
+            contest.pick(a.key(), charId, name, AboutMe.objectName(ch.objectType, ""), fresh);
             settings.setProperty("contest.on", "true");
             saveSettings();
             log("*wags tail* UPE contest character set: " + contest.who() + ". Points start now!");
             refreshContest();
             return true;
+        }
+        public java.util.List<String> notFresh(Account a) {
+            int charId = a.me.charId();
+            MeTracker.Thing ch = a.me.character();
+            if (a.key() == null || charId < 0 || ch == null) return java.util.Collections.emptyList();   // not loaded: pick says so
+            int newest = -1;
+            for (CharacterBags.Char c : CharacterBags.all()) if (a.key().equals(c.account)) newest = Math.max(newest, c.charId);
+            java.util.List<ItemInfo> worn = new java.util.ArrayList<>();
+            for (packets.data.enums.StatType t : new packets.data.enums.StatType[]{packets.data.enums.StatType.INVENTORY_0_STAT,
+                    packets.data.enums.StatType.INVENTORY_1_STAT, packets.data.enums.StatType.INVENTORY_2_STAT, packets.data.enums.StatType.INVENTORY_3_STAT}) {
+                int id = ch.i(t, -1);
+                if (id > 0) worn.add(ItemInfo.of(id));
+            }
+            return Contest.freshProblems(ch.i(packets.data.enums.StatType.LEVEL_STAT, -1), ch.i(packets.data.enums.StatType.CURR_FAME_STAT, -1), charId, newest, worn);
         }
         public void postTotal() { postContestTotal(false); }
         public UpeMini mini() { return upeMini; }

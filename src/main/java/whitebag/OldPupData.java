@@ -25,7 +25,7 @@ final class OldPupData {
 
     /** The settings that say which UPE run is going (the rest of contest.* are preferences, kept as they are). */
     static final String[] RUN_KEYS = {"contest.account", "contest.charId", "contest.name", "contest.class", "contest.total",
-            "contest.items", "contest.started", "contest.diedTo"};
+            "contest.items", "contest.started", "contest.diedTo", "contest.fresh"};
     static final String SETTINGS = "whitebag-notifier.properties";
 
     /** Runs the check; returns a line for the log, or null if there was nothing to do. */
