@@ -19,6 +19,7 @@ public final class AllTests {
         searchCombo();
         eventSearch();
         calloutModNames();
+        divineCodes();
         enchantItemKinds();
         settingsSearch();
         alertSounds();
@@ -1167,5 +1168,16 @@ public final class AllTests {
         expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
         expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
+    }
+
+    /** 2.34.66: rarity codes in either Base64 style (a fresh Divine with empty slots is full of "/" in the standard one). */
+    static void divineCodes() {
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE_w________8="), "web-safe: Divine with one enchant and three empty slots");
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE/w////////8="), "the same in the standard style is Divine too");
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE+wD8AP0A/gA="), "four enchants, standard style");
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE/w////////8"), "standard style without its padding");
+        expectEq(Enchant.NONE, Enchant.of("not a code!"), "rubbish is still no rarity");
+        expectEq(-1, Enchant.unlockedSlots("not a code!"), "and counts as unreadable");
+        expectEq(java.util.Arrays.asList(4095, -1, -1, -1), Enchant.slots("AAIE/w////////8="), "the enchant and empty slots read back");
     }
 }

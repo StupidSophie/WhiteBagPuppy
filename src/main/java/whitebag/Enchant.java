@@ -42,12 +42,8 @@ enum Enchant {
         if (entry == null) return null;
         java.util.List<Integer> out = new java.util.ArrayList<>();
         if (entry.trim().isEmpty()) return out;
-        byte[] b;
-        try {
-            b = Base64.getUrlDecoder().decode(entry.trim());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        byte[] b = decode(entry);
+        if (b == null) return null;
         if (b.length < 3 || b[0] != 0 || b[1] != 2 || b[2] != 4) return null;
         int size = Math.min(b.length, 3 + 8);
         ByteBuffer buf = ByteBuffer.wrap(b, 3, size - 3).order(ByteOrder.LITTLE_ENDIAN);
@@ -61,15 +57,36 @@ enum Enchant {
         return out;
     }
 
+    /**
+     * 2.34.66: the entry's bytes, whichever Base64 style it's in: web-safe (- and _) or standard (+ and /), padded or
+     * not. Null if it's neither. (Only web-safe was read before, so an item whose code had a + or / in it lost its
+     * rarity: a Divine drop with no Divine sound.)
+     */
+    static byte[] decode(String entry) {
+        if (entry == null) return null;
+        String t = entry.trim();
+        if (t.isEmpty()) return new byte[0];
+        try {
+            return Base64.getUrlDecoder().decode(t);
+        } catch (IllegalArgumentException ignored) {
+        }
+        try {
+            return Base64.getDecoder().decode(t);
+        } catch (IllegalArgumentException ignored) {
+        }
+        try {   // missing padding with the standard alphabet
+            String padded = t + "===".substring(0, (4 - t.length() % 4) % 4);
+            return Base64.getDecoder().decode(padded);
+        } catch (IllegalArgumentException ignored) {
+        }
+        return null;
+    }
+
     /** Unlocked enchantment slots, or -1 if the data is missing or unreadable. */
     static int unlockedSlots(String entry) {
         if (entry == null || entry.isEmpty() || entry.length() > 4096) return entry != null && entry.isEmpty() ? 0 : -1;
-        byte[] b;
-        try {
-            b = Base64.getUrlDecoder().decode(entry.trim());
-        } catch (IllegalArgumentException e) {
-            return -1;
-        }
+        byte[] b = decode(entry);
+        if (b == null) return -1;
         if (b.length < 3 || b[0] != 0 || b[1] != 2 || b[2] != 4) return -1;
         int size = Math.min(b.length, 3 + 8);
         if ((size - 3) % 2 != 0) return -1;

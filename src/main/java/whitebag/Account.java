@@ -238,6 +238,8 @@ final class Account {
                 if (LootBook.isShiny(it.id)) shinies.add(it.name);
             }
             if (divine) host.divine(this, d);
+            if (!d.unreadable.isEmpty()) host.log("*tilts head* couldn't read the rarity of " + d.unreadable
+                    + ", so a Divine sound might not play for it. Tick Save debug files and send Sophie enchant-debug.txt if this keeps happening.");
             if (!shinies.isEmpty()) host.shiny(this, d, shinies);
             host.contestBag(this, d); // the contest goes by character number, not by which account the pup thinks this is
             if (lootPage != null) lootPage.changed();

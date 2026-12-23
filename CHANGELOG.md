@@ -6,6 +6,7 @@ Download the latest from [Releases](../../releases/latest).
 ## 2.34.66
 
 - **Fixed:** the Divine item sound often didn't play. It started at the same moment as the bag's own sound, and Windows could drop one of the two. It now plays just after, like the shiny sound, and the diary says "*gasps* a Divine item!" with its name.
+- **Fixed:** some Divine items weren't recognised as Divine at all, so no sound and no Divine tag. The pup only read the game's rarity code in one style; a fresh Divine with empty slots, written in the other style, came out unreadable. Both styles work now. If a rarity code still can't be read, the diary says so, and with Save debug files on the codes go in enchant-debug.txt.
 - **Sounds never step on each other:** the pup's own sounds now play one after another instead of at once, and if Windows is busy for a moment the pup tries again instead of losing the sound. Bag, Divine, shiny and enchant alert sounds all benefit.
 
 ## 2.34.65
