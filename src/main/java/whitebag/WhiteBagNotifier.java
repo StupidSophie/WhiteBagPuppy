@@ -354,7 +354,15 @@ public class WhiteBagNotifier {
                     + (c.escaped ? ", and you got out of there" : ", but you made it") + ". (Me > Characters > All characters > Close calls)");
         }
         @Override public void divine(Account a, BagDrop drop) {
-            if (!"false".equals(settings.getProperty("divine.sound", "true"))) Squeak.playDivine();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (ItemInfo it : drop.items()) if (it.enchant == Enchant.DIVINE) names.add(it.name);
+            log((accounts.size() > 1 ? a.prefix() : "") + "*gasps* a Divine item! " + String.join(", ", names)
+                    + (drop.mapName == null || drop.mapName.isEmpty() ? "" : " in " + drop.mapName) + ".");
+            if (!"false".equals(settings.getProperty("divine.sound", "true"))) {
+                // 2.34.66: after the bag's own sound, like the shiny and enchant alert sounds. Started together, Windows
+                // could drop one of them (Java couldn't open a second sound while the first was starting), and it was this one.
+                new javax.swing.Timer(1000, e -> Squeak.playDivine()) {{ setRepeats(false); }}.start();
+            }
         }
         @Override public void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*sparkly zoomies* SHINY! " + String.join(", ", shinies) + " in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "! (Loot > Collection > Shinies)");

@@ -697,24 +697,41 @@ final class Squeak {
         return out;
     }
 
+    /**
+     * 2.34.66: the pup's own sounds play one after another, never two at once. Started together (a bag, then its
+     * Divine chime), Windows could refuse the second, and that sound was lost.
+     */
+    private static final java.util.concurrent.ExecutorService PLAYER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "squeak");
+        t.setDaemon(true);
+        return t;
+    });
+
     private static void playAsync(byte[] raw, boolean beepIfNoAudio) {
         if (volume <= 0) return;
         byte[] data = atVolume(raw, volume);
-        Thread t = new Thread(() -> {
-            try {
-                AudioFormat fmt = new AudioFormat(RATE, 16, 1, true, false);
-                try (SourceDataLine line = AudioSystem.getSourceDataLine(fmt)) {
-                    line.open(fmt, data.length);
-                    line.start();
-                    line.write(data, 0, data.length);
-                    line.drain();
+        PLAYER.execute(() -> {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    AudioFormat fmt = new AudioFormat(RATE, 16, 1, true, false);
+                    try (SourceDataLine line = AudioSystem.getSourceDataLine(fmt)) {
+                        line.open(fmt, data.length);
+                        line.start();
+                        line.write(data, 0, data.length);
+                        line.drain();
+                    }
+                    return;
+                } catch (Throwable e) {
+                    if (attempt == 0) {   // the sound device was busy for a moment: try once more
+                        try {
+                            Thread.sleep(150);
+                        } catch (InterruptedException ie) {
+                            return;
+                        }
+                    } else if (beepIfNoAudio) Toolkit.getDefaultToolkit().beep();
                 }
-            } catch (Throwable e) {
-                if (beepIfNoAudio) Toolkit.getDefaultToolkit().beep();
             }
-        }, "squeak");
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
     /** Kept for tests: the squeak at normal pitch. */
