@@ -83,6 +83,7 @@ public class BagTracker {
      */
     public void register(Bus bus) {
         bus.register(PacketType.MAPINFO, this::onMapInfo);
+        bus.register(PacketType.INVDROP, this::onYouDropped);
         bus.register(PacketType.CREATE_SUCCESS, this::onCreateSuccess);
         bus.register(PacketType.UPDATE, this::onUpdate);
         bus.register(PacketType.NEWTICK, this::onNewTick);
@@ -195,10 +196,56 @@ public class BagTracker {
         }
     }
 
+    /** 2.34.66: items you dropped from your inventory just now ({item type, when in ms}), so their bag isn't news. */
+    private final java.util.List<long[]> youDropped = new java.util.ArrayList<>();
+    static final long YOU_DROPPED_MS = 6000;
+
+    /** You dropped an item (your game says which): remembered for a few seconds. */
+    private synchronized void onYouDropped(Packet packet) {
+        packets.outgoing.InvDropPacket p = (packets.outgoing.InvDropPacket) packet;
+        if (p.slotObject == null || p.slotObject.objectType <= 0) return;
+        youDropped.add(new long[]{p.slotObject.objectType, System.currentTimeMillis()});
+    }
+
+    /**
+     * True if every item in the bag is one you dropped from your inventory in the last few seconds (each drop counts
+     * for one item): that bag is yours, not loot, so no Divine chime or enchant alert for it.
+     */
+    static boolean allYours(java.util.List<Integer> items, java.util.List<long[]> dropped, long now) {
+        if (items.isEmpty()) return false;
+        java.util.List<long[]> left = new java.util.ArrayList<>();
+        for (long[] d : dropped) if (now - d[1] <= YOU_DROPPED_MS) left.add(d);
+        for (int id : items) {
+            long[] hit = null;
+            for (long[] d : left) if (d[0] == id) {
+                hit = d;
+                break;
+            }
+            if (hit == null) return false;
+            left.remove(hit);
+        }
+        return true;
+    }
+
     /** A quiet bag's items are in: handed over (off this lock, like other bags) for its checks. */
     private synchronized void flushQuiet(int objectId) {
         BagDrop q = quietPending.remove(objectId);
         if (q == null) return;
+        long now = System.currentTimeMillis();
+        youDropped.removeIf(d -> now - d[1] > YOU_DROPPED_MS);
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (ItemInfo it : q.items()) ids.add(it.id);
+        if (allYours(ids, youDropped, now)) {   // you dropped it yourself: those drops are used up by this bag
+            for (int id : ids) {
+                for (java.util.Iterator<long[]> it = youDropped.iterator(); it.hasNext(); ) {
+                    if (it.next()[0] == id) {
+                        it.remove();
+                        break;
+                    }
+                }
+            }
+            return;
+        }
         if (q.mapName == null || q.mapName.isEmpty()) q.mapName = guessedMap;
         java.util.function.Consumer<BagDrop> c = onQuietBag;
         if (c != null) timer.execute(() -> {

@@ -1216,5 +1216,35 @@ public final class AllTests {
         expectEq(0, normal.size(), "but never posted or logged");
         expectEq(Enchant.DIVINE, quiet.get(0).items().get(0).enchant, "and its Divine is found");
         expectEq("Purple", quiet.get(0).shownName(), "and called a purple bag");
+
+        // you drop that Divine from your inventory: its brown bag isn't news
+        java.lang.reflect.Method youDrop = BagTracker.class.getDeclaredMethod("onYouDropped", packets.Packet.class);
+        youDrop.setAccessible(true);
+        packets.outgoing.InvDropPacket drop = new packets.outgoing.InvDropPacket();
+        drop.slotObject = new packets.data.SlotObjectData();
+        drop.slotObject.objectType = 2655;
+        youDrop.invoke(t, drop);
+        o.objectType = 1280;              // a brown bag
+        o.status.objectId = 4343;
+        up.invoke(t, u);
+        gone.drops = new int[]{4343};
+        up.invoke(t, gone);
+        Thread.sleep(400);
+        expectEq(1, quiet.size(), "a bag of just what you dropped is ignored (no Divine chime)");
+        // the next bag with that item, not one you dropped (your drop is used up), is still news
+        o.status.objectId = 4444;
+        up.invoke(t, u);
+        gone.drops = new int[]{4444};
+        up.invoke(t, gone);
+        for (int i = 0; i < 40 && quiet.size() < 2; i++) Thread.sleep(50);
+        expectEq(2, quiet.size(), "a Divine you didn't drop still chimes");
+
+        long now = 100_000;
+        java.util.List<long[]> dropped = new java.util.ArrayList<>();
+        dropped.add(new long[]{10, now - 1000});
+        expect(BagTracker.allYours(java.util.Arrays.asList(10), dropped, now), "the item you dropped a second ago");
+        expect(!BagTracker.allYours(java.util.Arrays.asList(10, 11), dropped, now), "a bag with something else in it too is news");
+        expect(!BagTracker.allYours(java.util.Arrays.asList(10, 10), dropped, now), "two of it, but you dropped one");
+        expect(!BagTracker.allYours(java.util.Arrays.asList(10), dropped, now + BagTracker.YOU_DROPPED_MS + 2000), "long after your drop it's news again");
     }
 }
