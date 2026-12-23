@@ -102,6 +102,15 @@ final class Account {
     final int[] unread = new int[16];
 
     final BagTracker bags;
+    /** 2.34.67: the dungeon where a boss's Mark last dropped for you this run (null if none). */
+    private volatile String markMap;
+
+    /** True if a Mark dropped in the dungeon this run was in. */
+    static boolean markOnRun(String markMap, String runMap) {
+        if (markMap == null || runMap == null) return false;
+        String a = FameDungeons.dungeonOf(markMap), b = FameDungeons.dungeonOf(runMap);
+        return a != null && a.equals(b);
+    }
     final ChatLog chat;
     final DpsTracker dps;
     final MeTracker me;
@@ -232,6 +241,17 @@ final class Account {
                     + ", so a Divine sound might not play for it. Tick Save debug files and send Sophie enchant-debug.txt if this keeps happening.");
         };
         bags.onAnyBag = d -> {
+            // 2.34.67: a dungeon boss's Mark in your bag proves the boss died (from RealmHound #21/#97)
+            try {
+                for (ItemInfo it : d.items()) {
+                    if (it.name != null && it.name.startsWith("Mark of ") && !bags.droppedRecently(it.id)
+                            && FameDungeons.dungeonOf(d.mapName) != null) {
+                        markMap = d.mapName;
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
             // anything you'd never looted before? (checked before this bag is logged)
             try {
                 java.util.List<LootStats.Entry> mineBefore = new java.util.ArrayList<>();
@@ -487,12 +507,17 @@ final class Account {
             // a dungeon's boss died on this character: tick it for the fame bonuses
             boolean bossDied = false;
             for (DpsTracker.Board b : boards) if (b.killed && b.kind == DpsTracker.Kind.BOSS) bossDied = true;
+            // 2.34.67: the pup missed the boss dying (lag, a nexus) but its Mark dropped for you here: that counts
+            String mark = markMap;
+            markMap = null;
+            boolean byMark = !bossDied && markOnRun(mark, run.mapName);
             int cid = me.charId();
-            if (bossDied && key != null && cid >= 0) {
+            if ((bossDied || byMark) && key != null && cid >= 0) {
                 MeTracker.Thing ch = me.character();
                 if (ch != null) FameDungeons.name(key, cid, AboutMe.objectName(ch.objectType, "Character"));
                 String first = FameDungeons.completed(key, cid, run.mapName);
-                if (first != null) host.log(prefix() + "*proud wag* first " + first + " on this character! (Me > Fame > Fame Bonuses)");
+                if (first != null) host.log(prefix() + "*proud wag* first " + first + " on this character!"
+                        + (byMark ? " (I missed the boss dying, but its Mark dropped for you.)" : "") + " (Me > Fame > Fame Bonuses)");
                 if (fameBonusPage != null) fameBonusPage.changed();
             }
             if (killsPage != null) killsPage.changed();

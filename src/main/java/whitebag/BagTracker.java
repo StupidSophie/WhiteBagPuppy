@@ -207,6 +207,13 @@ public class BagTracker {
         youDropped.add(new long[]{p.slotObject.objectType, System.currentTimeMillis()});
     }
 
+    /** 2.34.67: true if you dropped this item from your inventory in the last few seconds. */
+    synchronized boolean droppedRecently(int itemId) {
+        long now = System.currentTimeMillis();
+        for (long[] d : youDropped) if (d[0] == itemId && now - d[1] <= YOU_DROPPED_MS) return true;
+        return false;
+    }
+
     /**
      * True if every item in the bag is one you dropped from your inventory in the last few seconds (each drop counts
      * for one item): that bag is yours, not loot, so no Divine chime or enchant alert for it.
