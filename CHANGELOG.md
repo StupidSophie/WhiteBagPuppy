@@ -8,7 +8,10 @@ Download the latest from [Releases](../../releases/latest).
 - **Two new looks, Midnight and Mono:** Settings > Look and sounds > Look now has four choices: Plushie (the usual), Glass, Midnight and Mono. The usual look stays exactly as it was. Midnight and Mono are always dark, whatever the Dark mode switch says.
   - **Midnight:** a clean, pro-tool look. A slim sidebar has the pup's name and version, a search box, each page with its count of new things, and your watching status at the bottom. Home has a strip of today's numbers, an Activity list (drops, Divines, UPE points and runs, with All / White / Divine / UPE filters), and a column with the bags you watch (with switches), your UPE and your cooldowns.
   - **Mono:** black and white with one pink accent. A bar across the top has the pages, your status and a Pause button. Home has big numbers, a quiet Latest list with times down the side, bag pills, the UPE and your cooldowns.
+  - Both fit narrow windows: the navigation shrinks to icons and Home stacks its column under the list.
   - Both keep the diary under Home, and every other page takes on the look's colours, flat outlined cards and the clean Outfit font.
+
+- **Fixed:** fight cards on a narrow window. The gear column moves left or steps aside instead of running into the damage, the podium's gear tiles shrink to stay on their steps, and Moments drop under their heading when there's no room beside it.
 
 ## 2.34.70
 

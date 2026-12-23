@@ -1225,6 +1225,14 @@ final class LogTabs {
         private List<int[]> placePills(List<String[]> pills, int start) {
             List<int[]> out = new ArrayList<>();
             int w = innerWidth(), x = start, line = 0;
+            // 2.34.71: on a narrow page the pills go under the heading instead of beside it, so the widest still fits
+            int widest = 0;
+            for (String[] p : pills) widest = Math.max(widest, pillWidth(p[1], p[2]));
+            if (!pills.isEmpty() && start + widest > w) {
+                start = 0;
+                x = 0;
+                line = 1;
+            }
             for (String[] p : pills) {
                 int pw = pillWidth(p[1], p[2]);
                 if (x > start && x + pw > w) {
@@ -1528,7 +1536,8 @@ final class LogTabs {
                 FontMetrics nf = g.getFontMetrics();
                 String num = String.valueOf(place + 1);
                 g.drawString(num, mid - nf.stringWidth(num) / 2, st + (place == 0 ? 38 : 32));
-                drawGear(g, r, idx, mid, st + (place == 0 ? 52 : 44), 30, Color.WHITE);
+                int gb = Math.max(14, Math.min(30, (sw - 12) / 4 - 4)); // 2.34.71: smaller tiles on a narrow page, so they stay on the step
+                drawGear(g, r, idx, mid, st + (place == 0 ? 52 : 44), gb, Color.WHITE);
                 // the player standing on it
                 g.setFont(Cute.font(Font.PLAIN, 12));
                 FontMetrics mf = g.getFontMetrics();
@@ -1708,13 +1717,23 @@ final class LogTabs {
                 xShare = (guard ? xGuard - 90 : xGuard);
                 xDmg = xShare - 70;
             }
+            // 2.34.71: on a narrow page the gear moves left (the name gets less room), or steps aside, so it never
+            // runs into the damage
+            int gearW = 4 * (ICON + 2 + 4) - 4, dmgLeft = xDmg - 66;
+            int gearX = 250, nameEnd = 240;
+            if (gearX + gearW + 8 > dmgLeft) {
+                gearX = dmgLeft - 8 - gearW;
+                nameEnd = gearX - 10;
+            }
+            boolean showGear = nameEnd >= 140;
+            if (!showGear) nameEnd = Math.min(240, dmgLeft - 8);
             g.setFont(Cute.font(Font.BOLD, 10));
             g.setColor(Pixel.MUTED);
             FontMetrics hf = g.getFontMetrics();
             int hy = y + 18;
             g.drawString("#", 18, hy);
             g.drawString("PLAYER", 50, hy);
-            g.drawString("GEAR", 250, hy);
+            if (showGear) g.drawString("GEAR", gearX, hy);
             rightText(g, hf, "DAMAGE", xDmg, hy);
             rightText(g, hf, "SHARE", xShare, hy);
             if (!narrow) {
@@ -1767,10 +1786,10 @@ final class LogTabs {
                 }
                 g.setFont(Cute.font(Font.BOLD, 13));
                 g.setColor(r.you ? Pixel.PINK_INK : Pixel.INK);
-                String name = fit(g, r.name, 240 - nx - 4);
+                String name = fit(g, r.name, nameEnd - nx - 4);
                 g.drawString(name, nx, cy - 1);
                 int tx = nx + g.getFontMetrics().stringWidth(name) + 6;
-                if (r.goneMs > 0 && tx < 236) {
+                if (r.goneMs > 0 && tx < nameEnd - 4) {
                     g.setFont(Cute.font(Font.BOLD, 9));
                     g.setColor(r.died ? hurt() : Pixel.MUTED);
                     g.drawString(r.died ? "DIED" : "LEFT", tx, cy - 2);
@@ -1779,9 +1798,9 @@ final class LogTabs {
                 if (!cls.isEmpty()) {
                     g.setFont(Cute.font(Font.PLAIN, 11));
                     g.setColor(Pixel.MUTED);
-                    g.drawString(cls, nx, cy + 13);
+                    g.drawString(fit(g, cls, nameEnd - nx - 4), nx, cy + 13);
                 }
-                drawGearAt(g, r, i, 250, cy - ICON / 2, ICON + 2, card());
+                if (showGear) drawGearAt(g, r, i, gearX, cy - ICON / 2, ICON + 2, card());
                 // numbers
                 g.setFont(Cute.heavy(13));
                 FontMetrics df = g.getFontMetrics();
