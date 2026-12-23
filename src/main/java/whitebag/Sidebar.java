@@ -213,11 +213,11 @@ final class Sidebar extends JComponent {
         }
         int[] plan = plan();
         Rectangle pn = panel();
-        int pr = Theme.MIDNIGHT ? 14 : 30;
+        int pr = Theme.SLEEK ? 14 : 30;
         Pixel.shadow(g, pn.x, pn.y, pn.width, pn.height, pr);
         g.setColor(Theme.GLASS ? Pixel.sheetFill : Pixel.SHEET);
         g.fill(Pixel.round(pn.x, pn.y, pn.width, pn.height, pr));
-        if (Theme.MIDNIGHT) { // a hairline edge
+        if (Theme.SLEEK) { // a hairline edge
             g.setColor(Pixel.LINE);
             g.setStroke(new BasicStroke(1f));
             g.draw(Pixel.round(pn.x + 0.5, pn.y + 0.5, pn.width - 1, pn.height - 1, pr));
@@ -297,11 +297,11 @@ final class Sidebar extends JComponent {
     }
 
     private void drawItem(Graphics2D g, Rectangle r, String label, int index, boolean on, boolean over, int unread, int itemH) {
-        double rad = Theme.MIDNIGHT ? 10 : Math.min(22, r.height / 2.0);
-        if (on && Theme.MIDNIGHT) { // a quiet raised tile, the icon and words in white
+        double rad = Theme.SLEEK ? 10 : Math.min(22, r.height / 2.0);
+        if (on && Theme.SLEEK) { // a quiet raised tile, the icon and words in white
             g.setColor(new Color(255, 255, 255, 18));
             g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
-        } else if (over && Theme.MIDNIGHT) {
+        } else if (over && Theme.SLEEK) {
             g.setColor(new Color(255, 255, 255, 9));
             g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
         } else if (on && Theme.GLASS) { // the Glass look: a white tile that lifts off, with the icon in pink

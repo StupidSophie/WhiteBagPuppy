@@ -286,7 +286,7 @@ final class Doctor {
     static String debugInfo(Host h, Properties settings, String log, List<String> accounts) {
         StringBuilder b = new StringBuilder();
         b.append("White Bag Puppy debug info (").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date())).append(")\n");
-        b.append("Version: ").append(UpdateCheck.VERSION).append(Theme.MIDNIGHT ? ", Midnight" : Theme.GLASS ? ", Glass" : ", Plushie").append(Theme.DARK ? ", dark" : ", light").append('\n');
+        b.append("Version: ").append(UpdateCheck.VERSION).append(Theme.MONO ? ", Mono" : Theme.MIDNIGHT ? ", Midnight" : Theme.GLASS ? ", Glass" : ", Plushie").append(Theme.DARK ? ", dark" : ", light").append('\n');
         b.append("System: ").append(System.getProperty("os.name")).append(' ').append(System.getProperty("os.version"))
                 .append(", Java ").append(System.getProperty("java.version")).append(" (").append(System.getProperty("os.arch")).append(")\n");
         b.append("Running from: ").append(redact(new File("").getAbsolutePath())).append(Updater.runningJar() == null ? " (not the jar)" : "").append('\n');

@@ -27,7 +27,11 @@ final class Theme {
      * font. Always dark, whatever the Dark mode switch says. "theme.look=midnight".
      */
     static final boolean MIDNIGHT = "midnight".equals(LOOK);
-    static final boolean DARK = MIDNIGHT || "true".equalsIgnoreCase(SAVED.getProperty("theme.dark", "false").trim());
+    /** 2.34.71: the Mono look: black and white with one pink accent, big thin numbers, a top bar instead of a sidebar. */
+    static final boolean MONO = "mono".equals(LOOK);
+    /** Midnight or Mono: the sleek looks, with their own navigation and Home page (see SleekNav, SleekHome). */
+    static final boolean SLEEK = MIDNIGHT || MONO;
+    static final boolean DARK = SLEEK || "true".equalsIgnoreCase(SAVED.getProperty("theme.dark", "false").trim());
     /**
      * The Glass look (2.33, picked on Settings): frosted see-through cards over a soft pink, lilac and peach glow, the
      * modern Outfit font and pink-to-lilac buttons. "theme.look=glass"; anything else is the Plushie look.
@@ -91,8 +95,13 @@ final class Theme {
     /** The Midnight look's own colours for the main surfaces and text (by their light-mode colour). */
     private static final Map<Integer, Integer> MIDNIGHT_MAP = new HashMap<>();
 
+    /** The sleek looks' surfaces: {page, card, raised, line, strong, ink, muted}. */
+    static final int[] SLEEK_COLOURS = MONO ? new int[]{0x0A0A0A, 0x111111, 0x1A1A1A, 0x262626, 0x333333, 0xEDEDED, 0x8A8A8A}
+            : new int[]{0x0B0C10, 0x111319, 0x16181F, 0x1F222B, 0x2A2D38, 0xE6E7EB, 0x8B8F9C};
+
     static {
-        int page = 0x0B0C10, card = 0x111319, raised = 0x16181F, line = 0x1F222B, strong = 0x2A2D38, ink = 0xE6E7EB, muted = 0x8B8F9C;
+        int page = SLEEK_COLOURS[0], card = SLEEK_COLOURS[1], raised = SLEEK_COLOURS[2], line = SLEEK_COLOURS[3], strong = SLEEK_COLOURS[4],
+                ink = SLEEK_COLOURS[5], muted = SLEEK_COLOURS[6];
         for (int k : new int[]{0xF3EFFF, 0xE9E2F3, 0xFFF4F7, 0xF6F2FB}) MIDNIGHT_MAP.put(k, page);          // pages
         for (int k : new int[]{0xFFFFFF, 0xEFE8F7}) MIDNIGHT_MAP.put(k, card);                              // cards, sidebar
         for (int k : new int[]{0xF7F4FF, 0xFAF8FF, 0xFFF9FB, 0xF4F2F7, 0xF1ECF7, 0xE9E1F4, 0xF1EBFB}) MIDNIGHT_MAP.put(k, raised); // tiles, fields
@@ -115,7 +124,7 @@ final class Theme {
         float[] hsl = hsl(n);
         // dark and greyish colours (surfaces, lines, quiet tiles) become neutral cool greys; bright accents stay
         if (hsl[2] < 0.32f || hsl[1] < 0.45f) {
-            Color out = fromHsl(0.63f, Math.min(hsl[1], 0.10f), hsl[2] < 0.32f ? hsl[2] * 0.72f : hsl[2]);
+            Color out = fromHsl(0.63f, MONO ? 0f : Math.min(hsl[1], 0.10f), hsl[2] < 0.32f ? hsl[2] * 0.72f : hsl[2]);
             return new Color(out.getRed(), out.getGreen(), out.getBlue(), a);
         }
         return n;
@@ -199,7 +208,7 @@ final class Theme {
 
     /** This colour as it should look in the current mode and accent colour. */
     static Color c(Color col) {
-        if (MIDNIGHT && col != null) return midnight(col);
+        if (SLEEK && col != null) return midnight(col);
         if (GLASS && !DARK && col != null) {
             Integer g = GLASS_MAP.get(col.getRGB() & 0xFFFFFF);
             if (g != null) col = new Color((col.getAlpha() << 24) | g, true);
@@ -220,9 +229,13 @@ final class Theme {
                 {0xFFA27F, 0xD9714D, 0xFFB49A, 0xFFE8DF}, // peach
                 {0x6FB6F2, 0x3F86C9, 0x8CC6F6, 0xE0EFFD}}; // sky
         int row = ACCENT == Accent.PINK ? 1 : ACCENT == Accent.MINT ? 2 : ACCENT == Accent.PEACH ? 3 : ACCENT == Accent.SKY ? 4 : 0;
+        if (SLEEK) { // the sleek looks have their own soft pink: Midnight's dusty rose, Mono's hot pink
+            int[] p = MONO ? new int[]{0xFF6FAE, 0xD94A8A, 0xFF9CC7, 0x2A1520} : new int[]{0xE7A3C4, 0xC27699, 0xF2C3D9, 0x2A1E26};
+            return new Color(p[which]);
+        }
         // The Glass look keeps its frosted rose/lilac surfaces, but the chosen accent must still recolour controls.
         if (DARK && which == 3) { // the soft tint at night: a little of the colour on the dark card
-            Color m = new Color(t[row][0]), card = new Color(MIDNIGHT ? 0x111319 : 0x262036);
+            Color m = new Color(t[row][0]), card = new Color(0x262036);
             return new Color((m.getRed() * 22 + card.getRed() * 78) / 100, (m.getGreen() * 22 + card.getGreen() * 78) / 100,
                     (m.getBlue() * 22 + card.getBlue() * 78) / 100);
         }

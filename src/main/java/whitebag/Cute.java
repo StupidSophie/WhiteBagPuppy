@@ -68,7 +68,7 @@ final class Cute {
     }
 
     /** Outfit (modern and round) for the Glass look: {medium, semibold, bold}, or null. */
-    private static final Font[] OUTFIT = Theme.GLASS || Theme.MIDNIGHT ? loadOutfit() : null;
+    private static final Font[] OUTFIT = Theme.GLASS || Theme.SLEEK ? loadOutfit() : null;
 
     private static Font[] loadOutfit() {
         String[] files = {"Outfit-Medium.ttf", "Outfit-SemiBold.ttf", "Outfit-Bold.ttf"};

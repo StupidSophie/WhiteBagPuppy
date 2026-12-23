@@ -168,6 +168,11 @@ public class WhiteBagNotifier {
     private JLabel pageTitle, greeting;
     /** Settings > the Glass look switch (2.33). */
     private JComponent lookPicker;
+    /** 2.34.71: the sleek looks' Home page and navigation (null in the Plushie and Glass looks). */
+    private JPanel sleekSlot;
+    private SleekNav sleekNav;
+    /** When watching started, for the sleek looks' status line (0 when asleep). */
+    private volatile long sleekWatchStart;
     private JPanel switchSlot;
     private JTextField searchBox;
     private JPanel topBar, titleRow, findBox;
@@ -283,6 +288,8 @@ public class WhiteBagNotifier {
             if (!shards.isEmpty()) why = why.isEmpty() ? Contest.shardLines(shards) : why + "\n" + Contest.shardLines(shards);
             if (!chests.isEmpty()) why = why.isEmpty() ? Contest.chestLines(chests) : why + "\n" + Contest.chestLines(chests);
             if (sum > 0) log("*BARK!* UPE +" + sum + " points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
+            if (sum > 0) ActivityFeed.add(items, drop.bagName + " bag · " + (drop.mapName == null || drop.mapName.isEmpty() ? "?" : drop.mapName)
+                    + " · total " + contest.total(), ActivityFeed.Kind.UPE, "UPE +" + sum, new Color(0xE0A93B));
             String url = BiscuitLinks.upeUrl(settings);
             if (url.isEmpty()) return;
             // its own post for the contest channel (the normal bag post, if any, goes to your usual webhook)
@@ -372,6 +379,8 @@ public class WhiteBagNotifier {
         @Override public void divine(Account a, BagDrop drop) {
             java.util.List<String> names = new java.util.ArrayList<>();
             for (ItemInfo it : drop.items()) if (it.enchant == Enchant.DIVINE) names.add(it.name);
+            ActivityFeed.add(String.join(", ", names), drop.shownName() + " bag" + (drop.mapName == null || drop.mapName.isEmpty() ? "" : " · " + drop.mapName),
+                    ActivityFeed.Kind.DIVINE, "Divine", new Color(0xA784F0));
             log((accounts.size() > 1 ? a.prefix() : "") + "*gasps* a Divine item! " + String.join(", ", names)
                     + " (" + drop.shownName().toLowerCase(java.util.Locale.ROOT) + " bag"
                     + (drop.mapName == null || drop.mapName.isEmpty() ? "" : ", " + drop.mapName) + ").");
@@ -1752,14 +1761,14 @@ public class WhiteBagNotifier {
         });
         // 2.33: the Glass look; 2.34.71: the Midnight look. Pick one (the usual Plushie look, Glass or Midnight); like
         // dark mode it needs a restart
-        String[] looks = {"plushie", "glass", "midnight"};
-        int lookNow = Theme.MIDNIGHT ? 2 : Theme.GLASS ? 1 : 0;
-        lookPicker = new LogTabs.Segments(new String[]{"Plushie (the usual)", "Glass", "Midnight"}, lookNow, i -> {
+        String[] looks = {"plushie", "glass", "midnight", "mono"};
+        int lookNow = Theme.MONO ? 3 : Theme.MIDNIGHT ? 2 : Theme.GLASS ? 1 : 0;
+        lookPicker = new LogTabs.Segments(new String[]{"Plushie (the usual)", "Glass", "Midnight", "Mono"}, lookNow, i -> {
             settings.setProperty("theme.look", looks[i]);
             if (i != 1 && "GLOW".equals(settings.getProperty("background.preset"))) settings.remove("background.preset");
             saveSettings();
             if (i == lookNow) return;
-            String name = i == 2 ? "Midnight" : i == 1 ? "Glass" : "Plushie";
+            String name = i == 3 ? "Mono" : i == 2 ? "Midnight" : i == 1 ? "Glass" : "Plushie";
             int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to the " + name + " look.\nRestart now?",
                     "Look", JOptionPane.YES_NO_OPTION);
             if (ok == JOptionPane.YES_OPTION) restartPup();
@@ -1889,7 +1898,7 @@ public class WhiteBagNotifier {
         section(home, dark, 6);
         section(home, Pixel.label("Look"), 12);
         section(home, lookPicker, 4);
-        section(home, Pixel.note("Midnight is a clean, flat, near-black look. It's always dark, whatever Dark mode says."), 4);
+        section(home, Pixel.note("Midnight: a clean pro-tool look with a slim sidebar. Mono: black and white with one pink accent and a bar across the top. Both are always dark."), 4);
         section(home, Pixel.label("Accent colour"), 12);
         JPanel accents = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         accents.setOpaque(false);
@@ -2727,7 +2736,13 @@ public class WhiteBagNotifier {
         JPanel hooks = new JPanel();
         hooks.setLayout(new BoxLayout(hooks, BoxLayout.Y_AXIS));
         hooks.setOpaque(false);
-        homeGroup = new GroupPage(new String[]{"Watch", "Settings"}, home, hooks);
+        // 2.34.71: the sleek looks have their own Home page (filled in once the diary exists, below)
+        if (Theme.SLEEK) {
+            sleekSlot = new JPanel(new BorderLayout());
+            sleekSlot.setOpaque(false);
+            sleekSlot.putClientProperty("pixel.bare", true);
+        }
+        homeGroup = new GroupPage(new String[]{"Watch", "Settings"}, Theme.SLEEK ? sleekSlot : home, hooks);
         sheet.add(homeGroup, "home");
         // 2.34.63: Alerts: enchant alerts and the dungeon callout, one page each
         JPanel enchantPage = new JPanel();
@@ -3139,6 +3154,7 @@ public class WhiteBagNotifier {
         diary.setAlignmentX(Component.LEFT_ALIGNMENT);
         home.add(Box.createVerticalStrut(16));
         home.add(diary);
+        if (Theme.SLEEK) sleekSlot.add(new SleekHome(sleekCtl()), BorderLayout.CENTER);
 
         // Scroll the whole window when it's smaller than its contents (small screens, display scaling).
         JScrollPane windowScroll = new JScrollPane(root);
@@ -3166,7 +3182,19 @@ public class WhiteBagNotifier {
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); },
                 this::petBiscuit, () -> settings.getProperty("pup.pets", "0"));
         sidebar.onStatusClick = () -> connectionCheck(null);
-        backdrop.add(sidebar, BorderLayout.WEST);
+        if (Theme.SLEEK) { // 2.34.71: the sleek looks' own navigation instead of the sidebar
+            sleekNav = new SleekNav(Theme.MONO ? SleekNav.Mode.TOP : SleekNav.Mode.SIDE, tabs,
+                    new String[]{"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"},
+                    () -> tabs.selected() == 0 && homeGroup.shown() == 1, () -> processor != null,
+                    () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); },
+                    () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
+                    () -> { if (processor == null) startSniffer(); else stopSniffer(); },
+                    () -> { if (findBox != null) findBox.requestFocusInWindow(); },
+                    this::sleekStatusLine, header::currentFrame);
+            backdrop.add(sleekNav, Theme.MONO ? BorderLayout.NORTH : BorderLayout.WEST);
+        } else {
+            backdrop.add(sidebar, BorderLayout.WEST);
+        }
         // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
         backdrop.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
@@ -3395,6 +3423,7 @@ public class WhiteBagNotifier {
         processor.setDaemon(true);
         processor.start();
         startButton.setText("Stop watching");
+        sleekWatchStart = System.currentTimeMillis();
         header.setWatching(true);
         status.set(bagsToday == 0 ? "Watching" : foundText(), true);
         log("*sniff sniff* watching for bags. If you're already in game, change area once (the Nexus works) so I can catch up.");
@@ -3470,6 +3499,7 @@ public class WhiteBagNotifier {
         }
         processor = null;
         startButton.setText("Start watching");
+        sleekWatchStart = 0;
         header.setWatching(false);
         status.set("Asleep", false);
         log("*curls up* nap time~ zzz");
@@ -3494,6 +3524,10 @@ public class WhiteBagNotifier {
         if (overlay != null) overlay.noteBag(drop);
         SwingUtilities.invokeLater(() -> header.setLastWhite(lastDrop("white")));
         String items = String.join(", ", drop.itemNames());
+        boolean whiteBag = drop.type == BagType.WHITE || drop.type == BagType.BOOSTED_WHITE;
+        ActivityFeed.add(items.isEmpty() ? drop.bagName + " bag" : items,
+                drop.bagName + " bag · " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + (drop.newToCollection.isEmpty() ? "" : " · new for you"),
+                whiteBag ? ActivityFeed.Kind.WHITE : ActivityFeed.Kind.BAG, whiteBag ? "White" : drop.bagName, new Color(drop.type.color));
         log((accounts.size() > 1 ? account.prefix() : "") + "*BARK BARK!* " + drop.bagName + " bag in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "!!" + (items.isEmpty() ? "" : " " + items)
                 + (drop.note == null ? "" : "\n    " + drop.note)
                 + (drop.newToCollection.isEmpty() ? "" : "\n    *gasp* new for your collection: " + String.join(", ", drop.newToCollection) + "!"), account);
@@ -3939,7 +3973,9 @@ public class WhiteBagNotifier {
         if (pageTitle == null || tabs == null) return;
         int t = tabs.selected();
         boolean homeWatch = !setupShowing && t == 0 && (homeGroup == null || homeGroup.shown() == 0);
-        if (homeWatch) {
+        if (homeWatch && Theme.SLEEK) {
+            pageTitle.setText("Home");
+        } else if (homeWatch) {
             String pup = Integer.toHexString(Pixel.PRIMARY.getRGB() & 0xFFFFFF);
             while (pup.length() < 6) pup = "0" + pup;
             pageTitle.setText("<html>Who's a good <font color='#" + pup + "'>pup</font>?</html>");
@@ -3947,7 +3983,7 @@ public class WhiteBagNotifier {
         } else {
             pageTitle.setText(setupShowing ? "Welcome!" : t == 0 && homeGroup != null && homeGroup.shown() == 1 ? "Settings" : t < TITLES.length ? TITLES[t] : tabNames[t]);
         }
-        greeting.setVisible(homeWatch);
+        greeting.setVisible(homeWatch && !Theme.SLEEK);
         Component shown = null;
         for (Component c : sheet.getComponents()) if (c.isVisible()) shown = c;
         JPanel sw = shown instanceof GroupPage ? ((GroupPage) shown).switcher() : null;
@@ -3974,6 +4010,75 @@ public class WhiteBagNotifier {
         fitTopBar();
         if (t == 0 && homeGroup != null && homeGroup.shown() == 1 && !setupShowing) fillAccountList(); // who's "playing now" may have changed
         if (sidebar != null) sidebar.repaint();
+        if (sleekNav != null) sleekNav.repaint();
+    }
+
+    /** "USEast · Realm · 2:14:08" for the sleek looks' status (empty when not in game). */
+    private String sleekStatusLine() {
+        Account a = selected;
+        if (processor == null || a == null) return "";
+        String server = a.server == null ? "" : a.server;
+        String title = a.me.mapTitle();
+        String map = title == null || title.isEmpty() ? "" : RunLog.label(title);
+        long secs = sleekWatchStart > 0 ? (System.currentTimeMillis() - sleekWatchStart) / 1000 : 0;
+        String t = secs / 3600 + ":" + String.format(java.util.Locale.ROOT, "%02d:%02d", secs / 60 % 60, secs % 60);
+        StringBuilder b = new StringBuilder();
+        for (String p : new String[]{server, map, secs > 0 ? t : ""}) if (!p.isEmpty()) b.append(b.length() == 0 ? "" : " · ").append(p);
+        return b.toString();
+    }
+
+    /** What the sleek Home page shows. */
+    private SleekHome.Ctl sleekCtl() {
+        return new SleekHome.Ctl() {
+            @Override public String[][] stats() {
+                long dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond();
+                int runs = 0;
+                for (RunLog.Run r : RunLog.all()) if (r.at >= dayStart && RunLog.isRun(r.map)) runs++;
+                String fame = "-", fameNote = "";
+                Account a = selected;
+                long[] fs = a == null ? null : a.me.fameSession();
+                if (fs != null && fs[1] > 60_000) {
+                    fame = String.format(java.util.Locale.ROOT, "%,d", Math.round(fs[0] / (fs[1] / 3_600_000.0)));
+                    fameNote = String.format(java.util.Locale.ROOT, "%+,d this session", fs[0]);
+                }
+                String server = a == null || a.server == null ? "" : a.server;
+                return new String[][]{{"White bags", String.valueOf(bagsToday), "this session"}, {"Runs today", String.valueOf(runs), ""},
+                        {"Fame / hour", fame, fameNote}, {"Guildmates here", String.valueOf(guildmatesHere()), server}};
+            }
+
+            @Override public java.util.List<SleekHome.Bag> bags() {
+                java.util.List<SleekHome.Bag> out = new java.util.ArrayList<>();
+                for (BagType t : BagType.values()) {
+                    if (t.name().startsWith("BOOSTED_")) continue;
+                    AbstractButton b = bagBoxes.get(t), boosted = bagBoxes.get(BagType.valueOf("BOOSTED_" + t.name()));
+                    if (b == null) continue;
+                    out.add(new SleekHome.Bag(t == BagType.EGG ? "Pink" : t.displayName, new Color(t.color), b.isSelected(),
+                            boosted != null && boosted.isSelected(), b::doClick));
+                }
+                return out;
+            }
+
+            @Override public String[] upe() {
+                if (contest.charId() < 0) return null;
+                return new String[]{String.valueOf(contest.shownTotal()), contest.who(), contest.fresh().isEmpty() ? "" : "fresh ✓"};
+            }
+
+            @Override public java.util.List<ProcWatch.Row> procs() { return procRows(); }
+
+            @Override public boolean watching() { return processor != null; }
+
+            @Override public void toggleWatch() { if (processor == null) startSniffer(); else stopSniffer(); }
+
+            @Override public void postTotal() { postContestTotal(false); }
+
+            @Override public javax.swing.text.Document diary() { return logArea.getDocument(); }
+
+            @Override public String postsLine() {
+                int m = minRarity();
+                return m == 0 ? "Posts every watched bag to Discord" : m == SHINY_ONLY ? "Posts bags with a shiny item"
+                        : "Posts at " + Enchant.values()[m].label + " and up";
+            }
+        };
     }
 
     /**
