@@ -3200,6 +3200,7 @@ public class WhiteBagNotifier {
             @Override
             public void componentResized(java.awt.event.ComponentEvent e) {
                 sidebar.setCompact(backdrop.getWidth() < 940);
+                if (sleekNav != null) sleekNav.setCompact(backdrop.getWidth() < (Theme.MONO ? 860 : 940));
                 fitTopBar();
             }
         });

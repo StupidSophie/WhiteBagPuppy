@@ -36,6 +36,15 @@ final class SleekNav extends JComponent {
     private final List<Rectangle> hits = new ArrayList<>();
     private Rectangle searchHit, pauseHit, settingsHit;
     private int hover = -99;
+    /** A narrow window: icons only (Midnight) or icon pills (Mono). */
+    private boolean compact;
+
+    void setCompact(boolean c) {
+        if (c == compact) return;
+        compact = c;
+        revalidate();
+        repaint();
+    }
 
     SleekNav(Mode mode, Pixel.Tabs tabs, String[] labels, BooleanSupplier onSettings, BooleanSupplier watching,
              Runnable goHome, Runnable goSettings, Runnable toggleWatch, Runnable search, Supplier<String> statusLine,
@@ -52,6 +61,7 @@ final class SleekNav extends JComponent {
         this.search = search;
         this.statusLine = statusLine;
         setOpaque(true);
+        setToolTipText(""); // tooltips for the icons when narrow
         MouseAdapter m = new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
@@ -98,7 +108,7 @@ final class SleekNav extends JComponent {
 
     @Override
     public Dimension getPreferredSize() {
-        return mode == Mode.SIDE ? new Dimension(232, 600) : new Dimension(900, 76);
+        return mode == Mode.SIDE ? new Dimension(compact ? 68 : 232, 600) : new Dimension(compact ? 500 : 900, compact ? 60 : 76);
     }
 
     private boolean selected(int i) {
@@ -113,7 +123,8 @@ final class SleekNav extends JComponent {
         g.setColor(Pixel.PAGE);
         g.fillRect(0, 0, getWidth(), getHeight());
         hits.clear();
-        if (mode == Mode.SIDE) paintSide(g);
+        if (mode == Mode.SIDE && compact) paintSideCompact(g);
+        else if (mode == Mode.SIDE) paintSide(g);
         else paintTop(g);
         g.dispose();
     }
@@ -186,6 +197,57 @@ final class SleekNav extends JComponent {
         pauseHit = new Rectangle(12, cy, w - 24, ch);
     }
 
+    /** The narrow sidebar: the pup, a search button, the page icons (with a dot for new things) and a status light. */
+    private void paintSideCompact(Graphics2D g) {
+        int w = getWidth(), h = getHeight();
+        g.setColor(LINE);
+        g.fillRect(w - 1, 0, 1, h);
+        int cx = (w - 30) / 2;
+        g.setColor(new Color(0xF2F2F4));
+        g.fill(Pixel.round(cx, 20, 30, 30, 8));
+        pup(g, cx, 20, 30);
+        searchHit = new Rectangle(10, 62, w - 20, 36);
+        g.setColor(hover == -2 ? STRONG : FIELD);
+        g.fill(Pixel.round(searchHit.x, searchHit.y, searchHit.width, searchHit.height, 8));
+        Sidebar.icon(g, "search", (w - 16) / 2, searchHit.y + 10, MUTED, 16);
+        int[] unread = tabs.unread();
+        int y = 112;
+        for (int i = 0; i <= labels.length; i++) {
+            boolean set = i == labels.length;
+            Rectangle r = new Rectangle(10, y, w - 20, 38);
+            if (set) settingsHit = r;
+            else hits.add(r);
+            boolean on = selected(set ? -1 : i), over = hover == (set ? -1 : i);
+            if (on || over) {
+                g.setColor(on ? new Color(255, 255, 255, 20) : new Color(255, 255, 255, 9));
+                g.fill(Pixel.round(r.x, r.y, r.width, r.height, 8));
+            }
+            String icon = set ? "settings" : i == 0 ? "home" : labels[i].toLowerCase(java.util.Locale.ROOT);
+            Sidebar.icon(g, icon, r.x + (r.width - 18) / 2, r.y + 10, on ? new Color(0xF2F2F4) : MUTED, 18);
+            if (!set && i < unread.length && unread[i] > 0) {
+                g.setColor(Pixel.PRIMARY);
+                g.fill(new Ellipse2D.Double(r.x + r.width - 13, r.y + 7, 7, 7));
+            }
+            y += 40;
+        }
+        boolean on = watching.getAsBoolean();
+        pauseHit = new Rectangle(10, h - 54, w - 20, 38);
+        g.setColor(LINE);
+        g.draw(Pixel.round(pauseHit.x + 0.5, pauseHit.y + 0.5, pauseHit.width - 1, pauseHit.height - 1, 8));
+        g.setColor(on ? GREEN : MUTED);
+        g.fill(new Ellipse2D.Double(w / 2.0 - 5, pauseHit.y + 14, 10, 10));
+    }
+
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        if (!compact) return null;
+        int h = hitAt(e.getX(), e.getY());
+        if (h == -1) return "Settings";
+        if (h == -2) return "Search";
+        if (h == -3) return watching.getAsBoolean() ? "Sniffing (click to pause)" : "Asleep (click to start watching)";
+        return h >= 0 && h < labels.length ? labels[h] : null;
+    }
+
     private void sideItem(Graphics2D g, Rectangle r, String label, String icon, boolean on, boolean over, int count) {
         if (on || over) {
             g.setColor(on ? new Color(255, 255, 255, 20) : new Color(255, 255, 255, 9));
@@ -209,7 +271,7 @@ final class SleekNav extends JComponent {
         int x = 48, mid = h / 2;
         g.setFont(Cute.font(Font.BOLD, 16));
         g.setColor(INK);
-        String name = AppName.get().toLowerCase(java.util.Locale.ROOT);
+        String name = compact ? "wbp" : AppName.get().toLowerCase(java.util.Locale.ROOT);
         g.drawString(name, x, mid + 6);
         x += g.getFontMetrics().stringWidth(name);
         g.setColor(Pixel.PRIMARY);
@@ -218,11 +280,30 @@ final class SleekNav extends JComponent {
         int[] unread = tabs.unread();
         g.setFont(Cute.font(Font.PLAIN, 14));
         FontMetrics fm = g.getFontMetrics();
+
         for (int i = 0; i <= labels.length; i++) {
             boolean set = i == labels.length;
             String label = set ? "Settings" : labels[i];
             int count = !set && i < unread.length ? unread[i] : 0;
             String text = count > 0 ? label + "  " + (count > 99 ? "99+" : count) : label;
+            if (compact) { // icon pills
+                Rectangle r = new Rectangle(x, mid - 18, 40, 36);
+                if (set) settingsHit = r;
+                else hits.add(r);
+                boolean on = selected(set ? -1 : i), over = hover == (set ? -1 : i);
+                if (on || over) {
+                    g.setColor(on ? new Color(0xEDEDED) : new Color(255, 255, 255, 14));
+                    g.fill(Pixel.round(r.x, r.y, r.width, r.height, 18));
+                }
+                String icon = set ? "settings" : i == 0 ? "home" : label.toLowerCase(java.util.Locale.ROOT);
+                Sidebar.icon(g, icon, r.x + 11, r.y + 9, on ? new Color(0x0A0A0A) : MUTED.brighter(), 18);
+                if (count > 0) {
+                    g.setColor(Pixel.PRIMARY);
+                    g.fill(new Ellipse2D.Double(r.x + r.width - 11, r.y + 4, 7, 7));
+                }
+                x += 44;
+                continue;
+            }
             int pw = fm.stringWidth(text) + 24;
             Rectangle r = new Rectangle(x, mid - 18, pw, 36);
             if (set) settingsHit = r;
@@ -238,7 +319,7 @@ final class SleekNav extends JComponent {
         }
         // the Pause / Start button, then the status in small type to its left
         boolean on = watching.getAsBoolean();
-        String b = on ? "Pause" : "Start watching";
+        String b = on ? "Pause" : compact ? "Start" : "Start watching";
         int bw = fm.stringWidth(b) + 32;
         pauseHit = new Rectangle(w - 48 - bw, mid - 18, bw, 36);
         g.setColor(hover == -3 ? new Color(255, 255, 255, 14) : Pixel.PAGE);
@@ -251,7 +332,7 @@ final class SleekNav extends JComponent {
         String st = (on ? "sniffing" : "asleep") + (statusLine.get().isEmpty() ? "" : " · " + statusLine.get().toLowerCase(java.util.Locale.ROOT));
         FontMetrics sm = g.getFontMetrics();
         int room = pauseHit.x - 16 - x;
-        if (room > 60) {
+        if (room > 60 && !compact) {
             st = fit(g, st, room - 16);
             int sx = pauseHit.x - 16 - sm.stringWidth(st);
             g.setColor(on ? GREEN : MUTED);

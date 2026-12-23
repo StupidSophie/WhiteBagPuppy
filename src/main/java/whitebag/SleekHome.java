@@ -215,28 +215,35 @@ final class SleekHome extends JPanel {
             g.setColor(MUTED);
             g.drawString("Today", 0, 21);
             // the numbers, in one bordered strip
-            int y = 44, sh = 78;
+            String[][] st = ctl.stats();
+            int perRow = w < 640 ? 2 : st.length, rowsN = (st.length + perRow - 1) / perRow, cellH = 78;
+            int y = 44, sh = cellH * rowsN;
             g.setColor(LINE);
             g.draw(Pixel.round(0.5, y + 0.5, w - 1, sh - 1, 12));
-            String[][] st = ctl.stats();
-            int cw = w / st.length;
+            int cw = w / perRow;
+            for (int r = 1; r < rowsN; r++) g.fillRect(1, y + r * cellH, w - 2, 1);
             for (int i = 0; i < st.length; i++) {
-                int x = i * cw;
-                if (i > 0) g.fillRect(x, y, 1, sh);
+                int x = (i % perRow) * cw, cy0 = y + (i / perRow) * cellH;
+                if (i % perRow > 0) g.fillRect(x, cy0, 1, cellH);
+                int yy = cy0;
                 g.setFont(Cute.font(Font.PLAIN, 12.5f));
                 g.setColor(MUTED);
-                g.drawString(st[i][0], x + 18, y + 26);
+                g.drawString(SleekNav.fit(g, st[i][0], cw - 30), x + 18, yy + 26);
                 g.setFont(Cute.heavy(24));
                 g.setColor(INK);
-                g.drawString(st[i][1], x + 18, y + 58);
+                g.drawString(st[i][1], x + 18, yy + 58);
                 int vw = g.getFontMetrics().stringWidth(st[i][1]);
                 g.setFont(Cute.font(Font.PLAIN, 12));
                 g.setColor(st[i][2].startsWith("+") ? GREEN : MUTED);
-                g.drawString(SleekNav.fit(g, st[i][2], cw - vw - 40), x + 26 + vw, y + 58);
+                if (cw - vw - 40 > 40) g.drawString(SleekNav.fit(g, st[i][2], cw - vw - 40), x + 26 + vw, yy + 58);
                 g.setColor(LINE);
             }
             // Activity on the left, the column on the right
             y += sh + 22;
+            if (w < 820) { // narrow: the column goes under the list
+                int below = activityMidnight(g, 0, y, w);
+                return columnMidnight(g, 0, below + 24, w) + 4;
+            }
             int colW = 300, gap = 22, leftW = w - colW - gap;
             int leftBottom = activityMidnight(g, 0, y, leftW);
             int rightBottom = columnMidnight(g, leftW + gap, y, colW);
@@ -306,7 +313,7 @@ final class SleekHome extends JPanel {
             if (list.isEmpty()) {
                 g.setFont(Cute.font(Font.PLAIN, 13.5f));
                 g.setColor(MUTED);
-                g.drawString(ctl.watching() ? "Nothing yet. Drops, runs and events show up here." : "Start watching and drops, runs and events show up here.", x + 18, y + 31);
+                g.drawString(SleekNav.fit(g, ctl.watching() ? "Nothing yet. Drops, runs and events show up here." : "Start watching and drops, runs and events show up here.", w - 36), x + 18, y + 31);
                 return y + rh;
             }
             SimpleDateFormat hm = new SimpleDateFormat("HH:mm");
@@ -335,12 +342,13 @@ final class SleekHome extends JPanel {
                 g.setFont(Cute.font(Font.BOLD, 14));
                 g.setColor(INK);
                 int titleRoom = px - x - 36 - 12;
-                String title = SleekNav.fit(g, e.title, Math.max(60, titleRoom * 2 / 3));
+                boolean meta = titleRoom > 300;
+                String title = SleekNav.fit(g, e.title, meta ? titleRoom * 2 / 3 : titleRoom);
                 g.drawString(title, x + 36, ry + 31);
                 int ttw = g.getFontMetrics().stringWidth(title);
                 g.setFont(Cute.font(Font.PLAIN, 13.5f));
                 g.setColor(MUTED);
-                g.drawString(SleekNav.fit(g, e.meta, titleRoom - ttw - 10), x + 36 + ttw + 10, ry + 31);
+                if (meta && titleRoom - ttw - 10 > 40) g.drawString(SleekNav.fit(g, e.meta, titleRoom - ttw - 10), x + 36 + ttw + 10, ry + 31);
             }
             return y + list.size() * rh;
         }
@@ -455,18 +463,23 @@ final class SleekHome extends JPanel {
         private int paintMono(Graphics2D g) {
             int w = getWidth();
             String[][] st = ctl.stats();
-            int cw = w / st.length, y = 8;
+            int perRow = w < 640 ? 2 : st.length, cw = w / perRow, y = 8;
+            int big = w < 640 ? 44 : 60;
             for (int i = 0; i < st.length; i++) {
-                int x = i * cw;
-                g.setFont(Cute.font(Font.PLAIN, 60));
+                int x = (i % perRow) * cw, yy = y + (i / perRow) * (big + 50);
+                g.setFont(Cute.font(Font.PLAIN, big));
                 g.setColor(i == 0 ? Color.WHITE : INK);
-                g.drawString(st[i][1], x, y + 58);
+                g.drawString(st[i][1], x, yy + big - 2);
                 g.setFont(Cute.font(Font.PLAIN, 14));
                 g.setColor(MUTED.brighter());
                 String label = st[i][0].toLowerCase(java.util.Locale.ROOT) + (st[i][2].isEmpty() ? "" : " · " + st[i][2]);
-                g.drawString(SleekNav.fit(g, label, cw - 16), x, y + 86);
+                g.drawString(SleekNav.fit(g, label, cw - 16), x, yy + big + 26);
             }
-            y += 120;
+            y += ((st.length + perRow - 1) / perRow) * (big + 50) + 12;
+            if (w < 820) { // narrow: the column goes under the list
+                int below = latestMono(g, 0, y, w);
+                return columnMono(g, 0, below + 28, w) + 4;
+            }
             int colW = 340, gap = 56, leftW = w - colW - gap;
             int left = latestMono(g, 0, y, leftW);
             int right = columnMono(g, leftW + gap, y, colW);
@@ -489,7 +502,7 @@ final class SleekHome extends JPanel {
         }
 
         private int latestMono(Graphics2D g, int x, int y, int w) {
-            y = rule(g, "Latest", "drops, runs and events", x, y, w);
+            y = rule(g, "Latest", w >= 620 ? "drops, runs and events" : null, x, y, w);
             // the filter words on the right of the heading, in pink when picked
             g.setFont(Cute.font(Font.PLAIN, 13));
             FontMetrics fm = g.getFontMetrics();
@@ -510,7 +523,7 @@ final class SleekHome extends JPanel {
             if (list.isEmpty()) {
                 g.setFont(Cute.font(Font.PLAIN, 14));
                 g.setColor(MUTED);
-                g.drawString(ctl.watching() ? "Nothing yet. Drops, runs and events show up here." : "Start watching and drops, runs and events show up here.", x, y + 34);
+                g.drawString(SleekNav.fit(g, ctl.watching() ? "Nothing yet. Drops, runs and events show up here." : "Start watching and drops, runs and events show up here.", w), x, y + 34);
                 return y + 56;
             }
             SimpleDateFormat hm = new SimpleDateFormat("HH:mm");
