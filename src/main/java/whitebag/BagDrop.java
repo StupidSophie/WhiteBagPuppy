@@ -78,7 +78,46 @@ public class BagDrop {
                     enchants[i] = i < parts.length ? Enchant.of(parts[i]) : Enchant.NONE;
                     uniqueData[i] = i < parts.length ? parts[i] : null;
                 }
+                noteEnchantData(s.stringStatValue);
             }
+        }
+    }
+
+    /** A quiet bag's name ("Purple"): one only looked inside for Divine items, enchant alerts and shinies; else null. */
+    volatile String quiet;
+
+    /** The bag's name as shown: a quiet bag's own, else the bag type's. */
+    String shownName() {
+        return quiet != null ? quiet : bagName;
+    }
+
+    /** Items whose rarity code couldn't be read (shown in the diary once, so a missed Divine never goes unseen). */
+    volatile String unreadable = "";
+
+    /**
+     * 2.34.66: with "Save debug files" on, keeps each bag's raw rarity codes (just the codes and item numbers) in
+     * enchant-debug.txt; and notes any code that can't be read.
+     */
+    private void noteEnchantData(String raw) {
+        StringBuilder bad = new StringBuilder();
+        String[] parts = raw.split(",", -1);
+        for (int i = 0; i < Math.min(SLOTS, parts.length); i++) {
+            if (slots[i] > 0 && !parts[i].trim().isEmpty() && Enchant.unlockedSlots(parts[i]) < 0) {
+                if (bad.length() > 0) bad.append(", ");
+                bad.append(ItemInfo.of(slots[i]).name);
+            }
+        }
+        unreadable = bad.toString();
+        if (!DebugFiles.on) return;
+        StringBuilder line = new StringBuilder(new java.text.SimpleDateFormat("d MMM HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date()));
+        line.append("  bag ").append(quiet != null ? quiet.toUpperCase(java.util.Locale.ROOT).replace(' ', '_') : type.name()).append(" items");
+        for (int id : slots) line.append(' ').append(id);
+        line.append("  codes ").append(raw);
+        for (int i = 0; i < Math.min(SLOTS, parts.length); i++) if (slots[i] > 0) line.append("  [").append(i).append("]=").append(Enchant.of(parts[i]));
+        try {
+            java.nio.file.Files.write(java.nio.file.Paths.get("enchant-debug.txt"), java.util.Collections.singletonList(line.toString()),
+                    java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Exception ignored) {
         }
     }
 

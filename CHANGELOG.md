@@ -3,6 +3,14 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.66
+
+- **Fixed:** the Divine item sound often didn't play. It started at the same moment as the bag's own sound, and Windows could drop one of the two. It now plays just after, like the shiny sound, and the diary says "*gasps* a Divine item!" with its name.
+- **Fixed:** Divine items in brown, pink or purple bags made no sound. The pup ignored those bags completely, and Divine is a rarity any gear can roll, ordinary tiered items included. It now quietly looks inside them for a Divine item, an enchant from your enchant alerts, or a shiny, without posting them or adding them to your loot history.
+- **Your own drops are ignored:** dropping a Divine (or an enchant you want) from your inventory doesn't set off its sound. The pup sees which item you dropped and skips the bag that appears with just that in it.
+- **Rarity codes:** the pup reads them in either Base64 style. If one still can't be read, the diary says so, and with Save debug files on the codes go in enchant-debug.txt.
+- **Sounds never step on each other:** the pup's own sounds now play one after another instead of at once, and if Windows is busy for a moment the pup tries again instead of losing the sound. Bag, Divine, shiny and enchant alert sounds all benefit.
+
 ## 2.34.65
 
 - **Fixed:** the mini UPE box in Timed mode sometimes only popped up after you left the dungeon. It waited for Biscuit's count to go up, which only happens after she reads the post; now it pops up the moment a drop scores.

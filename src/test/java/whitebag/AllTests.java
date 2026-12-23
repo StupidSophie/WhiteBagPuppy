@@ -19,6 +19,8 @@ public final class AllTests {
         searchCombo();
         eventSearch();
         calloutModNames();
+        divineCodes();
+        quietBags();
         enchantItemKinds();
         settingsSearch();
         alertSounds();
@@ -1167,5 +1169,82 @@ public final class AllTests {
         expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
         expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
+    }
+
+    /** 2.34.66: rarity codes in either Base64 style (a fresh Divine with empty slots is full of "/" in the standard one). */
+    static void divineCodes() {
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE_w________8="), "web-safe: Divine with one enchant and three empty slots");
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE/w////////8="), "the same in the standard style is Divine too");
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE+wD8AP0A/gA="), "four enchants, standard style");
+        expectEq(Enchant.DIVINE, Enchant.of("AAIE/w////////8"), "standard style without its padding");
+        expectEq(Enchant.NONE, Enchant.of("not a code!"), "rubbish is still no rarity");
+        expectEq(-1, Enchant.unlockedSlots("not a code!"), "and counts as unreadable");
+        expectEq(java.util.Arrays.asList(4095, -1, -1, -1), Enchant.slots("AAIE/w////////8="), "the enchant and empty slots read back");
+    }
+
+    /** 2.34.66: a purple bag isn't posted or logged, but a Divine in it is still found (Sophie's missed Divine drops). */
+    static void quietBags() throws Exception {
+        expectEq("Purple", BagType.quietName(1287), "purple bags are quiet bags");
+        expectEq("Boosted Brown", BagType.quietName(1709), "so are boosted brown ones");
+        expect(BagType.quietName(1292) == null && BagType.byObjectType(1287) == null, "white stays a normal bag; purple isn't a bag type");
+        java.util.List<BagDrop> quiet = new java.util.concurrent.CopyOnWriteArrayList<>(), normal = new java.util.concurrent.CopyOnWriteArrayList<>();
+        BagTracker t = new BagTracker(normal::add);
+        t.onQuietBag = quiet::add;
+        t.onAnyBag = normal::add;
+        java.lang.reflect.Method up = BagTracker.class.getDeclaredMethod("onUpdate", packets.Packet.class);
+        up.setAccessible(true);
+        packets.incoming.UpdatePacket u = new packets.incoming.UpdatePacket();
+        packets.data.ObjectData o = new packets.data.ObjectData();
+        o.objectType = 1287;
+        o.status = new packets.data.ObjectStatusData();
+        o.status.objectId = 4242;
+        o.status.pos = new packets.data.WorldPosData();
+        packets.data.StatData item = new packets.data.StatData();
+        item.statTypeNum = 8;          // the first slot
+        item.statValue = 2655;
+        packets.data.StatData codes = new packets.data.StatData();
+        codes.statTypeNum = 80;        // the rarity codes: a Divine (four slots, one enchant) in slot 0
+        codes.stringStatValue = "AAIE3AP_______8FAA==,,,,,,,";
+        o.status.stats = new packets.data.StatData[]{item, codes};
+        u.newObjects = new packets.data.ObjectData[]{o};
+        up.invoke(t, u);
+        packets.incoming.UpdatePacket gone = new packets.incoming.UpdatePacket();
+        gone.drops = new int[]{4242};
+        up.invoke(t, gone);
+        for (int i = 0; i < 40 && quiet.isEmpty(); i++) Thread.sleep(50);
+        expectEq(1, quiet.size(), "the purple bag is looked inside");
+        expectEq(0, normal.size(), "but never posted or logged");
+        expectEq(Enchant.DIVINE, quiet.get(0).items().get(0).enchant, "and its Divine is found");
+        expectEq("Purple", quiet.get(0).shownName(), "and called a purple bag");
+
+        // you drop that Divine from your inventory: its brown bag isn't news
+        java.lang.reflect.Method youDrop = BagTracker.class.getDeclaredMethod("onYouDropped", packets.Packet.class);
+        youDrop.setAccessible(true);
+        packets.outgoing.InvDropPacket drop = new packets.outgoing.InvDropPacket();
+        drop.slotObject = new packets.data.SlotObjectData();
+        drop.slotObject.objectType = 2655;
+        youDrop.invoke(t, drop);
+        o.objectType = 1280;              // a brown bag
+        o.status.objectId = 4343;
+        up.invoke(t, u);
+        gone.drops = new int[]{4343};
+        up.invoke(t, gone);
+        Thread.sleep(400);
+        expectEq(1, quiet.size(), "a bag of just what you dropped is ignored (no Divine chime)");
+        // the next bag with that item, not one you dropped (your drop is used up), is still news
+        o.status.objectId = 4444;
+        up.invoke(t, u);
+        gone.drops = new int[]{4444};
+        up.invoke(t, gone);
+        for (int i = 0; i < 40 && quiet.size() < 2; i++) Thread.sleep(50);
+        expectEq(2, quiet.size(), "a Divine you didn't drop still chimes");
+
+        long now = 100_000;
+        java.util.List<long[]> dropped = new java.util.ArrayList<>();
+        dropped.add(new long[]{10, now - 1000});
+        expect(BagTracker.allYours(java.util.Arrays.asList(10), dropped, now), "the item you dropped a second ago");
+        expect(!BagTracker.allYours(java.util.Arrays.asList(10, 11), dropped, now), "a bag with something else in it too is news");
+        expect(!BagTracker.allYours(java.util.Arrays.asList(10, 10), dropped, now), "two of it, but you dropped one");
+        expect(!BagTracker.allYours(java.util.Arrays.asList(10), dropped, now + BagTracker.YOU_DROPPED_MS + 2000), "long after your drop it's news again");
     }
 }

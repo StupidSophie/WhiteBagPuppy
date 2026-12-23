@@ -43,6 +43,28 @@ public enum BagType {
         return "sound." + name().toLowerCase();
     }
 
+    /**
+     * 2.34.66: bags the pup doesn't post or log (brown, pink, purple, soulbound and their boosted ones; IDs as in
+     * RealmHound's LootBagType), but still looks inside for a Divine item, an enchant you want, or a shiny. Not bag
+     * types of their own, so nothing else in the pup ever meets them.
+     */
+    private static final java.util.Map<Integer, String> QUIET = new java.util.HashMap<>();
+
+    static {
+        QUIET.put(1280, "Brown");
+        QUIET.put(1709, "Boosted Brown");
+        QUIET.put(1286, "Pink");
+        QUIET.put(1710, "Boosted Pink");
+        QUIET.put(1287, "Purple");
+        QUIET.put(1722, "Boosted Purple");
+        QUIET.put(1283, "Soulbound");
+    }
+
+    /** The quiet bag's name (like "Purple"), or null if it isn't one. */
+    static String quietName(int objectType) {
+        return QUIET.get(objectType);
+    }
+
     public static BagType byObjectType(int objectType) {
         for (BagType b : values()) if (b.objectType == objectType) return b;
         return null;
