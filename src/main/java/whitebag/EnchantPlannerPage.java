@@ -279,6 +279,27 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         }else{
             list.add(AboutMe.left(Pixel.note("Artifact costs are listed separately when a recognised artifact from your vault or gift chest is selected.")));
         }
+        if(dust!=null){
+            double averageRolls=0.0; long luckyRolls=0, unluckyRolls=0; int planned=0;
+            Set<String> keptForRoute=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
+            for(GoalTarget target:goalTargets)if(!target.have){
+                Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,keptForRoute);
+                if(p!=null && p>0.0){
+                    averageRolls+=1.0/p;
+                    luckyRolls+=geometricRolls(p,0.10);
+                    unluckyRolls+=geometricRolls(p,0.90);
+                    planned++;
+                }
+            }
+            if(planned>0){
+                long averageDust=(long)Math.ceil(averageRolls*dust);
+                long luckyDust=luckyRolls*dust, unluckyDust=unluckyRolls*dust;
+                list.add(card("Simple multi-goal route estimate",
+                        "Goals with usable odds: "+planned+" · rolls lucky / average / unlucky: "+luckyRolls+" / "+String.format(java.util.Locale.ROOT,"%.1f",averageRolls)+" / "+unluckyRolls
+                        +" · item dust: "+luckyDust+" / "+averageDust+" / "+unluckyDust+" "+eq.dustType));
+                list.add(AboutMe.left(Pixel.note("This sums each wanted goal's individual geometric estimate as if goals were pursued sequentially. It does not yet optimise the order, model changing lock counts between stages, or include artifact boosts/costs.")));
+            }
+        }
     }
     private Set<String> keptEnchantments(int itemType,int[] equipped,MeTracker.Thing character){
         Set<String> kept=new HashSet<>();if(equipped==null || character==null)return kept;
