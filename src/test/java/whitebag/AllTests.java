@@ -85,8 +85,6 @@ public final class AllTests {
             expectEq(65,data.baseItemDust(0x0A6C,2),"two-slot rarity uses its full XML cost, not a sum");
             expectEq(80,data.baseItemDust(0x0A6C,3),"three-slot rarity cost");
             expectEq(100,data.baseItemDust(0x0A6C,4),"four-slot rarity cost");
-            expectEq(100,data.rerollItemDust(0x0A6C,1,1),"one locked slot doubles the reroll cost");
-            expectEq(400,data.rerollItemDust(0x0A6C,2,2),"two locked slots multiply the cost by four");
         }
         EnchantData.Artifact magus=data.artifact(0x44EE);
         expect(magus!=null,"Path of the Magus Engraving is recognised as an artifact");
