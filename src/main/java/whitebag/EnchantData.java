@@ -254,9 +254,19 @@ final class EnchantData {
      */
     Double probabilityForEquipmentGoal(int itemType, Set<String> requiredLabels, int minimumTier,
                                        Collection<String> keptEnchantments) {
+        return probabilityForEquipmentGoal(itemType,requiredLabels,minimumTier,keptEnchantments,null);
+    }
+
+    /**
+     * Same calculation using an artifact's explicitly declared enchantment list when one is selected.
+     * A missing or unknown list is not silently replaced with the item's default pool.
+     */
+    Double probabilityForEquipmentGoal(int itemType, Set<String> requiredLabels, int minimumTier,
+                                       Collection<String> keptEnchantments, String artifactPoolId) {
         Equipment item=equipment.get(itemType);
         if(item==null)return null;
-        Pool pool=pools.get(item.enchantmentList);
+        Pool pool=artifactPoolId==null || artifactPoolId.isEmpty()
+                ?pools.get(item.enchantmentList):pools.get(artifactPoolId);
         if(pool==null)return null;
         Set<String> keptLabels=new HashSet<>(), keptForbiddenLabels=new HashSet<>();
         if(keptEnchantments!=null) for(String id:keptEnchantments) {
