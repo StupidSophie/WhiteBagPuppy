@@ -1449,7 +1449,7 @@ public final class AllTests {
         expectEq(80, DpsDamage.damageWithDefense(100, false, 20, 0, 0), "ordinary defence");
         expectEq(100, DpsDamage.damageWithDefense(100, true, 20, 0, 0), "armor piercing");
         expectEq(100, DpsDamage.damageWithDefense(100, false, 20, 0x4000000, 0), "armor broken");
-        expectEq(70, DpsDamage.damageWithDefense(100, false, 20, 0, 0x20000), "exposed reduces defence");
+        expectEq(70, DpsDamage.damageWithDefense(100, false, 50, 0, 0x20000), "exposed reduces defence");
     }
 
     /** 2.34.66: rarity codes in either Base64 style (a fresh Divine with empty slots is full of "/" in the standard one). */
