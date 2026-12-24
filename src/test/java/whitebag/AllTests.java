@@ -78,6 +78,15 @@ public final class AllTests {
         EnchantData data=EnchantData.load();
         expect(data!=null,"the game XML loads from the configured repository root");
         if(data==null)return;
+        EnchantData.Enchantment loot3=data.enchantments().stream().filter(e->"Loot Bonus III".equals(e.name)).findFirst().orElse(null);
+        EnchantData.Enchantment loot4=data.enchantments().stream().filter(e->"Loot Bonus IV".equals(e.name)).findFirst().orElse(null);
+        if(loot3!=null && loot4!=null){
+            expect(data.satisfiesGoal(loot4.id,loot3.id,3),"Loot Bonus IV automatically satisfies a Loot Bonus III goal");
+            expect(data.satisfiesGoal(loot4.id,loot3.id,4),"Loot Bonus IV also satisfies a Loot Bonus IV goal");
+            expect(!data.satisfiesGoal(loot3.id,loot4.id,4),"Loot Bonus III does not satisfy a Loot Bonus IV goal");
+        }else{
+            expect(false,"Loot Bonus III and IV definitions are present for tier-aware goal tests");
+        }
         EnchantData.Equipment sword=data.equipment(0x0A6C);
         expect(sword!=null,"Broad Sword has an EnchantmentSlots definition");
         if(sword!=null){
