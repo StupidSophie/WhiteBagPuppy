@@ -239,11 +239,14 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 haveIt.setOpaque(false);haveIt.setFont(Cute.font(Font.PLAIN,12));haveIt.setForeground(Pixel.INK);
                 haveIt.addActionListener(e->{target.have=haveIt.isSelected();changed();});
                 goalPanel.add(haveIt);
-                Set<String> kept=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
+                Set<String> existing=keptEnchantments(selectedItemType,equipped,character);
+                boolean automaticallyOwned=goalAlreadySatisfied(data,target,existing);
+                boolean owned=target.have || automaticallyOwned;
+                Set<String> kept=keepCurrentRolls?existing:Collections.emptySet();
                 Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,kept,selectedArtifact==null?null:selectedArtifact.pool);
-                String odds=target.have?"Owned — excluded from the wanted-goal count":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
+                String odds=owned?"Owned — excluded from the wanted-goal count":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
                 JLabel result=new JLabel(odds);result.setFont(Cute.font(Font.PLAIN,12));result.setForeground(Pixel.INK);goalPanel.add(result);
-                if(!target.have && chance!=null && chance>0.0 && chance<=1.0){
+                if(!owned && chance!=null && chance>0.0 && chance<=1.0){
                     int lucky=geometricRolls(chance,0.10), average=(int)Math.ceil(1.0/chance), unlucky=geometricRolls(chance,0.90);
                     String range="Rolls to hit · lucky "+lucky+" · average "+average+" · unlucky "+unlucky;
                     goalPanel.add(new JLabel(range));
@@ -281,7 +284,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             long luckyRolls=0, unluckyRolls=0;
             int planned=0;
             Set<String> keptForRoute=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
-            for(GoalTarget target:goalTargets)if(!target.have){
+            for(GoalTarget target:goalTargets)if(!target.have && !goalAlreadySatisfied(data,target,keptForRoute)){
                 Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,keptForRoute,selectedArtifact==null?null:selectedArtifact.pool);
                 if(p!=null && p>0.0){
                     int lucky=geometricRolls(p,0.10), unlucky=geometricRolls(p,0.90);
@@ -385,12 +388,10 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             for(int id:newlyRolled){
                 EnchantData.Enchantment rolled=data.enchantment(id);
                 if(rolled==null)continue;
-                for(GoalTarget target:goalTargets)if(!target.have){
-                    Set<String> labels=data.goalLabels(target.enchantmentId);
-                    if(rolled.labels.containsAll(labels) && hasTier(rolled.labels,target.minimumTier)){
-                        target.have=true;
-                        matched.add(rolled.name);
-                    }
+                for(GoalTarget target:goalTargets)if(!target.have
+                        && data.satisfiesGoal(rolled.id,target.enchantmentId,target.minimumTier)){
+                    target.have=true;
+                    matched.add(rolled.name);
                 }
             }
             liveStatus=newlyRolled.isEmpty()
@@ -405,6 +406,12 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private static boolean hasTier(Set<String> labels,int minimum) {
         for(int tier=Math.max(1,minimum);tier<=10;tier++)if(labels.contains("TIER"+tier))return true;
         return minimum<=0;
+    }
+
+    private static boolean goalAlreadySatisfied(EnchantData data,GoalTarget target,Set<String> existingIds){
+        if(data==null || target==null || existingIds==null || existingIds.isEmpty())return false;
+        for(String id:existingIds)if(data.satisfiesGoal(id,target.enchantmentId,target.minimumTier))return true;
+        return false;
     }
 
     private Set<String> keptEnchantments(int itemType,int[] equipped,MeTracker.Thing character){
