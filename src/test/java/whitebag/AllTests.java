@@ -61,6 +61,7 @@ public final class AllTests {
         refineryCooldown();
         fameCountsFromTheGame();
         guardedShare();
+        sharedDpsDamage();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -1433,6 +1434,22 @@ public final class AllTests {
         expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
         expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
+    }
+
+    /** Shared live/calculator damage formula parity and RotMG condition handling. */
+    static void sharedDpsDamage() {
+        System.out.println("Shared DPS damage");
+        expectEq(2.0f, DpsDamage.attackMultiplier(75, 0, 0), "75 ATT is a 2x multiplier");
+        expectEq(2.5f, DpsDamage.attackMultiplier(75, 0, DpsDamage.DAMAGING), "Damaging adds 25%");
+        expectEq(0.5f, DpsDamage.attackMultiplier(75, 0, DpsDamage.WEAK), "Weak overrides ATT and halves damage");
+        expectEq(2.2f, DpsDamage.attackMultiplier(75, 100, 0), "100 per-mille bonus is +10%");
+        expectEq(2.0, WeaponDps.attackMultiplier(75, 0), "calculator uses the shared neutral formula");
+        expectEq(2.5, WeaponDps.attackMultiplier(75, 0, DpsDamage.DAMAGING), "calculator includes Damaging");
+        expectEq(0.5, WeaponDps.attackMultiplier(75, 0, DpsDamage.WEAK), "calculator includes Weak");
+        expectEq(80, DpsDamage.damageWithDefense(100, false, 20, 0, 0), "ordinary defence");
+        expectEq(100, DpsDamage.damageWithDefense(100, true, 20, 0, 0), "armor piercing");
+        expectEq(100, DpsDamage.damageWithDefense(100, false, 20, 0x4000000, 0), "armor broken");
+        expectEq(70, DpsDamage.damageWithDefense(100, false, 20, 0, 0x20000), "exposed reduces defence");
     }
 
     /** 2.34.66: rarity codes in either Base64 style (a fresh Divine with empty slots is full of "/" in the standard one). */
