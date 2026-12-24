@@ -452,7 +452,6 @@ public class DpsTracker {
 
     // ---- working out your own damage (like RealmShark)
     private static final int ATTACK_STAT = 20, DEFENSE_STAT = 21, CONDITION_STAT = 29, NEW_CON_STAT = 96, EXALT_DMG_STAT = 113;
-    private static final int WEAK = 0x4, DAMAGING = 0x40000;
     /** The game's damage dice, seeded per map. */
     static final class Rng {
         private long seed;
@@ -1011,24 +1010,15 @@ public class DpsTracker {
 
     /** (Attack + 25) x 0.02, x1.25 when Damaging, x0.5 when Weak, times the exaltation damage bonus. */
     private float attackMultiplier() {
-        if ((myCond & WEAK) != 0) return 0.5f;
-        float m = (Math.max(0, myAttack) + 25) * 0.02f;
-        if ((myCond & DAMAGING) != 0) m *= 1.25f;
-        if (myExalt > 0) m *= myExalt / 1000f;
-        return m;
+        // Packet stat 113 is the full per-mille multiplier (1000 = neutral).
+        // The shared formula accepts a bonus over 1000 (0 = neutral).
+        int exaltBonus = myExalt > 0 ? myExalt - 1000 : 0;
+        return DpsDamage.attackMultiplier(myAttack, exaltBonus, myCond);
     }
 
     /** The game's defence rule: at least 10% of the damage gets through. */
     static int damageWithDefense(int damage, boolean armorPiercing, int defence, int cond, int cond2) {
-        if (damage == 0) return 0;
-        if (armorPiercing || (cond & 0x4000000) != 0) defence = 0;          // armor broken
-        else if ((cond & 0x2000000) != 0) defence = (int) (defence * 1.5);  // armored
-        if ((cond2 & 0x20000) != 0) defence -= 20;                          // exposed
-        int dmg = Math.max((damage * 2) / 20, damage - defence);
-        if ((cond & 0x1000000) != 0) dmg = 0;                               // invulnerable
-        if ((cond2 & 0x8) != 0) dmg = (int) (dmg * 0.9);
-        if ((cond2 & 0x40) != 0) dmg = (int) (dmg * 1.25);                 // cursed
-        return dmg;
+        return DpsDamage.damageWithDefense(damage, armorPiercing, defence, cond, cond2);
     }
 
     private void readMyStats(StatData[] stats) {
