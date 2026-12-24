@@ -197,10 +197,15 @@ final class EnchantData {
 
     private Double probability(Pool pool, String enchantmentId, String itemLabels,
                                Set<String> keptLabels, Set<String> keptForbiddenLabels) {
+        return probability(pool,enchantmentId,itemLabels,keptLabels,keptForbiddenLabels,-1);
+    }
+
+    private Double probability(Pool pool, String enchantmentId, String itemLabels,
+                               Set<String> keptLabels, Set<String> keptForbiddenLabels, int itemType) {
         Set<String> item=labels(itemLabels);
         double total=0, wanted=0;
         for(Enchantment e:enchantments.values()) {
-            if(!eligible(e,pool,item,-1) || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)
+            if(!eligible(e,pool,item,itemType) || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)
                     || !Collections.disjoint(e.labels,keptForbiddenLabels)) continue;
             double weight=e.weight;
             for(WeightRule rule:pool.rules) if(rule.matches(e.labels,e.id)) {
@@ -235,7 +240,8 @@ final class EnchantData {
         for(Enchantment e:enchantments.values()) if(e.id.equals(enchantmentId)){wanted=e;break;}
         if(wanted==null || !Collections.disjoint(wanted.incompatibleEnchantLabels,keptLabels)
                 || !Collections.disjoint(wanted.labels,keptForbiddenLabels)) return 0.0;
-        return probability(pool,enchantmentId,item.labels,keptLabels,keptForbiddenLabels);
+        // Equipment-specific calculations must apply IncompatibleWithItemIds as well as labels.
+        return probability(pool,enchantmentId,item.labels,keptLabels,keptForbiddenLabels,itemType);
     }
 
     /**
