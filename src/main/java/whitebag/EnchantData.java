@@ -112,7 +112,8 @@ final class EnchantData {
         if (cached != null) return cached;
         synchronized (EnchantData.class) {
             if (INSTANCE != null) return INSTANCE;
-            File dir=new File("assets/xml");
+            String repoRoot=System.getProperty("wbp.repo",".");
+            File dir=new File(repoRoot,"assets/xml");
             Map<Integer,Enchantment> e=readEnchantments(new File(dir,"enchantments.xml"));
             Map<String,Pool> p=readPools(new File(dir,"enchantmentLists.xml"));
             Map<Integer,Equipment> q=readEquipment(new File(dir,"equip.xml"));
