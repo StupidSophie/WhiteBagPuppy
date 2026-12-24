@@ -3,6 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.72
+
+- **Fixed:** the Quests tab flickered and jumped while you played. It rebuilt itself every time anything about your character changed. Now it only redraws when your quests or what you carry change (or once a minute for the "updated" time), and it keeps your place in the list.
+- **Fixed:** the page switches (Me, Loot, Fights and the rest) played their boop twice. Since 2.34.66 sounds take turns, so the two boops played one after the other.
+
 ## 2.34.71
 
 - **Two new looks, Midnight and Mono:** Settings > Look and sounds > Look now has four choices: Plushie (the usual), Glass, Midnight and Mono. The usual look stays exactly as it was. Midnight and Mono are always dark, whatever the Dark mode switch says.

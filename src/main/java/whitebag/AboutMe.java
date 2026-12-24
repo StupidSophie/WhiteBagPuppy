@@ -42,7 +42,7 @@ final class AboutMe {
             list.setBackground(Pixel.SHEET);
             list.setBorder(new EmptyBorder(14, 16, 16, 16));
             add(Pixel.scroll(list), BorderLayout.CENTER);
-            refresh = new Timer(1200, e -> rebuild());
+            refresh = new Timer(1200, e -> maybeRebuild());
             refresh.setRepeats(false);
             // keep the play time ticking along
             Timer minute = new Timer(60_000, e -> changed());
@@ -55,6 +55,38 @@ final class AboutMe {
         }
 
         private boolean stale = false;
+        /** 2.34.72: what the Quests tab last drew, so it only redraws when something it shows changed. */
+        private String lastQuests;
+
+        /**
+         * The tracker says something changed many times a second while you play (any stat at all). The Quests tab
+         * used to throw its whole list away and build it again each time, so it flickered and jumped. Now it only does
+         * that when the quests, what you carry, or the minute (for "updated 3 min ago") changed. The About Me view
+         * still redraws as before.
+         */
+        private void maybeRebuild() {
+            if (questsOnly && !feedField.isFocusOwner()) {
+                String sig = questSignature();
+                if (sig.equals(lastQuests)) {
+                    stale = false;
+                    return;
+                }
+            }
+            rebuild();
+        }
+
+        private String questSignature() {
+            StringBuilder b = new StringBuilder();
+            b.append(tracker.questsAt()).append('|').append(System.currentTimeMillis() / 60_000).append('|').append(tracker.accountId()).append('|');
+            List<QuestData> qs = tracker.quests();
+            if (qs != null) for (QuestData q : qs) {
+                b.append(q.id).append(',').append(q.completed).append(',').append(q.expiration).append(',')
+                        .append(java.util.Arrays.toString(q.requirements)).append(',').append(java.util.Arrays.toString(q.rewards)).append(';');
+            }
+            List<Integer> carried = tracker.carried();
+            b.append('|').append(carried == null ? "" : carried.toString());
+            return b.toString();
+        }
 
         /** Called from the tracker (any thread). Only redraws while the tab is on screen. */
         void changed() {
@@ -71,6 +103,10 @@ final class AboutMe {
                 return;
             }
             stale = false;
+            if (questsOnly) lastQuests = questSignature();
+            // keep your place in the list while it's built again
+            javax.swing.JViewport port = (javax.swing.JViewport) SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, list);
+            java.awt.Point keep = port == null ? null : port.getViewPosition();
             list.removeAll();
             MeTracker.Thing me = tracker.character();
             MeTracker.Thing pet = tracker.pet();
@@ -316,6 +352,10 @@ final class AboutMe {
             list.add(Box.createVerticalGlue());
             list.revalidate();
             list.repaint();
+            if (port != null && keep != null) {
+                java.awt.Point back = keep;
+                SwingUtilities.invokeLater(() -> port.setViewPosition(back));
+            }
         }
 
         private final JTextField feedField = Pixel.field(String.valueOf(PetInfo.feedPower), 5, "500");
