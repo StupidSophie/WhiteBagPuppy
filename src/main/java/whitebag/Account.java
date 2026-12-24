@@ -738,6 +738,7 @@ final class Account {
         if (questsPanel != null) questsPanel.changed();
         MeTracker.Thing t = me.character();
         if (t == null) {
+            dps.masteryMultiplier(1.0f);
             // CreateSuccess clears the live character; the next load, even of the same character, needs a fresh quiet baseline.
             shinyGearCharId = -1;
             shinyGearSnapshot = null;
