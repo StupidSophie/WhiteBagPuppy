@@ -134,7 +134,7 @@ final class WeaponProcXml {
             Element e = (Element) n;
             String tag = e.getTagName();
             if (!"OnPlayerShootActivate".equals(tag) && !"OnEnemyHitActivate".equals(tag)) continue;
-            if ("OnPlayerShootActivate".equals(tag)) parseBulletCreates(e, objectLookup, parsed.bursts);
+            parseBulletCreates(e, objectLookup, parsed.bursts);
             if (!"PoisonGrenade".equals(e.getTextContent().trim())) continue;
             // These require a condition or a particular worn item; they are not
             // reliable steady-state contributions, so deliberately omit them.
