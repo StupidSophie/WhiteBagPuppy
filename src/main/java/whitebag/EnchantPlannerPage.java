@@ -77,8 +77,10 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 ItemXml.Info xml = id > 0 ? ItemXml.of(id) : null;
                 String slots = xml == null || id <= 0 ? "" : " · slot type " + (xml.slotType > 0 ? xml.slotType : "unknown");
                 String enchantData = id <= 0 ? "" : slotDetails(id);
-                list.add(card(gearNames[i], item + "  ·  " + rarityName + slots
-                        + (enchantData.isEmpty() ? "" : "\n" + enchantData)));
+                // Reuse the game's extracted item sprite so the gear panel shows the actual equipped item.
+                // The enchantment rarity stays visible beside the item name, with slot/enchantment details below.
+                list.add(AboutMe.left(new AboutMe.Card(id, gearNames[i], item,
+                        rarityName + slots + (enchantData.isEmpty() ? "" : " · " + enchantData))));
                 gap(5);
             }
         }
