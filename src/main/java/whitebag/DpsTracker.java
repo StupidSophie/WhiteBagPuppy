@@ -971,6 +971,11 @@ public class DpsTracker {
         }
     }
 
+    /** Updates the current character's Exaltation Mastery multiplier (neutral when unknown). */
+    synchronized void masteryMultiplier(float multiplier) {
+        myMasteryMultiplier = Float.isFinite(multiplier) && multiplier >= 1.0f ? multiplier : 1.0f;
+    }
+
     /** One of your weapon's shots: roll its damage the way the game does. */
     synchronized void onPlayerShoot(Packet packet) {
         packets.outgoing.PlayerShootPacket p = (packets.outgoing.PlayerShootPacket) packet;
@@ -987,7 +992,13 @@ public class DpsTracker {
             return; // weapon not in the game files: fall back to health loss
         }
         if (min < 0 || max < 0) return;
-        int dmg = min != max ? (int) (min + (rng.next() % (max - min))) : min;
+        // Mastery scales the weapon's damage range before the seeded roll. Keep the RNG
+        // step decision tied to the original range so later shots stay in sync.
+        int scaledMin = (int) (min * myMasteryMultiplier);
+        int scaledMax = (int) (max * myMasteryMultiplier);
+        int dmg = min != max && scaledMax > scaledMin
+                ? (int) (scaledMin + (rng.next() % (scaledMax - scaledMin))) : scaledMin;
+        if (min != max && scaledMax <= scaledMin) rng.next();
         if (isMainWeapon(slot)) dmg = (int) (dmg * attackMultiplier());
         shots.put(p.bulletId & 0xFFFF, new int[]{dmg, ap ? 1 : 0});
     }
