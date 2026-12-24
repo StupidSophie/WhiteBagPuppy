@@ -737,6 +737,12 @@ final class Account {
         if (aboutPanel != null) aboutPanel.changed();
         if (questsPanel != null) questsPanel.changed();
         MeTracker.Thing t = me.character();
+        if (t == null) {
+            // CreateSuccess clears the live character; the next load, even of the same character, needs a fresh quiet baseline.
+            shinyGearCharId = -1;
+            shinyGearSnapshot = null;
+            return;
+        }
         if (t != null) {
             String n = DpsTracker.cleanName(t.s(StatType.NAME_STAT));
             if (n != null && !n.isEmpty()) SwingUtilities.invokeLater(() -> setLabel(n));
