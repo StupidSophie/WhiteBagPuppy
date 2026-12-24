@@ -203,12 +203,12 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         list.add(formRow("Artifact / tarot",artifactBox));
         EnchantData.Artifact selectedArtifact=data.artifact(selectedArtifactType);
         if(selectedArtifact!=null){
-            list.add(card("Artifact cost",selectedArtifact.dustAmount+" "+selectedArtifact.dustType
-                    +" · consumption chance "+String.format(java.util.Locale.ROOT,"%.1f%%",selectedArtifact.consumeProbability*100.0)
+            list.add(card("Artifact cost per reroll",selectedArtifact.dustAmount+" "+selectedArtifact.dustType
+                    +" each reroll · chance artifact charge is consumed "+String.format(java.util.Locale.ROOT,"%.1f%%",selectedArtifact.consumeProbability*100.0)
                     +" · boosts pool "+selectedArtifact.pool));
             list.add(AboutMe.left(Pixel.note("Item and artifact dust are shown separately because they may use different dust colours. Artifact usage is not included in the item dust total.")));
         }else{
-            list.add(AboutMe.left(Pixel.note("Artifact costs are listed separately when a recognised artifact from your vault or gift chest is selected.")));
+            list.add(AboutMe.left(Pixel.note("Artifact dust is charged on each reroll; the consumption chance controls whether an artifact charge is used up. Costs are listed separately.")));
         }
         List<GoalChoice> goals=new ArrayList<>();
         for(EnchantData.Enchantment en:data.enchantments())if(en.id!=null && !en.id.isEmpty() && en.name!=null && !en.name.isEmpty() && en.labels.contains("ROLLABLE"))goals.add(new GoalChoice(en.id,en.name));
@@ -302,8 +302,8 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 long[] itemRange=byColour.computeIfAbsent(eq.dustType,k->new long[3]);
                 itemRange[0]+=luckyItemDust;itemRange[1]+=averageItemDust;itemRange[2]+=unluckyItemDust;
                 if(selectedArtifact!=null){
-                    routeCosts+=" · artifact dust (average): "+(long)Math.ceil(averageArtifactDust)+" "+selectedArtifact.dustType
-                            +" · expected artifact charges consumed: "+String.format(java.util.Locale.ROOT,"%.2f",expectedConsumed);
+                    routeCosts+=" · artifact dust per reroll (average total): "+(long)Math.ceil(averageArtifactDust)+" "+selectedArtifact.dustType
+                            +" · expected artifact charges used: "+String.format(java.util.Locale.ROOT,"%.2f",expectedConsumed);
                     long[] artifactRange=byColour.computeIfAbsent(selectedArtifact.dustType,k->new long[3]);
                     artifactRange[0]+=(long)luckyRolls*selectedArtifact.dustAmount;
                     artifactRange[1]+=(long)Math.ceil(averageArtifactDust);
@@ -317,7 +317,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 }
                 routeCosts+=" · dust by colour (lucky / average / unlucky): "+split;
                 list.add(card("Sequential multi-goal estimate",routeCosts));
-                list.add(AboutMe.left(Pixel.note("This adds the individual goal estimates as if pursued sequentially, but keeps the same base item price at every stage. Locked-slot surcharges, changing odds after each kept roll and optimal goal ordering are not included.")));
+                list.add(AboutMe.left(Pixel.note("This adds individual goal estimates as if pursued sequentially, but keeps the same base item price at every stage. Artifact dust is charged on every reroll; the artifact consumption probability estimates charges used, not dust saved. Locked-slot surcharges, changing odds after each kept roll and optimal goal ordering are not included.")));
             }
         }
     }
