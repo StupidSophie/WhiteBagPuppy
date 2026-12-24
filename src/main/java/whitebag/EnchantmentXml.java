@@ -27,7 +27,7 @@ final class EnchantmentXml {
         static Multipliers none() { return new Multipliers(1f, 1f, 1f); }
     }
 
-    private static final class Effect {
+    static final class Effect {
         final String kind;
         final float amount;
         final int projectileId, subAttackIndex;
