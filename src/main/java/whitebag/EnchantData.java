@@ -21,11 +21,12 @@ final class EnchantData {
         final String id, name, description;
         final double weight;
         final Set<String> labels, compatibleItemLabels, incompatibleItemLabels, incompatibleEnchantLabels;
+        final Set<Integer> incompatibleItemIds;
         Enchantment(int type, String id, String name, String description, double weight,
-                    Set<String> labels, Set<String> compatible, Set<String> incompatible, Set<String> incompatibleEnchantLabels) {
+                    Set<String> labels, Set<String> compatible, Set<String> incompatible, Set<String> incompatibleEnchantLabels, Set<Integer> incompatibleItemIds) {
             this.type=type; this.id=id; this.name=name; this.description=description; this.weight=weight;
             this.labels=labels; this.compatibleItemLabels=compatible; this.incompatibleItemLabels=incompatible;
-            this.incompatibleEnchantLabels=incompatibleEnchantLabels;
+            this.incompatibleEnchantLabels=incompatibleEnchantLabels; this.incompatibleItemIds=incompatibleItemIds;
         }
     }
 
@@ -199,7 +200,7 @@ final class EnchantData {
         Set<String> item=labels(itemLabels);
         double total=0, wanted=0;
         for(Enchantment e:enchantments.values()) {
-            if(!eligible(e,pool,item) || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)
+            if(!eligible(e,pool,item,-1) || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)
                     || !Collections.disjoint(e.labels,keptForbiddenLabels)) continue;
             double weight=e.weight;
             for(WeightRule rule:pool.rules) if(rule.matches(e.labels,e.id)) {
@@ -258,7 +259,7 @@ final class EnchantData {
         double total=0, goal=0;
         Set<String> wanted=requiredLabels==null?Collections.emptySet():requiredLabels;
         for(Enchantment e:enchantments.values()) {
-            if(!eligible(e,pool,labels(item.labels))
+            if(!eligible(e,pool,labels(item.labels),itemType)
                     || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)
                     || !Collections.disjoint(e.labels,keptForbiddenLabels)) continue;
             double weight=e.weight;
@@ -279,8 +280,9 @@ final class EnchantData {
         return false;
     }
 
-    private static boolean eligible(Enchantment e, Pool p, Set<String> item) {
+    private static boolean eligible(Enchantment e, Pool p, Set<String> item, int itemType) {
         boolean explicit=p.explicitEnchantments.contains(e.id);
+        if(itemType>=0 && e.incompatibleItemIds.contains(itemType)) return false;
         if(!explicit && !e.labels.contains("ROLLABLE")) return false;
         if(!explicit && !p.includeLabels.isEmpty() && Collections.disjoint(e.labels,p.includeLabels)) return false;
         if(!Collections.disjoint(e.labels,p.excludeLabels)) return false;
@@ -299,7 +301,8 @@ final class EnchantData {
                     childText(x,"Description"),decimal(childText(x,"Weight"),0),
                     labels(childText(x,"EnchantmentLabels")),labels(childText(x,"CompatibleWithItemLabels")),
                     labels(childText(x,"IncompatibleWithItemLabels")),
-                    labels(childText(x,"IncompatibleWithEnchantmentLabels"))));
+                    labels(childText(x,"IncompatibleWithEnchantmentLabels")),
+                    integerSet(childText(x,"IncompatibleWithItemIds"))));
         }
         return out;
     }
@@ -401,6 +404,16 @@ final class EnchantData {
         String[] bits=s.split(","); double[] out=new double[bits.length];
         for(int i=0;i<bits.length;i++)out[i]=decimal(bits[i],0); return out;
     }
+    private static Set<Integer> integerSet(String s) {
+        Set<Integer> out=new HashSet<>();
+        if(s!=null) for(String bit:s.split(",")) {
+            if(bit.trim().isEmpty()) continue;
+            int value=number(bit,-1);
+            if(value>=0) out.add(value);
+        }
+        return out;
+    }
+
     private static Set<String> labels(String s) {
         Set<String> out=new HashSet<>();
         if(s!=null)for(String bit:s.split(","))if(!bit.trim().isEmpty())out.add(bit.trim().toUpperCase(Locale.ROOT));
