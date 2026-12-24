@@ -310,6 +310,24 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                         :"Not enough unlocked slots for all wanted goals with the current lock selection.";
                 if(routeFits && selectedArtifact!=null)routeCosts+=" · artifact dust (average): "+(long)Math.ceil(averageArtifactDust)+" "+selectedArtifact.dustType
                         +" · expected artifact charges consumed: "+String.format(java.util.Locale.ROOT,"%.2f",expectedConsumed);
+                if(routeFits){
+                    Map<String,long[]> byColour=new TreeMap<>();
+                    long[] itemRange=byColour.computeIfAbsent(eq.dustType,k->new long[3]);
+                    itemRange[0]+=luckyItemDust;itemRange[1]+=(long)Math.ceil(averageItemDust);itemRange[2]+=unluckyItemDust;
+                    if(selectedArtifact!=null){
+                        long[] artifactRange=byColour.computeIfAbsent(selectedArtifact.dustType,k->new long[3]);
+                        artifactRange[0]+=(long)luckyRolls*selectedArtifact.dustAmount;
+                        artifactRange[1]+=(long)Math.ceil(averageArtifactDust);
+                        artifactRange[2]+=(long)unluckyRolls*selectedArtifact.dustAmount;
+                    }
+                    StringBuilder split=new StringBuilder();
+                    for(Map.Entry<String,long[]> entry:byColour.entrySet()){
+                        if(split.length()>0)split.append(" · ");
+                        split.append(entry.getKey()).append(": ").append(entry.getValue()[0]).append(" / ")
+                                .append(entry.getValue()[1]).append(" / ").append(entry.getValue()[2]);
+                    }
+                    routeCosts+=" · dust by colour (lucky / average / unlucky): "+split;
+                }
                 list.add(card("Sequential multi-goal estimate",routeCosts));
                 list.add(AboutMe.left(Pixel.note("Each later goal is costed with one additional locked slot, using the game's 2× lock multiplier. Odds are held constant between stages, so this is not yet an optimised route and does not simulate the exact enchantment kept after each successful roll.")));
             }
