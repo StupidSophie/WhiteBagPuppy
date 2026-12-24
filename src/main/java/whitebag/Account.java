@@ -206,6 +206,16 @@ final class Account {
         });
         me = new MeTracker(this::meChanged);
         players = new PlayersTracker(() -> { if (playersPage != null) playersPage.changed(); });
+        players.onShinyEquip = shiny -> {
+            String guild = me.myGuild();
+            if (guild.isEmpty() || !guild.equalsIgnoreCase(shiny.guild)) return;
+            try {
+                host.shinyEquipped(this, shiny.player, -1, AboutMe.objectName(shiny.classType, ""),
+                        shiny.itemId, shiny.slot, shiny.rarity, System.currentTimeMillis());
+            } catch (Exception e) {
+                host.log(prefix() + "Couldn't report a guildmate's shiny equipment change: " + e.getMessage());
+            }
+        };
         players.log = t -> host.log(prefix() + t);
         players.onGone = g -> {
             dps.noteGone(g.name, g.died, g.at);
