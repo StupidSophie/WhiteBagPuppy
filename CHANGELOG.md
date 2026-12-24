@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.72
+
+- **Fixed:** the page switches (Me, Loot, Fights and the rest) played their boop twice. Since 2.34.66 sounds take turns, so the two boops played one after the other.
+
 ## 2.34.71
 
 - **Two new looks, Midnight and Mono:** Settings > Look and sounds > Look now has four choices: Plushie (the usual), Glass, Midnight and Mono. The usual look stays exactly as it was. Midnight and Mono are always dark, whatever the Dark mode switch says.
@@ -11,7 +15,6 @@ Download the latest from [Releases](../../releases/latest).
   - Both fit narrow windows: the navigation shrinks to icons and Home stacks its column under the list.
   - Both keep the diary under Home, and every other page takes on the look's colours, flat outlined cards and the clean Outfit font.
 
-- **Fixed:** the page switches (Me, Loot, Fights and the rest) played their boop twice. Since 2.34.66 sounds take turns, so the two boops played one after the other.
 - **Fixed:** fight cards on a narrow window. The gear column moves left or steps aside instead of running into the damage, the podium's gear tiles shrink to stay on their steps, and Moments drop under their heading when there's no room beside it.
 
 ## 2.34.70
