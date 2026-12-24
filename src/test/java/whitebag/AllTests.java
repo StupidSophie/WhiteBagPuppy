@@ -1051,7 +1051,7 @@ public final class AllTests {
         try {
             expectEq("White Bag Puppy", AppName.clean("   "), "blank means the usual name");
             expectEq("Kitty Watcher", AppName.clean("  Kitty \t Watcher\n"), "one tidy line");
-            expectEq("Bad Name", AppName.clean("Bad \"Name\"), "no quotes or backslashes (they'd break the posts)");
+            expectEq("Bad Name", AppName.clean("Bad \"Name\""), "no quotes or backslashes (they'd break the posts)");
             expectEq(AppName.MAX, AppName.clean("abcdefghijklmnopqrstuvwxyz0123").length(), "kept short enough for the header");
             AppName.set(AppName.OUPPY);
             expectEq("White Bag Ouppy", DiscordWebhook.username(), "posts go out as White Bag Ouppy");
