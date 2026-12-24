@@ -150,7 +150,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             row.add(new AboutMe.ItemStrip(one, null));
             JLabel l = new JLabel("<html><b>" + esc(name(weapon.id)) + "</b><br>" + esc(weapon.damageText()) + "  ·  "
                     + String.format(Locale.ROOT, "%.2f", weapon.shotsPerSecond(d, weaponEnchant.rate())) + " shots a second"
-                    + (weapon.procText(a, exalt, condition, wisdom, d, mastery, weaponEnchant, enemy).isEmpty() ? "" : "<br>" + esc(weapon.procText(a, wisdom, d, weaponEnchant))) + "</html>");
+                    + (weapon.procText(a, exalt, condition, wisdom, d, mastery, weaponEnchant, enemy).isEmpty() ? "" : "<br>" + esc(weapon.procText(a, exalt, condition, wisdom, d, mastery, weaponEnchant, enemy))) + "</html>");
             l.setFont(Cute.font(Font.PLAIN, 13));
             l.setForeground(Pixel.INK);
             row.add(l);
