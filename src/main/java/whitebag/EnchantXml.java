@@ -1,0 +1,128 @@
+package whitebag;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
+/** Reads weapon damage and fire-rate mutators from the game's extracted enchantments.xml. */
+final class EnchantXml {
+    private EnchantXml() {}
+
+    static final class Bonus {
+        private final Map<Integer, Float> min = new HashMap<>(), max = new HashMap<>();
+        private float rate = 1.0f;
+
+        float min(int projectile) { return min.getOrDefault(projectile, min.getOrDefault(-1, 1.0f)); }
+        float max(int projectile) { return max.getOrDefault(projectile, max.getOrDefault(-1, 1.0f)); }
+        float rate() { return rate; }
+
+        private void add(String kind, int projectile, float amount) {
+            if (!Float.isFinite(amount) || amount <= 0) return;
+            if ("MultiplyMinDamage".equals(kind)) min.merge(projectile, amount, (a, b) -> a * b);
+            else if ("MultiplyMaxDamage".equals(kind)) max.merge(projectile, amount, (a, b) -> a * b);
+            else if ("MultiplyRateOfFire".equals(kind) && projectile <= 0) rate *= amount;
+        }
+    }
+
+    private static volatile Map<Integer, Bonus> definitions;
+    private static volatile boolean attempted;
+
+    static void reset() {
+        definitions = null;
+        attempted = false;
+    }
+
+    static Bonus of(String itemData) {
+        if (itemData == null || itemData.trim().isEmpty()) return new Bonus();
+        Map<Integer, Bonus> all = load();
+        java.util.List<Integer> slots = Enchant.slots(itemData);
+        if (slots == null || slots.isEmpty()) return new Bonus();
+        Bonus combined = new Bonus();
+        for (int id : slots) {
+            if (id < 0) continue;
+            Bonus b = all.get(id);
+            if (b == null) continue;
+            b.min.forEach((k, v) -> combined.min.merge(k, v, (a, c) -> a * c));
+            b.max.forEach((k, v) -> combined.max.merge(k, v, (a, c) -> a * c));
+            combined.rate *= b.rate;
+        }
+        return combined;
+    }
+
+    private static Map<Integer, Bonus> load() {
+        Map<Integer, Bonus> cached = definitions;
+        if (cached != null) return cached;
+        synchronized (EnchantXml.class) {
+            if (definitions != null) return definitions;
+            if (attempted) return Collections.emptyMap();
+            attempted = true;
+            Map<Integer, Bonus> out = new HashMap<>();
+            File file = new File("assets/xml/enchantments.xml");
+            if (!file.isFile() || file.length() > 40_000_000) {
+                definitions = out;
+                return out;
+            }
+            try {
+                String xml = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+                factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+                Document doc = factory.newDocumentBuilder().parse(
+                        new org.xml.sax.InputSource(new java.io.StringReader(xml)));
+                NodeList enchants = doc.getElementsByTagName("Enchantment");
+                for (int i = 0; i < enchants.getLength(); i++) {
+                    Element enchant = (Element) enchants.item(i);
+                    int id;
+                    try { id = Integer.decode(enchant.getAttribute("type").trim()); }
+                    catch (Exception ignored) { continue; }
+                    Element mutators = child(enchant, "Mutators");
+                    if (mutators == null) continue;
+                    Bonus bonus = new Bonus();
+                    collect(mutators, bonus);
+                    if (!bonus.min.isEmpty() || !bonus.max.isEmpty() || bonus.rate != 1.0f) out.put(id, bonus);
+                }
+            } catch (Throwable ignored) {
+                // Missing or unreadable game assets are neutral, never guessed.
+            }
+            definitions = out;
+            return out;
+        }
+    }
+
+    private static void collect(Element parent, Bonus bonus) {
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element e = (Element) n;
+            String kind = e.getTagName();
+            if ("MultiplyMinDamage".equals(kind) || "MultiplyMaxDamage".equals(kind)
+                    || "MultiplyRateOfFire".equals(kind)) {
+                int projectile = -1;
+                String attr = "MultiplyRateOfFire".equals(kind) ? "subAttackIndex" : "projectileId";
+                if (e.hasAttribute(attr)) {
+                    try { projectile = Integer.parseInt(e.getAttribute(attr).trim()); }
+                    catch (Exception ignored) { projectile = -1; }
+                }
+                try { bonus.add(kind, projectile, Float.parseFloat(e.getTextContent().trim())); }
+                catch (Exception ignored) { }
+            } else {
+                collect(e, bonus);
+            }
+        }
+    }
+
+    private static Element child(Element parent, String tag) {
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
+            if (n instanceof Element && tag.equals(((Element) n).getTagName())) return (Element) n;
+        return null;
+    }
+}
