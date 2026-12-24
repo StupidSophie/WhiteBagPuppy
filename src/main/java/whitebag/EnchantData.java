@@ -170,6 +170,19 @@ final class EnchantData {
     }
 
     /** Weighted probability after the pool's label filter and all declared weight modifiers. */
+    /** True when an enchantment already on an item meets a goal's label family and minimum tier. */
+    boolean satisfiesGoal(String existingEnchantmentId, String goalEnchantmentId, int minimumTier) {
+        Enchantment existing=null, goal=null;
+        for(Enchantment e:enchantments.values()) {
+            if(e.id.equals(existingEnchantmentId)) existing=e;
+            if(e.id.equals(goalEnchantmentId)) goal=e;
+            if(existing!=null && goal!=null) break;
+        }
+        if(existing==null || goal==null) return false;
+        Set<String> wanted=goalLabels(goal.id);
+        return existing.labels.containsAll(wanted) && tierAtLeast(existing.labels,minimumTier);
+    }
+
     Double probability(int poolType, String enchantmentId, String itemLabels) {
         Pool pool=null;
         for (Pool candidate:pools.values()) if(candidate.type==poolType) { pool=candidate; break; }
