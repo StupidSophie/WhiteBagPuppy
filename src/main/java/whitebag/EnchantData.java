@@ -130,9 +130,16 @@ final class EnchantData {
     Integer baseItemDust(int itemType, int slotCount) {
         Equipment e=equipment.get(itemType);
         if(e==null || slotCount<1 || slotCount>e.dustAmounts.length)return null;
-        int total=0;
-        for(int i=0;i<slotCount;i++) total+=e.dustAmounts[i];
-        return total;
+        // equip.xml stores the complete price for each rarity, not an incremental price per slot.
+        return e.dustAmounts[slotCount-1];
+    }
+
+    /** Reroll dust after the game's confirmed 2x multiplier for each locked slot. */
+    Integer rerollItemDust(int itemType, int slotCount, int lockedSlots) {
+        Integer base=baseItemDust(itemType,slotCount);
+        if(base==null || lockedSlots<0 || lockedSlots>slotCount || lockedSlots>20)return null;
+        long total=((long)base) << lockedSlots;
+        return total>Integer.MAX_VALUE?null:(int)total;
     }
 
     /** The raw per-slot probability values exactly as supplied by EnchantmentSlots.slotChance. */
