@@ -144,15 +144,18 @@ final class ItemXml {
 
     /** XML for an external projectile object, loaded on demand and cached by type id. */
     static String objectXml(int id) {
+        // Finish the potentially slow initial index before taking the cache lock:
+        // reset() takes the class lock before the cache lock, so doing the reverse
+        // here could deadlock while game assets are being refreshed.
+        Map<Integer, File> files = objectFiles;
+        if (files == null) {
+            if (javax.swing.SwingUtilities.isEventDispatchThread()) return null;
+            load();
+            files = objectFiles;
+        }
         synchronized (externalObjectXml) {
             if (externalObjectXml.containsKey(id)) return externalObjectXml.get(id);
             if (missingExternalObjects.contains(id)) return null;
-            Map<Integer, File> files = objectFiles;
-            if (files == null) {
-                if (javax.swing.SwingUtilities.isEventDispatchThread()) return null;
-                load();
-                files = objectFiles;
-            }
             File file = files == null ? null : files.get(id);
             if (file == null) {
                 missingExternalObjects.add(id);
