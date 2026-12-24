@@ -149,7 +149,7 @@ public class WhiteBagNotifier {
         // RIP: a picture of the game at that moment
         byte[] shot = died && !"false".equals(settings.getProperty("contest.ripShot")) ? GameShot.capture() : null;
         if (died && shot == null && GameShot.lastProblem != null) log("*tilts head* no RIP picture: " + GameShot.lastProblem + ".");
-                webhook.sendJson(url, "{\"content\":\"A guild member equipped a shiny item.\"}",
+        webhook.sendJson(url, contest.summaryJson(died, shot != null),
                 shot == null ? java.util.Collections.emptyMap() : java.util.Collections.singletonMap("game.jpg", shot), "contest total");
     }
     /** One per game account; the first exists from the start and is claimed by the first game seen. */
@@ -418,7 +418,7 @@ public class WhiteBagNotifier {
                         + "&class=" + java.net.URLEncoder.encode(characterClass == null ? "" : characterClass, "UTF-8")
                         + "&item=" + itemId + "&slot=" + slot + "&rarity=" + rarity
                         + "&at=" + at + "&event=" + java.util.UUID.randomUUID();
-                webhook.sendJson(url, "{\\"content\\":\\"A guild member equipped a shiny item.\\"}",
+                webhook.sendJson(url, "{\"content\":\"A guild member equipped a shiny item.\"}",
                         java.util.Collections.emptyMap(), "shiny equipment");
             } catch (Exception e) {
                 log("*whimper* couldn't queue the shiny equipment note: " + e.getMessage());
