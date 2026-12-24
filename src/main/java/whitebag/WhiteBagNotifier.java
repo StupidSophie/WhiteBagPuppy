@@ -149,7 +149,7 @@ public class WhiteBagNotifier {
         // RIP: a picture of the game at that moment
         byte[] shot = died && !"false".equals(settings.getProperty("contest.ripShot")) ? GameShot.capture() : null;
         if (died && shot == null && GameShot.lastProblem != null) log("*tilts head* no RIP picture: " + GameShot.lastProblem + ".");
-        webhook.sendJson(url, contest.summaryJson(died, shot != null),
+                webhook.sendJson(url, "{\"content\":\"A guild member equipped a shiny item.\"}",
                 shot == null ? java.util.Collections.emptyMap() : java.util.Collections.singletonMap("game.jpg", shot), "contest total");
     }
     /** One per game account; the first exists from the start and is claimed by the first game seen. */
