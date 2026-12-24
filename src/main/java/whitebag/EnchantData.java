@@ -47,6 +47,7 @@ final class EnchantData {
         final int type;
         final String id;
         final Set<String> includeLabels = new HashSet<>(), excludeLabels = new HashSet<>();
+        final Set<String> explicitEnchantments = new HashSet<>();
         final List<WeightRule> rules = new ArrayList<>();
         Pool(int type, String id) { this.type=type; this.id=id; }
     }
@@ -135,9 +136,17 @@ final class EnchantData {
         return total<=0?null:wanted/total;
     }
 
+    Double probabilityForEquipment(int itemType, String enchantmentId) {
+        Equipment item=equipment.get(itemType);
+        if(item==null)return null;
+        Pool pool=pools.get(item.enchantmentList);
+        return pool==null?null:probability(pool.type,enchantmentId,item.labels);
+    }
+
     private static boolean eligible(Enchantment e, Pool p, Set<String> item) {
-        if(!e.labels.contains("ROLLABLE")) return false;
-        if(!p.includeLabels.isEmpty() && Collections.disjoint(e.labels,p.includeLabels)) return false;
+        boolean explicit=p.explicitEnchantments.contains(e.id);
+        if(!explicit && !e.labels.contains("ROLLABLE")) return false;
+        if(!explicit && !p.includeLabels.isEmpty() && Collections.disjoint(e.labels,p.includeLabels)) return false;
         if(!Collections.disjoint(e.labels,p.excludeLabels)) return false;
         if(!e.compatibleItemLabels.isEmpty() && Collections.disjoint(e.compatibleItemLabels,item)) return false;
         return e.incompatibleItemLabels.isEmpty() || Collections.disjoint(e.incompatibleItemLabels,item);
@@ -165,7 +174,9 @@ final class EnchantData {
         for(int i=0;i<list.getLength();i++) {
             Element x=(Element)list.item(i); Pool p=new Pool(number(x.getAttribute("type"),-1),x.getAttribute("id"));
             for(Element c:children(x)) {
-                if(c.getTagName().equals("EnchantmentEntryLabel")) {
+                if(c.getTagName().equals("EnchantmentEntry")) {
+                    p.explicitEnchantments.add(c.getAttribute("id"));
+                } else if(c.getTagName().equals("EnchantmentEntryLabel")) {
                     p.includeLabels.addAll(labels(c.getAttribute("includeLabelsOR")));
                     p.excludeLabels.addAll(labels(c.getAttribute("excludeLabelsOR")));
                 } else if(c.getTagName().equals("ModifyEnchantmentWeightLabel")) {
