@@ -23,6 +23,8 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private final String[] gearNames = {"Weapon", "Ability", "Armor", "Ring"};
     private int selectedItemType = -1;
     private int selectedSlotCount = 0;
+    private int selectedLockedSlots = 0;
+    private int selectedArtifactType = -1;
     private boolean keepCurrentRolls = true;
     private final List<GoalTarget> goalTargets = new ArrayList<>();
 
@@ -155,6 +157,11 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         GoalChoice(String id,String name){this.id=id;this.name=name;}
         public String toString(){return name;}
     }
+    private static final class ArtifactChoice {
+        final int type; final String name;
+        ArtifactChoice(int type,String name){this.type=type;this.name=name;}
+        public String toString(){return name;}
+    }
     private void addPlannerControls(EnchantData data,MeTracker.Thing character) {
         list.add(AboutMe.left(new Pixel.Heading("plan a roll",3)));
         if(data==null || !ItemXml.ready()){list.add(AboutMe.left(Pixel.note("The pup is still reading the game files.")));return;}
@@ -229,9 +236,41 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             keep.addActionListener(e->{keepCurrentRolls=keep.isSelected();changed();});
             list.add(AboutMe.left(keep));
         }
-        EnchantData.Equipment eq=data.equipment(selectedItemType);Integer dust=data.baseItemDust(selectedItemType,(Integer)slots.getSelectedItem());
-        list.add(card("Base item dust",dust==null?"Base dust unavailable":dust+" "+eq.dustType+" (base cost only)"));
-        list.add(AboutMe.left(Pixel.note("Rarity surcharges, locks and artifact consumption are not included.")));
+        EnchantData.Equipment eq=data.equipment(selectedItemType);
+        int slotCount=(Integer)slots.getSelectedItem();
+        JComboBox<Integer> locks=new JComboBox<>();
+        for(int i=0;i<=slotCount;i++)locks.addItem(i);
+        if(selectedLockedSlots>slotCount)selectedLockedSlots=slotCount;
+        locks.setSelectedItem(selectedLockedSlots);
+        locks.addActionListener(e->{selectedLockedSlots=(Integer)locks.getSelectedItem();changed();});
+        list.add(formRow("Slots to lock",locks));
+        Integer dust=data.rerollItemDust(selectedItemType,slotCount,selectedLockedSlots);
+        list.add(card("Item reroll dust",dust==null?"Item dust unavailable":dust+" "+eq.dustType
+                +" · "+(data.baseItemDust(selectedItemType,slotCount))+" base × "+(1<<selectedLockedSlots)+" lock multiplier"));
+        List<EnchantData.Artifact> availableArtifacts=new ArrayList<>();
+        VaultStore.Copy artifactCopy=vault.copy(Owned.seasonal(character));
+        for(int id:concat(artifactCopy.vault,artifactCopy.gifts))if(id>0){
+            EnchantData.Artifact a=data.artifact(id);
+            if(a!=null && availableArtifacts.stream().noneMatch(x->x.type==a.type))availableArtifacts.add(a);
+        }
+        availableArtifacts.sort(Comparator.comparing(a->a.name,String.CASE_INSENSITIVE_ORDER));
+        List<ArtifactChoice> artifactChoices=new ArrayList<>();
+        artifactChoices.add(new ArtifactChoice(-1,"No artifact"));
+        for(EnchantData.Artifact a:availableArtifacts)artifactChoices.add(new ArtifactChoice(a.type,a.name+" · "+a.dustAmount+" "+a.dustType));
+        if(artifactChoices.stream().noneMatch(a->a.type==selectedArtifactType))selectedArtifactType=-1;
+        JComboBox<ArtifactChoice> artifactBox=new JComboBox<>(artifactChoices.toArray(new ArtifactChoice[0]));
+        for(int i=0;i<artifactChoices.size();i++)if(artifactChoices.get(i).type==selectedArtifactType)artifactBox.setSelectedIndex(i);
+        artifactBox.addActionListener(e->{ArtifactChoice a=(ArtifactChoice)artifactBox.getSelectedItem();if(a!=null){selectedArtifactType=a.type;changed();}});
+        list.add(formRow("Artifact / tarot",artifactBox));
+        EnchantData.Artifact selectedArtifact=data.artifact(selectedArtifactType);
+        if(selectedArtifact!=null){
+            list.add(card("Artifact cost",selectedArtifact.dustAmount+" "+selectedArtifact.dustType
+                    +" · consumption chance "+String.format(java.util.Locale.ROOT,"%.1f%%",selectedArtifact.consumeProbability*100.0)
+                    +" · boosts pool "+selectedArtifact.pool));
+            list.add(AboutMe.left(Pixel.note("Item and artifact dust are shown separately because they may use different dust colours. Artifact usage is not included in the item dust total.")));
+        }else{
+            list.add(AboutMe.left(Pixel.note("Artifact costs are listed separately when a recognised artifact from your vault or gift chest is selected.")));
+        }
     }
     private Set<String> keptEnchantments(int itemType,int[] equipped,MeTracker.Thing character){
         Set<String> kept=new HashSet<>();if(equipped==null || character==null)return kept;
