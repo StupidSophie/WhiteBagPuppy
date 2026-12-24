@@ -10,7 +10,7 @@ import java.util.List;
  * A weapon's theoretical damage per second, worked out from the game's item data:
  * shots per second = (1.5 + 6.5 × DEX / 75) × rate of fire; each shot rolls min..max-1, times
  * (ATT + 25) × 0.02 × the exaltation damage bonus, then loses the target's DEF (never below 10% of the shot).
- * Weapon damage and fire-rate enchantments are included when their item data is known; procs aren't counted.
+ * Weapon damage/fire-rate enchantments and supported unconditional poison procs are included when game data is known.
  */
 final class WeaponDps {
     /** The weapon slot types: sword, dagger, bow, wand, staff, katana. */
@@ -30,13 +30,15 @@ final class WeaponDps {
     final int id, slotType, projectiles;
     final double rateOfFire;
     final List<Shot> shots;
+    final List<WeaponProcXml.Proc> procs;
 
-    private WeaponDps(int id, int slotType, double rateOfFire, int projectiles, List<Shot> shots) {
+    private WeaponDps(int id, int slotType, double rateOfFire, int projectiles, List<Shot> shots, List<WeaponProcXml.Proc> procs) {
         this.id = id;
         this.slotType = slotType;
         this.rateOfFire = rateOfFire;
         this.projectiles = projectiles;
         this.shots = shots;
+        this.procs = procs;
     }
 
     static boolean isWeaponSlot(int slot) {
@@ -66,7 +68,7 @@ final class WeaponDps {
             shots.add(new Shot(min, max, ap));
         }
         if (shots.isEmpty()) return null;
-        return new WeaponDps(id, info.slotType, rof, Math.max(1, count), shots);
+        return new WeaponDps(id, info.slotType, rof, Math.max(1, count), shots, WeaponProcXml.fromXml(info.xml));
     }
 
     /** Shots per second at this DEX. */
@@ -116,6 +118,12 @@ final class WeaponDps {
 
     double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier,
                EnchantXml.Bonus enchant, int def) {
+        return dps(att, dex, exaltBonus, condition, masteryMultiplier, enchant, 0, def);
+    }
+
+    /** Includes supported unconditional poison procs; poison is armor-piercing. */
+    double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier,
+               EnchantXml.Bonus enchant, int wisdom, int def) {
         double mult = attackMultiplier(att, exaltBonus, condition);
         double perVolley = 0;
         for (int i = 0; i < shots.size(); i++) {
@@ -124,7 +132,18 @@ final class WeaponDps {
             int max = EnchantXml.scaleDamage(s.max, enchant.max(i), masteryMultiplier);
             perVolley += avgHit(new Shot(min, max, s.armorPiercing), mult, def) * projectiles;
         }
-        return perVolley * shotsPerSecond(dex, enchant.rate());
+        double rate = shotsPerSecond(dex, enchant.rate());
+        double procDps = 0;
+        for (WeaponProcXml.Proc proc : procs) procDps += proc.dps(att, wisdom, rate);
+        return perVolley * rate + procDps;
+    }
+
+    /** A concise note for the supported proc contribution on the equipped weapon. */
+    String procText(int att, int wisdom, int dex, EnchantXml.Bonus enchant) {
+        double rate = shotsPerSecond(dex, enchant.rate());
+        double total = 0;
+        for (WeaponProcXml.Proc proc : procs) total += proc.dps(att, wisdom, rate);
+        return total <= 0 ? "" : String.format(java.util.Locale.ROOT, "Poison proc +%.1f DPS", total);
     }
 
     /** "45-70 ×2" for the first kind of shot (plus "+1 more kind" when there are others). */
