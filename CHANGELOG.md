@@ -11,6 +11,7 @@ Download the latest from [Releases](../../releases/latest).
   - Both fit narrow windows: the navigation shrinks to icons and Home stacks its column under the list.
   - Both keep the diary under Home, and every other page takes on the look's colours, flat outlined cards and the clean Outfit font.
 
+- **Fixed:** the page switches (Me, Loot, Fights and the rest) played their boop twice. Since 2.34.66 sounds take turns, so the two boops played one after the other.
 - **Fixed:** fight cards on a narrow window. The gear column moves left or steps aside instead of running into the damage, the podium's gear tiles shrink to stay on their steps, and Moments drop under their heading when there's no room beside it.
 
 ## 2.34.70

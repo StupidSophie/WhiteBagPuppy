@@ -72,7 +72,7 @@ final class GroupPage extends JPanel {
         top.setOpaque(false);
         top.setBorder(new EmptyBorder(0, 0, 10, 0));
         top.add(segments = new LogTabs.Segments(names, start, i -> {
-            Squeak.boop();
+            // (the switch itself boops: a second boop here played twice in a row once 2.34.66 made sounds take turns)
             show(i);
             if (prefs != null) {
                 prefs.setProperty(key, String.valueOf(i));
