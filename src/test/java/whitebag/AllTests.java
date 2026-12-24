@@ -65,6 +65,7 @@ public final class AllTests {
         exaltationMasteryDamage();
         weaponEnchantmentDamage();
         weaponPoisonProcs();
+        weaponBleedingProcs();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -1590,6 +1591,27 @@ public final class AllTests {
         java.util.List<WeaponProcXml.Proc> wisdom = WeaponProcXml.fromXml(wisdomXml);
         expectEq(1, wisdom.size(), "WIS-scaled poison is parsed");
         expectEq(110, wisdom.get(0).deliveredDamage(0, 60), "WIS scaling is applied and instant poison keeps full damage");
+    }
+
+
+    /** Stage 5: projectile Bleeding stacks per landed shot and ignores target DEF. */
+    static void weaponBleedingProcs() {
+        System.out.println("Weapon bleeding procs");
+        String xml = "<Object>"
+                + "<Projectile><ConditionEffect duration=\\\"2\\\" amount=\\\"25\\\">Bleeding</ConditionEffect></Projectile>"
+                + "<Projectile><ConditionEffect duration=\\\"1\\\" bleedDamage=\\\"40\\\">Bleeding</ConditionEffect></Projectile>"
+                + "</Object>";
+        java.util.List<WeaponProcXml.Proc> procs = WeaponProcXml.fromXml(xml);
+        expectEq(1, procs.size(), "multiple projectile bleed effects collapse to the strongest sustained stack");
+        WeaponProcXml.Proc bleed = procs.get(0);
+        expect(bleed.bleeding, "projectile Bleeding is identified separately from poison");
+        expectEq("Bleeding", bleed.label(), "bleeding contribution has its own label");
+        expectEq(150.0, bleed.dps(0, 0, 3.0), "bleeding stacks at the weapon's landed-shot rate for its duration");
+
+        String defaultXml = "<Object><Projectile><ConditionEffect duration=\\\"1.5\\\">Bleeding</ConditionEffect></Projectile></Object>";
+        java.util.List<WeaponProcXml.Proc> defaults = WeaponProcXml.fromXml(defaultXml);
+        expectEq(1, defaults.size(), "bleeding without a damage attribute uses the game default");
+        expectEq(30.0, defaults.get(0).dps(0, 0, 1.0), "default 20 damage/sec stacks for 1.5 seconds");
     }
 
 }
