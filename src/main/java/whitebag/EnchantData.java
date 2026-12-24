@@ -20,11 +20,12 @@ final class EnchantData {
         final int type;
         final String id, name, description;
         final double weight;
-        final Set<String> labels, compatibleItemLabels, incompatibleItemLabels;
+        final Set<String> labels, compatibleItemLabels, incompatibleItemLabels, incompatibleEnchantLabels;
         Enchantment(int type, String id, String name, String description, double weight,
-                    Set<String> labels, Set<String> compatible, Set<String> incompatible) {
+                    Set<String> labels, Set<String> compatible, Set<String> incompatible, Set<String> incompatibleEnchantLabels) {
             this.type=type; this.id=id; this.name=name; this.description=description; this.weight=weight;
             this.labels=labels; this.compatibleItemLabels=compatible; this.incompatibleItemLabels=incompatible;
+            this.incompatibleEnchantLabels=incompatibleEnchantLabels;
         }
     }
 
@@ -143,10 +144,14 @@ final class EnchantData {
     }
 
     private Double probability(Pool pool, String enchantmentId, String itemLabels) {
+        return probability(pool,enchantmentId,itemLabels,Collections.emptySet());
+    }
+
+    private Double probability(Pool pool, String enchantmentId, String itemLabels, Set<String> keptLabels) {
         Set<String> item=labels(itemLabels);
         double total=0, wanted=0;
         for(Enchantment e:enchantments.values()) {
-            if(!eligible(e,pool,item)) continue;
+            if(!eligible(e,pool,item) || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)) continue;
             double weight=e.weight;
             for(WeightRule rule:pool.rules) if(rule.matches(e.labels,e.id)) {
                 if(rule.increment!=null) weight+=rule.increment;
@@ -160,10 +165,23 @@ final class EnchantData {
     }
 
     Double probabilityForEquipment(int itemType, String enchantmentId) {
+        return probabilityForEquipment(itemType,enchantmentId,Collections.emptySet());
+    }
+
+    /** Probability after excluding rolls that conflict with enchantments already kept on the item. */
+    Double probabilityForEquipment(int itemType, String enchantmentId, Collection<String> keptEnchantments) {
         Equipment item=equipment.get(itemType);
         if(item==null)return null;
         Pool pool=pools.get(item.enchantmentList);
-        return pool==null?null:probability(pool,enchantmentId,item.labels);
+        if(pool==null)return null;
+        Set<String> keptLabels=new HashSet<>();
+        if(keptEnchantments!=null) for(String id:keptEnchantments) {
+            for(Enchantment existing:enchantments.values()) if(existing.id.equals(id)) keptLabels.addAll(existing.labels);
+        }
+        Enchantment wanted=null;
+        for(Enchantment e:enchantments.values()) if(e.id.equals(enchantmentId)){wanted=e;break;}
+        if(wanted==null || !Collections.disjoint(wanted.incompatibleEnchantLabels,keptLabels)) return 0.0;
+        return probability(pool,enchantmentId,item.labels,keptLabels);
     }
 
     private static boolean eligible(Enchantment e, Pool p, Set<String> item) {
@@ -185,7 +203,8 @@ final class EnchantData {
             out.put(type,new Enchantment(type,x.getAttribute("id"),childText(x,"DisplayId"),
                     childText(x,"Description"),decimal(childText(x,"Weight"),0),
                     labels(childText(x,"EnchantmentLabels")),labels(childText(x,"CompatibleWithItemLabels")),
-                    labels(childText(x,"IncompatibleWithItemLabels"))));
+                    labels(childText(x,"IncompatibleWithItemLabels")),
+                    labels(childText(x,"IncompatibleWithEnchantmentLabels"))));
         }
         return out;
     }
