@@ -25,6 +25,8 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private String selectedGoalId = "";
     private int selectedTier = 1;
     private int selectedSlotCount = 0;
+    private boolean keepCurrentRolls = true;
+    private boolean goalAlreadyHave = false;
 
     EnchantPlannerPage(MeTracker me, VaultStore vault) {
         this.me = me;
@@ -162,11 +164,20 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             goalBox.addActionListener(e->{GoalChoice g=(GoalChoice)goalBox.getSelectedItem();if(g!=null){selectedGoalId=g.id;changed();}});
             JComboBox<Integer> tierBox=new JComboBox<>(new Integer[]{1,2,3,4,5,6});tierBox.setSelectedItem(selectedTier);
             tierBox.addActionListener(e->{selectedTier=(Integer)tierBox.getSelectedItem();changed();});
-            list.add(formRow("Wanted enchantment",goalBox));list.add(formRow("Minimum tier",tierBox));
-            Set<String> kept=keptEnchantments(selectedItemType,equipped,character);
+            list.add(formRow("Enchantment goal",goalBox));list.add(formRow("Minimum tier",tierBox));
+            JCheckBox haveIt=new JCheckBox("Already have this enchantment goal",goalAlreadyHave);
+            haveIt.setOpaque(false);haveIt.setFont(Cute.font(Font.PLAIN,12));haveIt.setForeground(Pixel.INK);
+            haveIt.addActionListener(e->{goalAlreadyHave=haveIt.isSelected();changed();});
+            list.add(AboutMe.left(haveIt));
+            JCheckBox keep=new JCheckBox("Keep the other enchantments currently on this equipped item",keepCurrentRolls);
+            keep.setOpaque(false);keep.setFont(Cute.font(Font.PLAIN,12));keep.setForeground(Pixel.INK);
+            keep.setEnabled(keptEnchantments(selectedItemType,equipped,character).size()>0);
+            keep.addActionListener(e->{keepCurrentRolls=keep.isSelected();changed();});
+            list.add(AboutMe.left(keep));
+            Set<String> kept=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
             Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(selectedGoalId),selectedTier,kept);
-            String result=chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
-            list.add(card("Chance of meeting this goal",result));
+            String result=goalAlreadyHave?"Marked as already owned":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
+            list.add(card(goalAlreadyHave?"Goal status":"Chance of meeting this goal",result));
         }
         EnchantData.Equipment eq=data.equipment(selectedItemType);Integer dust=data.baseItemDust(selectedItemType,(Integer)slots.getSelectedItem());
         list.add(card("Base item dust",dust==null?"Base dust unavailable":dust+" "+eq.dustType+" (base cost only)"));
