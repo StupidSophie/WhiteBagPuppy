@@ -14,8 +14,8 @@ import java.util.Map;
 /**
  * Private 2.34.x Enchant planner foundation.
  *
- * This first slice deliberately shows only facts the client can read from the live character,
- * vault packets and extracted game XML. Dust prices and roll probabilities are not guessed.
+ * Reads the live character, vault snapshot and extracted game XML to build a cautious planning view.
+ * Costs and odds are shown only where the source data supports them.
  */
 final class EnchantPlannerPage extends MoreTabs.Page {
     private final MeTracker me;
@@ -93,7 +93,6 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             for (int i = 0; i < shown; i++) {
                 int id = ids.get(i);
                 ItemInfo info = ItemInfo.of(id);
-                ItemXml.Info itemXml = ItemXml.of(id);
                 String artifact = artifactDetails(id);
                 JLabel label = new JLabel("<html>" + escape(info.name)
                         + (artifact.isEmpty() ? "" : "<br><span style='color:#76627f'>" + escape(artifact) + "</span>")
@@ -119,7 +118,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         gap(6);
         list.add(AboutMe.left(Pixel.note("Base item dust and pool-weight odds come from the game XML. Rarity surcharges, lock pricing and artifact consumption still need their full game rules confirmed; the planner will not estimate those costs.")));
         gap(4);
-        list.add(AboutMe.left(Pixel.note("Next up: choose an item, set the enchantments you want to keep, and compare eligible roll odds. Live Enchanter step tracking needs a recorder build to identify the game's packets.")));
+        list.add(AboutMe.left(Pixel.note("The planner currently handles one goal at a time. Multiple simultaneous goals, full rolling routes and live Enchanter step tracking are still in progress.")));
     }
 
     private static final class ItemChoice {
