@@ -149,7 +149,8 @@ final class WeaponDps {
     }
 
     /** A concise note for the supported proc contribution on the equipped weapon. */
-    String procText(int att, int wisdom, int dex, EnchantXml.Bonus enchant) {
+    String procText(int att, int exaltBonus, int condition, int wisdom, int dex,
+                    float masteryMultiplier, EnchantXml.Bonus enchant, int def) {
         double rate = shotsPerSecond(dex, enchant.rate());
         double poison = 0, bleeding = 0, projectile = 0;
         for (WeaponProcXml.Proc proc : procs) {
@@ -157,7 +158,7 @@ final class WeaponDps {
             else poison += proc.dps(att, wisdom, rate);
         }
         for (WeaponProcXml.Burst burst : bursts) projectile += burst.dps(
-                attackMultiplier(att, 0, 0), 1.0f, rate, 0);
+                attackMultiplier(att, exaltBonus, condition), masteryMultiplier, rate, def);
         StringBuilder out = new StringBuilder();
         if (poison > 0) out.append(String.format(java.util.Locale.ROOT, "Poison proc +%.1f DPS", poison));
         if (bleeding > 0) {
