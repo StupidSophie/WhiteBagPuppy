@@ -194,6 +194,48 @@ final class EnchantData {
         return probability(pool,enchantmentId,item.labels,keptLabels,keptForbiddenLabels);
     }
 
+    /**
+     * Probability of any enchantment satisfying a label goal, with a minimum tier.
+     * Example: requiredLabels={DEFENSE}, minimumTier=3 includes Defense Bonus III and IV.
+     * Returns null when the item/pool has no usable rule data.
+     */
+    Double probabilityForEquipmentGoal(int itemType, Set<String> requiredLabels, int minimumTier,
+                                       Collection<String> keptEnchantments) {
+        Equipment item=equipment.get(itemType);
+        if(item==null)return null;
+        Pool pool=pools.get(item.enchantmentList);
+        if(pool==null)return null;
+        Set<String> keptLabels=new HashSet<>(), keptForbiddenLabels=new HashSet<>();
+        if(keptEnchantments!=null) for(String id:keptEnchantments) {
+            for(Enchantment existing:enchantments.values()) if(existing.id.equals(id)) {
+                keptLabels.addAll(existing.labels);
+                keptForbiddenLabels.addAll(existing.incompatibleEnchantLabels);
+            }
+        }
+        double total=0, goal=0;
+        Set<String> wanted=requiredLabels==null?Collections.emptySet():requiredLabels;
+        for(Enchantment e:enchantments.values()) {
+            if(!eligible(e,pool,labels(item.labels))
+                    || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)
+                    || !Collections.disjoint(e.labels,keptForbiddenLabels)) continue;
+            double weight=e.weight;
+            for(WeightRule rule:pool.rules) if(rule.matches(e.labels,e.id)) {
+                if(rule.increment!=null) weight+=rule.increment;
+                else weight*=rule.multiplier;
+            }
+            if(weight<=0)continue;
+            total+=weight;
+            if((wanted.isEmpty() || e.labels.containsAll(wanted)) && tierAtLeast(e.labels,minimumTier)) goal+=weight;
+        }
+        return total<=0?null:goal/total;
+    }
+
+    private static boolean tierAtLeast(Set<String> labels, int minimumTier) {
+        if(minimumTier<=0)return true;
+        for(int tier=minimumTier;tier<=10;tier++) if(labels.contains("TIER"+tier)) return true;
+        return false;
+    }
+
     private static boolean eligible(Enchantment e, Pool p, Set<String> item) {
         boolean explicit=p.explicitEnchantments.contains(e.id);
         if(!explicit && !e.labels.contains("ROLLABLE")) return false;
