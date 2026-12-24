@@ -1,6 +1,7 @@
 package whitebag;
 
 import javax.swing.*;
+import org.w3c.dom.Element;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,7 +57,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 String rarityName = rarity >= 1 && rarity <= 4 ? Enchant.values()[rarity].label : "No rarity data";
                 ItemXml.Info xml = id > 0 ? ItemXml.of(id) : null;
                 String slots = xml == null || id <= 0 ? "" : " · slot type " + (xml.slotType > 0 ? xml.slotType : "unknown");
-                list.add(card(gearNames[i], item + "  ·  " + rarityName + slots));
+                String enchantData = id <= 0 ? "" : slotDetails(xml);
+                list.add(card(gearNames[i], item + "  ·  " + rarityName + slots
+                        + (enchantData.isEmpty() ? "" : "\n" + enchantData)));
                 gap(5);
             }
         }
@@ -78,7 +81,11 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             for (int i = 0; i < shown; i++) {
                 int id = ids.get(i);
                 ItemInfo info = ItemInfo.of(id);
-                JLabel label = new JLabel(info.name);
+                ItemXml.Info itemXml = ItemXml.of(id);
+                String artifact = artifactDetails(itemXml);
+                JLabel label = new JLabel("<html>" + escape(info.name)
+                        + (artifact.isEmpty() ? "" : "<br><span style='color:#76627f'>" + escape(artifact) + "</span>")
+                        + "</html>");
                 label.setFont(Cute.font(Font.PLAIN, 12));
                 label.setForeground(Pixel.INK);
                 label.setToolTipText("Item type " + id);
@@ -91,12 +98,51 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         }
 
         gap(12);
-        list.add(card("Dust costs & roll odds",
+        list.add(card("Game data loaded",
                 ItemXml.ready() && !EnchantNames.all().isEmpty()
-                        ? "Game enchant names are loaded. Verified dust costs and roll-weight data have not been found yet, so calculations are intentionally disabled."
+                        ? "Enchantment names are loaded. Equipment XML supplies dust colour, base dust tiers (50 / 65 / 80 / 100), slot chances and pool names. Pool weights and artifact definitions are present in the XML too."
                         : "Waiting for the extracted game XML. No example prices or probabilities will be presented as real values."));
         gap(6);
-        list.add(AboutMe.left(Pixel.note("Next: verify the game's enchant pool, dust costs, lock rules and artifact effects before enabling averages or cheapest-route advice.")));
+        list.add(AboutMe.left(Pixel.note("The planner still needs the full rarity surcharge, lock multiplier and artifact interaction rules verified before it can show total costs, averages or a cheapest rolling route.")));
+    }
+
+    /** Reads the item's actual EnchantmentSlots attributes from its extracted game XML. */
+    private static String slotDetails(ItemXml.Info info) {
+        if (info == null) return "";
+        Element object = info.element();
+        if (object == null) return "";
+        org.w3c.dom.NodeList slots = object.getElementsByTagName("EnchantmentSlots");
+        if (slots.getLength() == 0) return "";
+        Element e = (Element) slots.item(0);
+        String dust = e.getAttribute("dustType").replace("Dust", "").toLowerCase(java.util.Locale.ROOT);
+        String amounts = e.getAttribute("dustAmounts");
+        String chances = e.getAttribute("slotChance");
+        String pool = e.getAttribute("enchantmentList");
+        StringBuilder out = new StringBuilder();
+        if (!dust.isEmpty()) out.append(dust).append(" dust");
+        if (!amounts.isEmpty()) out.append(out.length() == 0 ? "" : " · ").append("base costs ").append(amounts);
+        if (!chances.isEmpty()) out.append(out.length() == 0 ? "" : " · ").append("slot chances ").append(chances);
+        if (!pool.isEmpty()) out.append(out.length() == 0 ? "" : " · ").append(pool);
+        return out.toString();
+    }
+
+    /** Artifact definitions carry their real pool, dust charge and consumption probability. */
+    private static String artifactDetails(ItemXml.Info info) {
+        if (info == null) return "";
+        Element object = info.element();
+        if (object == null) return "";
+        org.w3c.dom.NodeList artifacts = object.getElementsByTagName("Artifact");
+        if (artifacts.getLength() == 0) return "";
+        Element e = (Element) artifacts.item(0);
+        String pool = e.getAttribute("list");
+        String dust = e.getAttribute("dustType");
+        String amount = e.getAttribute("dustAmount");
+        String consume = e.getAttribute("consumeProb");
+        StringBuilder out = new StringBuilder("Artifact");
+        if (!pool.isEmpty()) out.append(" · ").append(pool);
+        if (!dust.isEmpty() && !amount.isEmpty()) out.append(" · ").append(amount).append(" ").append(dust);
+        if (!consume.isEmpty()) out.append(" · consume chance ").append(consume);
+        return out.toString();
     }
 
     private static int[] concat(int[] a, int[] b) {
