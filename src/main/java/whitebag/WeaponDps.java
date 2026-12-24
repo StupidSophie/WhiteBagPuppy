@@ -10,7 +10,7 @@ import java.util.List;
  * A weapon's theoretical damage per second, worked out from the game's item data:
  * shots per second = (1.5 + 6.5 × DEX / 75) × rate of fire; each shot rolls min..max-1, times
  * (ATT + 25) × 0.02 × the exaltation damage bonus, then loses the target's DEF (never below 10% of the shot).
- * Weapon enchantments and procs aren't counted.
+ * Weapon damage and fire-rate enchantments are included when their item data is known; procs aren't counted.
  */
 final class WeaponDps {
     /** The weapon slot types: sword, dagger, bow, wand, staff, katana. */
@@ -71,7 +71,11 @@ final class WeaponDps {
 
     /** Shots per second at this DEX. */
     double shotsPerSecond(int dex) {
-        return (1.5 + 6.5 * (Math.max(0, dex) / 75.0)) * rateOfFire;
+        return shotsPerSecond(dex, 1.0f);
+    }
+
+    double shotsPerSecond(int dex, float enchantRate) {
+        return (1.5 + 6.5 * (Math.max(0, dex) / 75.0)) * rateOfFire * enchantRate;
     }
 
     /** The damage multiplier from ATT and the exaltation damage bonus (per thousand, from the game). */
@@ -105,16 +109,22 @@ final class WeaponDps {
         return dps(att, dex, exaltBonus, condition, 1.0f, def);
     }
 
-    /** Includes Exaltation Mastery's weapon-range multiplier, applied before the ATT multiplier. */
+    /** Includes Exaltation Mastery and the equipped weapon's verified enchantment effects. */
     double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier, int def) {
+        return dps(att, dex, exaltBonus, condition, masteryMultiplier, new EnchantXml.Bonus(), def);
+    }
+
+    double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier,
+               EnchantXml.Bonus enchant, int def) {
         double mult = attackMultiplier(att, exaltBonus, condition);
         double perVolley = 0;
-        for (Shot s : shots) {
-            int min = (int) (s.min * masteryMultiplier);
-            int max = (int) (s.max * masteryMultiplier);
+        for (int i = 0; i < shots.size(); i++) {
+            Shot s = shots.get(i);
+            int min = (int) (s.min * enchant.min(i) * masteryMultiplier);
+            int max = (int) (s.max * enchant.max(i) * masteryMultiplier);
             perVolley += avgHit(new Shot(min, max, s.armorPiercing), mult, def) * projectiles;
         }
-        return perVolley * shotsPerSecond(dex);
+        return perVolley * shotsPerSecond(dex, enchant.rate());
     }
 
     /** "45-70 ×2" for the first kind of shot (plus "+1 more kind" when there are others). */
