@@ -231,7 +231,11 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 for(int i=0;i<goals.size();i++)if(goals.get(i).id.equals(target.enchantmentId))goalBox.setSelectedIndex(i);
                 goalBox.addActionListener(e->{GoalChoice g=(GoalChoice)goalBox.getSelectedItem();if(g!=null){target.enchantmentId=g.id;changed();}});
                 goalPanel.add(formRow("Enchantment",goalBox));
-                JComboBox<Integer> tierBox=new JComboBox<>(new Integer[]{1,2,3,4,5,6});
+                int maxTier=maximumTierForGoal(data,target.enchantmentId);
+                if(target.minimumTier>maxTier)target.minimumTier=maxTier;
+                Integer[] tierOptions=new Integer[maxTier];
+                for(int tier=1;tier<=maxTier;tier++)tierOptions[tier-1]=tier;
+                JComboBox<Integer> tierBox=new JComboBox<>(tierOptions);
                 tierBox.setSelectedItem(target.minimumTier);
                 tierBox.addActionListener(e->{target.minimumTier=(Integer)tierBox.getSelectedItem();changed();});
                 goalPanel.add(formRow("Minimum tier",tierBox));
@@ -402,6 +406,18 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                     :"Observed new enchantment roll(s). Goal(s) now satisfied: "+String.join(", ",matched)+".";
             changed();
         });
+    }
+
+    /** Highest tier actually defined for this enchantment's label family in the loaded game data. */
+    private static int maximumTierForGoal(EnchantData data,String enchantmentId) {
+        if(data==null)return 1;
+        Set<String> family=data.goalLabels(enchantmentId);
+        int maximum=1;
+        for(EnchantData.Enchantment enchantment:data.enchantments()) {
+            if(!enchantment.labels.containsAll(family))continue;
+            for(int tier=1;tier<=10;tier++)if(enchantment.labels.contains("TIER"+tier))maximum=Math.max(maximum,tier);
+        }
+        return maximum;
     }
 
     private static boolean hasTier(Set<String> labels,int minimum) {
