@@ -1675,9 +1675,11 @@ public final class AllTests {
                 + "<Object type=\"0x7FFF\"><Projectile><MinDamage>999</MinDamage><MaxDamage>999</MaxDamage></Projectile></Object>"
                 + "</Objects>";
         java.nio.file.Files.write(file.toPath(), xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        java.util.Map<Integer, java.io.File> previous = ItemXml.objectFiles;
+        java.lang.reflect.Field index = ItemXml.class.getDeclaredField("objectFiles");
+        index.setAccessible(true);
+        Object previous = index.get(null);
         try {
-            ItemXml.objectFiles = java.util.Collections.singletonMap(0x7FFE, file);
+            index.set(null, java.util.Collections.singletonMap(0x7FFE, file));
             String found = ItemXml.objectXml(0x7FFE);
             org.w3c.dom.Element object = ItemXml.parseOne(found);
             expect(object != null, "the requested external object is parsed");
@@ -1685,7 +1687,7 @@ public final class AllTests {
                     "the requested projectile damage is returned");
             expectEq(null, ItemXml.objectXml(0x7FFF), "objects absent from the file index stay unresolved");
         } finally {
-            ItemXml.objectFiles = previous;
+            index.set(null, previous);
         }
     }
 
