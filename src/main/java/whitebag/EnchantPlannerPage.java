@@ -24,7 +24,6 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private final String[] gearNames = {"Weapon", "Ability", "Armor", "Ring"};
     private int selectedItemType = -1;
     private int selectedSlotCount = 0;
-    private int selectedLockedSlots = 0;
     private int selectedArtifactType = -1;
     private boolean keepCurrentRolls = true;
     private final List<GoalTarget> goalTargets = new ArrayList<>();
@@ -145,7 +144,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                         : data.enchantments().size() + " enchantments · " + data.pools().size() + " pools · "
                         + data.artifacts().size() + " artifact definitions loaded from the game files."));
         gap(6);
-        list.add(AboutMe.left(Pixel.note("Item dust, lock multipliers, artifact costs and pool weights are read from the game XML or official Enchanter rules. Route estimates are still approximations until checked against live rolls.")));
+        list.add(AboutMe.left(Pixel.note("Base item dust, artifact costs and pool weights are read from the game XML. Locked-slot pricing and exact live Enchanter behaviour still need verification.")));
         gap(4);
         list.add(AboutMe.left(Pixel.note("Set up multiple goals above. Exact live Enchanter step tracking still needs packet-level verification in-game.")));
     }
@@ -271,69 +270,54 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         }
         EnchantData.Equipment eq=data.equipment(selectedItemType);
         int slotCount=(Integer)slots.getSelectedItem();
-        JComboBox<Integer> locks=new JComboBox<>();
-        for(int i=0;i<=slotCount;i++)locks.addItem(i);
-        if(selectedLockedSlots>slotCount)selectedLockedSlots=slotCount;
-        locks.setSelectedItem(selectedLockedSlots);
-        locks.addActionListener(e->{selectedLockedSlots=(Integer)locks.getSelectedItem();changed();});
-        list.add(formRow("Slots to lock",locks));
-        Integer dust=data.rerollItemDust(selectedItemType,slotCount,selectedLockedSlots);
-        list.add(card("Item reroll dust",dust==null?"Item dust unavailable":dust+" "+eq.dustType
-                +" · "+(data.baseItemDust(selectedItemType,slotCount))+" base × "+(1<<selectedLockedSlots)+" lock multiplier"));
+        Integer dust=data.baseItemDust(selectedItemType,slotCount);
+        list.add(card("Base item reroll dust",dust==null?"Base dust unavailable":dust+" "+eq.dustType));
+        list.add(AboutMe.left(Pixel.note("Locked-slot surcharges are not included. The game XML contains template-specific LockCost values, but their mapping to this item's Enchanter price has not been verified yet.")));
         if(dust!=null){
-            list.add(AboutMe.left(Pixel.note("Dust totals for a route are estimated per wanted goal from its individual odds. Lucky = 10th-percentile rolls; unlucky = 90th-percentile rolls. These are planning estimates, not a guaranteed sequence.")));
+            list.add(AboutMe.left(Pixel.note("Dust totals are estimated from each wanted goal's individual odds. Lucky = 10th-percentile rolls; unlucky = 90th-percentile rolls. These are planning estimates, not a guaranteed sequence.")));
         }
         if(dust!=null){
-            double averageRolls=0.0, averageItemDust=0.0, averageArtifactDust=0.0, expectedConsumed=0.0;
-            long luckyRolls=0, unluckyRolls=0, luckyItemDust=0, unluckyItemDust=0;
-            int planned=0, stage=0;
+            double averageRolls=0.0, averageArtifactDust=0.0, expectedConsumed=0.0;
+            long luckyRolls=0, unluckyRolls=0;
+            int planned=0;
             Set<String> keptForRoute=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
-            boolean routeFits=true;
             for(GoalTarget target:goalTargets)if(!target.have){
                 Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,keptForRoute,selectedArtifact==null?null:selectedArtifact.pool);
                 if(p!=null && p>0.0){
-                    int locksForStage=selectedLockedSlots+stage;
-                    Integer stageDust=locksForStage>slotCount?null:data.rerollItemDust(selectedItemType,slotCount,locksForStage);
-                    if(stageDust==null){routeFits=false;break;}
                     int lucky=geometricRolls(p,0.10), unlucky=geometricRolls(p,0.90);
                     double average=1.0/p;
                     luckyRolls+=lucky;unluckyRolls+=unlucky;averageRolls+=average;
-                    luckyItemDust+=(long)lucky*stageDust;unluckyItemDust+=(long)unlucky*stageDust;
-                    averageItemDust+=average*stageDust;
                     if(selectedArtifact!=null){
                         averageArtifactDust+=average*selectedArtifact.dustAmount;
                         expectedConsumed+=average*selectedArtifact.consumeProbability;
                     }
-                    planned++;stage++;
+                    planned++;
                 }
             }
             if(planned>0){
-                String routeCosts=routeFits
-                        ?"Goals with usable odds: "+planned+" · rolls lucky / average / unlucky: "+luckyRolls+" / "+String.format(java.util.Locale.ROOT,"%.1f",averageRolls)+" / "+unluckyRolls
-                        +" · item dust: "+luckyItemDust+" / "+(long)Math.ceil(averageItemDust)+" / "+unluckyItemDust+" "+eq.dustType
-                        :"Not enough unlocked slots for all wanted goals with the current lock selection.";
-                if(routeFits && selectedArtifact!=null)routeCosts+=" · artifact dust (average): "+(long)Math.ceil(averageArtifactDust)+" "+selectedArtifact.dustType
-                        +" · expected artifact charges consumed: "+String.format(java.util.Locale.ROOT,"%.2f",expectedConsumed);
-                if(routeFits){
-                    Map<String,long[]> byColour=new TreeMap<>();
-                    long[] itemRange=byColour.computeIfAbsent(eq.dustType,k->new long[3]);
-                    itemRange[0]+=luckyItemDust;itemRange[1]+=(long)Math.ceil(averageItemDust);itemRange[2]+=unluckyItemDust;
-                    if(selectedArtifact!=null){
-                        long[] artifactRange=byColour.computeIfAbsent(selectedArtifact.dustType,k->new long[3]);
-                        artifactRange[0]+=(long)luckyRolls*selectedArtifact.dustAmount;
-                        artifactRange[1]+=(long)Math.ceil(averageArtifactDust);
-                        artifactRange[2]+=(long)unluckyRolls*selectedArtifact.dustAmount;
-                    }
-                    StringBuilder split=new StringBuilder();
-                    for(Map.Entry<String,long[]> entry:byColour.entrySet()){
-                        if(split.length()>0)split.append(" · ");
-                        split.append(entry.getKey()).append(": ").append(entry.getValue()[0]).append(" / ")
-                                .append(entry.getValue()[1]).append(" / ").append(entry.getValue()[2]);
-                    }
-                    routeCosts+=" · dust by colour (lucky / average / unlucky): "+split;
+                long luckyItemDust=(long)luckyRolls*dust, averageItemDust=(long)Math.ceil(averageRolls*dust), unluckyItemDust=(long)unluckyRolls*dust;
+                String routeCosts="Goals with usable odds: "+planned+" · rolls lucky / average / unlucky: "+luckyRolls+" / "+String.format(java.util.Locale.ROOT,"%.1f",averageRolls)+" / "+unluckyRolls
+                        +" · base item dust: "+luckyItemDust+" / "+averageItemDust+" / "+unluckyItemDust+" "+eq.dustType;
+                Map<String,long[]> byColour=new TreeMap<>();
+                long[] itemRange=byColour.computeIfAbsent(eq.dustType,k->new long[3]);
+                itemRange[0]+=luckyItemDust;itemRange[1]+=averageItemDust;itemRange[2]+=unluckyItemDust;
+                if(selectedArtifact!=null){
+                    routeCosts+=" · artifact dust (average): "+(long)Math.ceil(averageArtifactDust)+" "+selectedArtifact.dustType
+                            +" · expected artifact charges consumed: "+String.format(java.util.Locale.ROOT,"%.2f",expectedConsumed);
+                    long[] artifactRange=byColour.computeIfAbsent(selectedArtifact.dustType,k->new long[3]);
+                    artifactRange[0]+=(long)luckyRolls*selectedArtifact.dustAmount;
+                    artifactRange[1]+=(long)Math.ceil(averageArtifactDust);
+                    artifactRange[2]+=(long)unluckyRolls*selectedArtifact.dustAmount;
                 }
+                StringBuilder split=new StringBuilder();
+                for(Map.Entry<String,long[]> entry:byColour.entrySet()){
+                    if(split.length()>0)split.append(" · ");
+                    split.append(entry.getKey()).append(": ").append(entry.getValue()[0]).append(" / ")
+                            .append(entry.getValue()[1]).append(" / ").append(entry.getValue()[2]);
+                }
+                routeCosts+=" · dust by colour (lucky / average / unlucky): "+split;
                 list.add(card("Sequential multi-goal estimate",routeCosts));
-                list.add(AboutMe.left(Pixel.note("Each later goal is costed with one additional locked slot, using the game's 2× lock multiplier. Odds are held constant between stages, so this is not yet an optimised route and does not simulate the exact enchantment kept after each successful roll.")));
+                list.add(AboutMe.left(Pixel.note("This adds the individual goal estimates as if pursued sequentially, but keeps the same base item price at every stage. Locked-slot surcharges, changing odds after each kept roll and optimal goal ordering are not included.")));
             }
         }
     }
