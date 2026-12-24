@@ -32,9 +32,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
 
     @Override
     void fill() {
-        list.add(left(new Pixel.Heading("enchant planner", 2)));
+        list.add(AboutMe.left(new Pixel.Heading("enchant planner", 2)));
         gap(4);
-        list.add(left(Pixel.note("A little workshop for planning your gear. The pup only uses values read from your game files.")));
+        list.add(AboutMe.left(Pixel.note("A little workshop for planning your gear. The pup only uses values read from your game files.")));
         gap(12);
 
         MeTracker.Thing character = me.character();
@@ -43,11 +43,11 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         list.add(card("Your class", className));
         gap(8);
 
-        list.add(left(new Pixel.Heading("your gear", 3)));
+        list.add(AboutMe.left(new Pixel.Heading("your gear", 3)));
         int[] equipped = me.equipped();
         int[] rarities = me.equippedRarity();
         if (equipped == null) {
-            list.add(left(Pixel.note("Load into the game and the pup will fill in your four equipment slots.")));
+            list.add(AboutMe.left(Pixel.note("Load into the game and the pup will fill in your four equipment slots.")));
         } else {
             for (int i = 0; i < 4; i++) {
                 int id = equipped[i];
@@ -62,12 +62,12 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         }
 
         gap(10);
-        list.add(left(new Pixel.Heading("vault & gift chest", 3)));
+        list.add(AboutMe.left(new Pixel.Heading("vault & gift chest", 3)));
         VaultStore.Copy copy = vault.copy(Owned.seasonal(character));
         int[] stored = concat(copy.vault, copy.gifts);
         int count = 0;
         for (int id : stored) if (id > 0) count++;
-        list.add(left(Pixel.note(count + " stored item(s) available to inspect. This is the live vault snapshot, not a guessed artifact list.")));
+        list.add(AboutMe.left(Pixel.note(count + " stored item(s) available to inspect. This is the live vault snapshot, not a guessed artifact list.")));
         if (count > 0) {
             List<Integer> ids = new ArrayList<>();
             for (int id : stored) if (id > 0) ids.add(id);
@@ -84,10 +84,10 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 label.setToolTipText("Item type " + id);
                 grid.add(label);
             }
-            list.add(left(grid));
-            if (ids.size() > shown) list.add(left(Pixel.note("Showing the first " + shown + " items; " + (ids.size() - shown) + " more are stored.")));
+            list.add(AboutMe.left(grid));
+            if (ids.size() > shown) list.add(AboutMe.left(Pixel.note("Showing the first " + shown + " items; " + (ids.size() - shown) + " more are stored.")));
         } else {
-            list.add(left(Pixel.note(copy.at == 0 ? "The pup has not received a vault snapshot yet. Visit your vault in-game." : "No items in the saved vault or gift chest.")));
+            list.add(AboutMe.left(Pixel.note(copy.at == 0 ? "The pup has not received a vault snapshot yet. Visit your vault in-game." : "No items in the saved vault or gift chest.")));
         }
 
         gap(12);
@@ -96,7 +96,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                         ? "Game enchant names are loaded. Verified dust costs and roll-weight data have not been found yet, so calculations are intentionally disabled."
                         : "Waiting for the extracted game XML. No example prices or probabilities will be presented as real values."));
         gap(6);
-        list.add(left(Pixel.note("Next: verify the game's enchant pool, dust costs, lock rules and artifact effects before enabling averages or cheapest-route advice.")));
+        list.add(AboutMe.left(Pixel.note("Next: verify the game's enchant pool, dust costs, lock rules and artifact effects before enabling averages or cheapest-route advice.")));
     }
 
     private static int[] concat(int[] a, int[] b) {
