@@ -180,7 +180,26 @@ final class EnchantData {
         }
         if(existing==null || goal==null) return false;
         Set<String> wanted=goalLabels(goal.id);
-        return existing.labels.containsAll(wanted) && tierAtLeast(existing.labels,minimumTier);
+        if(!existing.labels.containsAll(wanted)) return false;
+        int goalTier=tierNumber(goal.labels);
+        // Tierless unique enchantments (such as Unholy Spirits) match by their exact ID.
+        if(goalTier==0) return existing.id.equals(goal.id);
+        // The selected enchantment's own tier is a minimum too: tier II must never satisfy a tier IV goal.
+        return tierAtLeast(existing.labels,Math.max(minimumTier,goalTier));
+    }
+
+    /** A goal's effective minimum is at least the tier named by the selected enchantment. */
+    int minimumTierForGoal(String goalEnchantmentId,int requestedMinimum) {
+        for(Enchantment e:enchantments.values()) if(e.id.equals(goalEnchantmentId)) {
+            int tier=tierNumber(e.labels);
+            return tier==0?0:Math.max(requestedMinimum,tier);
+        }
+        return requestedMinimum;
+    }
+
+    private static int tierNumber(Set<String> labels) {
+        for(int tier=1;tier<=10;tier++) if(labels.contains("TIER"+tier)) return tier;
+        return 0;
     }
 
     Double probability(int poolType, String enchantmentId, String itemLabels) {
