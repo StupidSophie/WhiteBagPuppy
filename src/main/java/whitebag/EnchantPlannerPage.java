@@ -216,6 +216,11 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,kept);
                 String odds=target.have?"Owned — excluded from the wanted-goal count":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
                 JLabel result=new JLabel(odds);result.setFont(Cute.font(Font.PLAIN,12));result.setForeground(Pixel.INK);goalPanel.add(result);
+                if(!target.have && chance!=null && chance>0.0 && chance<=1.0){
+                    int lucky=geometricRolls(chance,0.10), average=(int)Math.ceil(1.0/chance), unlucky=geometricRolls(chance,0.90);
+                    String range="Rolls to hit · lucky "+lucky+" · average "+average+" · unlucky "+unlucky;
+                    goalPanel.add(new JLabel(range));
+                }
                 if(goalTargets.size()>1){
                     JButton remove=new JButton("Remove goal");
                     remove.addActionListener(e->{if(goalTargets.size()>1){goalTargets.remove(index);changed();}});
@@ -247,6 +252,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         Integer dust=data.rerollItemDust(selectedItemType,slotCount,selectedLockedSlots);
         list.add(card("Item reroll dust",dust==null?"Item dust unavailable":dust+" "+eq.dustType
                 +" · "+(data.baseItemDust(selectedItemType,slotCount))+" base × "+(1<<selectedLockedSlots)+" lock multiplier"));
+        if(dust!=null){
+            list.add(AboutMe.left(Pixel.note("Dust totals for a route are estimated per wanted goal from its individual odds. Lucky = 10th-percentile rolls; unlucky = 90th-percentile rolls. These are planning estimates, not a guaranteed sequence.")));
+        }
         List<EnchantData.Artifact> availableArtifacts=new ArrayList<>();
         VaultStore.Copy artifactCopy=vault.copy(Owned.seasonal(character));
         for(int id:concat(artifactCopy.vault,artifactCopy.gifts))if(id>0){
@@ -344,6 +352,12 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, panel.getPreferredSize().height + 4));
         return panel;
+    }
+
+    private static int geometricRolls(double chance,double probabilityOfSuccess) {
+        if(chance>=1.0)return 1;
+        if(chance<=0.0)return Integer.MAX_VALUE;
+        return (int)Math.min(Integer.MAX_VALUE,Math.ceil(Math.log(1.0-probabilityOfSuccess)/Math.log(1.0-chance)));
     }
 
     private static String escape(String s) {
