@@ -1585,7 +1585,7 @@ public final class AllTests {
                 "proc damage contributes expected DPS");
 
         String wisdomXml = "<Object><OnPlayerShootActivate scalingStat=\"WIS\" statModScalingMin=\"50\" "
-                + "impactDamage=\"20\" totalDamage=\"100\" statModImpactDamage=\"10\" "
+                + "impactDamage=\"20\" totalDamage=\"100\" statModDamage=\"10\" statModImpactDamage=\"10\" "
                 + "duration=\"0\">PoisonGrenade</OnPlayerShootActivate></Object>";
         java.util.List<WeaponProcXml.Proc> wisdom = WeaponProcXml.fromXml(wisdomXml);
         expectEq(1, wisdom.size(), "WIS-scaled poison is parsed");
