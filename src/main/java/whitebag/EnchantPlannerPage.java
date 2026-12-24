@@ -351,10 +351,13 @@ final class EnchantPlannerPage extends MoreTabs.Page {
 
     /** A vault-only item-code change was observed; match the selected worn item and tick off goals it now satisfies. */
     void liveEnchantDataChanged(String before,String after) {
+        // Snapshot the selection and worn slots when the packet callback arrives. The user may
+        // change the planner selection before the EDT processes this update.
+        final int selectedTypeAtChange=selectedItemType;
+        final int[] gearAtChange=me.equipped();
         javax.swing.SwingUtilities.invokeLater(() -> {
-            int[] gear=me.equipped();
             int index=-1,matches=0;
-            if(gear!=null)for(int i=0;i<gear.length;i++)if(gear[i]==selectedItemType){index=i;matches++;}
+            if(gearAtChange!=null)for(int i=0;i<gearAtChange.length;i++)if(gearAtChange[i]==selectedTypeAtChange){index=i;matches++;}
             if(index<0 || matches!=1){
                 liveStatus=matches>1
                         ?"More than one worn item has this item type, so the pup cannot safely identify which one changed."
