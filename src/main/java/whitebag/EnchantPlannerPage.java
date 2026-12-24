@@ -22,11 +22,15 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private final VaultStore vault;
     private final String[] gearNames = {"Weapon", "Ability", "Armor", "Ring"};
     private int selectedItemType = -1;
-    private String selectedGoalId = "";
-    private int selectedTier = 1;
     private int selectedSlotCount = 0;
     private boolean keepCurrentRolls = true;
-    private boolean goalAlreadyHave = false;
+    private final List<GoalTarget> goalTargets = new ArrayList<>();
+
+    private static final class GoalTarget {
+        String enchantmentId = "";
+        int minimumTier = 1;
+        boolean have;
+    }
 
     EnchantPlannerPage(MeTracker me, VaultStore vault) {
         this.me = me;
@@ -177,26 +181,53 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         for(EnchantData.Enchantment en:data.enchantments())if(en.id!=null && !en.id.isEmpty() && en.name!=null && !en.name.isEmpty() && en.labels.contains("ROLLABLE"))goals.add(new GoalChoice(en.id,en.name));
         goals.sort(Comparator.comparing(g->g.name,String.CASE_INSENSITIVE_ORDER));
         if(!goals.isEmpty()){
-            if(goals.stream().noneMatch(g->g.id.equals(selectedGoalId)))selectedGoalId=goals.get(0).id;
-            JComboBox<GoalChoice> goalBox=new JComboBox<>(goals.toArray(new GoalChoice[0]));
-            for(int i=0;i<goals.size();i++)if(goals.get(i).id.equals(selectedGoalId))goalBox.setSelectedIndex(i);
-            goalBox.addActionListener(e->{GoalChoice g=(GoalChoice)goalBox.getSelectedItem();if(g!=null){selectedGoalId=g.id;changed();}});
-            JComboBox<Integer> tierBox=new JComboBox<>(new Integer[]{1,2,3,4,5,6});tierBox.setSelectedItem(selectedTier);
-            tierBox.addActionListener(e->{selectedTier=(Integer)tierBox.getSelectedItem();changed();});
-            list.add(formRow("Enchantment goal",goalBox));list.add(formRow("Minimum tier",tierBox));
-            JCheckBox haveIt=new JCheckBox("Already have this enchantment goal",goalAlreadyHave);
-            haveIt.setOpaque(false);haveIt.setFont(Cute.font(Font.PLAIN,12));haveIt.setForeground(Pixel.INK);
-            haveIt.addActionListener(e->{goalAlreadyHave=haveIt.isSelected();changed();});
-            list.add(AboutMe.left(haveIt));
+            if(goalTargets.isEmpty())goalTargets.add(new GoalTarget());
+            for(GoalTarget target:goalTargets)if(goals.stream().noneMatch(g->g.id.equals(target.enchantmentId)))target.enchantmentId=goals.get(0).id;
+            list.add(AboutMe.left(new Pixel.Heading("your enchantment goals",3)));
+            for(int goalIndex=0;goalIndex<goalTargets.size();goalIndex++){
+                final int index=goalIndex;
+                GoalTarget target=goalTargets.get(index);
+                JPanel goalPanel=new JPanel();
+                goalPanel.setLayout(new BoxLayout(goalPanel,BoxLayout.Y_AXIS));
+                goalPanel.setOpaque(true);goalPanel.setBackground(Pixel.LAV_SOFT);
+                goalPanel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Pixel.LINE),BorderFactory.createEmptyBorder(7,9,7,9)));
+                JLabel heading=new JLabel("Goal "+(index+1));
+                heading.setFont(Cute.font(Font.BOLD,12));heading.setForeground(Pixel.MUTED);goalPanel.add(heading);
+                JComboBox<GoalChoice> goalBox=new JComboBox<>(goals.toArray(new GoalChoice[0]));
+                for(int i=0;i<goals.size();i++)if(goals.get(i).id.equals(target.enchantmentId))goalBox.setSelectedIndex(i);
+                goalBox.addActionListener(e->{GoalChoice g=(GoalChoice)goalBox.getSelectedItem();if(g!=null){target.enchantmentId=g.id;changed();}});
+                goalPanel.add(formRow("Enchantment",goalBox));
+                JComboBox<Integer> tierBox=new JComboBox<>(new Integer[]{1,2,3,4,5,6});
+                tierBox.setSelectedItem(target.minimumTier);
+                tierBox.addActionListener(e->{target.minimumTier=(Integer)tierBox.getSelectedItem();changed();});
+                goalPanel.add(formRow("Minimum tier",tierBox));
+                JCheckBox haveIt=new JCheckBox("Already have this (otherwise: want it)",target.have);
+                haveIt.setOpaque(false);haveIt.setFont(Cute.font(Font.PLAIN,12));haveIt.setForeground(Pixel.INK);
+                haveIt.addActionListener(e->{target.have=haveIt.isSelected();changed();});
+                goalPanel.add(haveIt);
+                Set<String> kept=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
+                Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,kept);
+                String odds=target.have?"Owned — excluded from the wanted-goal count":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
+                JLabel result=new JLabel(odds);result.setFont(Cute.font(Font.PLAIN,12));result.setForeground(Pixel.INK);goalPanel.add(result);
+                if(goalTargets.size()>1){
+                    JButton remove=new JButton("Remove goal");
+                    remove.addActionListener(e->{if(goalTargets.size()>1){goalTargets.remove(index);changed();}});
+                    goalPanel.add(remove);
+                }
+                goalPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+                goalPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE,goalPanel.getPreferredSize().height+8));
+                list.add(AboutMe.left(goalPanel));gap(5);
+            }
+            JButton addGoal=new JButton("＋ Add another goal");
+            addGoal.setFont(Cute.font(Font.BOLD,12));
+            addGoal.setEnabled(goalTargets.size()<8);
+            addGoal.addActionListener(e->{if(goalTargets.size()<8){goalTargets.add(new GoalTarget());changed();}});
+            list.add(AboutMe.left(addGoal));
             JCheckBox keep=new JCheckBox("Keep the other enchantments currently on this equipped item",keepCurrentRolls);
             keep.setOpaque(false);keep.setFont(Cute.font(Font.PLAIN,12));keep.setForeground(Pixel.INK);
             keep.setEnabled(keptEnchantments(selectedItemType,equipped,character).size()>0);
             keep.addActionListener(e->{keepCurrentRolls=keep.isSelected();changed();});
             list.add(AboutMe.left(keep));
-            Set<String> kept=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
-            Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(selectedGoalId),selectedTier,kept);
-            String result=goalAlreadyHave?"Marked as already owned":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
-            list.add(card(goalAlreadyHave?"Goal status":"Chance of meeting this goal",result));
         }
         EnchantData.Equipment eq=data.equipment(selectedItemType);Integer dust=data.baseItemDust(selectedItemType,(Integer)slots.getSelectedItem());
         list.add(card("Base item dust",dust==null?"Base dust unavailable":dust+" "+eq.dustType+" (base cost only)"));
