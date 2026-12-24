@@ -62,6 +62,7 @@ public final class AllTests {
         fameCountsFromTheGame();
         guardedShare();
         sharedDpsDamage();
+        exaltationMasteryDamage();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -1437,6 +1438,15 @@ public final class AllTests {
     }
 
     /** Shared live/calculator damage formula parity and RotMG condition handling. */
+    static void exaltationMasteryDamage() {
+        System.out.println("Exaltation Mastery damage");
+        expect(Math.abs(DpsDamage.masteryMultiplier(null) - 1.0f) < 0.0001f, "unknown mastery is neutral");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{0, 0, 0, 0, 0, 0, 0, 0}) - 1.0f) < 0.0001f, "no exalts is neutral");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{75, 75, 75, 75, 75, 75, 75, 75}) - 1.10f) < 0.0001f, "mastery caps at +10%");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{50, 50, 50, 50, 50, 50, 50, 49}) - 1.075f) < 0.0001f, "lowest stat tier determines mastery");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{5, 50, 50, 50, 50, 50, 50, 50}) - 1.025f) < 0.0001f, "first exalt tier gives +2.5%");
+    }
+
     static void sharedDpsDamage() {
         System.out.println("Shared DPS damage");
         expectEq(2.0f, DpsDamage.attackMultiplier(75, 0, 0), "75 ATT is a 2x multiplier");
