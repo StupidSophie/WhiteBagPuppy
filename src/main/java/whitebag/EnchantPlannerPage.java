@@ -184,6 +184,30 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         selectedSlotCount=(Integer)slots.getSelectedItem();
         slots.addActionListener(e->{selectedSlotCount=(Integer)slots.getSelectedItem();changed();});
         list.add(formRow("Enchantment slots",slots));
+        List<EnchantData.Artifact> availableArtifacts=new ArrayList<>();
+        VaultStore.Copy artifactCopy=vault.copy(Owned.seasonal(character));
+        for(int id:concat(artifactCopy.vault,artifactCopy.gifts))if(id>0){
+            EnchantData.Artifact a=data.artifact(id);
+            if(a!=null && availableArtifacts.stream().noneMatch(x->x.type==a.type))availableArtifacts.add(a);
+        }
+        availableArtifacts.sort(Comparator.comparing(a->a.name,String.CASE_INSENSITIVE_ORDER));
+        List<ArtifactChoice> artifactChoices=new ArrayList<>();
+        artifactChoices.add(new ArtifactChoice(-1,"No artifact"));
+        for(EnchantData.Artifact a:availableArtifacts)artifactChoices.add(new ArtifactChoice(a.type,a.name+" · "+a.dustAmount+" "+a.dustType));
+        if(artifactChoices.stream().noneMatch(a->a.type==selectedArtifactType))selectedArtifactType=-1;
+        JComboBox<ArtifactChoice> artifactBox=new JComboBox<>(artifactChoices.toArray(new ArtifactChoice[0]));
+        for(int i=0;i<artifactChoices.size();i++)if(artifactChoices.get(i).type==selectedArtifactType)artifactBox.setSelectedIndex(i);
+        artifactBox.addActionListener(e->{ArtifactChoice a=(ArtifactChoice)artifactBox.getSelectedItem();if(a!=null){selectedArtifactType=a.type;changed();}});
+        list.add(formRow("Artifact / tarot",artifactBox));
+        EnchantData.Artifact selectedArtifact=data.artifact(selectedArtifactType);
+        if(selectedArtifact!=null){
+            list.add(card("Artifact cost",selectedArtifact.dustAmount+" "+selectedArtifact.dustType
+                    +" · consumption chance "+String.format(java.util.Locale.ROOT,"%.1f%%",selectedArtifact.consumeProbability*100.0)
+                    +" · boosts pool "+selectedArtifact.pool));
+            list.add(AboutMe.left(Pixel.note("Item and artifact dust are shown separately because they may use different dust colours. Artifact usage is not included in the item dust total.")));
+        }else{
+            list.add(AboutMe.left(Pixel.note("Artifact costs are listed separately when a recognised artifact from your vault or gift chest is selected.")));
+        }
         List<GoalChoice> goals=new ArrayList<>();
         for(EnchantData.Enchantment en:data.enchantments())if(en.id!=null && !en.id.isEmpty() && en.name!=null && !en.name.isEmpty() && en.labels.contains("ROLLABLE"))goals.add(new GoalChoice(en.id,en.name));
         goals.sort(Comparator.comparing(g->g.name,String.CASE_INSENSITIVE_ORDER));
@@ -213,7 +237,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 haveIt.addActionListener(e->{target.have=haveIt.isSelected();changed();});
                 goalPanel.add(haveIt);
                 Set<String> kept=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
-                Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,kept);
+                Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,kept,selectedArtifact==null?null:selectedArtifact.pool);
                 String odds=target.have?"Owned — excluded from the wanted-goal count":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
                 JLabel result=new JLabel(odds);result.setFont(Cute.font(Font.PLAIN,12));result.setForeground(Pixel.INK);goalPanel.add(result);
                 if(!target.have && chance!=null && chance>0.0 && chance<=1.0){
@@ -255,35 +279,11 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         if(dust!=null){
             list.add(AboutMe.left(Pixel.note("Dust totals for a route are estimated per wanted goal from its individual odds. Lucky = 10th-percentile rolls; unlucky = 90th-percentile rolls. These are planning estimates, not a guaranteed sequence.")));
         }
-        List<EnchantData.Artifact> availableArtifacts=new ArrayList<>();
-        VaultStore.Copy artifactCopy=vault.copy(Owned.seasonal(character));
-        for(int id:concat(artifactCopy.vault,artifactCopy.gifts))if(id>0){
-            EnchantData.Artifact a=data.artifact(id);
-            if(a!=null && availableArtifacts.stream().noneMatch(x->x.type==a.type))availableArtifacts.add(a);
-        }
-        availableArtifacts.sort(Comparator.comparing(a->a.name,String.CASE_INSENSITIVE_ORDER));
-        List<ArtifactChoice> artifactChoices=new ArrayList<>();
-        artifactChoices.add(new ArtifactChoice(-1,"No artifact"));
-        for(EnchantData.Artifact a:availableArtifacts)artifactChoices.add(new ArtifactChoice(a.type,a.name+" · "+a.dustAmount+" "+a.dustType));
-        if(artifactChoices.stream().noneMatch(a->a.type==selectedArtifactType))selectedArtifactType=-1;
-        JComboBox<ArtifactChoice> artifactBox=new JComboBox<>(artifactChoices.toArray(new ArtifactChoice[0]));
-        for(int i=0;i<artifactChoices.size();i++)if(artifactChoices.get(i).type==selectedArtifactType)artifactBox.setSelectedIndex(i);
-        artifactBox.addActionListener(e->{ArtifactChoice a=(ArtifactChoice)artifactBox.getSelectedItem();if(a!=null){selectedArtifactType=a.type;changed();}});
-        list.add(formRow("Artifact / tarot",artifactBox));
-        EnchantData.Artifact selectedArtifact=data.artifact(selectedArtifactType);
-        if(selectedArtifact!=null){
-            list.add(card("Artifact cost",selectedArtifact.dustAmount+" "+selectedArtifact.dustType
-                    +" · consumption chance "+String.format(java.util.Locale.ROOT,"%.1f%%",selectedArtifact.consumeProbability*100.0)
-                    +" · boosts pool "+selectedArtifact.pool));
-            list.add(AboutMe.left(Pixel.note("Item and artifact dust are shown separately because they may use different dust colours. Artifact usage is not included in the item dust total.")));
-        }else{
-            list.add(AboutMe.left(Pixel.note("Artifact costs are listed separately when a recognised artifact from your vault or gift chest is selected.")));
-        }
         if(dust!=null){
             double averageRolls=0.0; long luckyRolls=0, unluckyRolls=0; int planned=0;
             Set<String> keptForRoute=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
             for(GoalTarget target:goalTargets)if(!target.have){
-                Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,keptForRoute);
+                Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,keptForRoute,selectedArtifact==null?null:selectedArtifact.pool);
                 if(p!=null && p>0.0){
                     averageRolls+=1.0/p;
                     luckyRolls+=geometricRolls(p,0.10);
