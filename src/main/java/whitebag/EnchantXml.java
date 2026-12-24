@@ -20,11 +20,9 @@ final class EnchantXml {
     static final class Bonus {
         private final Map<Integer, Float> min = new HashMap<>(), max = new HashMap<>();
         private float rate = 1.0f;
-
         float min(int projectile) { return min.getOrDefault(projectile, min.getOrDefault(-1, 1.0f)); }
         float max(int projectile) { return max.getOrDefault(projectile, max.getOrDefault(-1, 1.0f)); }
         float rate() { return rate; }
-
         private void add(String kind, int projectile, float amount) {
             if (!Float.isFinite(amount) || amount <= 0) return;
             if ("MultiplyMinDamage".equals(kind)) min.merge(projectile, amount, (a, b) -> a * b);
@@ -34,19 +32,23 @@ final class EnchantXml {
     }
 
     private static volatile Map<Integer, Bonus> definitions;
-    private static volatile boolean attempted;
 
-    static void reset() {
-        definitions = null;
-        attempted = false;
-    }
+    static void reset() { definitions = null; }
 
     static Bonus of(String itemData) {
-        if (itemData == null || itemData.trim().isEmpty()) return new Bonus();
-        Map<Integer, Bonus> all = load();
-        java.util.List<Integer> slots = Enchant.slots(itemData);
-        if (slots == null || slots.isEmpty()) return new Bonus();
+        return combine(load(), itemData);
+    }
+
+    /** Testable parser entry point; the production path reads the same XML from assets/xml. */
+    static Bonus fromXml(String xml, String itemData) {
+        return combine(parseDefinitions(xml), itemData);
+    }
+
+    private static Bonus combine(Map<Integer, Bonus> all, String itemData) {
         Bonus combined = new Bonus();
+        if (itemData == null || itemData.trim().isEmpty()) return combined;
+        java.util.List<Integer> slots = Enchant.slots(itemData);
+        if (slots == null) return combined;
         for (int id : slots) {
             if (id < 0) continue;
             Bonus b = all.get(id);
@@ -63,40 +65,45 @@ final class EnchantXml {
         if (cached != null) return cached;
         synchronized (EnchantXml.class) {
             if (definitions != null) return definitions;
-            if (attempted) return Collections.emptyMap();
-            attempted = true;
-            Map<Integer, Bonus> out = new HashMap<>();
             File file = new File("assets/xml/enchantments.xml");
-            if (!file.isFile() || file.length() > 40_000_000) {
-                definitions = out;
-                return out;
-            }
+            // Assets may still be extracting. Don't cache a miss; retry on the next lookup.
+            if (!file.isFile() || file.length() > 40_000_000) return Collections.emptyMap();
             try {
                 String xml = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-                DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-                factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-                factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-                factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-                Document doc = factory.newDocumentBuilder().parse(
-                        new org.xml.sax.InputSource(new java.io.StringReader(xml)));
-                NodeList enchants = doc.getElementsByTagName("Enchantment");
-                for (int i = 0; i < enchants.getLength(); i++) {
-                    Element enchant = (Element) enchants.item(i);
-                    int id;
-                    try { id = Integer.decode(enchant.getAttribute("type").trim()); }
-                    catch (Exception ignored) { continue; }
-                    Element mutators = child(enchant, "Mutators");
-                    if (mutators == null) continue;
-                    Bonus bonus = new Bonus();
-                    collect(mutators, bonus);
-                    if (!bonus.min.isEmpty() || !bonus.max.isEmpty() || bonus.rate != 1.0f) out.put(id, bonus);
-                }
+                definitions = parseDefinitions(xml);
             } catch (Throwable ignored) {
-                // Missing or unreadable game assets are neutral, never guessed.
+                definitions = Collections.emptyMap();
             }
-            definitions = out;
-            return out;
+            return definitions;
         }
+    }
+
+    private static Map<Integer, Bonus> parseDefinitions(String xml) {
+        Map<Integer, Bonus> out = new HashMap<>();
+        if (xml == null || xml.isEmpty() || xml.length() > 40_000_000) return out;
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            Document doc = factory.newDocumentBuilder().parse(
+                    new org.xml.sax.InputSource(new java.io.StringReader(xml)));
+            NodeList enchants = doc.getElementsByTagName("Enchantment");
+            for (int i = 0; i < enchants.getLength(); i++) {
+                Element enchant = (Element) enchants.item(i);
+                int id;
+                try { id = Integer.decode(enchant.getAttribute("type").trim()); }
+                catch (Exception ignored) { continue; }
+                Element mutators = child(enchant, "Mutators");
+                if (mutators == null) continue;
+                Bonus bonus = new Bonus();
+                collect(mutators, bonus);
+                if (!bonus.min.isEmpty() || !bonus.max.isEmpty() || bonus.rate != 1.0f) out.put(id, bonus);
+            }
+        } catch (Throwable ignored) {
+            return Collections.emptyMap();
+        }
+        return out;
     }
 
     private static void collect(Element parent, Bonus bonus) {
