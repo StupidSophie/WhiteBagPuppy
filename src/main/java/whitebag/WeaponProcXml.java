@@ -16,9 +16,18 @@ final class WeaponProcXml {
         final String scalingStat;
         final float scalingMin, impact, total, duration, statModDamage, statModImpact;
         final float chance, cooldown;
+        final boolean bleeding;
+        final float bleedDamagePerSecond;
 
         Proc(String trigger, String scalingStat, float scalingMin, float impact, float total,
              float duration, float statModDamage, float statModImpact, float chance, float cooldown) {
+            this(trigger, scalingStat, scalingMin, impact, total, duration, statModDamage,
+                    statModImpact, chance, cooldown, false, 0);
+        }
+
+        private Proc(String trigger, String scalingStat, float scalingMin, float impact, float total,
+                     float duration, float statModDamage, float statModImpact, float chance, float cooldown,
+                     boolean bleeding, float bleedDamagePerSecond) {
             this.trigger = trigger;
             this.scalingStat = scalingStat;
             this.scalingMin = scalingMin;
@@ -29,9 +38,17 @@ final class WeaponProcXml {
             this.statModImpact = statModImpact;
             this.chance = chance;
             this.cooldown = cooldown;
+            this.bleeding = bleeding;
+            this.bleedDamagePerSecond = bleedDamagePerSecond;
+        }
+
+        static Proc bleeding(float damagePerSecond, float duration) {
+            return new Proc("OnEnemyHitActivate", "", 0, 0, 0, duration, 0, 0,
+                    1, 0, true, damagePerSecond);
         }
 
         int deliveredDamage(int attack, int wisdom) {
+            if (bleeding) return 0;
             int stat;
             if (scalingStat.isEmpty()) stat = 0;
             else if ("ATT".equals(scalingStat) || "ATTACK".equals(scalingStat)) stat = attack;
@@ -58,7 +75,12 @@ final class WeaponProcXml {
         }
 
         double dps(int attack, int wisdom, double shotsPerSecond) {
+            if (bleeding) return bleedDamagePerSecond * duration * Math.max(0, shotsPerSecond);
             return deliveredDamage(attack, wisdom) * activationsPerSecond(shotsPerSecond);
+        }
+
+        String label() {
+            return bleeding ? "Bleeding" : "Poison";
         }
     }
 
@@ -89,6 +111,34 @@ final class WeaponProcXml {
             out.add(new Proc(tag, scaling, statMin, impact, total, duration, modDamage, modImpact,
                     Math.max(0, Math.min(1, chance)), cooldown));
         }
+
+        // A projectile's Bleeding condition applies a stack per landed shot.
+        // Multiple projectile definitions are possible; retain the one with
+        // the greatest per-stack damage over its duration, matching the
+        // conservative single-target steady-state model.
+        float bestBleed = 0, bestDuration = 0, bestTotal = 0;
+        org.w3c.dom.NodeList projectiles = item.getElementsByTagName("Projectile");
+        for (int i = 0; i < projectiles.getLength(); i++) {
+            Node pn = projectiles.item(i);
+            if (!(pn instanceof Element)) continue;
+            Element projectile = (Element) pn;
+            for (Node n = projectile.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (!(n instanceof Element)) continue;
+                Element effect = (Element) n;
+                if (!"ConditionEffect".equals(effect.getTagName())
+                        || !"Bleeding".equals(effect.getTextContent().trim())) continue;
+                float duration = Math.max(0, number(effect, "duration", 0));
+                float damage = Math.max(0, number(effect,
+                        effect.hasAttribute("bleedDamage") ? "bleedDamage" : "amount", 20));
+                float total = damage * duration;
+                if (duration > 0 && damage > 0 && total > bestTotal) {
+                    bestBleed = damage;
+                    bestDuration = duration;
+                    bestTotal = total;
+                }
+            }
+        }
+        if (bestTotal > 0) out.add(Proc.bleeding(bestBleed, bestDuration));
         return out;
     }
 
