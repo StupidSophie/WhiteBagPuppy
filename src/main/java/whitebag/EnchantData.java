@@ -237,6 +237,11 @@ final class EnchantData {
         File[] files=dir.listFiles((d,n)->n.toLowerCase(Locale.ROOT).endsWith(".xml"));
         if(files==null)return out;
         for(File f:files) {
+            // Avoid parsing every dungeon/map XML: only object files that actually define artifacts.
+            try {
+                String source=java.nio.file.Files.readString(f.toPath());
+                if(!source.contains("<Artifact")) continue;
+            } catch(Exception ignored) { continue; }
             Document d=parse(f); if(d==null)continue;
             NodeList list=d.getElementsByTagName("Object");
             for(int i=0;i<list.getLength();i++) {
