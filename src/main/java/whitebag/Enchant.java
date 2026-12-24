@@ -144,6 +144,12 @@ enum Enchant {
         return null;
     }
 
+    /** Total rolled slot count, including currently locked slots; -1 if the code is unreadable. */
+    static int totalSlots(String entry) {
+        Code c=read(entry);
+        return c==null?-1:c.slots==null?0:c.slots.size();
+    }
+
     /** Unlocked enchantment slots, or -1 if the data is missing or unreadable. */
     static int unlockedSlots(String entry) {
         if (entry == null) return -1;
