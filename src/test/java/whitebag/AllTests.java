@@ -63,6 +63,7 @@ public final class AllTests {
         guardedShare();
         sharedDpsDamage();
         exaltationMasteryDamage();
+        weaponEnchantmentDamage();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -1435,6 +1436,28 @@ public final class AllTests {
         expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
         expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
+    }
+
+    /** Weapon damage and fire-rate multipliers are read from the equipped enchantment IDs. */
+    static void weaponEnchantmentDamage() {
+        System.out.println("Weapon enchantment damage");
+        String data = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(new byte[]{0, 2, 2, 0x07, 0x01, (byte) 0xFF, (byte) 0xFF});
+        String xml = "<Objects><Enchantment type=\\"0x107\\"><Mutators>"
+                + "<MultiplyMinDamage projectileId=\\"-1\\">1.10</MultiplyMinDamage>"
+                + "<MultiplyMaxDamage projectileId=\\"0\\">1.20</MultiplyMaxDamage>"
+                + "<MultiplyRateOfFire subAttackIndex=\\"-1\\">1.05</MultiplyRateOfFire>"
+                + "</Mutators></Enchantment></Objects>";
+        EnchantXml.Bonus bonus = EnchantXml.fromXml(xml, data);
+        expect(Math.abs(bonus.min(0) - 1.10f) < 0.0001f, "global minimum-damage multiplier");
+        expect(Math.abs(bonus.min(1) - 1.10f) < 0.0001f, "global minimum applies to every projectile");
+        expect(Math.abs(bonus.max(0) - 1.20f) < 0.0001f, "projectile-specific maximum multiplier");
+        expect(Math.abs(bonus.max(1) - 1.0f) < 0.0001f, "projectile-specific maximum does not leak to other shots");
+        expect(Math.abs(bonus.rate() - 1.05f) < 0.0001f, "primary fire-rate multiplier");
+        EnchantXml.Bonus unknown = EnchantXml.fromXml(xml, "not an item code");
+        expectEq(1.0f, unknown.min(0), "unreadable item data is neutral");
+        expectEq(1.0f, unknown.max(0), "unknown enchantments are neutral");
+        expectEq(1.0f, unknown.rate(), "unknown fire-rate effect is neutral");
     }
 
     /** Shared live/calculator damage formula parity and RotMG condition handling. */
