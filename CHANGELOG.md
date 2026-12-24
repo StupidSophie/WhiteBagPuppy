@@ -6,7 +6,7 @@ Download the latest from [Releases](../../releases/latest).
 ## 2.34.74
 
 - **Fixed:** Fame Bonuses could miss dungeons the game had counted, like Cursed Library. When a character has a stat the pup doesn't know yet (the game keeps adding new ones at the end), the pup threw all of the game's counts away and only showed the runs it had seen itself. Now it keeps them, as long as the new stats come after everything it knows.
-- **Guarded share:** hover over a player's guarded damage in a fight (Fights > DPS and History) (or the Most Guarded Hits moment) to see their share of the team's guarded hits and guarded damage, like "30 guarded hits: 75% of the team's 40".
+- **Guarded hover:** hover over a player's guarded damage in a fight (or the Most Guarded Hits moment) to see their guarded hits out of all their hits, and their guarded damage as a share of the boss's HP, like "32 guarded hits out of 512 hits (6.3%)" and "36,413 guarded damage (0.19% of the boss's 19.41m HP)". Fights from before this update don't have the total hits, so they show the rest.
 - **Fixed:** Spider Den and Spectral Penitentiary showed each other's counts.
 - If the pup still can't read a character's counts, the diary says so once. With Save debug files on, it saves character-stats-debug.txt (just the numbers: completions, kills, shots) to send Sophie.
 

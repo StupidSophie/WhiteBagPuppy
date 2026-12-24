@@ -106,8 +106,12 @@ public class DpsTracker {
             this.maxHp = maxHp;
         }
 
+        /** 2.34.74: every hit each player landed (guarded or not), for "N% of their hits were guarded". */
+        final Map<String, Long> hitCount = new LinkedHashMap<>();
+
         void add(String who, long dmg, long now) {
             fromPackets.merge(who, dmg, Long::sum);
+            hitCount.merge(who, 1L, Long::sum);
             touch(now);
         }
 
@@ -162,6 +166,8 @@ public class DpsTracker {
         public final double dps;
         /** Guarded hits and their damage (Oryx 3), 0 if none. */
         public long guardHits, guardDmg;
+        /** 2.34.74: how many hits they landed in all, or -1 if not known (fights saved before 2.34.74). */
+        public long hits = -1;
         /** Damage this player took during the fight, and how many hits (-1 if unknown). */
         public long takenDmg = -1, takenHits = -1;
         /** Weapon, ability, armour and ring (item ids, -1 empty), or null if never seen. */
@@ -322,6 +328,11 @@ public class DpsTracker {
             b.map = mapName == null ? "" : mapName;
             b.kind = kind;
             b.hasGuard = !guard.isEmpty();
+            for (Row r : b.rows) {
+                // your own hits come from your shots (the server doesn't send damage packets for them)
+                long n = r.you ? Math.max(f.myHits, f.hitCount.getOrDefault(YOU, 0L)) : f.hitCount.getOrDefault(r.name, 0L);
+                if (n > 0) r.hits = Math.max(n, r.guardHits);
+            }
             long[] tk = takenBetween(f.firstHitMs, f.lastHitMs);
             b.takenDmg = tk[0];
             b.takenHits = tk[1];

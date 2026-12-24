@@ -1290,17 +1290,23 @@ final class LogTabs {
         /** 2.34.75: a box (in {@link #boxes}) over a player's guarded damage, for its tooltip. */
         static final int GUARD_BOX = Integer.MIN_VALUE;
 
-        /** "12 guarded hits, 35% of the team's" and the same for the damage: a player's share of the guarded hits. */
+        /**
+         * The hover on a player's guarded damage, kept plain: their guarded hits (and what share of all their hits that
+         * was), their guarded damage, and how much of the boss's HP that is.
+         */
         static String guardShare(DpsTracker.Board b, DpsTracker.Row r) {
-            long hits = 0, dmg = 0;
-            for (DpsTracker.Row o : b.rows) {
-                hits += Math.max(0, o.guardHits);
-                dmg += Math.max(0, o.guardDmg);
-            }
-            if (r.guardHits <= 0) return "<html><b>" + esc(r.name) + "</b><br>No guarded hits in this fight</html>";
-            return String.format(Locale.ROOT, "<html><b>%s</b><br>%,d guarded %s: <b>%.0f%%</b> of the team's %,d<br>%,d guarded damage: <b>%.0f%%</b> of the team's %,d</html>",
-                    esc(r.name), r.guardHits, r.guardHits == 1 ? "hit" : "hits", hits == 0 ? 0 : 100.0 * r.guardHits / hits, hits,
-                    r.guardDmg, dmg == 0 ? 0 : 100.0 * r.guardDmg / dmg, dmg);
+            StringBuilder t = new StringBuilder("<html><b>").append(esc(r.name)).append("</b><br>");
+            if (r.guardHits <= 0) return t.append("No guarded hits</html>").toString();
+            t.append(String.format(Locale.ROOT, "%,d guarded %s", r.guardHits, r.guardHits == 1 ? "hit" : "hits"));
+            if (r.hits > 0) t.append(String.format(Locale.ROOT, " out of %,d hits (<b>%s</b>)", r.hits, pct(100.0 * r.guardHits / r.hits)));
+            t.append(String.format(Locale.ROOT, "<br>%,d guarded damage", r.guardDmg));
+            if (b.maxHp > 0) t.append(String.format(Locale.ROOT, " (<b>%s</b> of the boss's %s HP)", pct(100.0 * r.guardDmg / b.maxHp), shortNum(b.maxHp)));
+            return t.append("</html>").toString();
+        }
+
+        /** 41%, 4.2%, 0.19%: enough digits to not round small shares to 0. */
+        private static String pct(double v) {
+            return v >= 10 ? String.format(Locale.ROOT, "%.0f%%", v) : v >= 1 ? String.format(Locale.ROOT, "%.1f%%", v) : String.format(Locale.ROOT, "%.2f%%", v);
         }
 
         private int[] boxAt(int x, int y) {

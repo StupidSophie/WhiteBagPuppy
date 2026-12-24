@@ -270,11 +270,14 @@ public final class AllTests {
         a.guardHits = 30; a.guardDmg = 6000;
         b.guardHits = 10; b.guardDmg = 2000;
         rows.add(a); rows.add(b); rows.add(c);
-        DpsTracker.Board board = new DpsTracker.Board("Oryx", 1000, 60, true, 16000, rows);
+        DpsTracker.Board board = new DpsTracker.Board("Oryx", 1500000, 60, true, 16000, rows);
+        a.hits = 128; b.hits = 40;
         String t = LogTabs.BoardView.guardShare(board, a);
-        expect(t.contains("30 guarded hits") && t.contains("<b>75%</b> of the team's 40"), "75% of the 40 guarded hits: " + t);
-        expect(t.contains("6,000 guarded damage") && t.contains("<b>75%</b> of the team's 8,000"), "and 75% of the guarded damage");
-        expect(LogTabs.BoardView.guardShare(board, b).contains("<b>25%</b>"), "the other guard has the rest");
+        expect(t.contains("30 guarded hits out of 128 hits (<b>23%</b>)"), "guarded hits and the share of their own hits: " + t);
+        expect(t.contains("6,000 guarded damage (<b>0.40%</b> of the boss's"), "guarded damage and the share of the boss's HP: " + t);
+        b.hits = -1;
+        String old = LogTabs.BoardView.guardShare(board, b);
+        expect(old.contains("10 guarded hits<br>"), "an old fight without hit counts just leaves the share of hits out: " + old);
         expect(LogTabs.BoardView.guardShare(board, c).contains("No guarded hits"), "someone who guarded nothing says so");
     }
 

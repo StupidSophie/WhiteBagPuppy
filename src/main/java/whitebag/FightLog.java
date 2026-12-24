@@ -141,6 +141,7 @@ final class FightLog {
                 j.addProperty("td", r.takenDmg);
                 j.addProperty("th", r.takenHits);
             }
+            if (r.hits > 0) j.addProperty("hc", r.hits);
             if (r.guardHits > 0) {
                 j.addProperty("gh", r.guardHits);
                 j.addProperty("gdm", r.guardDmg);
@@ -181,6 +182,7 @@ final class FightLog {
                     r.takenDmg = j.get("td").getAsLong();
                     r.takenHits = j.get("th").getAsLong();
                 }
+                if (j.has("hc")) r.hits = j.get("hc").getAsLong();
                 if (j.has("gh")) {
                     r.guardHits = j.get("gh").getAsLong();
                     r.guardDmg = j.get("gdm").getAsLong();
