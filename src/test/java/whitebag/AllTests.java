@@ -67,6 +67,7 @@ public final class AllTests {
         weaponPoisonProcs();
         weaponBleedingProcs();
         weaponBulletCreateProcs();
+        externalProjectileObjectLookup();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -1651,6 +1652,41 @@ public final class AllTests {
         expect(ap.bursts.get(0).armorPiercing, "external projectile armor piercing is retained");
         expectEq(30.0, ap.bursts.get(0).dps(1.0, 1.0f, 1.0, 100),
                 "armor-piercing burst ignores target defense");
+
+        WeaponProcXml.Parsed onHit = WeaponProcXml.fromXml(
+                "<Object><OnEnemyHitActivate proc=\\"1\\"><Activate type=\\"0x126\\">BulletCreate</Activate></OnEnemyHitActivate></Object>",
+                id -> id == 0x126 ? external : null);
+        expectEq(1, onHit.bursts.size(), "unconditional on-hit BulletCreate is parsed too");
+        expectEq(49.5 * 2.0, onHit.bursts.get(0).dps(1.0, 1.0f, 2.0, 0),
+                "on-hit projectile uses the weapon's landed-shot rate");
+        WeaponProcXml.Parsed missing = WeaponProcXml.fromXml(
+                "<Object><OnPlayerShootActivate><Activate type=\\"0x127\\">BulletCreate</Activate></OnPlayerShootActivate></Object>",
+                id -> null);
+        expectEq(0, missing.bursts.size(), "an unresolved external projectile is not guessed");
+    }
+
+    /** The file index retains external object paths and parses only the requested object on demand. */
+    static void externalProjectileObjectLookup() throws Exception {
+        System.out.println("External projectile object lookup");
+        java.io.File file = java.io.File.createTempFile("wbp-projectile", ".xml");
+        file.deleteOnExit();
+        String xml = "<Objects>"
+                + "<Object type=\\"0x7FFE\\"><Projectile><MinDamage>12</MinDamage><MaxDamage>24</MaxDamage></Projectile></Object>"
+                + "<Object type=\\"0x7FFF\\"><Projectile><MinDamage>999</MinDamage><MaxDamage>999</MaxDamage></Projectile></Object>"
+                + "</Objects>";
+        java.nio.file.Files.write(file.toPath(), xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        java.util.Map<Integer, java.io.File> previous = ItemXml.objectFiles;
+        try {
+            ItemXml.objectFiles = java.util.Collections.singletonMap(0x7FFE, file);
+            String found = ItemXml.objectXml(0x7FFE);
+            org.w3c.dom.Element object = ItemXml.parseOne(found);
+            expect(object != null, "the requested external object is parsed");
+            expectEq("12", object == null ? null : object.getElementsByTagName("MinDamage").item(0).getTextContent(),
+                    "the requested projectile damage is returned");
+            expectEq(null, ItemXml.objectXml(0x7FFF), "objects absent from the file index stay unresolved");
+        } finally {
+            ItemXml.objectFiles = previous;
+        }
     }
 
 }
