@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.75
+
+- **Fixed:** the Vault page could suddenly show an empty vault. While you're in the vault, the game sometimes sends an update that leaves some chests out, and the pup read those chests as empty. Now it keeps what they held until the game sends them again.
+
 ## 2.34.74
 
 - **Fixed:** Fame Bonuses could miss dungeons the game had counted, like Cursed Library. When a character has a stat the pup doesn't know yet (the game keeps adding new ones at the end), the pup threw all of the game's counts away and only showed the runs it had seen itself. Now it keeps them, as long as the new stats come after everything it knows.
