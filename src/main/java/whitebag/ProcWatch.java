@@ -20,6 +20,8 @@ import java.util.List;
  * <ul>
  *   <li>Protective Matrix (all of them, Neo and shiny too): below 50% HP you get Invulnerable and Dazed together.</li>
  *   <li>Amulet of Restoration (Soul Concentration): below 20% HP you get Invulnerable (and 120 HP back).</li>
+ *   <li>2.34.70: Coral Juice Refinery, an endless drink with a 15 second cooldown: it starts when you drink from it
+ *   (your game says which item you used). Taking a portal doesn't reset this one.</li>
  * </ul>
  * Each version is its own item in the game, so the sprite and the cooldown come from the item you wear. The cooldown
  * is read from the game files (the longest one the item lists), with the known numbers as a fallback. Cooldowns are
@@ -29,17 +31,21 @@ import java.util.List;
 final class ProcWatch {
 
     enum Family {
-        MATRIX("Protective Matrix", 180, 0.50),
-        AMULET("Amulet of Restoration", 1800, 0.20);
+        MATRIX("Protective Matrix", 180, 0.50, false),
+        AMULET("Amulet of Restoration", 1800, 0.20, false),
+        REFINERY("Coral Juice Refinery", 15, 0, true);
 
         final String nameHas;
         final int fallbackSeconds;
         final double belowHp;
+        /** Started by using the item (not by a status effect), carried anywhere, and kept through portals. */
+        final boolean used;
 
-        Family(String nameHas, int fallbackSeconds, double belowHp) {
+        Family(String nameHas, int fallbackSeconds, double belowHp, boolean used) {
             this.nameHas = nameHas;
             this.fallbackSeconds = fallbackSeconds;
             this.belowHp = belowHp;
+            this.used = used;
         }
     }
 
@@ -108,6 +114,16 @@ final class ProcWatch {
 
     private int myId = -1, hp = -1, maxHp = -1, cond = -1;
     private final int[] gear = {-1, -1, -1, -1};
+    /** 2.34.70: your inventory and backpack (an item you use, like the refinery, can be anywhere you carry it). */
+    private static final StatType[] CARRIED = carriedSlots();
+    private final int[] carried = new int[CARRIED.length];
+
+    private static StatType[] carriedSlots() {
+        List<StatType> out = new ArrayList<>();
+        for (int i = 4; i <= 11; i++) out.add(StatType.valueOf("INVENTORY_" + i + "_STAT"));
+        for (int i = 0; i <= 15; i++) out.add(StatType.valueOf("BACKPACK_" + i + "_STAT"));
+        return out.toArray(new StatType[0]);
+    }
     /** Recent HP readings {time, hp, maxHp}: the amulet heals as it procs, so the low point can be a tick earlier. */
     private final ArrayDeque<long[]> recentHp = new ArrayDeque<>();
     private volatile long lastSeen;
@@ -143,6 +159,7 @@ final class ProcWatch {
             }
         });
         bus.register(PacketType.MAPINFO, p -> areaChanged());
+        bus.register(PacketType.USEITEM, this::onUseItem);
         bus.register(PacketType.UPDATE, this::onUpdate);
         bus.register(PacketType.NEWTICK, this::onNewTick);
     }
@@ -152,12 +169,39 @@ final class ProcWatch {
         myId = -1;
         resetReadings();
         for (Family f : Family.values()) {
+            if (f.used) continue;   // a drink's cooldown carries on through portals
             String key = key(f);
             if (key != null && store.until(key) > 0) store.put(key, 0, 0);
         }
     }
 
+    /** 2.34.70: you used an item (your game says which): starts its cooldown if it's one the overlay keeps. */
+    void onUseItem(Packet packet) {
+        packets.outgoing.UseItemPacket p = (packets.outgoing.UseItemPacket) packet;
+        if (p.slotObject == null) return;
+        used(p.slotObject.objectType);
+    }
+
+    /** An item was used: starts the cooldown of its family (only families started by use). */
+    synchronized void used(int itemId) {
+        if (itemId <= 0) return;
+        Family f = familyOf(names.apply(itemId));
+        if (f == null || !f.used) return;
+        long now = clock.getAsLong();
+        lastSeen = now;
+        lastUsed.put(f, itemId);
+        String key = key(f);
+        if (key == null || store.until(key) > now) return;
+        int secs = Math.max(1, cooldowns.applyAsInt(itemId, f));
+        store.put(key, now, now + secs * 1000L);
+        // you pressed it yourself, so no proc sound; the ready sound still comes when it's back
+    }
+
+    /** The last item used of each used-family, so it shows even if the pup hasn't seen your inventory yet. */
+    private final java.util.Map<Family, Integer> lastUsed = new java.util.EnumMap<>(Family.class);
+
     private void resetReadings() {
+        java.util.Arrays.fill(carried, -1);
         hp = maxHp = cond = -1;
         recentHp.clear();
     }
@@ -206,6 +250,7 @@ final class ProcWatch {
         boolean hpChanged = false;
         for (StatData d : stats) {
             for (int k = 0; k < 4; k++) if (d.statType == GEAR[k]) gear[k] = d.statValue;
+            for (int k = 0; k < CARRIED.length; k++) if (d.statType == CARRIED[k]) carried[k] = d.statValue;
             if (d.statTypeNum == 0) { maxHp = d.statValue; hpChanged = true; }
             if (d.statTypeNum == 1) { hp = d.statValue; hpChanged = true; }
             if (d.statTypeNum == CONDITION_STAT) newCond = d.statValue;
@@ -268,9 +313,14 @@ final class ProcWatch {
         return true;
     }
 
-    /** The item of this family you have on, or -1. */
+    /** The item of this family you have on (or, for one you use, carry), or -1. */
     private int worn(Family f) {
         for (int id : gear) if (id > 0 && familyOf(names.apply(id)) == f) return id;
+        if (f.used) {
+            for (int id : carried) if (id > 0 && familyOf(names.apply(id)) == f) return id;
+            Integer last = lastUsed.get(f);
+            if (last != null) return last;
+        }
         return -1;
     }
 

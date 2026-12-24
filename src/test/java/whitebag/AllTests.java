@@ -58,6 +58,7 @@ public final class AllTests {
         divineRarity();
         realmHoundFixes();
         upeFreshCharacter();
+        refineryCooldown();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -121,6 +122,80 @@ public final class AllTests {
         expect(Account.markOnRun("The Shatters", "The Shatters"), "a Mark dropped in the run's dungeon");
         expect(!Account.markOnRun(null, "The Shatters"), "no Mark, no tick");
         expect(!Account.markOnRun("Lost Halls", "The Shatters"), "a Mark from another dungeon");
+    }
+
+    /** 2.34.70: the Coral Juice Refinery's 15 second cooldown, started when you drink from it, on the proc overlay. */
+    static void refineryCooldown() {
+        System.out.println("Coral Juice Refinery");
+        expectEq(ProcWatch.Family.REFINERY, ProcWatch.familyOf("Coral Juice Refinery"), "the refinery has its own row");
+        expectEq(null, ProcWatch.familyOf("Coral Juice"), "the plain Coral Juice potion isn't it");
+        long[] now = {5_000_000L};
+        java.util.function.LongSupplier oldClock = ProcWatch.clock;
+        ProcWatch.Store oldStore = ProcWatch.store;
+        java.util.function.Consumer<ProcWatch.Family> oldReady = ProcWatch.onReady, oldProc = ProcWatch.onProc;
+        ProcWatch.clock = () -> now[0];
+        ProcWatch.store = new ProcWatch.MemoryStore();
+        try {
+            java.util.Map<Integer, String> names = new java.util.HashMap<>();
+            names.put(901, "Coral Juice Refinery");
+            names.put(902, "Coral Juice");
+            ProcWatch w = new ProcWatch(() -> "acct.r");
+            w.names = id -> names.getOrDefault(id, "");
+            w.cooldowns = (id, f) -> f.fallbackSeconds;
+            expectEq(0, w.rows().size(), "nothing to show before you carry or use it");
+            java.util.List<ProcWatch.Family> procs = new java.util.ArrayList<>(), ready = new java.util.ArrayList<>();
+            ProcWatch.onProc = procs::add;
+            ProcWatch.onReady = ready::add;
+            w.used(902);
+            expectEq(0, w.rows().size(), "drinking a plain Coral Juice starts nothing");
+            packets.outgoing.UseItemPacket use = new packets.outgoing.UseItemPacket();
+            use.slotObject = new packets.data.SlotObjectData();
+            use.slotObject.objectType = 901;
+            w.onUseItem(use);
+            expectEq(1, w.rows().size(), "using the refinery shows it");
+            expectEq(15_000L, w.rows().get(0).leftMs(now[0]), "15 seconds");
+            expectEq(0, procs.size(), "no proc sound: you pressed it yourself");
+            now[0] += 5_000;
+            w.used(901);
+            expectEq(10_000L, w.rows().get(0).leftMs(now[0]), "using it again while cooling doesn't restart it");
+            w.areaChanged();
+            expectEq(10_000L, w.rows().get(0).leftMs(now[0]), "a portal doesn't reset it (only the Matrix and amulet)");
+            now[0] += 10_001;
+            w.onNewTick(new packets.incoming.NewTickPacket());
+            w.read(new packets.data.StatData[0], true);
+            expectEq(true, w.rows().get(0).ready(now[0]), "ready after 15 seconds");
+            expectEq("[REFINERY]", ready.toString(), "the ready sound, once");
+            expectEq("0:15", ProcOverlay.clock(15_000), "shown as 0:15 while cooling");
+
+            // separate switches: hide one item, the others stay
+            java.util.Properties ps = new java.util.Properties();
+            java.util.List<ProcWatch.Row> rows = java.util.Arrays.asList(
+                    new ProcWatch.Row(1, ProcWatch.Family.MATRIX, "Protective Matrix", 0, 0, 0),
+                    new ProcWatch.Row(2, ProcWatch.Family.AMULET, "Amulet of Restoration", 0, 0, 0),
+                    new ProcWatch.Row(3, ProcWatch.Family.REFINERY, "Coral Juice Refinery", 0, 0, 0));
+            expectEq(3, WhiteBagNotifier.shownProcs(rows, ps).size(), "all three show unless switched off");
+            ps.setProperty("proc.show.AMULET", "false");
+            expectEq("[MATRIX, REFINERY]", String.valueOf(WhiteBagNotifier.shownProcs(rows, ps).stream().map(r -> r.family).collect(java.util.stream.Collectors.toList())),
+                    "the amulet switched off is left out");
+            // separate sounds: the old shared switch until you set one, then each on its own
+            ps.setProperty("proc.readySound", "true");
+            expect(WhiteBagNotifier.procSetting(ps, "proc.readySound", ProcWatch.Family.REFINERY), "the old ready switch still counts");
+            ps.setProperty("proc.readySound.REFINERY", "false");
+            expect(!WhiteBagNotifier.procSetting(ps, "proc.readySound", ProcWatch.Family.REFINERY), "the refinery's own switch wins");
+            expect(WhiteBagNotifier.procSetting(ps, "proc.readySound", ProcWatch.Family.MATRIX), "the Matrix keeps the old one");
+            expectEq("proc-ready-refinery", Squeak.procId(ProcWatch.Family.REFINERY, true), "the refinery's ready sound file name");
+            expectEq("proc-matrix", Squeak.procId(ProcWatch.Family.MATRIX, false), "the Matrix's proc sound file name");
+            java.util.Properties picked = new java.util.Properties();
+            picked.setProperty(SoundsPanel.KEY + "proc", "Bark");
+            expectEq("Bark", SoundsPanel.saved(picked, "proc-amulet"), "a sound picked for Matrix or amulet carries over");
+            picked.setProperty(SoundsPanel.KEY + "proc-amulet", "Howl");
+            expectEq("Howl", SoundsPanel.saved(picked, "proc-amulet"), "until the amulet gets its own");
+        } finally {
+            ProcWatch.clock = oldClock;
+            ProcWatch.store = oldStore;
+            ProcWatch.onReady = oldReady;
+            ProcWatch.onProc = oldProc;
+        }
     }
 
     /** 2.34.68: the UPE only starts on a fresh character (small allowance: level 5, 50 fame), with nothing UT/ST worn. */

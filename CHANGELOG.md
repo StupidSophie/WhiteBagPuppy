@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.70
+
+- **Coral Juice Refinery cooldown:** the proc cooldown overlay (the one with the Protective Matrix) now shows your Coral Juice Refinery too. The 15 second countdown starts when you drink from it, and it can be anywhere in your inventory or backpack. Taking a portal doesn't reset it, and the "ready again" sound plays when it's back if you have that on.
+- **Each proc item on its own:** under Settings > Proc cooldowns, the Protective Matrix, Amulet of Restoration and Coral Juice Refinery each have their own switch to show them, plus their own proc and ready sounds. Your old sound settings carry over until you change them.
+- **Separate sounds:** Alerts > Sounds has a sound for each one (Matrix procs, Matrix ready, amulet procs, amulet ready, refinery ready), and each has its own default sound. You can also use your own files: proc-matrix.wav, proc-amulet.wav, proc-ready-matrix.wav, proc-ready-amulet.wav and proc-ready-refinery.wav.
+
 ## 2.34.69
 
 - **Callouts say join:** the dungeon callout now reads like "/p Join USE Snake Pit 25% lb". You can turn it off with "Say Join" in the callout settings.

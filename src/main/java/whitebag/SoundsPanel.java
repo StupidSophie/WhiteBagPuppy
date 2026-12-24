@@ -16,8 +16,10 @@ final class SoundsPanel extends JPanel {
             {"cyan", "Cyan bag", 0x26C6DA}};
     static final Object[][] OTHERS = {
             {"divine", "Divine item", 0}, {"shiny", "Shiny item", 0}, {"chat-ping", "Your name in chat", 0},
-            {"danger", "Danger (something that's killed you)", 0}, {"proc", "Matrix or amulet procs", 0},
-            {"proc-ready", "Matrix or amulet ready again", 0}};
+            {"danger", "Danger (something that's killed you)", 0},
+            {"proc-matrix", "Protective Matrix procs", 0}, {"proc-ready-matrix", "Protective Matrix ready again", 0},
+            {"proc-amulet", "Amulet of Restoration procs", 0}, {"proc-ready-amulet", "Amulet of Restoration ready again", 0},
+            {"proc-ready-refinery", "Coral Juice Refinery ready again", 0}};
 
     /** Saved as alertsound.&lt;id&gt; ("sound.&lt;bag&gt;" is already the bag's sound on or off, on Home). */
     static final String KEY = "alertsound.";
@@ -48,11 +50,17 @@ final class SoundsPanel extends JPanel {
         add(left(Pixel.note("Boosted bags use their colour's sound. A bag with its sound switched off on Home stays quiet.")));
     }
 
+    /** The saved choice for an alert; 2.34.70: one picked before for "Matrix or amulet" carries over to each of them. */
+    static String saved(Properties settings, String id) {
+        String old = id.startsWith("proc-ready-") ? "proc-ready" : id.startsWith("proc-") ? "proc" : null;
+        return settings.getProperty(KEY + id, old == null ? Squeak.OWN : settings.getProperty(KEY + old, Squeak.OWN));
+    }
+
     /** Loads the saved choices into the sound player (at start-up). */
     static void load(Properties settings) {
         for (Object[][] list : new Object[][][]{BAGS, OTHERS}) {
             for (Object[] r : list) {
-                String v = settings.getProperty(KEY + r[0], Squeak.OWN);
+                String v = saved(settings, (String) r[0]);
                 if (Squeak.OWN.equals(v)) Squeak.chosen.remove((String) r[0]);
                 else Squeak.chosen.put((String) r[0], v);
             }
@@ -75,7 +83,7 @@ final class SoundsPanel extends JPanel {
             c.gridx = 0;
             c.weightx = 0;
             g.add(name((String) r[1], (Integer) r[2]), c);
-            JComboBox<String> menu = SoundMenu.of(choices, settings.getProperty(KEY + id, Squeak.OWN));
+            JComboBox<String> menu = SoundMenu.of(choices, saved(settings, id));
             menu.setPreferredSize(new Dimension(160, 30));
             menu.setMinimumSize(menu.getPreferredSize());
             menu.addActionListener(e -> {
@@ -112,6 +120,11 @@ final class SoundsPanel extends JPanel {
                 case "danger": Squeak.playDanger(); break;
                 case "proc": Squeak.playProc(); break;
                 case "proc-ready": Squeak.playProcReady(); break;
+                case "proc-matrix": Squeak.playProc(ProcWatch.Family.MATRIX); break;
+                case "proc-amulet": Squeak.playProc(ProcWatch.Family.AMULET); break;
+                case "proc-ready-matrix": Squeak.playProcReady(ProcWatch.Family.MATRIX); break;
+                case "proc-ready-amulet": Squeak.playProcReady(ProcWatch.Family.AMULET); break;
+                case "proc-ready-refinery": Squeak.playProcReady(ProcWatch.Family.REFINERY); break;
                 default:
                     for (BagType t : BagType.values()) {
                         if (t == LootStats.colour(t) && Squeak.bagId(t).equals(id)) {
