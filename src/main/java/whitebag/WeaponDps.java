@@ -76,7 +76,12 @@ final class WeaponDps {
 
     /** The damage multiplier from ATT and the exaltation damage bonus (per thousand, from the game). */
     static double attackMultiplier(int att, int exaltBonus) {
-        return (att + 25) * 0.02 * ((1000.0 + exaltBonus) / 1000.0);
+        return attackMultiplier(att, exaltBonus, 0);
+    }
+
+    /** Includes the same Weak / Damaging conditions used by the live tracker. */
+    static double attackMultiplier(int att, int exaltBonus, int condition) {
+        return DpsDamage.attackMultiplier(att, exaltBonus, condition);
     }
 
     /** Expected damage of one projectile of this kind against this DEF. */
@@ -93,7 +98,11 @@ final class WeaponDps {
 
     /** Damage per second against an enemy with this DEF, if every projectile hits. */
     double dps(int att, int dex, int exaltBonus, int def) {
-        double mult = attackMultiplier(att, exaltBonus);
+        return dps(att, dex, exaltBonus, 0, def);
+    }
+
+    double dps(int att, int dex, int exaltBonus, int condition, int def) {
+        double mult = attackMultiplier(att, exaltBonus, condition);
         double perVolley = 0;
         for (Shot s : shots) perVolley += avgHit(s, mult, def) * projectiles;
         return perVolley * shotsPerSecond(dex);
