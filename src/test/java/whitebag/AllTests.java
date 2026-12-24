@@ -14,6 +14,7 @@ public final class AllTests {
         java.awt.GraphicsEnvironment.isHeadless();
         packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
         packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
+        enchantDataRules();
         enchantAlerts();
         ownSounds();
         searchCombo();
@@ -63,6 +64,32 @@ public final class AllTests {
         guardedShare();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
+    }
+
+    /** Enchantment odds, artifact pools and reroll prices are read from the shipped game XML. */
+    static void enchantDataRules() {
+        System.out.println("Enchanter XML rules");
+        EnchantData.reset();
+        EnchantData data=EnchantData.load();
+        expect(data!=null,"the game XML loads from the configured repository root");
+        if(data==null)return;
+        EnchantData.Equipment sword=data.equipment(0x0A6C);
+        expect(sword!=null,"Broad Sword has an EnchantmentSlots definition");
+        if(sword!=null){
+            expectEq(50,data.baseItemDust(0x0A6C,1),"one-slot rarity uses its full XML cost");
+            expectEq(65,data.baseItemDust(0x0A6C,2),"two-slot rarity uses its full XML cost, not a sum");
+            expectEq(80,data.baseItemDust(0x0A6C,3),"three-slot rarity cost");
+            expectEq(100,data.baseItemDust(0x0A6C,4),"four-slot rarity cost");
+            expectEq(100,data.rerollItemDust(0x0A6C,1,1),"one locked slot doubles the reroll cost");
+            expectEq(400,data.rerollItemDust(0x0A6C,2,2),"two locked slots multiply the cost by four");
+        }
+        EnchantData.Artifact magus=data.artifact(0x44EE);
+        expect(magus!=null,"Path of the Magus Engraving is recognised as an artifact");
+        expectEq("Magus Pool",magus==null?null:magus.pool,"artifact pool name is read from its XML");
+        expect(data.pools().stream().anyMatch(p->"Magus Pool".equals(p.id)),"the artifact's referenced pool exists");
+        expect(data.equipment().stream().anyMatch(e->"Default Enchantment Pool".equals(e.enchantmentList)),
+                "equipment references the default enchantment pool");
+        EnchantData.reset();
     }
 
     /** 2.34.67 (from RealmHound): the game's newer stat layout, Primordial Cavern, every record in an item's code, Marks. */
