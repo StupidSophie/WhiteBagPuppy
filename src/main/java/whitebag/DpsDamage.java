@@ -22,6 +22,24 @@ final class DpsDamage {
         return multiplier;
     }
 
+    /**
+     * Exaltation Mastery weapon-damage multiplier from the eight raw class progress values.
+     * Each stat is converted using the game's tier thresholds; mastery is the minimum
+     * tier across all eight stats, capped at level 4 (2.5% per level, up to 10%).
+     * Missing or incomplete data is neutral rather than guessed.
+     */
+    static float masteryMultiplier(int[] progress) {
+        if (progress == null || progress.length < 8) return 1.0f;
+        int level = 5;
+        for (int i = 0; i < 8; i++) {
+            int raw = Math.max(0, progress[i]);
+            int statLevel = raw >= 75 ? 5 : raw >= 50 ? 4 : raw >= 30 ? 3
+                    : raw >= 15 ? 2 : raw >= 5 ? 1 : 0;
+            level = Math.min(level, statLevel);
+        }
+        return 1.0f + Math.min(4, level) * 0.025f;
+    }
+
     /** Expected per-projectile hit after the game's minimum-10%-damage defence rule. */
     static int damageWithDefense(int damage, boolean armorPiercing, int defence, int condition, int condition2) {
         if (damage == 0) return 0;
