@@ -6,6 +6,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Private 2.34.x Enchant planner foundation.
@@ -17,6 +21,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private final MeTracker me;
     private final VaultStore vault;
     private final String[] gearNames = {"Weapon", "Ability", "Armor", "Ring"};
+    private int selectedItemType = -1;
+    private String selectedGoalId = "";
+    private int selectedTier = 1;
 
     EnchantPlannerPage(MeTracker me, VaultStore vault) {
         this.me = me;
@@ -101,6 +108,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
 
         gap(12);
         EnchantData data = EnchantData.peek();
+        addPlannerControls(data, character);
         list.add(card("Game enchant data",
                 data == null ? "Reading enchantment definitions, item costs, pool weights and artifact rules from assets/xml…"
                         : data.enchantments().size() + " enchantments · " + data.pools().size() + " pools · "
@@ -111,6 +119,68 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         list.add(AboutMe.left(Pixel.note("Next up: choose an item, set the enchantments you want to keep, and compare eligible roll odds. Live Enchanter step tracking needs a recorder build to identify the game's packets.")));
     }
 
+    private static final class ItemChoice {
+        final int type; final String name;
+        ItemChoice(int type,String name){this.type=type;this.name=name;}
+        public String toString(){return name;}
+    }
+    private static final class GoalChoice {
+        final String id; final String name;
+        GoalChoice(String id,String name){this.id=id;this.name=name;}
+        public String toString(){return name;}
+    }
+    private void addPlannerControls(EnchantData data,MeTracker.Thing character) {
+        list.add(AboutMe.left(new Pixel.Heading("plan a roll",3)));
+        if(data==null || !ItemXml.ready()){list.add(AboutMe.left(Pixel.note("The pup is still reading the game files.")));return;}
+        Map<Integer,String> options=new LinkedHashMap<>();
+        int[] equipped=me.equipped();
+        if(equipped!=null)for(int id:equipped)if(id>0 && data.equipment(id)!=null)options.put(id,ItemInfo.of(id).name+" · equipped");
+        VaultStore.Copy copy=vault.copy(Owned.seasonal(character));
+        for(int id:concat(copy.vault,copy.gifts))if(id>0 && data.equipment(id)!=null)options.putIfAbsent(id,ItemInfo.of(id).name+" · vault");
+        if(options.isEmpty()){list.add(AboutMe.left(Pixel.note("No enchantable gear found in the current gear or vault snapshot.")));return;}
+        List<ItemChoice> choices=new ArrayList<>();
+        for(Map.Entry<Integer,String> e:options.entrySet())choices.add(new ItemChoice(e.getKey(),e.getValue()));
+        if(!options.containsKey(selectedItemType))selectedItemType=choices.get(0).type;
+        JComboBox<ItemChoice> itemBox=new JComboBox<>(choices.toArray(new ItemChoice[0]));
+        for(int i=0;i<choices.size();i++)if(choices.get(i).type==selectedItemType)itemBox.setSelectedIndex(i);
+        itemBox.addActionListener(e->{ItemChoice c=(ItemChoice)itemBox.getSelectedItem();if(c!=null){selectedItemType=c.type;changed();}});
+        list.add(formRow("Item",itemBox));
+        int initialSlots=1;
+        if(equipped!=null){int[] rarities=me.equippedRarity();for(int i=0;i<equipped.length;i++)if(equipped[i]==selectedItemType && rarities!=null && rarities[i]>0)initialSlots=rarities[i];}
+        JComboBox<Integer> slots=new JComboBox<>(new Integer[]{1,2,3,4});slots.setSelectedItem(initialSlots);
+        list.add(formRow("Enchantment slots",slots));
+        List<GoalChoice> goals=new ArrayList<>();
+        for(EnchantData.Enchantment en:data.enchantments())if(en.id!=null && !en.id.isEmpty() && en.name!=null && !en.name.isEmpty() && en.labels.contains("ROLLABLE"))goals.add(new GoalChoice(en.id,en.name));
+        goals.sort(Comparator.comparing(g->g.name,String.CASE_INSENSITIVE_ORDER));
+        if(!goals.isEmpty()){
+            if(goals.stream().noneMatch(g->g.id.equals(selectedGoalId)))selectedGoalId=goals.get(0).id;
+            JComboBox<GoalChoice> goalBox=new JComboBox<>(goals.toArray(new GoalChoice[0]));
+            for(int i=0;i<goals.size();i++)if(goals.get(i).id.equals(selectedGoalId))goalBox.setSelectedIndex(i);
+            goalBox.addActionListener(e->{GoalChoice g=(GoalChoice)goalBox.getSelectedItem();if(g!=null){selectedGoalId=g.id;changed();}});
+            JComboBox<Integer> tierBox=new JComboBox<>(new Integer[]{1,2,3,4,5,6});tierBox.setSelectedItem(selectedTier);
+            tierBox.addActionListener(e->{selectedTier=(Integer)tierBox.getSelectedItem();changed();});
+            list.add(formRow("Wanted enchantment",goalBox));list.add(formRow("Minimum tier",tierBox));
+            Set<String> kept=keptEnchantments(selectedItemType,equipped,character);
+            Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(selectedGoalId),selectedTier,kept);
+            String result=chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
+            list.add(card("Chance of meeting this goal",result));
+        }
+        EnchantData.Equipment eq=data.equipment(selectedItemType);Integer dust=data.baseItemDust(selectedItemType,(Integer)slots.getSelectedItem());
+        list.add(card("Base item dust",dust==null?"Base dust unavailable":dust+" "+eq.dustType+" (base cost only)"));
+        list.add(AboutMe.left(Pixel.note("Rarity surcharges, locks and artifact consumption are not included.")));
+    }
+    private Set<String> keptEnchantments(int itemType,int[] equipped,MeTracker.Thing character){
+        Set<String> kept=new HashSet<>();if(equipped==null || character==null)return kept;
+        int index=-1;for(int i=0;i<equipped.length;i++)if(equipped[i]==itemType){index=i;break;}if(index<0)return kept;
+        String[] codes=character.s(packets.data.enums.StatType.UNIQUE_DATA_STRING).split(",",-1);if(index>=codes.length)return kept;
+        List<Integer> ids=Enchant.slots(codes[index]);EnchantData data=EnchantData.peek();if(ids==null || data==null)return kept;
+        for(int id:ids)if(id>=0){EnchantData.Enchantment en=data.enchantment(id);if(en!=null)kept.add(en.id);}return kept;
+    }
+    private static JComponent formRow(String label,JComponent control){
+        JPanel row=new JPanel(new BorderLayout(10,0));row.setOpaque(false);JLabel title=new JLabel(label);
+        title.setFont(Cute.font(Font.BOLD,12));title.setForeground(Pixel.MUTED);row.add(title,BorderLayout.WEST);row.add(control,BorderLayout.CENTER);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);row.setMaximumSize(new Dimension(Integer.MAX_VALUE,36));return row;
+    }
     /** Show equipment costs and slot chances exactly as defined in equip.xml. */
     private static String slotDetails(int itemType) {
         EnchantData data=EnchantData.peek();
