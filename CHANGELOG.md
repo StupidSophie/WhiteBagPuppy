@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.73
+
+- **Fixed:** the Quests tab still blinked and shifted, mostly in the Glass look. It now builds the list out of sight and only swaps it in when something you'd actually see has changed, so the page never blanks, blinks or nudges sideways while it updates, and you keep your place in it. Me > Characters' About Me view works the same way now.
+
 ## 2.34.72
 
 - **Fixed:** the Quests tab flickered and jumped while you played. It rebuilt itself every time anything about your character changed. Now it only redraws when your quests or what you carry change (or once a minute for the "updated" time), and it keeps your place in the list.

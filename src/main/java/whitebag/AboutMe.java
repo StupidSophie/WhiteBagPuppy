@@ -26,7 +26,32 @@ final class AboutMe {
         private final MeTracker tracker;
         /** The Tinker Quests tab: just the quests (About Me shows everything else). */
         private final boolean questsOnly;
-        private final LogTabs.WidthPanel list = new LogTabs.WidthPanel(null);
+        private LogTabs.WidthPanel list = newList();
+        /** 2.34.73: what the page last showed (its words, in order), so a rebuild that changes nothing isn't swapped in. */
+        private String shown = "";
+
+        private static LogTabs.WidthPanel newList() {
+            LogTabs.WidthPanel l = new LogTabs.WidthPanel(null);
+            l.setLayout(new BoxLayout(l, BoxLayout.Y_AXIS));
+            l.setBackground(Pixel.SHEET);
+            l.setBorder(new EmptyBorder(14, 16, 16, 16));
+            if (Pixel.glass()) l.setOpaque(false); // see-through over the Glass look's glow, like Pixel.scroll does
+            return l;
+        }
+
+        /** Every word on the page, in order (labels, buttons, boxes, tooltips), to tell whether a rebuild changed it. */
+        private static void words(java.awt.Component c, StringBuilder b) {
+            b.append(c.getClass().getName()).append('{');
+            if (c instanceof JLabel) b.append(((JLabel) c).getText());
+            else if (c instanceof javax.swing.AbstractButton) b.append(((javax.swing.AbstractButton) c).getText()).append(((javax.swing.AbstractButton) c).isSelected());
+            else if (c instanceof javax.swing.text.JTextComponent) b.append(((javax.swing.text.JTextComponent) c).getText());
+            if (c instanceof javax.swing.JComponent) {
+                String tip = ((javax.swing.JComponent) c).getToolTipText();
+                if (tip != null) b.append('~').append(tip);
+            }
+            if (c instanceof java.awt.Container) for (java.awt.Component k : ((java.awt.Container) c).getComponents()) words(k, b);
+            b.append('}');
+        }
         private final Timer refresh;
 
         Panel(MeTracker tracker) {
@@ -38,9 +63,6 @@ final class AboutMe {
             this.tracker = tracker;
             this.questsOnly = questsOnly;
             setOpaque(false);
-            list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-            list.setBackground(Pixel.SHEET);
-            list.setBorder(new EmptyBorder(14, 16, 16, 16));
             add(Pixel.scroll(list), BorderLayout.CENTER);
             refresh = new Timer(1200, e -> maybeRebuild());
             refresh.setRepeats(false);
@@ -104,10 +126,12 @@ final class AboutMe {
             }
             stale = false;
             if (questsOnly) lastQuests = questSignature();
-            // keep your place in the list while it's built again
+            // 2.34.73: built off screen into a fresh list, then swapped in only if it shows something different, so the
+            // page never blanks, blinks or shifts while it's built (and a rebuild that changes nothing isn't seen at all)
             javax.swing.JViewport port = (javax.swing.JViewport) SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, list);
             java.awt.Point keep = port == null ? null : port.getViewPosition();
-            list.removeAll();
+            LogTabs.WidthPanel old = list;
+            list = newList();
             MeTracker.Thing me = tracker.character();
             MeTracker.Thing pet = tracker.pet();
             List<QuestData> quests = tracker.quests();
@@ -350,12 +374,30 @@ final class AboutMe {
             }
             }
             list.add(Box.createVerticalGlue());
-            list.revalidate();
-            list.repaint();
-            if (port != null && keep != null) {
-                java.awt.Point back = keep;
-                SwingUtilities.invokeLater(() -> port.setViewPosition(back));
+            StringBuilder w = new StringBuilder();
+            words(list, w);
+            String now = w.toString();
+            if (now.equals(shown) && port != null) { // nothing you'd see changed: keep what's on screen
+                list = old;
+                return;
             }
+            shown = now;
+            if (port != null) {
+                // lay the new list out at the page's width first, so it goes in at its full height and right where you
+                // were: swapped in unmeasured, it showed for a moment at the top (or without its scroll bar) and jumped
+                int vw = Math.max(1, port.getExtentSize().width);
+                list.setSize(vw, Math.max(1, old.getHeight()));
+                list.validate();
+                int h = list.getPreferredSize().height;
+                list.setSize(vw, h);
+                list.validate();
+                port.setView(list);
+                if (keep != null) port.setViewPosition(new java.awt.Point(0, Math.max(0, Math.min(keep.y, h - port.getExtentSize().height))));
+                port.validate();
+            } else {
+                list.revalidate();
+            }
+            list.repaint();
         }
 
         private final JTextField feedField = Pixel.field(String.valueOf(PetInfo.feedPower), 5, "500");
