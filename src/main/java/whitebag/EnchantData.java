@@ -140,6 +140,27 @@ final class EnchantData {
         return e==null?new double[0]:e.slotChances.clone();
     }
 
+    /** Cost multiplier applied by the Enchanter's per-locked-slot doubling rule. */
+    static Integer lockMultiplier(int lockedSlots) {
+        if(lockedSlots<0 || lockedSlots>30)return null;
+        return 1 << lockedSlots;
+    }
+
+    /** Apply the confirmed per-lock doubling rule to known component costs. */
+    static Integer costWithLocks(int itemDust, int rarityDust, int artifactDust, int lockedSlots) {
+        Integer multiplier=lockMultiplier(lockedSlots);
+        if(multiplier==null || itemDust<0 || rarityDust<0 || artifactDust<0)return null;
+        long total=(long)itemDust+rarityDust+artifactDust;
+        long result=total*multiplier;
+        return result>Integer.MAX_VALUE?null:(int)result;
+    }
+
+    /** Artifact dust cost from the item's own Artifact definition. */
+    Integer artifactDust(int artifactType) {
+        Artifact a=artifacts.get(artifactType);
+        return a==null?null:a.dustAmount;
+    }
+
     /** The equipment's XML-defined dust type, without guessing rarity or artifact surcharges. */
     String dustType(int itemType) {
         Equipment e=equipment.get(itemType);
