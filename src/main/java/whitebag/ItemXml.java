@@ -187,7 +187,7 @@ final class ItemXml {
         return null;
     }
 
-    private static void read(File f, Map<Integer, Info> out, Map<Integer, File> objects) {
+    private static void read(File f, Map<Integer, Info> out, Map<Integer, File> objectFilesById) {
         try {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             try {
@@ -206,7 +206,7 @@ final class ItemXml {
                 } catch (Exception e) {
                     continue;
                 }
-                objects.putIfAbsent(type, f);
+                objectFilesById.putIfAbsent(type, f);
                 if (child(o, "SlotType") == null) continue; // not an equippable item
                 Info info = new Info();
                 info.tier = text(o, "Tier");
