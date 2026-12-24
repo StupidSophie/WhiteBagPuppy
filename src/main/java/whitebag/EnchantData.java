@@ -148,10 +148,16 @@ final class EnchantData {
     }
 
     private Double probability(Pool pool, String enchantmentId, String itemLabels, Set<String> keptLabels) {
+        return probability(pool,enchantmentId,itemLabels,keptLabels,Collections.emptySet());
+    }
+
+    private Double probability(Pool pool, String enchantmentId, String itemLabels,
+                               Set<String> keptLabels, Set<String> keptForbiddenLabels) {
         Set<String> item=labels(itemLabels);
         double total=0, wanted=0;
         for(Enchantment e:enchantments.values()) {
-            if(!eligible(e,pool,item) || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)) continue;
+            if(!eligible(e,pool,item) || !Collections.disjoint(e.incompatibleEnchantLabels,keptLabels)
+                    || !Collections.disjoint(e.labels,keptForbiddenLabels)) continue;
             double weight=e.weight;
             for(WeightRule rule:pool.rules) if(rule.matches(e.labels,e.id)) {
                 if(rule.increment!=null) weight+=rule.increment;
@@ -174,14 +180,18 @@ final class EnchantData {
         if(item==null)return null;
         Pool pool=pools.get(item.enchantmentList);
         if(pool==null)return null;
-        Set<String> keptLabels=new HashSet<>();
+        Set<String> keptLabels=new HashSet<>(), keptForbiddenLabels=new HashSet<>();
         if(keptEnchantments!=null) for(String id:keptEnchantments) {
-            for(Enchantment existing:enchantments.values()) if(existing.id.equals(id)) keptLabels.addAll(existing.labels);
+            for(Enchantment existing:enchantments.values()) if(existing.id.equals(id)) {
+                keptLabels.addAll(existing.labels);
+                keptForbiddenLabels.addAll(existing.incompatibleEnchantLabels);
+            }
         }
         Enchantment wanted=null;
         for(Enchantment e:enchantments.values()) if(e.id.equals(enchantmentId)){wanted=e;break;}
-        if(wanted==null || !Collections.disjoint(wanted.incompatibleEnchantLabels,keptLabels)) return 0.0;
-        return probability(pool,enchantmentId,item.labels,keptLabels);
+        if(wanted==null || !Collections.disjoint(wanted.incompatibleEnchantLabels,keptLabels)
+                || !Collections.disjoint(wanted.labels,keptForbiddenLabels)) return 0.0;
+        return probability(pool,enchantmentId,item.labels,keptLabels,keptForbiddenLabels);
     }
 
     private static boolean eligible(Enchantment e, Pool p, Set<String> item) {
