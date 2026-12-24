@@ -10,7 +10,7 @@ import java.util.List;
  * A weapon's theoretical damage per second, worked out from the game's item data:
  * shots per second = (1.5 + 6.5 × DEX / 75) × rate of fire; each shot rolls min..max-1, times
  * (ATT + 25) × 0.02 × the exaltation damage bonus, then loses the target's DEF (never below 10% of the shot).
- * Enchantments, mastery and procs aren't counted.
+ * Weapon damage-range and fire-rate enchantments are applied when their equipped code is supplied; mastery and procs aren't counted.
  */
 final class WeaponDps {
     /** The weapon slot types: sword, dagger, bow, wand, staff, katana. */
