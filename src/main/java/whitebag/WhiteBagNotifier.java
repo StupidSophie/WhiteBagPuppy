@@ -406,6 +406,24 @@ public class WhiteBagNotifier {
             if (overlay != null) overlay.shiny();
             if (a.shinyPage != null) a.shinyPage.changed();
         }
+
+        @Override public void shinyEquipped(Account a, String player, int charId, String characterClass,
+                                            int itemId, int slot, int rarity, long at) {
+            String link = BiscuitLinks.biscuitLinkIn(settings);
+            if (link == null) return; // equipment reports use the member's existing private /pup link
+            try {
+                String url = DiscordWebhook.forKind(link, "shiny_equips")
+                        + "&player=" + java.net.URLEncoder.encode(player, "UTF-8")
+                        + "&character=" + charId
+                        + "&class=" + java.net.URLEncoder.encode(characterClass == null ? "" : characterClass, "UTF-8")
+                        + "&item=" + itemId + "&slot=" + slot + "&rarity=" + rarity
+                        + "&at=" + at + "&event=" + java.util.UUID.randomUUID();
+                webhook.sendJson(url, "{\\"content\\":\\"A guild member equipped a shiny item.\\"}",
+                        java.util.Collections.emptyMap(), "shiny equipment");
+            } catch (Exception e) {
+                log("*whimper* couldn't queue the shiny equipment note: " + e.getMessage());
+            }
+        }
     };
     private final Map<BagType, AbstractButton> bagBoxes = new EnumMap<>(BagType.class);
 
