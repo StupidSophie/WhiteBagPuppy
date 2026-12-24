@@ -120,8 +120,8 @@ final class WeaponDps {
         double perVolley = 0;
         for (int i = 0; i < shots.size(); i++) {
             Shot s = shots.get(i);
-            int min = (int) (s.min * enchant.min(i) * masteryMultiplier);
-            int max = (int) (s.max * enchant.max(i) * masteryMultiplier);
+            int min = EnchantXml.scaleDamage(s.min, enchant.min(i), masteryMultiplier);
+            int max = EnchantXml.scaleDamage(s.max, enchant.max(i), masteryMultiplier);
             perVolley += avgHit(new Shot(min, max, s.armorPiercing), mult, def) * projectiles;
         }
         return perVolley * shotsPerSecond(dex, enchant.rate());
