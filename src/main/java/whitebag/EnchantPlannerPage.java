@@ -353,25 +353,33 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     void liveEnchantDataChanged(String before,String after) {
         javax.swing.SwingUtilities.invokeLater(() -> {
             int[] gear=me.equipped();
-            int index=-1;
-            if(gear!=null)for(int i=0;i<gear.length;i++)if(gear[i]==selectedItemType){index=i;break;}
-            if(index<0){
-                liveStatus="Enchantment data changed in the vault, but the selected item is not currently worn; automatic goal matching is unavailable.";
+            int index=-1,matches=0;
+            if(gear!=null)for(int i=0;i<gear.length;i++)if(gear[i]==selectedItemType){index=i;matches++;}
+            if(index<0 || matches!=1){
+                liveStatus=matches>1
+                        ?"More than one worn item has this item type, so the pup cannot safely identify which one changed."
+                        :"Enchantment data changed in the vault, but the selected item is not currently worn; automatic goal matching is unavailable.";
                 changed();
                 return;
             }
             String[] oldCodes=before.split(",",-1),newCodes=after.split(",",-1);
             if(index>=oldCodes.length || index>=newCodes.length || oldCodes[index].equals(newCodes[index]))return;
             EnchantData data=EnchantData.peek();
-            List<Integer> ids=Enchant.slots(newCodes[index]);
-            if(data==null || ids==null){
+            Enchant.Code oldCode=Enchant.read(oldCodes[index]),newCode=Enchant.read(newCodes[index]);
+            if(data==null || oldCode==null || newCode==null || oldCode.slots==null || newCode.slots==null){
                 liveStatus="The worn item's enchantment data changed, but the new slot code could not be read safely.";
                 changed();
                 return;
             }
-            selectedSlotCount=Math.max(1,Enchant.totalSlots(newCodes[index]));
+            selectedSlotCount=Math.max(1,newCode.slots.size());
+            List<Integer> newlyRolled=new ArrayList<>();
+            for(int slot=0;slot<newCode.slots.size();slot++){
+                int next=newCode.slots.get(slot);
+                int previous=slot<oldCode.slots.size()?oldCode.slots.get(slot):-3;
+                if(next>=0 && next!=previous)newlyRolled.add(next);
+            }
             List<String> matched=new ArrayList<>();
-            for(int id:ids)if(id>=0){
+            for(int id:newlyRolled){
                 EnchantData.Enchantment rolled=data.enchantment(id);
                 if(rolled==null)continue;
                 for(GoalTarget target:goalTargets)if(!target.have){
@@ -382,9 +390,11 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                     }
                 }
             }
-            liveStatus=matched.isEmpty()
-                    ?"Observed an enchantment data change for the worn item in the vault. No current goal matched; check the new rolls."
-                    :"Observed a vault enchantment update. Goal(s) now satisfied: "+String.join(", ",matched)+".";
+            liveStatus=newlyRolled.isEmpty()
+                    ?"Observed an item-data change, but no newly rolled enchantment slot could be identified."
+                    :matched.isEmpty()
+                    ?"Observed new enchantment roll(s) for the worn item in the vault. No current goal matched."
+                    :"Observed new enchantment roll(s). Goal(s) now satisfied: "+String.join(", ",matched)+".";
             changed();
         });
     }
