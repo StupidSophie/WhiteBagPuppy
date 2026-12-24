@@ -1051,7 +1051,7 @@ public final class AllTests {
         try {
             expectEq("White Bag Puppy", AppName.clean("   "), "blank means the usual name");
             expectEq("Kitty Watcher", AppName.clean("  Kitty \t Watcher\n"), "one tidy line");
-            expectEq("Bad Name", AppName.clean("Bad \"Name\\"), "no quotes or backslashes (they'd break the posts)");
+            expectEq("Bad Name", AppName.clean("Bad \"Name\"), "no quotes or backslashes (they'd break the posts)");
             expectEq(AppName.MAX, AppName.clean("abcdefghijklmnopqrstuvwxyz0123").length(), "kept short enough for the header");
             AppName.set(AppName.OUPPY);
             expectEq("White Bag Ouppy", DiscordWebhook.username(), "posts go out as White Bag Ouppy");
@@ -1443,10 +1443,10 @@ public final class AllTests {
         System.out.println("Weapon enchantment damage");
         String data = java.util.Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(new byte[]{0, 2, 2, 0x07, 0x01, (byte) 0xFF, (byte) 0xFF});
-        String xml = "<Objects><Enchantment type=\\"0x107\\"><Mutators>"
-                + "<MultiplyMinDamage projectileId=\\"-1\\">1.10</MultiplyMinDamage>"
-                + "<MultiplyMaxDamage projectileId=\\"0\\">1.20</MultiplyMaxDamage>"
-                + "<MultiplyRateOfFire subAttackIndex=\\"-1\\">1.05</MultiplyRateOfFire>"
+        String xml = "<Objects><Enchantment type=\"0x107\"><Mutators>"
+                + "<MultiplyMinDamage projectileId=\"-1\">1.10</MultiplyMinDamage>"
+                + "<MultiplyMaxDamage projectileId=\"0\">1.20</MultiplyMaxDamage>"
+                + "<MultiplyRateOfFire subAttackIndex=\"-1\">1.05</MultiplyRateOfFire>"
                 + "</Mutators></Enchantment></Objects>";
         EnchantXml.Bonus bonus = EnchantXml.fromXml(xml, data);
         expect(Math.abs(bonus.min(0) - 1.10f) < 0.0001f, "global minimum-damage multiplier");
