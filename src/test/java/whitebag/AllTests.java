@@ -1654,13 +1654,13 @@ public final class AllTests {
                 "armor-piercing burst ignores target defense");
 
         WeaponProcXml.Parsed onHit = WeaponProcXml.fromXml(
-                "<Object><OnEnemyHitActivate proc=\\"1\\"><Activate type=\\"0x126\\">BulletCreate</Activate></OnEnemyHitActivate></Object>",
+                "<Object><OnEnemyHitActivate proc=\"1\"><Activate type=\"0x126\">BulletCreate</Activate></OnEnemyHitActivate></Object>",
                 id -> id == 0x126 ? external : null);
         expectEq(1, onHit.bursts.size(), "unconditional on-hit BulletCreate is parsed too");
         expectEq(49.5 * 2.0, onHit.bursts.get(0).dps(1.0, 1.0f, 2.0, 0),
                 "on-hit projectile uses the weapon's landed-shot rate");
         WeaponProcXml.Parsed missing = WeaponProcXml.fromXml(
-                "<Object><OnPlayerShootActivate><Activate type=\\"0x127\\">BulletCreate</Activate></OnPlayerShootActivate></Object>",
+                "<Object><OnPlayerShootActivate><Activate type=\"0x127\">BulletCreate</Activate></OnPlayerShootActivate></Object>",
                 id -> null);
         expectEq(0, missing.bursts.size(), "an unresolved external projectile is not guessed");
     }
@@ -1671,8 +1671,8 @@ public final class AllTests {
         java.io.File file = java.io.File.createTempFile("wbp-projectile", ".xml");
         file.deleteOnExit();
         String xml = "<Objects>"
-                + "<Object type=\\"0x7FFE\\"><Projectile><MinDamage>12</MinDamage><MaxDamage>24</MaxDamage></Projectile></Object>"
-                + "<Object type=\\"0x7FFF\\"><Projectile><MinDamage>999</MinDamage><MaxDamage>999</MaxDamage></Projectile></Object>"
+                + "<Object type=\"0x7FFE\"><Projectile><MinDamage>12</MinDamage><MaxDamage>24</MaxDamage></Projectile></Object>"
+                + "<Object type=\"0x7FFF\"><Projectile><MinDamage>999</MinDamage><MaxDamage>999</MaxDamage></Projectile></Object>"
                 + "</Objects>";
         java.nio.file.Files.write(file.toPath(), xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         java.util.Map<Integer, java.io.File> previous = ItemXml.objectFiles;
