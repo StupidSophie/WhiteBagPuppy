@@ -359,7 +359,7 @@ final class EnchantData {
         for(File f:files) {
             // Avoid parsing every dungeon/map XML: only object files that actually define artifacts.
             try {
-                String source=java.nio.file.Files.readString(f.toPath());
+                String source=new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
                 if(!source.contains("<Artifact")) continue;
             } catch(Exception ignored) { continue; }
             Document d=parse(f); if(d==null)continue;
