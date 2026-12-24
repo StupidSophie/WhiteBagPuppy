@@ -106,7 +106,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                         : data.enchantments().size() + " enchantments · " + data.pools().size() + " pools · "
                         + data.artifacts().size() + " artifact definitions loaded from the game files."));
         gap(6);
-        list.add(AboutMe.left(Pixel.note("Base item dust, rarity surcharges and pool-weight odds are being separated. Lock costs and artifact effects will only be shown once their full game rules are confirmed.")));
+        list.add(AboutMe.left(Pixel.note("Base item dust and pool-weight odds come from the game XML. Rarity surcharges, lock pricing and artifact consumption still need their full game rules confirmed; the planner will not estimate those costs.")));
+        gap(4);
+        list.add(AboutMe.left(Pixel.note("Next up: choose an item, set the enchantments you want to keep, and compare eligible roll odds. Live Enchanter step tracking needs a recorder build to identify the game's packets.")));
     }
 
     /** Show equipment costs and slot chances exactly as defined in equip.xml. */
