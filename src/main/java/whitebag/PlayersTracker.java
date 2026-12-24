@@ -105,6 +105,16 @@ final class PlayersTracker {
     private int myId = -1;
     private final Map<Integer, MeTracker.Thing> players = new HashMap<>();
     private final Map<Integer, Long> seen = new HashMap<>();
+    /** Quiet first snapshot, then report only newly equipped shiny items on visible players. */
+    private final Map<Integer, int[]> shinyGear = new HashMap<>();
+    static final class ShinyEquip {
+        final String player;
+        final int classType, itemId, slot, rarity;
+        ShinyEquip(String player, int classType, int itemId, int slot, int rarity) {
+            this.player = player; this.classType = classType; this.itemId = itemId; this.slot = slot; this.rarity = rarity;
+        }
+    }
+    volatile java.util.function.Consumer<ShinyEquip> onShinyEquip;
     /** Lower-case names of the people in your party. */
     private final Set<String> party = new LinkedHashSet<>();
     private volatile String mapName = "";
@@ -240,6 +250,7 @@ final class PlayersTracker {
             myId = ((CreateSuccessPacket) packet).objectId;
             players.clear();
             seen.clear();
+            shinyGear.clear();
             pending.clear();
             graves.clear();
             gone.clear(); // a new map: who left the last one doesn't matter here
@@ -281,6 +292,7 @@ final class PlayersTracker {
                     t.objectType = o.objectType;
                     MeTracker.apply(t, o.status);
                     players.put(o.status.objectId, t);
+                    shinyGear.put(o.status.objectId, gearOf(t)); // first sight is a quiet baseline
                     seen.put(o.status.objectId, System.currentTimeMillis());
                     notePassed(t);
                     // back straight away: they only teleported or walked back into view
@@ -294,6 +306,7 @@ final class PlayersTracker {
                 for (int id : p.drops) if (players.containsKey(id)) playerDrops++;
                 for (int id : p.drops) {
                     MeTracker.Thing t = players.remove(id);
+                    shinyGear.remove(id);
                     seen.remove(id);
                     if (t == null) continue;
                     changed = true;
@@ -404,10 +417,47 @@ final class PlayersTracker {
                 if (t != null && MeTracker.apply(t, s)) {
                     changed = true;
                     notePassed(t); // the name or guild may only arrive now
+                    checkShinyGear(s.objectId, t);
                 }
             }
         }
         if (changed) fire();
+    }
+
+
+    /** Equipment item ids for weapon, ability, armor and ring. */
+    private static int[] gearOf(MeTracker.Thing t) {
+        StatType[] slots = {StatType.INVENTORY_0_STAT, StatType.INVENTORY_1_STAT, StatType.INVENTORY_2_STAT, StatType.INVENTORY_3_STAT};
+        int[] gear = new int[4];
+        for (int i = 0; i < gear.length; i++) gear[i] = t.i(slots[i], -1);
+        return gear;
+    }
+
+    /** Compare a visible player's latest gear with their previous snapshot; only real shiny equips are reported. */
+    private void checkShinyGear(int objectId, MeTracker.Thing t) {
+        int[] gear = gearOf(t);
+        int[] before = shinyGear.put(objectId, gear.clone());
+        if (before == null) return;
+        String name = DpsTracker.cleanName(t.s(StatType.NAME_STAT));
+        String guild = t.s(StatType.GUILD_NAME_STAT).trim();
+        if (name.isEmpty() || guild.isEmpty()) return;
+        String[] data = t.s(StatType.UNIQUE_DATA_STRING).split(",", -1);
+        java.util.function.Consumer<ShinyEquip> callback = onShinyEquip;
+        if (callback == null) return;
+        for (int slot = 0; slot < gear.length; slot++) {
+            int item = gear[slot];
+            if (item <= 0 || item == before[slot] || !LootBook.isShiny(item)) continue;
+            int rarity = 0;
+            if (slot < data.length) {
+                java.util.List<Integer> unlocked = Enchant.slots(data[slot]);
+                if (unlocked != null && unlocked.size() >= 1 && unlocked.size() <= 4) rarity = unlocked.size();
+            }
+            try {
+                callback.accept(new ShinyEquip(name, t.objectType, item, slot, rarity));
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
     }
 
     private void fire() {
