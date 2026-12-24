@@ -61,6 +61,7 @@ final class ItemXml {
     static synchronized void reset() {
         table = null;
         loading.set(false);
+        EnchantXml.reset();
     }
 
     /** Every item id in the game files (empty if they aren't there yet, or are still being read for the window). */
