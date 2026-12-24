@@ -290,8 +290,10 @@ public class MeTracker {
         int[] out = new int[4];
         for (int i = 0; i < 4; i++) {
             if (gear[i] <= 0 || i >= data.length) continue;
-            int totalSlots = Enchant.totalSlots(data[i]);
-            out[i] = totalSlots < 1 || totalSlots > 4 ? 0 : totalSlots;
+            // Rarity is based on unlocked slots only. Locked (-2) and absent (-3)
+            // slot entries must not inflate an item to Divine.
+            int unlockedSlots = Enchant.unlockedSlots(data[i]);
+            out[i] = unlockedSlots < 1 || unlockedSlots > 4 ? 0 : unlockedSlots;
         }
         return out;
     }
