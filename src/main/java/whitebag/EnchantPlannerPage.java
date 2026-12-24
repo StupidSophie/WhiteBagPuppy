@@ -83,6 +83,26 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         int count = 0;
         for (int id : stored) if (id > 0) count++;
         list.add(AboutMe.left(Pixel.note(count + " stored item(s) available to inspect. This is the live vault snapshot, not a guessed artifact list.")));
+        EnchantData loadedData = EnchantData.peek();
+        if (loadedData != null) {
+            Map<Integer, Integer> artifactCounts = new LinkedHashMap<>();
+            for (int id : stored) if (id > 0 && loadedData.artifact(id) != null)
+                artifactCounts.put(id, artifactCounts.getOrDefault(id, 0) + 1);
+            list.add(AboutMe.left(new Pixel.Heading("artifact inventory", 3)));
+            if (artifactCounts.isEmpty()) {
+                list.add(AboutMe.left(Pixel.note("No recognised Enchanter artifacts in the current vault or gift chest snapshot.")));
+            } else {
+                for (Map.Entry<Integer, Integer> entry : artifactCounts.entrySet()) {
+                    EnchantData.Artifact artifact = loadedData.artifact(entry.getKey());
+                    String detail = artifact.name + " ×" + entry.getValue() + " · " + artifact.pool
+                            + " · " + artifact.dustAmount + " " + artifact.dustType
+                            + " · consume probability " + artifact.consumeProbability;
+                    list.add(card("Artifact", detail));
+                    gap(4);
+                }
+            }
+            gap(6);
+        }
         if (count > 0) {
             List<Integer> ids = new ArrayList<>();
             for (int id : stored) if (id > 0) ids.add(id);
@@ -118,7 +138,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         gap(6);
         list.add(AboutMe.left(Pixel.note("Base item dust and pool-weight odds come from the game XML. Rarity surcharges, lock pricing and artifact consumption still need their full game rules confirmed; the planner will not estimate those costs.")));
         gap(4);
-        list.add(AboutMe.left(Pixel.note("The planner currently handles one goal at a time. Multiple simultaneous goals, full rolling routes and live Enchanter step tracking are still in progress.")));
+        list.add(AboutMe.left(Pixel.note("The planner currently handles one goal at a time. Multi-goal route optimisation and live Enchanter step tracking are still in progress.")));
     }
 
     private static final class ItemChoice {
