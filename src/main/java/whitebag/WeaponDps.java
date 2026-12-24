@@ -102,9 +102,18 @@ final class WeaponDps {
     }
 
     double dps(int att, int dex, int exaltBonus, int condition, int def) {
+        return dps(att, dex, exaltBonus, condition, 1.0f, def);
+    }
+
+    /** Includes Exaltation Mastery's weapon-range multiplier, applied before the ATT multiplier. */
+    double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier, int def) {
         double mult = attackMultiplier(att, exaltBonus, condition);
         double perVolley = 0;
-        for (Shot s : shots) perVolley += avgHit(s, mult, def) * projectiles;
+        for (Shot s : shots) {
+            int min = (int) (s.min * masteryMultiplier);
+            int max = (int) (s.max * masteryMultiplier);
+            perVolley += avgHit(new Shot(min, max, s.armorPiercing), mult, def) * projectiles;
+        }
         return perVolley * shotsPerSecond(dex);
     }
 
