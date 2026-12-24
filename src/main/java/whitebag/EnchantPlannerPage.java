@@ -28,6 +28,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private int selectedArtifactType = -1;
     private boolean keepCurrentRolls = true;
     private final List<GoalTarget> goalTargets = new ArrayList<>();
+    private String liveStatus = "Waiting for an enchantment data change in the vault.";
 
     private static final class GoalTarget {
         String enchantmentId = "";
@@ -217,6 +218,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             if(goalTargets.isEmpty())goalTargets.add(new GoalTarget());
             for(GoalTarget target:goalTargets)if(goals.stream().noneMatch(g->g.id.equals(target.enchantmentId)))target.enchantmentId=goals.get(0).id;
             list.add(AboutMe.left(new Pixel.Heading("your enchantment goals",3)));
+            list.add(AboutMe.left(Pixel.note(liveStatus)));
             for(int goalIndex=0;goalIndex<goalTargets.size();goalIndex++){
                 final int index=goalIndex;
                 GoalTarget target=goalTargets.get(index);
@@ -361,6 +363,51 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         list.add(card("Full worn set · one base reroll each",total.toString()));
         list.add(AboutMe.left(Pixel.note("This is the base cost for one reroll of each worn item, with no locks or artifacts. Actual rerolls are paid separately per item.")));
         gap(6);
+    }
+
+    /** A vault-only item-code change was observed; match the selected worn item and tick off goals it now satisfies. */
+    void liveEnchantDataChanged(String before,String after) {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            int[] gear=me.equipped();
+            int index=-1;
+            if(gear!=null)for(int i=0;i<gear.length;i++)if(gear[i]==selectedItemType){index=i;break;}
+            if(index<0){
+                liveStatus="Enchantment data changed in the vault, but the selected item is not currently worn; automatic goal matching is unavailable.";
+                changed();
+                return;
+            }
+            String[] oldCodes=before.split(",",-1),newCodes=after.split(",",-1);
+            if(index>=oldCodes.length || index>=newCodes.length || oldCodes[index].equals(newCodes[index]))return;
+            EnchantData data=EnchantData.peek();
+            List<Integer> ids=Enchant.slots(newCodes[index]);
+            if(data==null || ids==null){
+                liveStatus="The worn item's enchantment data changed, but the new slot code could not be read safely.";
+                changed();
+                return;
+            }
+            selectedSlotCount=Math.max(1,Enchant.totalSlots(newCodes[index]));
+            List<String> matched=new ArrayList<>();
+            for(int id:ids)if(id>=0){
+                EnchantData.Enchantment rolled=data.enchantment(id);
+                if(rolled==null)continue;
+                for(GoalTarget target:goalTargets)if(!target.have){
+                    Set<String> labels=data.goalLabels(target.enchantmentId);
+                    if(rolled.labels.containsAll(labels) && hasTier(rolled.labels,target.minimumTier)){
+                        target.have=true;
+                        matched.add(rolled.name);
+                    }
+                }
+            }
+            liveStatus=matched.isEmpty()
+                    ?"Observed an enchantment data change for the worn item in the vault. No current goal matched; check the new rolls."
+                    :"Observed a vault enchantment update. Goal(s) now satisfied: "+String.join(", ",matched)+".";
+            changed();
+        });
+    }
+
+    private static boolean hasTier(Set<String> labels,int minimum) {
+        for(int tier=Math.max(1,minimum);tier<=10;tier++)if(labels.contains("TIER"+tier))return true;
+        return minimum<=0;
     }
 
     private Set<String> keptEnchantments(int itemType,int[] equipped,MeTracker.Thing character){
