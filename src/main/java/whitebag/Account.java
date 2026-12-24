@@ -744,6 +744,7 @@ final class Account {
             return;
         }
         if (t != null) {
+            dps.masteryMultiplier(DpsDamage.masteryMultiplier(me.exalts(t.objectType)));
             String n = DpsTracker.cleanName(t.s(StatType.NAME_STAT));
             if (n != null && !n.isEmpty()) SwingUtilities.invokeLater(() -> setLabel(n));
 
