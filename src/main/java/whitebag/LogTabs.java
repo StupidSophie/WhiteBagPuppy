@@ -1271,7 +1271,9 @@ final class LogTabs {
                 int x = at.get(i)[0], py = y + at.get(i)[1] * PILL_LINE;
                 int idx = p[6].isEmpty() ? -1 : Integer.parseInt(p[6]);
                 DpsTracker.Row who = idx >= 0 && idx < b.rows.size() ? b.rows.get(idx) : null;
-                pill(g, x, py, new Color(Integer.parseInt(p[3], 16)), p[0], p[1], p[2], "1".equals(p[5]), who, idx, p[4].isEmpty() ? -1 : Integer.parseInt(p[4], 16));
+                int end = pill(g, x, py, new Color(Integer.parseInt(p[3], 16)), p[0], p[1], p[2], "1".equals(p[5]), who, idx, p[4].isEmpty() ? -1 : Integer.parseInt(p[4], 16));
+                // the "most guarded hits" pill: hover its words for that player's share (the picture keeps its class)
+                if ("G".equals(p[0]) && who != null) boxes.add(new int[]{x + 36, py + 4, end - 8 - x - 36, 38, GUARD_BOX, idx, -1});
             }
         }
 
@@ -1285,6 +1287,28 @@ final class LogTabs {
             return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
 
+        /** 2.34.75: a box (in {@link #boxes}) over a player's guarded damage, for its tooltip. */
+        static final int GUARD_BOX = Integer.MIN_VALUE;
+
+        /**
+         * The hover on a player's guarded damage, kept plain: their guarded hits (and what share of all their hits that
+         * was), their guarded damage, and how much of the boss's HP that is.
+         */
+        static String guardShare(DpsTracker.Board b, DpsTracker.Row r) {
+            StringBuilder t = new StringBuilder("<html><b>").append(esc(r.name)).append("</b><br>");
+            if (r.guardHits <= 0) return t.append("No guarded hits</html>").toString();
+            t.append(String.format(Locale.ROOT, "%,d guarded %s", r.guardHits, r.guardHits == 1 ? "hit" : "hits"));
+            if (r.hits > 0) t.append(String.format(Locale.ROOT, " out of %,d hits (<b>%s</b>)", r.hits, pct(100.0 * r.guardHits / r.hits)));
+            t.append(String.format(Locale.ROOT, "<br>%,d guarded damage", r.guardDmg));
+            if (b.maxHp > 0) t.append(String.format(Locale.ROOT, " (<b>%s</b> of the boss's %s HP)", pct(100.0 * r.guardDmg / b.maxHp), shortNum(b.maxHp)));
+            return t.append("</html>").toString();
+        }
+
+        /** 41%, 4.2%, 0.19%: enough digits to not round small shares to 0. */
+        private static String pct(double v) {
+            return v >= 10 ? String.format(Locale.ROOT, "%.0f%%", v) : v >= 1 ? String.format(Locale.ROOT, "%.1f%%", v) : String.format(Locale.ROOT, "%.2f%%", v);
+        }
+
         private int[] boxAt(int x, int y) {
             x -= SIDE;
             for (int[] bx : boxes) if (x >= bx[0] && x < bx[0] + bx[2] && y >= bx[1] && y < bx[1] + bx[3]) return bx;
@@ -1293,6 +1317,7 @@ final class LogTabs {
 
         private String detail(int[] bx) {
             DpsTracker.Row r = bx[5] >= 0 && bx[5] < b.rows.size() ? b.rows.get(bx[5]) : null;
+            if (bx[4] == GUARD_BOX) return r == null ? null : guardShare(b, r);
             if (bx[4] < 0) {
                 String cls = AboutMe.objectName(-bx[4], "");
                 String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
@@ -1822,6 +1847,7 @@ final class LogTabs {
                     g.setFont(Cute.font(Font.PLAIN, 13));
                     g.setColor(amber());
                     rightText(g, g.getFontMetrics(), r.guardHits > 0 ? String.format(Locale.ROOT, "%,d", r.guardDmg) : "–", xGuard, cy + 5);
+                    boxes.add(new int[]{xGuard - 86, cy - ROWH / 2, 98, ROWH, GUARD_BOX, i, -1}); // 2.34.75: hover for their share
                 }
                 g.setComposite(AlphaComposite.SrcOver);
             }
