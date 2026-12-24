@@ -70,6 +70,11 @@ public final class AllTests {
     static void enchantDataRules() {
         System.out.println("Enchanter XML rules");
         EnchantData.reset();
+        java.io.File xmlDir=new java.io.File(System.getProperty("wbp.repo","."),"assets/xml");
+        if(!new java.io.File(xmlDir,"equip.xml").isFile()){
+            System.out.println("  skip  game XML isn't installed in this test checkout");
+            return;
+        }
         EnchantData data=EnchantData.load();
         expect(data!=null,"the game XML loads from the configured repository root");
         if(data==null)return;
