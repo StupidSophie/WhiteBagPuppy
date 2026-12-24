@@ -33,6 +33,11 @@ final class EnchantXml {
 
     private static volatile Map<Integer, Bonus> definitions;
 
+    /** The game's order: round the enchantment-adjusted base range, then apply mastery. */
+    static int scaleDamage(int base, float enchantMultiplier, float masteryMultiplier) {
+        return (int) (Math.round(base * enchantMultiplier) * masteryMultiplier);
+    }
+
     static void reset() { definitions = null; }
 
     static Bonus of(String itemData) {
