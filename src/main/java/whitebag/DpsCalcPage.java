@@ -130,7 +130,9 @@ final class DpsCalcPage extends MoreTabs.Page {
         int a = num(att, 50), d = num(dex, 50), enemy = Math.max(0, num(def, 0));
         int exalt = c == null ? 0 : Math.max(0, c.i(StatType.EXALTATION_BONUS_DAMAGE, 0));
         int condition = c == null ? 0 : c.i(StatType.CONDITION_STAT, 0);
-        WeaponDps weapon = c == null ? null : WeaponDps.of(c.i(StatType.INVENTORY_0_STAT, -1));
+        String[] equippedData = c == null ? new String[0] : c.s(StatType.UNIQUE_DATA_STRING).split(",", -1);
+        String weaponEnchantData = equippedData.length == 0 ? "" : equippedData[0];
+        WeaponDps weapon = c == null ? null : WeaponDps.of(c.i(StatType.INVENTORY_0_STAT, -1), weaponEnchantData);
 
         // ---- your weapon
         list.add(heading("your weapon", c == null ? null : AboutMe.objectName(c.objectType, "")));
@@ -164,7 +166,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         }
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
-                + (exalt > 0 ? " with your exaltation damage bonus" : "") + ". Weak and Damaging are included when active. Enchantments, mastery and weapon procs aren't counted yet. "
+                + (exalt > 0 ? " with your exaltation damage bonus" : "") + ". Weak and Damaging are included when active. Your equipped weapon's damage-range and fire-rate enchantments are included; mastery and weapon procs aren't counted yet. Other weapons in the comparison are shown without their own enchantments. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
