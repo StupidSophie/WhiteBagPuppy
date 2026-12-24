@@ -57,14 +57,15 @@ final class EnchantData {
         final int type;
         final String name, rarity, labels, dustType, enchantmentList;
         final int[] dustAmounts;
+        final int minSlots, maxSlots;
         final double[] slotChances;
         final double seasonalSlotMod, forgeSlotMod;
         Equipment(int type, String name, String rarity, String labels, String dustType,
-                  String enchantmentList, int[] dustAmounts, double[] slotChances,
+                  String enchantmentList, int[] dustAmounts, int minSlots, int maxSlots, double[] slotChances,
                   double seasonalSlotMod, double forgeSlotMod) {
             this.type=type; this.name=name; this.rarity=rarity; this.labels=labels;
             this.dustType=dustType; this.enchantmentList=enchantmentList;
-            this.dustAmounts=dustAmounts; this.slotChances=slotChances;
+            this.dustAmounts=dustAmounts; this.minSlots=minSlots; this.maxSlots=maxSlots; this.slotChances=slotChances;
             this.seasonalSlotMod=seasonalSlotMod; this.forgeSlotMod=forgeSlotMod;
         }
     }
@@ -123,6 +124,27 @@ final class EnchantData {
 
     static EnchantData peek() { return INSTANCE; }
     static synchronized void reset() { INSTANCE=null; LOADING.set(false); }
+
+    /** Base item dust for an already-known number of enchant slots; rarity/artifact/locks are separate. */
+    Integer baseItemDust(int itemType, int slotCount) {
+        Equipment e=equipment.get(itemType);
+        if(e==null || slotCount<1 || slotCount>e.dustAmounts.length)return null;
+        int total=0;
+        for(int i=0;i<slotCount;i++) total+=e.dustAmounts[i];
+        return total;
+    }
+
+    /** The raw per-slot probability values exactly as supplied by EnchantmentSlots.slotChance. */
+    double[] slotChances(int itemType) {
+        Equipment e=equipment.get(itemType);
+        return e==null?new double[0]:e.slotChances.clone();
+    }
+
+    /** The equipment's XML-defined dust type, without guessing rarity or artifact surcharges. */
+    String dustType(int itemType) {
+        Equipment e=equipment.get(itemType);
+        return e==null?null:e.dustType;
+    }
 
     Enchantment enchantment(int type) { return enchantments.get(type); }
     Equipment equipment(int type) { return equipment.get(type); }
@@ -297,7 +319,8 @@ final class EnchantData {
             int type=number(x.getAttribute("type"),-1); if(type<0)continue;
             out.put(type,new Equipment(type,x.getAttribute("id"),childText(x,"Rarity"),childText(x,"Labels"),
                     slots.getAttribute("dustType"),slots.getAttribute("enchantmentList"),
-                    integers(slots.getAttribute("dustAmounts")), decimals(slots.getAttribute("slotChance")),
+                    integers(slots.getAttribute("dustAmounts")), number(slots.getAttribute("minSlots"),0),
+                    number(slots.getAttribute("maxSlots"),4), decimals(slots.getAttribute("slotChance")),
                     decimal(slots.getAttribute("seasonalSlotMod"),1),decimal(slots.getAttribute("forgeSlotMod"),1)));
         }
         return out;
