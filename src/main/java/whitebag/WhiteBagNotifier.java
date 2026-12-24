@@ -3635,7 +3635,7 @@ public class WhiteBagNotifier {
         Account a = new Account(accounts.size(), host);
         Runnable ui = () -> {
             a.buildPanels();
-            for (JComponent page : new JComponent[]{a.bagLog, a.chatPanel, a.dpsPanel, a.aboutPanel, a.questsPanel, a.vaultPage, a.lootPage, a.bookPage, a.finderPage, a.dungeonPage, a.killsPage, a.puzzlePage, a.badgesPage, a.wardrobePage, a.titlesPage, a.eventsPage, a.famePage, a.tradesPage, a.chestPage, a.holidayPage, a.fameBonusPage, a.playersPage, a.treasuryPage, a.dpsCalcPage, a.charactersPage, a.lootHistoryPage, a.shinyPage, a.contestPage, a.realmsPage}) {
+            for (JComponent page : new JComponent[]{a.bagLog, a.chatPanel, a.dpsPanel, a.aboutPanel, a.questsPanel, a.vaultPage, a.lootPage, a.bookPage, a.finderPage, a.dungeonPage, a.killsPage, a.puzzlePage, a.badgesPage, a.wardrobePage, a.titlesPage, a.eventsPage, a.famePage, a.tradesPage, a.chestPage, a.holidayPage, a.fameBonusPage, a.playersPage, a.treasuryPage, a.dpsCalcPage, a.charactersPage, a.lootHistoryPage, a.shinyPage, a.contestPage, a.realmsPage, a.enchantPage}) {
                 if (page == null) continue;   // a tab that's switched off (Features)
                 page.putClientProperty("pixel.ownScroll", Boolean.TRUE); // these scroll inside themselves
             }
@@ -3661,7 +3661,7 @@ public class WhiteBagNotifier {
             GroupPage chars = new GroupPage(new String[]{"This character", "All characters"}, a.aboutPanel, a.charactersPage);
             GroupPage fame = new GroupPage(new String[]{"Fame", "Fame Bonuses"}, a.famePage, a.fameBonusPage);
             GroupPage badges = new GroupPage(new String[]{"Badges", "Titles", "Wardrobe"}, a.badgesPage, a.titlesPage, a.wardrobePage);
-            a.meGroup = new GroupPage(new String[]{"Characters", "Quests", "Fame", "Vault", "Badges"}, chars, a.questsPanel, fame, a.treasuryPage, badges);
+            a.meGroup = new GroupPage(new String[]{"Characters", "Quests", "Fame", "Vault", "Enchant", "Badges"}, chars, a.questsPanel, fame, a.treasuryPage, a.enchantPage, badges);
             a.chatGroup = Features.REALM_FEEDS
                     ? new GroupPage(new String[]{"Chat", "Trades", "Players", "Events", "Realms"}, a.chatPanel, a.tradesPage, a.playersPage, a.eventsPage, a.realmsPage)
                     : new GroupPage(new String[]{"Chat", "Trades", "Players"}, a.chatPanel, a.tradesPage, a.playersPage);
