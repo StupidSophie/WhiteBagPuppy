@@ -130,6 +130,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         int a = num(att, 50), d = num(dex, 50), enemy = Math.max(0, num(def, 0));
         int exalt = c == null ? 0 : Math.max(0, c.i(StatType.EXALTATION_BONUS_DAMAGE, 0));
         int condition = c == null ? 0 : c.i(StatType.CONDITION_STAT, 0);
+        float mastery = c == null ? 1.0f : DpsDamage.masteryMultiplier(me.exalts(c.objectType));
         WeaponDps weapon = c == null ? null : WeaponDps.of(c.i(StatType.INVENTORY_0_STAT, -1));
 
         // ---- your weapon
@@ -157,14 +158,15 @@ final class DpsCalcPage extends MoreTabs.Page {
             boolean mineShown = false;
             for (int x : DEFS) {
                 if (x == enemy) mineShown = true;
-                rows.add(new String[]{x == enemy ? x + "  (yours)" : String.valueOf(x), fmt(weapon.dps(a, d, exalt, condition, x))});
+                rows.add(new String[]{x == enemy ? x + "  (yours)" : String.valueOf(x), fmt(weapon.dps(a, d, exalt, condition, mastery, x))});
             }
-            if (!mineShown) rows.add(new String[]{enemy + "  (yours)", fmt(weapon.dps(a, d, exalt, condition, enemy))});
+            if (!mineShown) rows.add(new String[]{enemy + "  (yours)", fmt(weapon.dps(a, d, exalt, condition, mastery, enemy))});
             list.add(table(rows));
         }
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
-                + (exalt > 0 ? " with your exaltation damage bonus" : "") + ". Weak and Damaging are included when active. Enchantments, mastery and weapon procs aren't counted yet. "
+                + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
+                + ". Weak and Damaging are included when active. Weapon enchantments and procs aren't counted yet. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
@@ -180,7 +182,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         for (Map.Entry<Integer, String> e : yours.entrySet()) {
             WeaponDps w = WeaponDps.of(e.getKey());
             if (w == null || (slot > 0 && w.slotType != slot) || (weapon != null && w.id == weapon.id)) continue;
-            ranked.add(new Object[]{w, e.getValue(), w.dps(a, d, exalt, condition, enemy)});
+            ranked.add(new Object[]{w, e.getValue(), w.dps(a, d, exalt, condition, mastery, enemy)});
         }
         ranked.sort((x, y) -> Double.compare((double) y[2], (double) x[2]));
         if (!ranked.isEmpty()) {
@@ -218,7 +220,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             } else {
                 List<String[]> rows = new ArrayList<>();
                 rows.add(new String[]{"Weapon", "Damage", "DPS", "vs yours"});
-                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, enemy);
+                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, enemy);
                 for (int i = 0; i < Math.min(15, found.size()); i++) {
                     WeaponDps w = (WeaponDps) found.get(i)[0];
                     double v = (double) found.get(i)[2];
