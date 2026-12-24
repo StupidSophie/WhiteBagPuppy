@@ -159,6 +159,17 @@ final class EnchantData {
     Collection<Enchantment> enchantments() { return Collections.unmodifiableCollection(enchantments.values()); }
     Collection<Pool> pools() { return Collections.unmodifiableCollection(pools.values()); }
     Collection<Artifact> artifacts() { return Collections.unmodifiableCollection(artifacts.values()); }
+    Collection<Equipment> equipment() { return Collections.unmodifiableCollection(equipment.values()); }
+
+    /** Labels that identify an enchantment goal independent of its displayed tier. */
+    Set<String> goalLabels(String enchantmentId) {
+        for (Enchantment e : enchantments.values()) if (e.id.equals(enchantmentId)) {
+            Set<String> out = new HashSet<>(e.labels);
+            out.removeIf(label -> label.matches("TIER\\d+") || label.equals("ROLLABLE"));
+            return out;
+        }
+        return Collections.emptySet();
+    }
 
     /** Weighted probability after the pool's label filter and all declared weight modifiers. */
     Double probability(int poolType, String enchantmentId, String itemLabels) {
