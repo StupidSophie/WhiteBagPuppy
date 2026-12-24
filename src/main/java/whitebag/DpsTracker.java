@@ -475,6 +475,7 @@ public class DpsTracker {
 
     private Rng rng;
     private int myAttack = -1, myCond = 0, myExalt = 0;
+    private float myMasteryMultiplier = 1.0f;
     /** Enemy id -> {defense, condition, new condition}. */
     private final Map<Integer, int[]> enemyDef = new HashMap<>();
     /** Your shots by bullet id -> {damage before defense, armor piercing}. */
