@@ -383,14 +383,20 @@ final class AboutMe {
             }
             shown = now;
             if (port != null) {
+                // lay the new list out at the page's width first, so it goes in at its full height and right where you
+                // were: swapped in unmeasured, it showed for a moment at the top (or without its scroll bar) and jumped
+                int vw = Math.max(1, port.getExtentSize().width);
+                list.setSize(vw, Math.max(1, old.getHeight()));
+                list.validate();
+                int h = list.getPreferredSize().height;
+                list.setSize(vw, h);
+                list.validate();
                 port.setView(list);
-                if (keep != null) {
-                    port.setViewPosition(keep);
-                    java.awt.Point back = keep;
-                    SwingUtilities.invokeLater(() -> port.setViewPosition(back)); // again once it's laid out (the list may be taller now)
-                }
+                if (keep != null) port.setViewPosition(new java.awt.Point(0, Math.max(0, Math.min(keep.y, h - port.getExtentSize().height))));
+                port.validate();
+            } else {
+                list.revalidate();
             }
-            list.revalidate();
             list.repaint();
         }
 
