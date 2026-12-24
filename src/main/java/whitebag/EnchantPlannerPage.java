@@ -283,8 +283,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             double averageRolls=0.0, averageArtifactDust=0.0, expectedConsumed=0.0;
             long luckyRolls=0, unluckyRolls=0;
             int planned=0;
-            Set<String> keptForRoute=keepCurrentRolls?keptEnchantments(selectedItemType,equipped,character):Collections.emptySet();
-            for(GoalTarget target:goalTargets)if(!target.have && !goalAlreadySatisfied(data,target,keptForRoute)){
+            Set<String> existingForRoute=keptEnchantments(selectedItemType,equipped,character);
+            Set<String> keptForRoute=keepCurrentRolls?existingForRoute:Collections.emptySet();
+            for(GoalTarget target:goalTargets)if(!target.have && !goalAlreadySatisfied(data,target,existingForRoute)){
                 Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,keptForRoute,selectedArtifact==null?null:selectedArtifact.pool);
                 if(p!=null && p>0.0){
                     int lucky=geometricRolls(p,0.10), unlucky=geometricRolls(p,0.90);
