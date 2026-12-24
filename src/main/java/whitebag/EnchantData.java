@@ -80,6 +80,20 @@ final class EnchantData {
     }
 
     private static volatile EnchantData INSTANCE;
+    private static final java.util.concurrent.atomic.AtomicBoolean LOADING = new java.util.concurrent.atomic.AtomicBoolean();
+    static volatile Runnable whenLoaded;
+
+    static void startLoading() {
+        if (INSTANCE != null || !LOADING.compareAndSet(false,true)) return;
+        Thread t=new Thread(() -> {
+            try { load(); } finally {
+                LOADING.set(false);
+                Runnable r=whenLoaded;
+                if(r!=null) javax.swing.SwingUtilities.invokeLater(r);
+            }
+        }, "read enchantment rules");
+        t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); t.start();
+    }
     private final Map<Integer,Enchantment> enchantments;
     private final Map<String,Pool> pools;
     private final Map<Integer,Equipment> equipment;
@@ -106,7 +120,7 @@ final class EnchantData {
         }
     }
 
-    static synchronized void reset() { INSTANCE=null; }
+    static synchronized void reset() { INSTANCE=null; LOADING.set(false); }
 
     Enchantment enchantment(int type) { return enchantments.get(type); }
     Equipment equipment(int type) { return equipment.get(type); }
