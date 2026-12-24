@@ -108,10 +108,10 @@ final class PlayersTracker {
     /** Quiet first snapshot, then report only newly equipped shiny items on visible players. */
     private final Map<Integer, int[]> shinyGear = new HashMap<>();
     static final class ShinyEquip {
-        final String player;
+        final String player, guild;
         final int classType, itemId, slot, rarity;
-        ShinyEquip(String player, int classType, int itemId, int slot, int rarity) {
-            this.player = player; this.classType = classType; this.itemId = itemId; this.slot = slot; this.rarity = rarity;
+        ShinyEquip(String player, String guild, int classType, int itemId, int slot, int rarity) {
+            this.player = player; this.guild = guild; this.classType = classType; this.itemId = itemId; this.slot = slot; this.rarity = rarity;
         }
     }
     volatile java.util.function.Consumer<ShinyEquip> onShinyEquip;
@@ -453,7 +453,7 @@ final class PlayersTracker {
                 if (unlocked != null && unlocked.size() >= 1 && unlocked.size() <= 4) rarity = unlocked.size();
             }
             try {
-                callback.accept(new ShinyEquip(name, t.objectType, item, slot, rarity));
+                callback.accept(new ShinyEquip(name, guild, t.objectType, item, slot, rarity));
             } catch (Exception e) {
                 e.printStackTrace();
             }
