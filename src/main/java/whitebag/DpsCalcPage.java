@@ -148,7 +148,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             one.add(weapon.id);
             row.add(new AboutMe.ItemStrip(one, null));
             JLabel l = new JLabel("<html><b>" + esc(name(weapon.id)) + "</b><br>" + esc(weapon.damageText()) + "  ·  "
-                    + String.format(Locale.ROOT, "%.2f", weapon.shotsPerSecond(d)) + " shots a second</html>");
+                    + String.format(Locale.ROOT, "%.2f", weapon.shotsPerSecond(d, weaponEnchant.rate())) + " shots a second</html>");
             l.setFont(Cute.font(Font.PLAIN, 13));
             l.setForeground(Pixel.INK);
             row.add(l);
