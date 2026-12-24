@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.69
+
+- **Callouts say join:** the dungeon callout now reads like "/p Join USE Snake Pit 25% lb". You can turn it off with "Say Join" in the callout settings.
+
 ## 2.34.68
 
 - **The UPE starts on a fresh character:** "Use the character I'm on now" only works on a brand-new character. It has to be level 5 or below, have 50 fame or less, be the newest character the pup has seen on that account, and not wear a UT or ST. If it isn't, the pup says exactly why and your current run stays as it is.
