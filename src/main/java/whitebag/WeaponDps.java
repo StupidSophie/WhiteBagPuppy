@@ -113,7 +113,11 @@ final class WeaponDps {
 
     /** Includes Exaltation Mastery and the equipped weapon's verified enchantment effects. */
     double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier, int def) {
-        return dps(att, dex, exaltBonus, condition, masteryMultiplier, new EnchantXml.Bonus(), def);
+        return dps(att, dex, exaltBonus, condition, masteryMultiplier, new EnchantXml.Bonus(), 0, def);
+    }
+
+    double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier, int wisdom, int def) {
+        return dps(att, dex, exaltBonus, condition, masteryMultiplier, new EnchantXml.Bonus(), wisdom, def);
     }
 
     double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier,
