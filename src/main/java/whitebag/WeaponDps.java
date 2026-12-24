@@ -19,12 +19,22 @@ final class WeaponDps {
     static final class Shot {
         final int min, max;
         final boolean armorPiercing;
+        final float minMultiplier, maxMultiplier;
 
         Shot(int min, int max, boolean armorPiercing) {
+            this(min, max, armorPiercing, 1f, 1f);
+        }
+
+        Shot(int min, int max, boolean armorPiercing, float minMultiplier, float maxMultiplier) {
             this.min = min;
             this.max = max;
             this.armorPiercing = armorPiercing;
+            this.minMultiplier = minMultiplier;
+            this.maxMultiplier = maxMultiplier;
         }
+
+        int scaledMin() { return (int) (min * minMultiplier); }
+        int scaledMax() { return (int) (max * maxMultiplier); }
     }
 
     final int id, slotType, projectiles;
@@ -46,6 +56,11 @@ final class WeaponDps {
 
     /** This item as a weapon, or null if it isn't one (or the game files aren't read yet). */
     static WeaponDps of(int id) {
+        return of(id, "");
+    }
+
+    /** This weapon with the enchantment code currently equipped in its slot. */
+    static WeaponDps of(int id, String enchantData) {
         ItemXml.Info info = id > 0 ? ItemXml.of(id) : null;
         if (info == null || !isWeaponSlot(info.slotType)) return null;
         Element o = info.element();
@@ -53,6 +68,7 @@ final class WeaponDps {
         double rof = num(text(o, "RateOfFire"), 1);
         int count = (int) num(text(o, "NumProjectiles"), 1);
         List<Shot> shots = new ArrayList<>();
+        int projectileIndex = 0;
         for (Node n = o.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (!(n instanceof Element) || !"Projectile".equals(n.getNodeName())) continue;
             Element p = (Element) n;
@@ -63,9 +79,12 @@ final class WeaponDps {
                 min = max = d;
             }
             boolean ap = child(p, "ArmorPiercing") != null;
-            shots.add(new Shot(min, max, ap));
+            EnchantmentXml.Multipliers ench = EnchantmentXml.forProjectile(enchantData, projectileIndex++);
+            shots.add(new Shot(min, max, ap, ench.min, ench.max));
         }
         if (shots.isEmpty()) return null;
+        // Fire-rate enchantments with subAttackIndex=-1 affect the primary attack cadence.
+        rof *= EnchantmentXml.forProjectile(enchantData, -1).rate;
         return new WeaponDps(id, info.slotType, rof, Math.max(1, count), shots);
     }
 
@@ -86,7 +105,9 @@ final class WeaponDps {
 
     /** Expected damage of one projectile of this kind against this DEF. */
     static double avgHit(Shot s, double mult, int def) {
-        int lo = s.min, hi = s.max > s.min ? s.max - 1 : s.min;
+        int lo = s.scaledMin();
+        int scaledMax = s.scaledMax();
+        int hi = s.max > s.min && scaledMax > lo ? scaledMax - 1 : lo;
         double sum = 0;
         for (int d = lo; d <= hi; d++) {
             int shot = (int) (d * mult);
@@ -111,7 +132,8 @@ final class WeaponDps {
     /** "45-70 ×2" for the first kind of shot (plus "+1 more kind" when there are others). */
     String damageText() {
         Shot s = shots.get(0);
-        String d = s.min == s.max ? String.valueOf(s.min) : s.min + "–" + s.max;
+        int min = s.scaledMin(), max = s.scaledMax();
+        String d = s.min == s.max ? String.valueOf(min) : min + "–" + max;
         return d + (projectiles > 1 ? " ×" + projectiles : "") + (s.armorPiercing ? " (armor piercing)" : "")
                 + (shots.size() > 1 ? "  +" + (shots.size() - 1) + " more shot" + (shots.size() > 2 ? "s" : "") : "");
     }
