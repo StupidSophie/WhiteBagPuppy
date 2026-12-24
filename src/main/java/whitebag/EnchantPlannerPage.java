@@ -24,7 +24,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
     private int selectedItemType = -1;
     private String selectedGoalId = "";
     private int selectedTier = 1;
-    private int selectedSlotCount = 1;
+    private int selectedSlotCount = 0;
 
     EnchantPlannerPage(MeTracker me, VaultStore vault) {
         this.me = me;
@@ -146,8 +146,8 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         for(int i=0;i<choices.size();i++)if(choices.get(i).type==selectedItemType)itemBox.setSelectedIndex(i);
         itemBox.addActionListener(e->{ItemChoice c=(ItemChoice)itemBox.getSelectedItem();if(c!=null){selectedItemType=c.type;changed();}});
         list.add(formRow("Item",itemBox));
-        int initialSlots=selectedSlotCount;
-        if(equipped!=null){int[] rarities=me.equippedRarity();for(int i=0;i<equipped.length;i++)if(equipped[i]==selectedItemType && selectedSlotCount==1 && rarities!=null && rarities[i]>0)initialSlots=rarities[i];}
+        int initialSlots=selectedSlotCount>0?selectedSlotCount:1;
+        if(equipped!=null){int[] rarities=me.equippedRarity();for(int i=0;i<equipped.length;i++)if(equipped[i]==selectedItemType && selectedSlotCount==0 && rarities!=null && rarities[i]>0)initialSlots=rarities[i];}
         JComboBox<Integer> slots=new JComboBox<>(new Integer[]{1,2,3,4});slots.setSelectedItem(initialSlots);
         selectedSlotCount=(Integer)slots.getSelectedItem();
         slots.addActionListener(e->{selectedSlotCount=(Integer)slots.getSelectedItem();changed();});
