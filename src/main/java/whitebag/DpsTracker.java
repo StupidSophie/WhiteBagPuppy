@@ -476,6 +476,7 @@ public class DpsTracker {
     private Rng rng;
     private int myAttack = -1, myCond = 0, myExalt = 0;
     private float myMasteryMultiplier = 1.0f;
+    private EnchantXml.Bonus myWeaponEnchantBonus = new EnchantXml.Bonus();
     /** Enemy id -> {defense, condition, new condition}. */
     private final Map<Integer, int[]> enemyDef = new HashMap<>();
     /** Your shots by bullet id -> {damage before defense, armor piercing}. */
@@ -977,6 +978,11 @@ public class DpsTracker {
         myMasteryMultiplier = Float.isFinite(multiplier) && multiplier >= 1.0f ? multiplier : 1.0f;
     }
 
+    /** Updates the current weapon's enchantment effects; unknown item data stays neutral. */
+    synchronized void weaponEnchantData(String itemData) {
+        myWeaponEnchantBonus = EnchantXml.of(itemData);
+    }
+
     /** One of your weapon's shots: roll its damage the way the game does. */
     synchronized void onPlayerShoot(Packet packet) {
         packets.outgoing.PlayerShootPacket p = (packets.outgoing.PlayerShootPacket) packet;
@@ -995,8 +1001,10 @@ public class DpsTracker {
         if (min < 0 || max < 0) return;
         // Mastery scales the weapon's damage range before the seeded roll. Keep the RNG
         // step decision tied to the original range so later shots stay in sync.
-        int scaledMin = (int) (min * myMasteryMultiplier);
-        int scaledMax = (int) (max * myMasteryMultiplier);
+        float enchantMin = myWeaponEnchantBonus.min(proj);
+        float enchantMax = myWeaponEnchantBonus.max(proj);
+        int scaledMin = (int) (min * enchantMin * myMasteryMultiplier);
+        int scaledMax = (int) (max * enchantMax * myMasteryMultiplier);
         int dmg = min != max && scaledMax > scaledMin
                 ? (int) (scaledMin + (rng.next() % (scaledMax - scaledMin))) : scaledMin;
         if (min != max && scaledMax <= scaledMin) rng.next();
