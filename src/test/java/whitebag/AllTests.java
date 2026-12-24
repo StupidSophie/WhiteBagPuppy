@@ -126,6 +126,7 @@ public final class AllTests {
         o.write(5); o.write(1); o.write(0); o.write(7); o.write(0);   // one meter
         String odd = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(o.toByteArray());
         expectEq(Enchant.UNCOMMON.ordinal() + 1, Enchant.unlockedSlots(odd), "slots read when they aren't first (two unlocked)");
+        expectEq(3, Enchant.totalSlots(odd), "rarity counts all three slots, including the locked one");
         expectEq(Enchant.RARE, Enchant.of(odd), "so it's Rare");
         expectEq("[273, -1]", String.valueOf(Enchant.slots(odd)), "the enchant and the empty slot, not the locked one");
         expect(Enchant.read("AAIE") == null, "a code cut short is unreadable");
