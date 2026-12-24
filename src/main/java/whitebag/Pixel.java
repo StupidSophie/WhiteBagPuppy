@@ -137,6 +137,7 @@ final class Pixel {
 
     /** A soft drop shadow under a card (drawn before the card). */
     static void shadow(Graphics2D g0, int x, int y, int w, int h, double r) {
+        if (Theme.SLEEK) return; // flat: hairlines, no glow
         if (glass() && !Theme.GLASS) return;
         Graphics2D g = (Graphics2D) g0.create();
         Cute.smooth(g);
@@ -155,7 +156,7 @@ final class Pixel {
 
     /** Two floppy ears peeking out from behind a card's top corners (drawn before the card). */
     static void ears(Graphics2D g0, int x, int y, int w) {
-        if (Theme.GLASS) return; // the Glass look is sleek: no ears
+        if (Theme.GLASS || Theme.SLEEK) return; // the Glass and Midnight looks are sleek: no ears
         Graphics2D g = (Graphics2D) g0.create();
         Cute.smooth(g);
         g.setColor(glass() ? new Color(LAV.getRed(), LAV.getGreen(), LAV.getBlue(), 200) : LAV);
@@ -169,17 +170,17 @@ final class Pixel {
     }
 
     /** Room a card with ears needs around it (the ears poke out this far). */
-    static final int EAR = Theme.GLASS ? 0 : 25;
+    static final int EAR = Theme.GLASS || Theme.SLEEK ? 0 : 25;
 
     /** A white card with rounded corners, a hairline edge and a soft shadow. */
     static void card(Graphics2D g, int x, int y, int w, int h) {
-        double r = Math.min(26, Math.max(10, Math.min(w, h) * 0.22));
+        double r = Theme.SLEEK ? Math.min(12, Math.max(8, Math.min(w, h) * 0.12)) : Math.min(26, Math.max(10, Math.min(w, h) * 0.22));
         shadow(g, x, y, w, h, r);
         Graphics2D c = (Graphics2D) g.create();
         Cute.smooth(c);
         c.setColor(sheetFill);
         c.fill(round(x, y, w, h, r));
-        c.setColor(Theme.GLASS ? new Color(255, 255, 255, Theme.DARK ? 30 : 215) : glass() ? new Color(255, 255, 255, 90) : Theme.c(0xF1EBF8));
+        c.setColor(Theme.SLEEK ? LINE : Theme.GLASS ? new Color(255, 255, 255, Theme.DARK ? 30 : 215) : glass() ? new Color(255, 255, 255, 90) : Theme.c(0xF1EBF8));
         c.setStroke(new BasicStroke(1f));
         c.draw(round(x + 0.5, y + 0.5, w - 1, h - 1, r));
         c.dispose();
@@ -497,15 +498,24 @@ final class Pixel {
             boolean on = isEnabled();
             boolean pressed = down && on;
             int dy = pressed ? 3 : 0;
-            double r = Math.min(16, h / 2.0);
-            if (on && primary && !pressed && !glass()) { // soft lavender glow under the main button
+            double r = Theme.SLEEK ? Math.min(8, h / 2.0) : Math.min(16, h / 2.0);
+            if (on && primary && !pressed && !glass() && !Theme.SLEEK) { // soft lavender glow under the main button
                 for (int i = 5; i >= 1; i--) {
                     g.setColor(new Color(PRIMARY_DEEP.getRed(), PRIMARY_DEEP.getGreen(), PRIMARY_DEEP.getBlue(), 12));
                     g.fill(round(-i + 4, 6 + i, w + 2 * i - 8, h, r + i));
                 }
             }
             // the ledge: a darker copy just below that the button squishes down onto
-            if (Theme.GLASS) { // flat and glossy: no ledge, a pink-to-lilac gradient, presses down a little
+            if (Theme.SLEEK) { // flat: a solid accent, or a quiet grey with a hairline; presses down a pixel
+                dy = pressed ? 1 : 0;
+                g.setColor(!on ? LAV_SOFT : primary ? (over ? PRIMARY_LIGHT : PRIMARY) : over ? Theme.c(0xDDD3FB) : LAV_SOFT);
+                g.fill(round(0, dy, w, h, r));
+                if (!primary) {
+                    g.setColor(Theme.c(0xE7E0FB));
+                    g.setStroke(new BasicStroke(1f));
+                    g.draw(round(0.5, dy + 0.5, w - 1, h - 1, r));
+                }
+            } else if (Theme.GLASS) { // flat and glossy: no ledge, a pink-to-lilac gradient, presses down a little
                 dy = pressed ? 2 : 0;
                 if (!on) g.setColor(LAV_SOFT);
                 else if (primary) g.setPaint(new java.awt.GradientPaint(0, 0, over ? PRIMARY_LIGHT : PRIMARY, w, 0, Theme.GLASS_END));
@@ -517,7 +527,7 @@ final class Pixel {
             else if (primary) g.setPaint(new java.awt.GradientPaint(0, dy, over ? PRIMARY_LIGHT : brighter(PRIMARY_LIGHT), 0, dy + h, PRIMARY));
             else g.setColor(over ? Theme.c(0xEBE4FF) : PAGE);
             }
-            g.fill(round(0, dy, w, h, r));
+            if (!Theme.SLEEK) g.fill(round(0, dy, w, h, r));
             if (isFocusOwner()) {
                 g.setColor(primary ? Theme.WHITE : PRIMARY);
                 g.setStroke(new BasicStroke(1.5f));
@@ -574,7 +584,7 @@ final class Pixel {
             g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 4, k, k));
             g.setColor(Color.WHITE);
             g.fill(new java.awt.geom.Ellipse2D.Double(kx, y + 3, k, k));
-            if (on && !Theme.GLASS) { // a tiny paw print on the knob
+            if (on && !Theme.GLASS && !Theme.SLEEK) { // a tiny paw print on the knob
                 g.setColor(MINT_SOFT);
                 double px = kx + k / 2.0, py = y + 3 + k / 2.0 + 1;
                 g.fill(new java.awt.geom.Ellipse2D.Double(px - 3, py - 1, 6, 5));
