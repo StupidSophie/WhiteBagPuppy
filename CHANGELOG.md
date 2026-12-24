@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.75
+
+- **New — shiny gear sniffing:** when a Femcore member's pup sees them equip a shiny item, it sends Biscuit a little note with the player, character, item, slot, rarity and time. The first gear snapshot after loading is quiet, so the pup won't bark about shiny gear they were already wearing. Only equipment changes are sent — no chat, drops or general inventory. Biscuit keeps these notes in their own history, separate from your shiny collection history.
+
 ## 2.34.74
 
 - **Fixed:** Fame Bonuses could miss dungeons the game had counted, like Cursed Library. When a character has a stat the pup doesn't know yet (the game keeps adding new ones at the end), the pup threw all of the game's counts away and only showed the runs it had seen itself. Now it keeps them, as long as the new stats come after everything it knows.
