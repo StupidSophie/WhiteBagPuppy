@@ -195,7 +195,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             gap(8);
             List<String[]> rows = new ArrayList<>();
             rows.add(new String[]{"Weapon", "DPS", "vs yours", "Where"});
-            double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, enemy);
+            double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, wisdom, enemy);
             for (int i = 0; i < Math.min(12, ranked.size()); i++) {
                 WeaponDps w = (WeaponDps) ranked.get(i)[0];
                 double v = (double) ranked.get(i)[2];
@@ -224,7 +224,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             } else {
                 List<String[]> rows = new ArrayList<>();
                 rows.add(new String[]{"Weapon", "Damage", "DPS", "vs yours"});
-                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, enemy);
+                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, wisdom, enemy);
                 for (int i = 0; i < Math.min(15, found.size()); i++) {
                     WeaponDps w = (WeaponDps) found.get(i)[0];
                     double v = (double) found.get(i)[2];
