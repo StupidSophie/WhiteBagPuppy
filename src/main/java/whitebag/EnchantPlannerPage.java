@@ -249,7 +249,8 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                 boolean automaticallyOwned=goalAlreadySatisfied(data,target,existing);
                 boolean owned=target.have || automaticallyOwned;
                 Set<String> kept=keepCurrentRolls?existing:Collections.emptySet();
-                Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,kept,selectedArtifact==null?null:selectedArtifact.pool);
+                int effectiveMinimumTier=data.minimumTierForGoal(target.enchantmentId,target.minimumTier);
+                Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),effectiveMinimumTier,kept,selectedArtifact==null?null:selectedArtifact.pool);
                 String odds=owned?"Owned — excluded from the wanted-goal count":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
                 JLabel result=new JLabel(odds);result.setFont(Cute.font(Font.PLAIN,12));result.setForeground(Pixel.INK);goalPanel.add(result);
                 if(!owned && chance!=null && chance>0.0 && chance<=1.0){
@@ -292,7 +293,8 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             Set<String> existingForRoute=keptEnchantments(selectedItemType,equipped,character);
             Set<String> keptForRoute=keepCurrentRolls?existingForRoute:Collections.emptySet();
             for(GoalTarget target:goalTargets)if(!target.have && !goalAlreadySatisfied(data,target,existingForRoute)){
-                Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),target.minimumTier,keptForRoute,selectedArtifact==null?null:selectedArtifact.pool);
+                int effectiveMinimumTier=data.minimumTierForGoal(target.enchantmentId,target.minimumTier);
+                Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),effectiveMinimumTier,keptForRoute,selectedArtifact==null?null:selectedArtifact.pool);
                 if(p!=null && p>0.0){
                     int lucky=geometricRolls(p,0.10), unlucky=geometricRolls(p,0.90);
                     double average=1.0/p;
