@@ -91,6 +91,11 @@ final class Account {
         /** A bag with a shiny item in it (any bag colour). */
         default void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
         }
+
+        /** A character equipped a shiny item; this carries equipment only, never chat or inventory. */
+        default void shinyEquipped(Account a, String player, int charId, String characterClass,
+                                   int itemId, int slot, int rarity, long at) {
+        }
     }
 
     final int index;
@@ -128,6 +133,9 @@ final class Account {
     DpsCalcPage dpsCalcPage;
     private String visitMap;
     private long visitStart;
+    /** Last equipped-item snapshot used to report only actual shiny slot changes; first snapshot is silent. */
+    private int shinyGearCharId = -1;
+    private int[] shinyGearSnapshot;
     /** What's killed this account's characters (lower-case name -> times), and who's been warned about on this map. */
     private volatile java.util.Map<String, Integer> killers, nearly;
     final CloseCalls closeCalls;
@@ -732,6 +740,31 @@ final class Account {
         if (t != null) {
             String n = DpsTracker.cleanName(t.s(StatType.NAME_STAT));
             if (n != null && !n.isEmpty()) SwingUtilities.invokeLater(() -> setLabel(n));
+
+            int cid = me.charId();
+            int[] gear = me.equipped();
+            int[] rarity = me.equippedRarity();
+            if (gear != null && gear.length == 4) {
+                if (cid != shinyGearCharId || shinyGearSnapshot == null) {
+                    // Loading in or changing character establishes a quiet baseline.
+                    shinyGearCharId = cid;
+                    shinyGearSnapshot = gear.clone();
+                } else {
+                    int[] before = shinyGearSnapshot;
+                    shinyGearSnapshot = gear.clone();
+                    for (int slot = 0; slot < gear.length; slot++) {
+                        int item = gear[slot];
+                        if (item <= 0 || item == before[slot] || !LootBook.isShiny(item)) continue;
+                        try {
+                            host.shinyEquipped(this, n, cid, AboutMe.objectName(t.objectType, ""),
+                                    item, slot, rarity == null || slot >= rarity.length ? 0 : rarity[slot],
+                                    System.currentTimeMillis());
+                        } catch (Exception e) {
+                            host.log(prefix() + "Couldn't report a shiny equipment change: " + e.getMessage());
+                        }
+                    }
+                }
+            }
         }
     }
 }
