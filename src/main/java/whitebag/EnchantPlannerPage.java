@@ -103,7 +103,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
                     EnchantData.Artifact artifact = loadedData.artifact(entry.getKey());
                     String detail = artifact.name + " ×" + entry.getValue() + " · " + artifact.pool
                             + " · " + artifact.dustAmount + " " + artifact.dustType
-                            + " · consume probability " + artifact.consumeProbability;
+                            + " · charge consumption chance " + String.format(java.util.Locale.ROOT,"%.1f%%",artifact.consumeProbability*100.0);
                     list.add(card("Artifact", detail));
                     gap(4);
                 }
@@ -439,7 +439,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         EnchantData data=EnchantData.peek();
         EnchantData.Artifact a=data==null?null:data.artifact(itemType);
         if(a==null)return "";
-        return "Artifact · "+a.pool+" · "+a.dustAmount+" "+a.dustType+" · consume probability "+a.consumeProbability;
+        return "Artifact · "+a.pool+" · "+a.dustAmount+" "+a.dustType+" · charge consumption chance "+String.format(java.util.Locale.ROOT,"%.1f%%",a.consumeProbability*100.0);
     }
 
     private static String join(int[] values) {
