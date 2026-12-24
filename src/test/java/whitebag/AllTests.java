@@ -62,6 +62,7 @@ public final class AllTests {
         fameCountsFromTheGame();
         guardedShare();
         sharedDpsDamage();
+        weaponEnchantDamage();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -1450,6 +1451,35 @@ public final class AllTests {
         expectEq(100, DpsDamage.damageWithDefense(100, true, 20, 0, 0), "armor piercing");
         expectEq(100, DpsDamage.damageWithDefense(100, false, 20, 0x4000000, 0), "armor broken");
         expectEq(70, DpsDamage.damageWithDefense(100, false, 50, 0, 0x20000), "exposed reduces defence");
+    }
+
+    /** Weapon damage-range and primary fire-rate enchantments are applied to the same item code used by the live tracker. */
+    static void weaponEnchantDamage() {
+        System.out.println("Weapon damage enchantments");
+        String xml = "<EnchantmentList>"
+                + "<Enchantment type='0x111'><Mutators>"
+                + "<MultiplyMinDamage projectileId='0'>1.10</MultiplyMinDamage>"
+                + "<MultiplyMaxDamage projectileId='0'>1.20</MultiplyMaxDamage>"
+                + "<MultiplyMinDamage projectileId='1'>1.50</MultiplyMinDamage>"
+                + "<MultiplyRateOfFire subAttackIndex='-1'>1.05</MultiplyRateOfFire>"
+                + "<MultiplyRateOfFire subAttackIndex='0'>2.00</MultiplyRateOfFire>"
+                + "</Mutators></Enchantment></EnchantmentList>";
+        java.util.Map<Integer, java.util.List<EnchantmentXml.Effect>> defs = EnchantmentXml.parse(xml);
+        EnchantmentXml.Multipliers first = EnchantmentXml.forProjectile(UNCOMMON, 0, defs);
+        expect(Math.abs(first.min - 1.10f) < 0.0001f && Math.abs(first.max - 1.20f) < 0.0001f,
+                "damage min/max multipliers are read for the matching projectile");
+        expect(Math.abs(first.rate - 1.05f) < 0.0001f, "primary fire-rate multiplier is read");
+        EnchantmentXml.Multipliers second = EnchantmentXml.forProjectile(UNCOMMON, 1, defs);
+        expect(Math.abs(second.min - 1.50f) < 0.0001f && second.max == 1f,
+                "a projectile-specific enchant doesn't affect other projectile types");
+        expect(Math.abs(second.rate - 1.05f) < 0.0001f,
+                "a sub-attack fire-rate enchant is ignored for the primary weapon");
+        EnchantmentXml.Multipliers none = EnchantmentXml.forProjectile(NONE, 0, defs);
+        expect(none.min == 1f && none.max == 1f && none.rate == 1f,
+                "empty or locked enchantment slots stay neutral");
+        WeaponDps.Shot shot = new WeaponDps.Shot(100, 200, false, first.min, first.max);
+        expect(Math.abs(WeaponDps.avgHit(shot, 1.0, 0) - 174.5) < 0.001,
+                "calculator averages the enchanted damage range");
     }
 
     /** 2.34.66: rarity codes in either Base64 style (a fresh Divine with empty slots is full of "/" in the standard one). */
