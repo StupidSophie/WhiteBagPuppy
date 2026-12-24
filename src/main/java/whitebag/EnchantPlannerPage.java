@@ -137,6 +137,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
 
         gap(12);
         EnchantData data = EnchantData.peek();
+        addEquippedDustSummary(data);
         addPlannerControls(data, character);
         list.add(card("Game enchant data",
                 data == null ? "Reading enchantment definitions, item costs, pool weights and artifact rules from assets/xml…"
@@ -334,6 +335,34 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             }
         }
     }
+    /** Base reroll dust for the currently worn set, grouped by its actual XML dust colour. */
+    private void addEquippedDustSummary(EnchantData data) {
+        if(data==null)return;
+        int[] gear=me.equipped(), slots=me.equippedRarity();
+        if(gear==null || slots==null)return;
+        Map<String,Integer> totals=new TreeMap<>();
+        List<String> details=new ArrayList<>();
+        for(int i=0;i<Math.min(4,gear.length);i++){
+            if(gear[i]<=0 || slots[i]<1 || slots[i]>4)continue;
+            EnchantData.Equipment item=data.equipment(gear[i]);
+            Integer cost=data.baseItemDust(gear[i],slots[i]);
+            if(item==null || cost==null)continue;
+            totals.put(item.dustType,totals.getOrDefault(item.dustType,0)+cost);
+            details.add(gearNames[i]+": "+ItemInfo.of(gear[i]).name+" · "+slots[i]+" slot(s) · "+cost+" "+item.dustType);
+        }
+        if(details.isEmpty())return;
+        list.add(AboutMe.left(new Pixel.Heading("worn set dust estimate",3)));
+        for(String detail:details)list.add(AboutMe.left(Pixel.note(detail)));
+        StringBuilder total=new StringBuilder();
+        for(Map.Entry<String,Integer> e:totals.entrySet()){
+            if(total.length()>0)total.append(" · ");
+            total.append(e.getValue()).append(" ").append(e.getKey());
+        }
+        list.add(card("Full worn set · one base reroll each",total.toString()));
+        list.add(AboutMe.left(Pixel.note("This is the base cost for one reroll of each worn item, with no locks or artifacts. Actual rerolls are paid separately per item.")));
+        gap(6);
+    }
+
     private Set<String> keptEnchantments(int itemType,int[] equipped,MeTracker.Thing character){
         Set<String> kept=new HashSet<>();if(equipped==null || character==null)return kept;
         int index=-1;for(int i=0;i<equipped.length;i++)if(equipped[i]==itemType){index=i;break;}if(index<0)return kept;
