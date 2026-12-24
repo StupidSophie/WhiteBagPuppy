@@ -475,6 +475,8 @@ public class DpsTracker {
 
     private Rng rng;
     private int myAttack = -1, myCond = 0, myExalt = 0;
+    /** The equipped weapon's enchantment code (slot 0 of item-data stat 80). */
+    private String myWeaponEnchantData = "";
     /** Enemy id -> {defense, condition, new condition}. */
     private final Map<Integer, int[]> enemyDef = new HashMap<>();
     /** Your shots by bullet id -> {damage before defense, armor piercing}. */
@@ -796,6 +798,7 @@ public class DpsTracker {
 
     synchronized void onCreateSuccess(Packet packet) {
         myId = ((CreateSuccessPacket) packet).objectId;
+        myWeaponEnchantData = "";
     }
 
     synchronized void onUpdate(Packet packet) {
@@ -987,8 +990,22 @@ public class DpsTracker {
             return; // weapon not in the game files: fall back to health loss
         }
         if (min < 0 || max < 0) return;
-        int dmg = min != max ? (int) (min + (rng.next() % (max - min))) : min;
-        if (isMainWeapon(slot)) dmg = (int) (dmg * attackMultiplier());
+        int dmg;
+        if (isMainWeapon(slot)) {
+            EnchantmentXml.Multipliers ench = EnchantmentXml.forProjectile(myWeaponEnchantData, proj);
+            int scaledMin = (int) (min * ench.min), scaledMax = (int) (max * ench.max);
+            dmg = scaledMin;
+            // The client advances the map RNG according to the original projectile range,
+            // even when an enchantment makes the scaled range collapse.
+            if (min != max) {
+                long roll = rng.next();
+                int span = scaledMax - scaledMin;
+                if (span > 0) dmg = scaledMin + (int) (roll % span);
+            }
+            dmg = (int) (dmg * attackMultiplier());
+        } else {
+            dmg = min != max ? (int) (min + (rng.next() % (max - min))) : min;
+        }
         shots.put(p.bulletId & 0xFFFF, new int[]{dmg, ap ? 1 : 0});
     }
 
@@ -1025,6 +1042,12 @@ public class DpsTracker {
         myAttack = intStat(stats, ATTACK_STAT, myAttack);
         myCond = intStat(stats, CONDITION_STAT, myCond);
         myExalt = intStat(stats, EXALT_DMG_STAT, myExalt);
+        if (stats != null) for (StatData d : stats) {
+            if (d != null && d.statTypeNum == 80 && d.stringStatValue != null) {
+                String[] data = d.stringStatValue.split(",", -1);
+                myWeaponEnchantData = data.length == 0 ? "" : data[0];
+            }
+        }
     }
 
     private void readEnemyStats(int id, StatData[] stats) {
