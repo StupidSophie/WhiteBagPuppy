@@ -294,10 +294,16 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             if(planned>0){
                 long averageDust=(long)Math.ceil(averageRolls*dust);
                 long luckyDust=luckyRolls*dust, unluckyDust=unluckyRolls*dust;
-                list.add(card("Simple multi-goal route estimate",
-                        "Goals with usable odds: "+planned+" · rolls lucky / average / unlucky: "+luckyRolls+" / "+String.format(java.util.Locale.ROOT,"%.1f",averageRolls)+" / "+unluckyRolls
-                        +" · item dust: "+luckyDust+" / "+averageDust+" / "+unluckyDust+" "+eq.dustType));
-                list.add(AboutMe.left(Pixel.note("This sums each wanted goal's individual geometric estimate as if goals were pursued sequentially. It does not yet optimise the order, model changing lock counts between stages, or include artifact boosts/costs.")));
+                String routeCosts="Goals with usable odds: "+planned+" · rolls lucky / average / unlucky: "+luckyRolls+" / "+String.format(java.util.Locale.ROOT,"%.1f",averageRolls)+" / "+unluckyRolls
+                        +" · item dust: "+luckyDust+" / "+averageDust+" / "+unluckyDust+" "+eq.dustType;
+                if(selectedArtifact!=null){
+                    long artifactDust=(long)Math.ceil(averageRolls*selectedArtifact.dustAmount);
+                    double expectedConsumed=averageRolls*selectedArtifact.consumeProbability;
+                    routeCosts+=" · artifact dust (average): "+artifactDust+" "+selectedArtifact.dustType
+                            +" · expected artifact charges consumed: "+String.format(java.util.Locale.ROOT,"%.2f",expectedConsumed);
+                }
+                list.add(card("Simple multi-goal route estimate",routeCosts));
+                list.add(AboutMe.left(Pixel.note("This sums each wanted goal's individual geometric estimate as if goals were pursued sequentially. Artifact dust uses its XML-defined per-roll cost; expected consumption uses consumeProb. It does not yet optimise goal order or model changing lock counts between stages.")));
             }
         }
     }
