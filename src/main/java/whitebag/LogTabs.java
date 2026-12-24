@@ -1285,6 +1285,22 @@ final class LogTabs {
             return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
 
+        /** 2.34.75: a box (in {@link #boxes}) over a player's guarded damage, for its tooltip. */
+        static final int GUARD_BOX = Integer.MIN_VALUE;
+
+        /** "12 guarded hits, 35% of the team's" and the same for the damage: a player's share of the guarded hits. */
+        static String guardShare(DpsTracker.Board b, DpsTracker.Row r) {
+            long hits = 0, dmg = 0;
+            for (DpsTracker.Row o : b.rows) {
+                hits += Math.max(0, o.guardHits);
+                dmg += Math.max(0, o.guardDmg);
+            }
+            if (r.guardHits <= 0) return "<html><b>" + esc(r.name) + "</b><br>No guarded hits in this fight</html>";
+            return String.format(Locale.ROOT, "<html><b>%s</b><br>%,d guarded %s: <b>%.0f%%</b> of the team's %,d<br>%,d guarded damage: <b>%.0f%%</b> of the team's %,d</html>",
+                    esc(r.name), r.guardHits, r.guardHits == 1 ? "hit" : "hits", hits == 0 ? 0 : 100.0 * r.guardHits / hits, hits,
+                    r.guardDmg, dmg == 0 ? 0 : 100.0 * r.guardDmg / dmg, dmg);
+        }
+
         private int[] boxAt(int x, int y) {
             x -= SIDE;
             for (int[] bx : boxes) if (x >= bx[0] && x < bx[0] + bx[2] && y >= bx[1] && y < bx[1] + bx[3]) return bx;
@@ -1293,6 +1309,7 @@ final class LogTabs {
 
         private String detail(int[] bx) {
             DpsTracker.Row r = bx[5] >= 0 && bx[5] < b.rows.size() ? b.rows.get(bx[5]) : null;
+            if (bx[4] == GUARD_BOX) return r == null ? null : guardShare(b, r);
             if (bx[4] < 0) {
                 String cls = AboutMe.objectName(-bx[4], "");
                 String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
@@ -1822,6 +1839,7 @@ final class LogTabs {
                     g.setFont(Cute.font(Font.PLAIN, 13));
                     g.setColor(amber());
                     rightText(g, g.getFontMetrics(), r.guardHits > 0 ? String.format(Locale.ROOT, "%,d", r.guardDmg) : "–", xGuard, cy + 5);
+                    boxes.add(new int[]{xGuard - 84, cy - 13, 86, 26, GUARD_BOX, i, -1}); // 2.34.75: hover for their share
                 }
                 g.setComposite(AlphaComposite.SrcOver);
             }

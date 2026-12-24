@@ -60,6 +60,7 @@ public final class AllTests {
         upeFreshCharacter();
         refineryCooldown();
         fameCountsFromTheGame();
+        guardedShare();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -258,6 +259,23 @@ public final class AllTests {
         st = new tomato.realmshark.RealmCharacterStats();
         st.decode(java.util.Base64.getUrlEncoder().encodeToString(o.toByteArray()));
         expect(st.completionCounts() == null, "leftovers that don't fit the new stats aren't trusted");
+    }
+
+    /** 2.34.75: hovering a player's guarded damage shows their share of the team's guarded hits and damage. */
+    static void guardedShare() {
+        System.out.println("Guarded share");
+        java.util.List<DpsTracker.Row> rows = new java.util.ArrayList<>();
+        DpsTracker.Row a = new DpsTracker.Row("Knighty", false, 9000, 60, 300), b = new DpsTracker.Row("Pally", true, 6000, 40, 200),
+                c = new DpsTracker.Row("Wizzy", false, 1000, 5, 30);
+        a.guardHits = 30; a.guardDmg = 6000;
+        b.guardHits = 10; b.guardDmg = 2000;
+        rows.add(a); rows.add(b); rows.add(c);
+        DpsTracker.Board board = new DpsTracker.Board("Oryx", 1000, 60, true, 16000, rows);
+        String t = LogTabs.BoardView.guardShare(board, a);
+        expect(t.contains("30 guarded hits") && t.contains("<b>75%</b> of the team's 40"), "75% of the 40 guarded hits: " + t);
+        expect(t.contains("6,000 guarded damage") && t.contains("<b>75%</b> of the team's 8,000"), "and 75% of the guarded damage");
+        expect(LogTabs.BoardView.guardShare(board, b).contains("<b>25%</b>"), "the other guard has the rest");
+        expect(LogTabs.BoardView.guardShare(board, c).contains("No guarded hits"), "someone who guarded nothing says so");
     }
 
     /** A character stats string: 4-byte flag, the flag bytes, then each value (compressed), in the game's order. */
