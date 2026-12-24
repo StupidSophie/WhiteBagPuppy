@@ -120,6 +120,7 @@ final class EnchantData {
         }
     }
 
+    static EnchantData peek() { return INSTANCE; }
     static synchronized void reset() { INSTANCE=null; LOADING.set(false); }
 
     Enchantment enchantment(int type) { return enchantments.get(type); }
