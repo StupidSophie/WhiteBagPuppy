@@ -220,7 +220,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             } else {
                 List<String[]> rows = new ArrayList<>();
                 rows.add(new String[]{"Weapon", "Damage", "DPS", "vs yours"});
-                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, enemy);
+                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, enemy);
                 for (int i = 0; i < Math.min(15, found.size()); i++) {
                     WeaponDps w = (WeaponDps) found.get(i)[0];
                     double v = (double) found.get(i)[2];
