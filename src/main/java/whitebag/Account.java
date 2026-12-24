@@ -576,6 +576,10 @@ final class Account {
         questsPanel = new AboutMe.Panel(me, true);
         vaultPage = new MoreTabs.VaultPage(vault);
         enchantPage = new EnchantPlannerPage(me, vault);
+        me.onEnchantDataChanged = (before,after) -> {
+            EnchantPlannerPage page=enchantPage;
+            if(page!=null) page.liveEnchantDataChanged(before,after);
+        };
         if (Features.REALM_FEEDS) {   // the Events and Realms tabs are switched off for now (Features)
             eventsPage = new MoreTabs.EventsPage(events);
             realmsPage = new RealmsPage();
