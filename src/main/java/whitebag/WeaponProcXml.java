@@ -4,8 +4,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * Damage-producing PoisonGrenade procs attached directly to a weapon in the
- * game's item XML. Only unconditional OnPlayerShoot/OnEnemyHit procs are
+ * Damage-producing weapon procs parsed from the game's item XML. Only unconditional OnPlayerShoot/OnEnemyHit procs are
  * included in steady-state DPS; conditional and unknown effects stay excluded.
  */
 final class WeaponProcXml {
@@ -129,7 +128,7 @@ final class WeaponProcXml {
         Parsed parsed = new Parsed();
         java.util.List<Proc> out = parsed.procs;
         Element item = ItemXml.parseOne(xml);
-        if (item == null) return out;
+        if (item == null) return parsed;
         for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (!(n instanceof Element)) continue;
             Element e = (Element) n;
