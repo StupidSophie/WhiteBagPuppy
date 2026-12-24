@@ -66,6 +66,7 @@ public final class AllTests {
         weaponEnchantmentDamage();
         weaponPoisonProcs();
         weaponBleedingProcs();
+        weaponBulletCreateProcs();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -1612,6 +1613,44 @@ public final class AllTests {
         java.util.List<WeaponProcXml.Proc> defaults = WeaponProcXml.fromXml(defaultXml);
         expectEq(1, defaults.size(), "bleeding without a damage attribute uses the game default");
         expectEq(30.0, defaults.get(0).dps(0, 0, 1.0), "default 20 damage/sec stacks for 1.5 seconds");
+    }
+
+
+    /** Stage 6: external BulletCreate projectiles contribute expected proc damage. */
+    static void weaponBulletCreateProcs() {
+        System.out.println("Weapon BulletCreate procs");
+        String weapon = "<Object>"
+                + "<OnPlayerShootActivate proc=\"0.5\" cooldown=\"1\">"
+                + "<Activate type=\"0x123\" numShots=\"2\">BulletCreate</Activate>"
+                + "</OnPlayerShootActivate>"
+                + "<OnPlayerShootActivate requiredConditions=\"Berserk\">"
+                + "<Activate type=\"0x123\" numShots=\"9\">BulletCreate</Activate>"
+                + "</OnPlayerShootActivate>"
+                + "<OnPlayerShootActivate><Activate type=\"0x124\" statModDamage=\"1\">BulletCreate</Activate></OnPlayerShootActivate>"
+                + "</Object>";
+        String external = "<Object type=\"0x123\"><Projectile><MinDamage>40</MinDamage>"
+                + "<MaxDamage>60</MaxDamage></Projectile></Object>";
+        WeaponProcXml.Parsed parsed = WeaponProcXml.fromXml(weapon,
+                id -> id == 0x123 ? external : null);
+        expectEq(1, parsed.bursts.size(), "conditional and unsupported scaled BulletCreate entries are excluded");
+        WeaponProcXml.Burst burst = parsed.bursts.get(0);
+        expectEq(40, burst.minDamage, "external projectile minimum damage is resolved");
+        expectEq(60, burst.maxDamage, "external projectile maximum damage is resolved");
+        expectEq(2, burst.shots, "BulletCreate numShots is retained");
+        expect(Math.abs(burst.dps(1.0, 1.0f, 2.0, 0) - 66.0) < 0.01,
+                "proc chance and cooldown scale external projectile DPS");
+        expect(Math.abs(burst.dps(1.0, 1.0f, 2.0, 20) - (59.0 * 2.0 / 3.0)) < 0.01,
+                "external projectile DPS uses target defense");
+
+        String apExternal = "<Object><Projectile><MinDamage>30</MinDamage><MaxDamage>30</MaxDamage>"
+                + "<ArmorPiercing /></Projectile></Object>";
+        WeaponProcXml.Parsed ap = WeaponProcXml.fromXml(
+                "<Object><OnPlayerShootActivate><Activate type=\"0x125\">BulletCreate</Activate></OnPlayerShootActivate></Object>",
+                id -> apExternal);
+        expectEq(1, ap.bursts.size(), "armor-piercing external projectile is parsed");
+        expect(ap.bursts.get(0).armorPiercing, "external projectile armor piercing is retained");
+        expectEq(30.0, ap.bursts.get(0).dps(1.0, 1.0f, 1.0, 100),
+                "armor-piercing burst ignores target defense");
     }
 
 }
