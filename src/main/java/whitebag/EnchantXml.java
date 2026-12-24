@@ -20,8 +20,8 @@ final class EnchantXml {
     static final class Bonus {
         private final Map<Integer, Float> min = new HashMap<>(), max = new HashMap<>();
         private float rate = 1.0f;
-        float min(int projectile) { return min.getOrDefault(projectile, min.getOrDefault(-1, 1.0f)); }
-        float max(int projectile) { return max.getOrDefault(projectile, max.getOrDefault(-1, 1.0f)); }
+        float min(int projectile) { return min.getOrDefault(-1, 1.0f) * (projectile < 0 ? 1.0f : min.getOrDefault(projectile, 1.0f)); }
+        float max(int projectile) { return max.getOrDefault(-1, 1.0f) * (projectile < 0 ? 1.0f : max.getOrDefault(projectile, 1.0f)); }
         float rate() { return rate; }
         private void add(String kind, int projectile, float amount) {
             if (!Float.isFinite(amount) || amount <= 0) return;
