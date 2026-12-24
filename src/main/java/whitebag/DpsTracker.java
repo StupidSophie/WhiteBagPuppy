@@ -477,6 +477,7 @@ public class DpsTracker {
     private int myAttack = -1, myCond = 0, myExalt = 0;
     /** The equipped weapon's enchantment code (slot 0 of item-data stat 80). */
     private String myWeaponEnchantData = "";
+    private int myWeaponId = -1;
     /** Enemy id -> {defense, condition, new condition}. */
     private final Map<Integer, int[]> enemyDef = new HashMap<>();
     /** Your shots by bullet id -> {damage before defense, armor piercing}. */
@@ -744,6 +745,10 @@ public class DpsTracker {
         if (who == null) return;
         int[] g = null;
         for (StatData d : stats) {
+            if (id == myId && d.statType == GEAR[0] && d.statValue != myWeaponId) {
+                myWeaponId = d.statValue;
+                myWeaponEnchantData = ""; // never carry one weapon's code over to the next
+            }
             if (d.statType == packets.data.enums.StatType.SKIN_ID && d.statValue > 0) current.skins.put(who, d.statValue);
             if (d.statType == packets.data.enums.StatType.TEX1_STAT) current.dyes.computeIfAbsent(who, x -> new int[2])[0] = d.statValue;
             if (d.statType == packets.data.enums.StatType.TEX2_STAT) current.dyes.computeIfAbsent(who, x -> new int[2])[1] = d.statValue;
@@ -798,6 +803,7 @@ public class DpsTracker {
 
     synchronized void onCreateSuccess(Packet packet) {
         myId = ((CreateSuccessPacket) packet).objectId;
+        myWeaponId = -1;
         myWeaponEnchantData = "";
     }
 
