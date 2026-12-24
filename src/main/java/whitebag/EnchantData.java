@@ -14,8 +14,6 @@ import java.util.*;
  * No prices, odds or pool rules are hard-coded here.
  */
 final class EnchantData {
-    private EnchantData() {}
-
     static final class Enchantment {
         final int type;
         final String id, name, description;
