@@ -134,7 +134,15 @@ final class EnchantData {
     Double probability(int poolType, String enchantmentId, String itemLabels) {
         Pool pool=null;
         for (Pool candidate:pools.values()) if(candidate.type==poolType) { pool=candidate; break; }
-        if(pool==null) return null;
+        return pool==null?null:probability(pool,enchantmentId,itemLabels);
+    }
+
+    Double probability(String poolId, String enchantmentId, String itemLabels) {
+        Pool pool=pools.get(poolId);
+        return pool==null?null:probability(pool,enchantmentId,itemLabels);
+    }
+
+    private Double probability(Pool pool, String enchantmentId, String itemLabels) {
         Set<String> item=labels(itemLabels);
         double total=0, wanted=0;
         for(Enchantment e:enchantments.values()) {
@@ -155,7 +163,7 @@ final class EnchantData {
         Equipment item=equipment.get(itemType);
         if(item==null)return null;
         Pool pool=pools.get(item.enchantmentList);
-        return pool==null?null:probability(pool.type,enchantmentId,item.labels);
+        return pool==null?null:probability(pool,enchantmentId,item.labels);
     }
 
     private static boolean eligible(Enchantment e, Pool p, Set<String> item) {
