@@ -31,14 +31,17 @@ final class WeaponDps {
     final double rateOfFire;
     final List<Shot> shots;
     final List<WeaponProcXml.Proc> procs;
+    final List<WeaponProcXml.Burst> bursts;
 
-    private WeaponDps(int id, int slotType, double rateOfFire, int projectiles, List<Shot> shots, List<WeaponProcXml.Proc> procs) {
+    private WeaponDps(int id, int slotType, double rateOfFire, int projectiles, List<Shot> shots,
+                      List<WeaponProcXml.Proc> procs, List<WeaponProcXml.Burst> bursts) {
         this.id = id;
         this.slotType = slotType;
         this.rateOfFire = rateOfFire;
         this.projectiles = projectiles;
         this.shots = shots;
         this.procs = procs;
+        this.bursts = bursts;
     }
 
     static boolean isWeaponSlot(int slot) {
@@ -68,7 +71,8 @@ final class WeaponDps {
             shots.add(new Shot(min, max, ap));
         }
         if (shots.isEmpty()) return null;
-        return new WeaponDps(id, info.slotType, rof, Math.max(1, count), shots, WeaponProcXml.fromXml(info.xml));
+        WeaponProcXml.Parsed parsed = WeaponProcXml.fromXml(info.xml, ItemXml::objectXml);
+        return new WeaponDps(id, info.slotType, rof, Math.max(1, count), shots, parsed.procs, parsed.bursts);
     }
 
     /** Shots per second at this DEX. */
@@ -139,22 +143,30 @@ final class WeaponDps {
         double rate = shotsPerSecond(dex, enchant.rate());
         double procDps = 0;
         for (WeaponProcXml.Proc proc : procs) procDps += proc.dps(att, wisdom, rate);
+        for (WeaponProcXml.Burst burst : bursts)
+            procDps += burst.dps(mult, masteryMultiplier, rate, def);
         return perVolley * rate + procDps;
     }
 
     /** A concise note for the supported proc contribution on the equipped weapon. */
     String procText(int att, int wisdom, int dex, EnchantXml.Bonus enchant) {
         double rate = shotsPerSecond(dex, enchant.rate());
-        double poison = 0, bleeding = 0;
+        double poison = 0, bleeding = 0, projectile = 0;
         for (WeaponProcXml.Proc proc : procs) {
             if (proc.bleeding) bleeding += proc.dps(att, wisdom, rate);
             else poison += proc.dps(att, wisdom, rate);
         }
+        for (WeaponProcXml.Burst burst : bursts) projectile += burst.dps(
+                attackMultiplier(att, 0, 0), 1.0f, rate, 0);
         StringBuilder out = new StringBuilder();
         if (poison > 0) out.append(String.format(java.util.Locale.ROOT, "Poison proc +%.1f DPS", poison));
         if (bleeding > 0) {
             if (out.length() > 0) out.append(" · ");
             out.append(String.format(java.util.Locale.ROOT, "Bleeding +%.1f DPS", bleeding));
+        }
+        if (projectile > 0) {
+            if (out.length() > 0) out.append(" · ");
+            out.append(String.format(java.util.Locale.ROOT, "Extra projectiles +%.1f DPS", projectile));
         }
         return out.toString();
     }
