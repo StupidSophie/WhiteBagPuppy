@@ -288,8 +288,8 @@ public class MeTracker {
         int[] out = new int[4];
         for (int i = 0; i < 4; i++) {
             if (gear[i] <= 0 || i >= data.length) continue;
-            java.util.List<Integer> slots = Enchant.slots(data[i]);
-            out[i] = slots == null || slots.size() < 1 || slots.size() > 4 ? 0 : slots.size();
+            int totalSlots = Enchant.totalSlots(data[i]);
+            out[i] = totalSlots < 1 || totalSlots > 4 ? 0 : totalSlots;
         }
         return out;
     }
