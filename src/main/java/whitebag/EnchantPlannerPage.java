@@ -70,9 +70,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
             list.add(AboutMe.left(Pixel.note("Load into the game and the pup will fill in your four equipment slots.")));
         } else {
             for (int i = 0; i < 4; i++) {
-                int id = equipped[i];
+                int id = i < equipped.length ? equipped[i] : -1;
                 String item = id <= 0 ? "Empty" : ItemInfo.of(id).name;
-                int rarity = rarities == null ? 0 : rarities[i];
+                int rarity = rarities == null || i >= rarities.length ? 0 : rarities[i];
                 String rarityName = rarity >= 1 && rarity <= 4 ? Enchant.values()[rarity].label : "No rarity data";
                 ItemXml.Info xml = id > 0 ? ItemXml.of(id) : null;
                 String slots = xml == null || id <= 0 ? "" : " · slot type " + (xml.slotType > 0 ? xml.slotType : "unknown");
@@ -329,7 +329,7 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         Map<String,Integer> totals=new TreeMap<>();
         List<String> details=new ArrayList<>();
         for(int i=0;i<Math.min(4,gear.length);i++){
-            if(gear[i]<=0 || slots[i]<1 || slots[i]>4)continue;
+            if(i>=slots.length || gear[i]<=0 || slots[i]<1 || slots[i]>4)continue;
             EnchantData.Equipment item=data.equipment(gear[i]);
             Integer cost=data.baseItemDust(gear[i],slots[i]);
             if(item==null || cost==null)continue;
@@ -406,7 +406,9 @@ final class EnchantPlannerPage extends MoreTabs.Page {
 
     private Set<String> keptEnchantments(int itemType,int[] equipped,MeTracker.Thing character){
         Set<String> kept=new HashSet<>();if(equipped==null || character==null)return kept;
-        int index=-1;for(int i=0;i<equipped.length;i++)if(equipped[i]==itemType){index=i;break;}if(index<0)return kept;
+        int index=-1,matches=0;for(int i=0;i<equipped.length;i++)if(equipped[i]==itemType){index=i;matches++;}
+        // A type alone cannot distinguish duplicate copies in different gear slots.
+        if(index<0 || matches!=1)return kept;
         String[] codes=character.s(packets.data.enums.StatType.UNIQUE_DATA_STRING).split(",",-1);if(index>=codes.length)return kept;
         List<Integer> ids=Enchant.slots(codes[index]);EnchantData data=EnchantData.peek();if(ids==null || data==null)return kept;
         for(int id:ids)if(id>=0){EnchantData.Enchantment en=data.enchantment(id);if(en!=null)kept.add(en.id);}return kept;
