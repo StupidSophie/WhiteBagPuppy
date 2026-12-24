@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.74
+
+- **Fixed:** Fame Bonuses could miss dungeons the game had counted, like Cursed Library. When a character has a stat the pup doesn't know yet (the game keeps adding new ones at the end), the pup threw all of the game's counts away and only showed the runs it had seen itself. Now it keeps them, as long as the new stats come after everything it knows.
+- **Fixed:** Spider Den and Spectral Penitentiary showed each other's counts.
+- If the pup still can't read a character's counts, the diary says so once. With Save debug files on, it saves character-stats-debug.txt (just the numbers: completions, kills, shots) to send Sophie.
+
 ## 2.34.73
 
 - **Fixed:** the Quests tab still blinked and shifted, mostly in the Glass look. It now builds the list out of sight and only swaps it in when something you'd actually see has changed, so the page never blanks, blinks or nudges sideways while it updates, and you keep your place in it. Me > Characters' About Me view works the same way now.

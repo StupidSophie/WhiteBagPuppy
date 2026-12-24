@@ -59,6 +59,7 @@ public final class AllTests {
         realmHoundFixes();
         upeFreshCharacter();
         refineryCooldown();
+        fameCountsFromTheGame();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -224,6 +225,39 @@ public final class AllTests {
         expect(c.summaryText(false).contains("Fresh at start: level 1, 0 fame"), "Biscuit's total post says so");
         c.pick("acc", 33, "Sophie", "Wizard");
         expectEq("", c.fresh(), "a run picked without the check has no badge");
+    }
+
+    /** 2.34.74: Spider Den and Spectral Penitentiary the right way round; new game stats at the end don't lose the counts. */
+    static void fameCountsFromTheGame() {
+        System.out.println("Fame counts from the game");
+        // ids in the game's read order: Spider Den 9, The Hive 51, Cursed Library 32, Sulfurous Wetlands 69, Spectral Penitentiary 125
+        int[] ids = {9, 51, 32, 69, 125}, vals = {4, 1, 1, 30, 2};
+        String plain = pcStats(32, ids, vals);
+        tomato.realmshark.RealmCharacterStats st = new tomato.realmshark.RealmCharacterStats();
+        st.decode(plain);
+        expectEq(4, st.getDungeonInfoByName("Spider Den"), "Spider Den gets its own count");
+        expectEq(2, st.getDungeonInfoByName("Spectral Penitentiary"), "and Spectral Penitentiary its own (they were swapped)");
+        expectEq(1, st.getDungeonInfoByName("Cursed Library"), "Cursed Library");
+        // the same character with a stat the pup doesn't know yet (id 200), written after everything else
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] raw = java.util.Base64.getUrlDecoder().decode(plain);
+        raw[4 + 200 / 8] |= (byte) (1 << (200 % 8));
+        o.write(raw, 0, raw.length);
+        compressed(o, 7);
+        String withNew = java.util.Base64.getUrlEncoder().encodeToString(o.toByteArray());
+        st = new tomato.realmshark.RealmCharacterStats();
+        st.decode(withNew);
+        expect(st.completionCounts() != null, "a new stat at the end doesn't throw the counts away");
+        expectEq(1, st.getDungeonInfoByName("Cursed Library"), "Cursed Library still read");
+        expectEq(30, st.getDungeonInfoByName("Sulfurous Wetlands"), "Wetlands still read");
+        expectEq("[200]", st.unknownIds.toString(), "the new stat is noted for the debug file");
+        // far too many leftover bytes for the new stats: not trusted
+        o.reset();
+        o.write(raw, 0, raw.length);
+        for (int i = 0; i < 12; i++) o.write(1);
+        st = new tomato.realmshark.RealmCharacterStats();
+        st.decode(java.util.Base64.getUrlEncoder().encodeToString(o.toByteArray()));
+        expect(st.completionCounts() == null, "leftovers that don't fit the new stats aren't trusted");
     }
 
     /** A character stats string: 4-byte flag, the flag bytes, then each value (compressed), in the game's order. */

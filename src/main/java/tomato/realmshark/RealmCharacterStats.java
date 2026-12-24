@@ -146,6 +146,27 @@ public class RealmCharacterStats {
     public int[] dungeonStats;
     public String pcStats;
     private boolean completeSnapshot;
+    /** 2.34.74: for the debug file: bytes left over and the stats the game sent that the pup doesn't know. */
+    public int leftoverBytes;
+    public final java.util.List<Integer> unknownIds = new java.util.ArrayList<>();
+
+    /**
+     * 2.34.74: the game adds new stats at the end of the list it writes (like Primordial Cavern). When this character
+     * has some the pup doesn't know yet, their values are left over after everything the pup read, and everything
+     * before them still lined up. Before, any leftover threw all of the game's counts away, so Fame Bonuses only had
+     * what the pup saw itself. Trusted when the leftovers fit those new stats (one to five bytes each) and the
+     * dungeon counts look sane.
+     */
+    private boolean newStatsAtTheEnd(BufferReader reader, boolean[] bits) {
+        int unknown = 0;
+        java.util.Set<Integer> known = knownIds();
+        for (int i = 0; i < bits.length; i++) if (bits[i] && !known.contains(i)) unknown++;
+        int left = reader.getRemainingBytes();
+        if (unknown == 0 || left < unknown || left > unknown * 5) return false;
+        updateStats();
+        for (int c : dungeonStats) if (c < 0 || c > 50_000) return false;
+        return true;
+    }
 
     /**
      * 2.34.67 (from RealmHound): stats the game stores after Infernal Abyss, in the exact order it writes them: the
@@ -191,7 +212,9 @@ public class RealmCharacterStats {
                     }
                 }
                 parseStats(reader, bitArray);
-                completeSnapshot = reader.isBufferFullyParsed();
+                completeSnapshot = reader.isBufferFullyParsed() || newStatsAtTheEnd(reader, bitArray);
+                leftoverBytes = reader.getRemainingBytes();
+                for (int i = 0; i < bitArray.length; i++) if (bitArray[i] && !knownIds().contains(i)) unknownIds.add(i);
             } catch (Exception e) {
                 System.out.println(pcStats);
             }
@@ -315,8 +338,8 @@ public class RealmCharacterStats {
                 santas_workshop,
                 secluded_thicket,
                 snake_pit,
+                spider_den,             // 2.34.74: these two were the wrong way round, so each showed the other's count
                 spectral_penitentiary,
-                spider_den,
                 sprite_world,
                 sulfurous_wetlands,
                 the_crawling_depths,

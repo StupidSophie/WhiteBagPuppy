@@ -593,6 +593,7 @@ final class Account {
             if (key == null) return;
             boolean firstTime = FameDungeons.get(key, cid) == null || !FameDungeons.get(key, cid).fromGame();
             int n = FameDungeons.fromGame(key, cid, pcStats);
+            if (n == 0) noteUnreadStats(cid, pcStats);
             if (firstTime && n > 0) host.log(prefix() + "*sniff sniff* read this character's dungeon completions from the game: " + n + " dungeons so far (Me > Fame > Fame Bonuses).");
             if (fameBonusPage != null) fameBonusPage.changed();
         };
@@ -632,6 +633,32 @@ final class Account {
         if (puzzlePage != null) puzzlePage.changed();
         if (aboutPanel != null) aboutPanel.changed();
         if (questsPanel != null) questsPanel.changed();
+    }
+
+    private volatile boolean toldUnreadStats;
+
+    /**
+     * 2.34.74: the game's dungeon counts couldn't be read (a stats layout the pup doesn't know yet): say so once, and with
+     * Save debug files on, keep the raw stats (only numbers: completions, kills, shots) in character-stats-debug.txt.
+     */
+    private void noteUnreadStats(int cid, String pcStats) {
+        try {
+            tomato.realmshark.RealmCharacterStats s = new tomato.realmshark.RealmCharacterStats();
+            s.decode(pcStats);
+            if (s.completionCounts() != null) return; // read fine, this character just hasn't done a dungeon yet
+            if (!toldUnreadStats) {
+                toldUnreadStats = true;
+                host.log(prefix() + "*tilts head* couldn't read this character's dungeon counts from the game, so Fame Bonuses only has the runs I saw."
+                        + (DebugFiles.on ? " I saved character-stats-debug.txt: please send it to Sophie." : " Turn on Save debug files (Settings), load in again and send Sophie character-stats-debug.txt."));
+            }
+            if (DebugFiles.on) {
+                String line = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  char " + cid
+                        + "  pup " + UpdateCheck.VERSION + "  leftover " + s.leftoverBytes + "  unknown " + s.unknownIds + "\n" + pcStats + "\n\n";
+                java.nio.file.Files.write(java.nio.file.Paths.get("character-stats-debug.txt"), line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** The game account being played on this tab right now. */
