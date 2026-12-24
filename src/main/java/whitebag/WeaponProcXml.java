@@ -11,6 +11,38 @@ import org.w3c.dom.Node;
 final class WeaponProcXml {
     private WeaponProcXml() {}
 
+    /** A proc-created projectile burst with a separately resolved projectile object. */
+    static final class Burst {
+        final int minDamage, maxDamage, shots;
+        final boolean armorPiercing;
+        final float chance, cooldown;
+
+        Burst(int minDamage, int maxDamage, int shots, boolean armorPiercing, float chance, float cooldown) {
+            this.minDamage = minDamage;
+            this.maxDamage = maxDamage;
+            this.shots = Math.max(1, shots);
+            this.armorPiercing = armorPiercing;
+            this.chance = chance;
+            this.cooldown = cooldown;
+        }
+
+        double dps(double attackMultiplier, float masteryMultiplier, double shotsPerSecond, int def) {
+            double rate = activationRate(chance, cooldown, shotsPerSecond);
+            int min = Math.max(0, (int) (minDamage * masteryMultiplier));
+            int max = Math.max(0, (int) (maxDamage * masteryMultiplier));
+            WeaponDps.Shot shot = new WeaponDps.Shot(min, max, armorPiercing);
+            return WeaponDps.avgHit(shot, attackMultiplier, def) * shots * rate;
+        }
+    }
+
+    static double activationRate(float chance, float cooldown, double triggerRate) {
+        double p = Math.max(0, Math.min(1, chance));
+        if (p <= 0 || triggerRate <= 0) return 0;
+        if (cooldown <= 0) return triggerRate * p;
+        double locked = Math.max(1, Math.ceil(cooldown * triggerRate));
+        return triggerRate / (locked + (1.0 - p) / p);
+    }
+
     static final class Proc {
         final String trigger;
         final String scalingStat;
@@ -85,7 +117,17 @@ final class WeaponProcXml {
     }
 
     static java.util.List<Proc> fromXml(String xml) {
-        java.util.List<Proc> out = new java.util.ArrayList<>();
+        return fromXml(xml, ItemXml::objectXml).procs;
+    }
+
+    static final class Parsed {
+        final java.util.List<Proc> procs = new java.util.ArrayList<>();
+        final java.util.List<Burst> bursts = new java.util.ArrayList<>();
+    }
+
+    static Parsed fromXml(String xml, java.util.function.IntFunction<String> objectLookup) {
+        Parsed parsed = new Parsed();
+        java.util.List<Proc> out = parsed.procs;
         Element item = ItemXml.parseOne(xml);
         if (item == null) return out;
         for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
@@ -93,6 +135,7 @@ final class WeaponProcXml {
             Element e = (Element) n;
             String tag = e.getTagName();
             if (!"OnPlayerShootActivate".equals(tag) && !"OnEnemyHitActivate".equals(tag)) continue;
+            if ("OnPlayerShootActivate".equals(tag)) parseBulletCreates(e, objectLookup, parsed.bursts);
             if (!"PoisonGrenade".equals(e.getTextContent().trim())) continue;
             // These require a condition or a particular worn item; they are not
             // reliable steady-state contributions, so deliberately omit them.
@@ -139,7 +182,54 @@ final class WeaponProcXml {
             }
         }
         if (bestTotal > 0) out.add(Proc.bleeding(bestBleed, bestDuration));
-        return out;
+        return parsed;
+    }
+
+    private static void parseBulletCreates(Element trigger, java.util.function.IntFunction<String> objectLookup,
+                                           java.util.List<Burst> out) {
+        if (!trigger.getAttribute("requiredConditions").trim().isEmpty()
+                || !trigger.getAttribute("mustWear").trim().isEmpty()) return;
+        float chance = Math.max(0, Math.min(1, number(trigger, "proc", 1.0f)));
+        float cooldown = Math.max(0, number(trigger, "cooldown", 0));
+        org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
+        for (int i = 0; i < activates.getLength(); i++) {
+            Node node = activates.item(i);
+            if (!(node instanceof Element)) continue;
+            Element activate = (Element) node;
+            if (!"BulletCreate".equals(activate.getTextContent().trim())) continue;
+            // Attribute-based stat scaling and condition gates need their own
+            // formulas/state; omit rather than treating them as fixed damage.
+            if (activate.hasAttribute("requiredConditions") || activate.hasAttribute("mustWear")
+                    || number(activate, "statModDamage", 0) != 0
+                    || number(activate, "statModNumShots", 0) != 0
+                    || !activate.getAttribute("scalingStat").trim().isEmpty()) continue;
+            String type = activate.getAttribute("type").trim();
+            if (type.isEmpty()) continue;
+            int objectId;
+            try { objectId = Integer.decode(type); }
+            catch (RuntimeException ignored) { continue; }
+            String projectileXml = objectLookup.apply(objectId);
+            Element projectileObject = ItemXml.parseOne(projectileXml);
+            if (projectileObject == null) continue;
+            Element projectile = firstChild(projectileObject, "Projectile");
+            if (projectile == null) continue;
+            int min = (int) number(projectile, "MinDamage", -1);
+            int max = (int) number(projectile, "MaxDamage", -1);
+            if (min < 0 || max < 0) {
+                int fixed = (int) number(projectile, "Damage", -1);
+                if (fixed < 0) continue;
+                min = max = fixed;
+            }
+            boolean ap = firstChild(projectile, "ArmorPiercing") != null;
+            int shots = Math.max(1, (int) number(activate, "numShots", 1));
+            out.add(new Burst(min, max, shots, ap, chance, cooldown));
+        }
+    }
+
+    private static Element firstChild(Element parent, String tag) {
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
+            if (n instanceof Element && tag.equals(((Element) n).getTagName())) return (Element) n;
+        return null;
     }
 
     private static float number(Element e, String attr, float fallback) {
