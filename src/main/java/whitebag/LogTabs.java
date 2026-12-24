@@ -1271,7 +1271,9 @@ final class LogTabs {
                 int x = at.get(i)[0], py = y + at.get(i)[1] * PILL_LINE;
                 int idx = p[6].isEmpty() ? -1 : Integer.parseInt(p[6]);
                 DpsTracker.Row who = idx >= 0 && idx < b.rows.size() ? b.rows.get(idx) : null;
-                pill(g, x, py, new Color(Integer.parseInt(p[3], 16)), p[0], p[1], p[2], "1".equals(p[5]), who, idx, p[4].isEmpty() ? -1 : Integer.parseInt(p[4], 16));
+                int end = pill(g, x, py, new Color(Integer.parseInt(p[3], 16)), p[0], p[1], p[2], "1".equals(p[5]), who, idx, p[4].isEmpty() ? -1 : Integer.parseInt(p[4], 16));
+                // the "most guarded hits" pill: hover its words for that player's share (the picture keeps its class)
+                if ("G".equals(p[0]) && who != null) boxes.add(new int[]{x + 36, py + 4, end - 8 - x - 36, 38, GUARD_BOX, idx, -1});
             }
         }
 
@@ -1839,7 +1841,7 @@ final class LogTabs {
                     g.setFont(Cute.font(Font.PLAIN, 13));
                     g.setColor(amber());
                     rightText(g, g.getFontMetrics(), r.guardHits > 0 ? String.format(Locale.ROOT, "%,d", r.guardDmg) : "–", xGuard, cy + 5);
-                    boxes.add(new int[]{xGuard - 84, cy - 13, 86, 26, GUARD_BOX, i, -1}); // 2.34.75: hover for their share
+                    boxes.add(new int[]{xGuard - 86, cy - ROWH / 2, 98, ROWH, GUARD_BOX, i, -1}); // 2.34.75: hover for their share
                 }
                 g.setComposite(AlphaComposite.SrcOver);
             }
