@@ -1567,13 +1567,13 @@ public final class AllTests {
     /** Stage 4: supported unconditional PoisonGrenade weapon procs, with the game's poison tick/cooldown rules. */
     static void weaponPoisonProcs() {
         System.out.println("Weapon poison procs");
-        String xml = "<Object type=\\\"0x1\\\">"
-                + "<OnPlayerShootActivate proc=\\\"0.5\\\" cooldown=\\\"1\\\" scalingStat=\\\"ATT\\\" "
-                + "statModScalingMin=\\\"50\\\" impactDamage=\\\"100\\\" totalDamage=\\\"500\\\" "
-                + "duration=\\\"1\\\" statModDamage=\\\"100\\\" statModImpactDamage=\\\"20\\\">PoisonGrenade</OnPlayerShootActivate>"
-                + "<OnEnemyHitActivate proc=\\\"1\\\" cooldown=\\\"0\\\" requiredConditions=\\\"Berserk\\\" "
-                + "impactDamage=\\\"999\\\" totalDamage=\\\"999\\\">PoisonGrenade</OnEnemyHitActivate>"
-                + "<OnPlayerShootActivate proc=\\\"1\\\" totalDamage=\\\"999\\\">UnknownEffect</OnPlayerShootActivate>"
+        String xml = "<Object type=\"0x1\">"
+                + "<OnPlayerShootActivate proc=\"0.5\" cooldown=\"1\" scalingStat=\"ATT\" "
+                + "statModScalingMin=\"50\" impactDamage=\"100\" totalDamage=\"500\" "
+                + "duration=\"1\" statModDamage=\"100\" statModImpactDamage=\"20\">PoisonGrenade</OnPlayerShootActivate>"
+                + "<OnEnemyHitActivate proc=\"1\" cooldown=\"0\" requiredConditions=\"Berserk\" "
+                + "impactDamage=\"999\" totalDamage=\"999\">PoisonGrenade</OnEnemyHitActivate>"
+                + "<OnPlayerShootActivate proc=\"1\" totalDamage=\"999\">UnknownEffect</OnPlayerShootActivate>"
                 + "</Object>";
         java.util.List<WeaponProcXml.Proc> procs = WeaponProcXml.fromXml(xml);
         expectEq(1, procs.size(), "conditional and unsupported proc effects are excluded");
@@ -1584,13 +1584,12 @@ public final class AllTests {
         expect(Math.abs(poison.dps(70, 0, 2.0) - 392.0) < 0.001,
                 "proc damage contributes expected DPS");
 
-        String wisdomXml = "<Object><OnPlayerShootActivate scalingStat=\\\"WIS\\\" statModScalingMin=\\\"50\\\" "
-                + "impactDamage=\\\"20\\\" totalDamage=\\\"100\\\" statModImpactDamage=\\\"10\\\" "
-                + "duration=\\\"0\\\">PoisonGrenade</OnPlayerShootActivate></Object>";
+        String wisdomXml = "<Object><OnPlayerShootActivate scalingStat=\"WIS\" statModScalingMin=\"50\" "
+                + "impactDamage=\"20\" totalDamage=\"100\" statModImpactDamage=\"10\" "
+                + "duration=\"0\">PoisonGrenade</OnPlayerShootActivate></Object>";
         java.util.List<WeaponProcXml.Proc> wisdom = WeaponProcXml.fromXml(wisdomXml);
         expectEq(1, wisdom.size(), "WIS-scaled poison is parsed");
         expectEq(110, wisdom.get(0).deliveredDamage(0, 60), "WIS scaling is applied and instant poison keeps full damage");
-        expectEq(0, wisdom.get(0).deliveredDamage(0, 60) * 0, "test arithmetic remains integral");
     }
 
 }
