@@ -129,6 +129,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         }
         int a = num(att, 50), d = num(dex, 50), enemy = Math.max(0, num(def, 0));
         int exalt = c == null ? 0 : Math.max(0, c.i(StatType.EXALTATION_BONUS_DAMAGE, 0));
+        int wisdom = c == null ? 0 : Math.max(0, c.i(StatType.WISDOM_STAT, 0));
         int condition = c == null ? 0 : c.i(StatType.CONDITION_STAT, 0);
         float mastery = c == null ? 1.0f : DpsDamage.masteryMultiplier(me.exalts(c.objectType));
         WeaponDps weapon = c == null ? null : WeaponDps.of(c.i(StatType.INVENTORY_0_STAT, -1));
@@ -148,7 +149,8 @@ final class DpsCalcPage extends MoreTabs.Page {
             one.add(weapon.id);
             row.add(new AboutMe.ItemStrip(one, null));
             JLabel l = new JLabel("<html><b>" + esc(name(weapon.id)) + "</b><br>" + esc(weapon.damageText()) + "  ·  "
-                    + String.format(Locale.ROOT, "%.2f", weapon.shotsPerSecond(d, weaponEnchant.rate())) + " shots a second</html>");
+                    + String.format(Locale.ROOT, "%.2f", weapon.shotsPerSecond(d, weaponEnchant.rate())) + " shots a second"
+                    + (weapon.procText(a, wisdom, d, weaponEnchant).isEmpty() ? "" : "<br>" + esc(weapon.procText(a, wisdom, d, weaponEnchant))) + "</html>");
             l.setFont(Cute.font(Font.PLAIN, 13));
             l.setForeground(Pixel.INK);
             row.add(l);
@@ -160,15 +162,15 @@ final class DpsCalcPage extends MoreTabs.Page {
             boolean mineShown = false;
             for (int x : DEFS) {
                 if (x == enemy) mineShown = true;
-                rows.add(new String[]{x == enemy ? x + "  (yours)" : String.valueOf(x), fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, x))});
+                rows.add(new String[]{x == enemy ? x + "  (yours)" : String.valueOf(x), fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, wisdom, x))});
             }
-            if (!mineShown) rows.add(new String[]{enemy + "  (yours)", fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, enemy))});
+            if (!mineShown) rows.add(new String[]{enemy + "  (yours)", fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, wisdom, enemy))});
             list.add(table(rows));
         }
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
                 + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
-                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available; other-weapon comparisons are unenchanted, and procs aren't counted. "
+                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade procs are estimated from item XML; conditional and unsupported proc effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
@@ -184,7 +186,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         for (Map.Entry<Integer, String> e : yours.entrySet()) {
             WeaponDps w = WeaponDps.of(e.getKey());
             if (w == null || (slot > 0 && w.slotType != slot) || (weapon != null && w.id == weapon.id)) continue;
-            ranked.add(new Object[]{w, e.getValue(), w.dps(a, d, exalt, condition, mastery, enemy)});
+            ranked.add(new Object[]{w, e.getValue(), w.dps(a, d, exalt, condition, mastery, wisdom, enemy)});
         }
         ranked.sort((x, y) -> Double.compare((double) y[2], (double) x[2]));
         if (!ranked.isEmpty()) {
@@ -214,7 +216,7 @@ final class DpsCalcPage extends MoreTabs.Page {
                 if (!n.toLowerCase(Locale.ROOT).contains(q)) continue;
                 WeaponDps w = WeaponDps.of(id);
                 if (w == null) continue;
-                found.add(new Object[]{w, n, w.dps(a, d, exalt, condition, mastery, enemy)});
+                found.add(new Object[]{w, n, w.dps(a, d, exalt, condition, mastery, wisdom, enemy)});
             }
             found.sort((x, y) -> Double.compare((double) y[2], (double) x[2]));
             if (found.isEmpty()) {
