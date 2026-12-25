@@ -73,6 +73,8 @@ public final class AllTests {
         shinyGearOnce();
         updateFeed();
         dungeonServer();
+        realmServerNotSticky();
+        serverAddresses();
         guildShinies();
         fightHistoryExtras();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -374,6 +376,46 @@ public final class AllTests {
         expectEq(0, Account.guildShinies("miaushan", t, sent, shiny).size(), "each guildmate's shiny is sent once a session");
         t.ints.put(packets.data.enums.StatType.INVENTORY_1_STAT, 9003);
         expectEq(1, Account.guildShinies("Miaushan", t, sent, shiny).size(), "a newly worn shiny is sent");
+    }
+
+    static void serverAddresses() {
+        ServerNames.reset();
+        AttiFeed.setRealmsForTest(new String[0][]);
+        // Sophie's case: the pup said EUWest on USEast2. 54.209.152.223 is USEast2's own address.
+        expectEq("USEast2", ServerNames.arrived("54.209.152.223", "", "EUWest", true, true, null), "USEast2's Nexus by its address");
+        expectEq("USEast2", ServerNames.arrived("44.1.2.3", "54.209.152.223", "USEast2", true, false, "Djinn"), "a realm from that Nexus");
+        expectEq("USEast2", ServerNames.arrived("44.1.2.4", "44.1.2.3", "USEast2", true, false, null), "and a dungeon from the realm");
+        expectEq("EUWest", ServerNames.arrived("15.237.60.223", "", "USEast2", true, true, null), "changing to EUWest");
+    }
+
+    static void realmServerNotSticky() {
+        try {
+            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("ips", ".txt");
+            java.nio.file.Files.delete(tmp);
+            ServerNames.FILE = tmp;
+            ServerNames.reset();
+            AttiFeed.setRealmsForTest(new String[][]{{"EUWest", "Djinn"}, {"USEast2", "Djinn"}, {"USEast2", "Ogre"}});
+            // came from a Nexus thought to be EUWest, into a Djinn open on two servers: no guess (it used to say EUWest)
+            expectEq("", ServerNames.arrived("1.1.1.1", "2.2.2.2", "EUWest", true, false, "Djinn"), "a realm name on two servers isn't guessed");
+            // Ogre is only open on USEast2: that's certain, and the Nexus you came from is on it too
+            expectEq("USEast2", ServerNames.arrived("3.3.3.3", "2.2.2.2", "", true, false, "Ogre"), "a realm name on one server is known");
+            expectEq("USEast2", ServerNames.arrived("2.2.2.2", "", "", false, true, null), "the Nexus learned from that realm");
+            // a dungeon from there
+            expectEq("USEast2", ServerNames.arrived("9.9.9.9", "2.2.2.2", "USEast2", true, false, null), "dungeon after the Nexus");
+            java.util.Properties s = new java.util.Properties();
+            s.setProperty("callout.server", "true");
+            s.setProperty("callout.serverName", "USEast2");
+            s.setProperty("callout.puppy", "false");
+            expect(DungeonCallout.call(s, "Cursed Library", "EUWest", new java.util.ArrayList<>(), 0, 0).contains("USE2"), "a picked server wins");
+            s.setProperty("callout.serverName", "");
+            expect(DungeonCallout.call(s, "Cursed Library", "EUWest", new java.util.ArrayList<>(), 0, 0).contains("EUW"), "Work it out uses the found one");
+            AttiFeed.setRealmsForTest(new String[0][]);
+            ServerNames.FILE = java.nio.file.Paths.get("server-ips-v2.txt");
+            ServerNames.reset();
+            java.nio.file.Files.deleteIfExists(tmp);
+        } catch (java.io.IOException e) {
+            expect(false, "realm server: " + e);
+        }
     }
 
     static void dungeonServer() {

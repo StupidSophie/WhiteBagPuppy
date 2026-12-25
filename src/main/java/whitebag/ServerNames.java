@@ -22,10 +22,38 @@ final class ServerNames {
     private ServerNames() {
     }
 
-    private static final Path FILE = Paths.get("server-ips.txt");
+    /**
+     * 2.34.78: a new file. Up to 2.34.77 a realm whose name was open on several servers took the server you came from,
+     * so one wrong guess stuck to every realm and Nexus after it (one pup had 42 addresses all filed as EUWest while
+     * playing on USEast2). The old server-ips.txt is left alone and not read.
+     */
+    static Path FILE = Paths.get("server-ips-v2.txt");
     private static Map<String, String> known;
     /** Servers a not-yet-known address could still be (narrowed with each realm seen through it). */
     private static final Map<String, Set<String>> maybe = new HashMap<>();
+
+    /**
+     * Each server's own address (the one the game connects to first: its Nexus), from the game's server list as
+     * documented in max-minty/RotMG-API (responses/account/servers.xml, September 2026). Addresses can change: one
+     * that isn't here is learned the old way, or the callout leaves the server out (or uses the server you picked).
+     */
+    static final Map<String, String> SERVER_ADDRESSES = new HashMap<>();
+
+    static {
+        String[][] list = {{"USEast", "54.234.226.24"}, {"USEast2", "54.209.152.223"}, {"USWest", "54.86.47.176"},
+                {"USWest3", "18.144.30.153"}, {"USWest4", "54.235.235.140"}, {"USSouth", "3.82.126.16"},
+                {"USSouth3", "52.207.206.31"}, {"USSouthWest", "54.153.13.68"}, {"USMidWest", "18.221.120.59"},
+                {"USMidWest2", "3.140.254.133"}, {"USNorthWest", "34.238.176.119"}, {"EUWest", "15.237.60.223"},
+                {"EUWest2", "52.16.86.215"}, {"EUNorth", "18.159.133.120"}, {"EUEast", "18.184.218.174"},
+                {"EUSouthWest", "35.180.67.120"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"}};
+        for (String[] e : list) SERVER_ADDRESSES.put(e[1], e[0]);
+    }
+
+    /** Forgets what was read (tests point {@link #FILE} somewhere else). */
+    static synchronized void reset() {
+        known = null;
+        maybe.clear();
+    }
 
     private static synchronized Map<String, String> known() {
         if (known == null) {
@@ -85,6 +113,12 @@ final class ServerNames {
         if (ip == null || ip.isEmpty()) return "";
         if (realmName != null) realmName = DeathNotice.clean(realmName); // "{s.ogre}" -> "Ogre"
         boolean realm = realmName != null && !letters(realmName).isEmpty();
+        String listed = SERVER_ADDRESSES.get(ip);
+        if (listed != null) return listed;   // a server's own address (its Nexus): certain
+        if (realm && AttiFeed.realms().isEmpty()) {
+            // no realm list (it's off for now): a realm is reached from its own server's Nexus, so it's on that server
+            return recent && prevServer != null ? prevServer : "";
+        }
         if (!realm && !nexus) {
             // a dungeon (or the vault, guild hall...) is on the server you came from. Its address isn't looked up or
             // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
@@ -99,8 +133,9 @@ final class ServerNames {
                     known.remove(ip); // the address moved to another server
                     server = null;
                 }
-                if (server != null && recent && prevServer != null && !prevServer.isEmpty() && !server.equals(prevServer)
-                        && could.contains(prevServer)) server = prevServer; // walked in from that server's Nexus
+                // the Nexus you walked in from can't be on a server that has no realm by this name: forget that guess
+                if (recent && prevIp != null && !prevIp.isEmpty() && prevServer != null && !prevServer.isEmpty()
+                        && !could.contains(prevServer) && prevServer.equals(known.get(prevIp))) known.remove(prevIp);
                 if (server == null) {
                     Set<String> was = maybe.get(ip);
                     if (was != null) {
@@ -108,7 +143,9 @@ final class ServerNames {
                         both.retainAll(could);
                         if (!both.isEmpty()) could = both;
                     }
-                    if (recent && prevServer != null && could.contains(prevServer)) could = java.util.Collections.singleton(prevServer);
+                    // 2.34.78: no "it's probably the server you came from" here. Realm names repeat across servers, and
+                    // that guess was then remembered for this address and the Nexus, so one wrong one never went away.
+                    // Only a name open on one server (or narrowed down over several visits to this address) counts.
                     if (could.size() == 1) {
                         server = could.iterator().next();
                         learn(ip, server);

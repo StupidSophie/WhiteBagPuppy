@@ -57,6 +57,23 @@ final class DungeonCalloutPanel extends JPanel {
         extras.add(check("Dust boost (db)", "callout.dust", false));
         add(row(extras));
         add(Box.createVerticalStrut(8));
+        // 2.34.78: which server to call. The pup can only work it out with the realm list, which is off for now
+        // (and its guesses could stick to the wrong server), so you can pick yours.
+        JPanel serverRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        serverRow.setOpaque(false);
+        serverRow.add(small("Your server"));
+        java.util.List<String> servers = new java.util.ArrayList<>();
+        servers.add(DungeonCallout.WORK_IT_OUT);
+        servers.addAll(java.util.Arrays.asList(DungeonCallout.SERVERS));
+        String pickedServer = settings.getProperty("callout.serverName", "").trim();
+        if (!pickedServer.isEmpty() && !servers.contains(pickedServer)) servers.add(pickedServer);
+        JComboBox<String> serverBox = SearchCombo.of(servers, pickedServer.isEmpty() ? DungeonCallout.WORK_IT_OUT : pickedServer,
+                v -> set("callout.serverName", v == null || v.equals(DungeonCallout.WORK_IT_OUT) ? "" : v.trim()));
+        serverBox.setPreferredSize(new Dimension(170, serverBox.getPreferredSize().height));
+        serverRow.add(serverBox);
+        serverRow.add(Pixel.note("Work it out knows the servers by their address; pick one only if it gets it wrong"));
+        add(row(serverRow));
+        add(Box.createVerticalStrut(8));
         JPanel modRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         modRow.setOpaque(false);
         modRow.add(check("Modifier calls (synd)", "callout.mods", true));

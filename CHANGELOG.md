@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.78
+
+- **Fixed:** the dungeon callout could keep calling the wrong server (like EUW while you were on USEast2). When a realm's name was open on more than one server, the pup guessed the server you came from and remembered that guess for the realm and the Nexus, so one wrong guess stuck to everything after it. It no longer guesses, and starts a fresh list of server addresses (the old server-ips.txt is left alone).
+- **The pup knows each server by its address:** it has the game's list of server addresses (from the RotMG-API documentation), so it knows the server as soon as you're in its Nexus, and realms and dungeons you go to from there are on the same server. If a server's address changes, it falls back to what it can work out.
+- **Pick your server for the callout:** Alerts > Dungeon callout has **Your server** next to the Server switch. Pick the server you're on and the call uses it; leave it on **Work it out** (the usual choice now) and the pup uses the server it found, or leaves the server out rather than guess.
+
 ## 2.34.77
 
 - **Sort your fight history:** Fights > History can now show the newest fights first (like before), your own best DPS (fights you weren't in go last), the longest fights or the biggest groups. Sorted another way, each fight shows its date instead of sitting under a day heading.
