@@ -1934,6 +1934,25 @@ public final class AllTests {
                 "on-shoot projectile keeps its trigger label");
         expect(shootTriggered != null && shootTriggered.bursts.isEmpty(),
                 "on-shoot proc is not counted as guaranteed ability-use damage");
+        String triggeredEnemyHit = "<Object><OnEnemyHitActivate><Activate type='0x124' scalingStat='ATT'>BulletCreate</Activate></OnEnemyHitActivate></Object>";
+        AbilityUseXml.Damage enemyHitTriggered = AbilityUseXml.fromXml(triggeredEnemyHit,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(enemyHitTriggered != null && enemyHitTriggered.triggeredBursts.size() == 1,
+                "OnEnemyHitActivate BulletCreate is retained as a separate triggered effect");
+        expectEq("OnEnemyHitActivate", enemyHitTriggered == null || enemyHitTriggered.triggeredBursts.isEmpty()
+                ? null : enemyHitTriggered.triggeredBursts.get(0).trigger,
+                "enemy-hit projectile keeps its trigger label");
+        String triggeredHex = "<Object><OnDetonateHexActivate minHex='2' maxHex='5'><Activate type='0x124'>BulletCreate</Activate></OnDetonateHexActivate></Object>";
+        AbilityUseXml.Damage hexTriggered = AbilityUseXml.fromXml(triggeredHex,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(hexTriggered != null && hexTriggered.triggeredBursts.size() == 1,
+                "OnDetonateHexActivate BulletCreate is retained as a separate triggered effect");
+        AbilityUseXml.Burst hexBurst = hexTriggered == null || hexTriggered.triggeredBursts.isEmpty()
+                ? null : hexTriggered.triggeredBursts.get(0).burst;
+        expectEq(2, hexBurst == null ? -1 : hexBurst.minHex,
+                "hex-detonation projectile retains its minimum hex threshold");
+        expectEq(5, hexBurst == null ? -1 : hexBurst.maxHex,
+                "hex-detonation projectile retains its maximum hex threshold");
         String triggeredPoison = "<Object><OnPlayerHitActivate scalingStat='MAXMP' statModScalingMin='300' "
                 + "impactDamage='100' totalDamage='200' duration='1' statModImpactDamage='15' statModDamage='50'>PoisonGrenade</OnPlayerHitActivate></Object>";
         AbilityUseXml.Damage poisonProc = AbilityUseXml.fromXml(triggeredPoison);
