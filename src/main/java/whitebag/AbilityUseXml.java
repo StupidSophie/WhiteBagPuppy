@@ -560,7 +560,7 @@ final class AbilityUseXml {
             if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)) continue;
             if (conditionalInTree(trigger)) continue;
             java.util.List<Element> effects = new java.util.ArrayList<>();
-            if ("PoisonGrenade".equals(trigger.getTextContent().trim())) effects.add(trigger);
+            if ("PoisonGrenade".equals(trigger.getTextContent().trim()) && trigger.getElementsByTagName("Activate").getLength() == 0) effects.add(trigger);
             org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
             for (int i = 0; i < activates.getLength(); i++) {
                 Node an = activates.item(i);
@@ -590,7 +590,7 @@ final class AbilityUseXml {
             if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)) continue;
             if (conditionalInTree(trigger)) continue;
             java.util.List<Element> effects = new java.util.ArrayList<>();
-            if ("DamageNova".equals(trigger.getTextContent().trim())) effects.add(trigger);
+            if ("DamageNova".equals(trigger.getTextContent().trim()) && trigger.getElementsByTagName("Activate").getLength() == 0) effects.add(trigger);
             org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
             for (int i = 0; i < activates.getLength(); i++) {
                 Node an = activates.item(i);
