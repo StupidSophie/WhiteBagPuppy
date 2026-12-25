@@ -151,9 +151,11 @@ final class WeaponDps {
         double rate = shotsPerSecond(dex, enchant.rate());
         double procDps = 0;
         for (WeaponProcXml.Proc proc : procs) procDps += proc.dps(att, wisdom, rate);
-        for (WeaponProcXml.Burst burst : bursts)
-            procDps += burst.dps(mult, masteryMultiplier, rate, def,
-                    scalingStatValue.applyAsInt(burst.scalingStat));
+        for (WeaponProcXml.Burst burst : bursts) {
+            int statValue = scalingStatValue.applyAsInt(burst.scalingStat);
+            if (!burst.scalingStat.isEmpty() && statValue < 0) continue;
+            procDps += burst.dps(mult, masteryMultiplier, rate, def, statValue);
+        }
         return perVolley * rate + procDps;
     }
 
@@ -174,9 +176,12 @@ final class WeaponDps {
             if (proc.bleeding) bleeding += proc.dps(att, wisdom, rate);
             else poison += proc.dps(att, wisdom, rate);
         }
-        for (WeaponProcXml.Burst burst : bursts) projectile += burst.dps(
-                attackMultiplier(att, exaltBonus, condition), masteryMultiplier, rate, def,
-                scalingStatValue.applyAsInt(burst.scalingStat));
+        for (WeaponProcXml.Burst burst : bursts) {
+            int statValue = scalingStatValue.applyAsInt(burst.scalingStat);
+            if (!burst.scalingStat.isEmpty() && statValue < 0) continue;
+            projectile += burst.dps(attackMultiplier(att, exaltBonus, condition),
+                    masteryMultiplier, rate, def, statValue);
+        }
         StringBuilder out = new StringBuilder();
         if (poison > 0) out.append(String.format(java.util.Locale.ROOT, "Poison proc +%.1f DPS", poison));
         if (bleeding > 0) {
