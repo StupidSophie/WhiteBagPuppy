@@ -93,6 +93,7 @@ final class AbilityUseXml {
         final float hexBase, hexPerStack, hexStackMultiplier, hexStatModBase, hexStatModStack;
         final java.util.List<Burst> bursts = new java.util.ArrayList<>();
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
+        int dashTrailDamage;
 
         Damage(String scalingStat, int statMin, float impact, float total, float duration,
                float statModDamage, float statModImpact, float hexBase, float hexPerStack,
@@ -210,6 +211,18 @@ final class AbilityUseXml {
                     number(e, "statModRadius", 0)));
         }
 
+        // Kensei Dash trail is declared only under StartUse; do not treat an
+        // unrelated Dash activation elsewhere in the item XML as damage.
+        Element startUse = firstChild(item, "StartUse");
+        Element dash = startUse == null ? null : firstChild(startUse, "Activate");
+        if (dash != null && "Dash".equals(dash.getTextContent().trim())) {
+            int damage = (int) number(dash, "damage", 0);
+            if (damage > 0) {
+                found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                found.dashTrailDamage = Math.max(found.dashTrailDamage, damage);
+            }
+        }
+
         Element ownProjectile = firstChild(item, "Projectile");
         int defaultShots = Math.max(1, childNumber(item, "NumProjectiles", 1));
         java.util.List<Burst> bursts = new java.util.ArrayList<>();
@@ -248,7 +261,7 @@ final class AbilityUseXml {
             if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             found.bursts.addAll(bursts);
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty()) ? found : null;
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -315,6 +328,7 @@ final class AbilityUseXml {
         merged.bursts.addAll(b.bursts);
         merged.lightning.addAll(a.lightning);
         merged.lightning.addAll(b.lightning);
+        merged.dashTrailDamage = Math.max(a.dashTrailDamage, b.dashTrailDamage);
         return merged;
     }
 
