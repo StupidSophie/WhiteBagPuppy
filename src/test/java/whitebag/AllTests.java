@@ -74,6 +74,7 @@ public final class AllTests {
         updateFeed();
         dungeonServer();
         realmServerNotSticky();
+        serverAddresses();
         guildShinies();
         fightHistoryExtras();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -375,6 +376,16 @@ public final class AllTests {
         expectEq(0, Account.guildShinies("miaushan", t, sent, shiny).size(), "each guildmate's shiny is sent once a session");
         t.ints.put(packets.data.enums.StatType.INVENTORY_1_STAT, 9003);
         expectEq(1, Account.guildShinies("Miaushan", t, sent, shiny).size(), "a newly worn shiny is sent");
+    }
+
+    static void serverAddresses() {
+        ServerNames.reset();
+        AttiFeed.setRealmsForTest(new String[0][]);
+        // Sophie's case: the pup said EUWest on USEast2. 54.209.152.223 is USEast2's own address.
+        expectEq("USEast2", ServerNames.arrived("54.209.152.223", "", "EUWest", true, true, null), "USEast2's Nexus by its address");
+        expectEq("USEast2", ServerNames.arrived("44.1.2.3", "54.209.152.223", "USEast2", true, false, "Djinn"), "a realm from that Nexus");
+        expectEq("USEast2", ServerNames.arrived("44.1.2.4", "44.1.2.3", "USEast2", true, false, null), "and a dungeon from the realm");
+        expectEq("EUWest", ServerNames.arrived("15.237.60.223", "", "USEast2", true, true, null), "changing to EUWest");
     }
 
     static void realmServerNotSticky() {
