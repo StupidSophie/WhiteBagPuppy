@@ -1924,6 +1924,16 @@ public final class AllTests {
         expectEq("OnPlayerAbilityActivate", abilityTriggered == null || abilityTriggered.triggeredBursts.isEmpty()
                 ? null : abilityTriggered.triggeredBursts.get(0).trigger,
                 "ability-triggered projectile keeps its trigger label");
+        String triggeredShoot = "<Object><OnPlayerShootActivate proc='0.25' cooldown='3'><Activate type='0x124' numShots='1' scalingStat='ATT'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        AbilityUseXml.Damage shootTriggered = AbilityUseXml.fromXml(triggeredShoot,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(shootTriggered != null && shootTriggered.triggeredBursts.size() == 1,
+                "OnPlayerShootActivate BulletCreate is retained as a separate triggered effect");
+        expectEq("OnPlayerShootActivate", shootTriggered == null || shootTriggered.triggeredBursts.isEmpty()
+                ? null : shootTriggered.triggeredBursts.get(0).trigger,
+                "on-shoot projectile keeps its trigger label");
+        expect(shootTriggered != null && shootTriggered.bursts.isEmpty(),
+                "on-shoot proc is not counted as guaranteed ability-use damage");
         String triggeredPoison = "<Object><OnPlayerHitActivate scalingStat='MAXMP' statModScalingMin='300' "
                 + "impactDamage='100' totalDamage='200' duration='1' statModImpactDamage='15' statModDamage='50'>PoisonGrenade</OnPlayerHitActivate></Object>";
         AbilityUseXml.Damage poisonProc = AbilityUseXml.fromXml(triggeredPoison);
