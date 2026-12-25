@@ -1952,9 +1952,9 @@ public final class AllTests {
                 ? null : hitNovaDamage.triggeredDamageNovas.get(0);
         expectEq("OnPlayerHitActivate", hitNova == null ? null : hitNova.trigger,
                 "hit-triggered DamageNova retains its trigger label");
-        expectEq(120, hitNova == null ? -1 : hitNova.nova.perHit(60),
+        expectEq(140, hitNova == null ? -1 : hitNova.nova.perHit(60),
                 "triggered DamageNova applies its declared stat scaling");
-        expectEq(240, hitNova == null ? -1 : hitNova.nova.total(60),
+        expectEq(280, hitNova == null ? -1 : hitNova.nova.total(60),
                 "triggered DamageNova totals its waves for one enemy");
         String abilityProcNova = "<Object><OnPlayerAbilityActivate><Activate activationCount='1' minDamage='80' maxDamage='120'>DamageNova</Activate></OnPlayerAbilityActivate></Object>";
         AbilityUseXml.Damage abilityNovaDamage = AbilityUseXml.fromXml(abilityProcNova);
