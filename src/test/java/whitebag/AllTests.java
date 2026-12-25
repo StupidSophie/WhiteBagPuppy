@@ -1506,7 +1506,10 @@ public final class AllTests {
         expect(Math.abs(bonus.max(0) - 1.20f) < 0.0001f, "projectile-specific maximum multiplier");
         expect(Math.abs(bonus.max(1) - 1.0f) < 0.0001f, "projectile-specific maximum does not leak to other shots");
         expect(Math.abs(bonus.rate() - 1.05f) < 0.0001f, "primary fire-rate multiplier");
-        expectEq(17, EnchantXml.scaleDamage(15, 1.10f, 1.025f), "enchantment range rounds before mastery, like the game");
+        expectEq(17, EnchantXml.scaleDamage(15, 1.10f, 1.025f), "enchantment range rounds before mastery, like the tooltip");
+        expectEq(104, EnchantXml.scaleShotDamage(100, 1.05f, 1.0f), "a live shot truncates 100 x 1.05f (104.99...) to 104, like the client");
+        expectEq(105, EnchantXml.scaleDamage(100, 1.05f, 1.0f), "while the calculator's range rounds it to 105, like the tooltip");
+        expectEq(136, EnchantXml.scaleShotDamage(100, 1.0f, 1.1f * 1.24f), "100 x 1.1 x 1.24 = 136.4 -> 136");
         EnchantXml.Bonus unknown = EnchantXml.fromXml(xml, "not an item code");
         expectEq(1.0f, unknown.min(0), "unreadable item data is neutral");
         expectEq(1.0f, unknown.max(0), "unknown enchantments are neutral");

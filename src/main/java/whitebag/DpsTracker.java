@@ -1003,8 +1003,8 @@ public class DpsTracker {
         // step decision tied to the original range so later shots stay in sync.
         float enchantMin = myWeaponEnchantBonus.min(proj);
         float enchantMax = myWeaponEnchantBonus.max(proj);
-        int scaledMin = EnchantXml.scaleDamage(min, enchantMin, myMasteryMultiplier);
-        int scaledMax = EnchantXml.scaleDamage(max, enchantMax, myMasteryMultiplier);
+        int scaledMin = EnchantXml.scaleShotDamage(min, enchantMin, myMasteryMultiplier);
+        int scaledMax = EnchantXml.scaleShotDamage(max, enchantMax, myMasteryMultiplier);
         int dmg = min != max && scaledMax > scaledMin
                 ? (int) (scaledMin + (rng.next() % (scaledMax - scaledMin))) : scaledMin;
         if (min != max && scaledMax <= scaledMin) rng.next();

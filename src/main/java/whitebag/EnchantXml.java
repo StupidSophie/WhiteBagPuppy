@@ -38,6 +38,15 @@ final class EnchantXml {
         return (int) (Math.round(base * enchantMultiplier) * masteryMultiplier);
     }
 
+    /**
+     * The same scaling as the game does it for a shot it fires: one float multiply and one truncation, no rounding
+     * (100 x 1.05f is 104.99..., so 104). The tooltip and the calculator round the enchanted range first
+     * ({@link #scaleDamage}); the live shot doesn't, and the live tracker has to match the shot (as RealmHound does).
+     */
+    static int scaleShotDamage(int base, float enchantMultiplier, float masteryMultiplier) {
+        return (int) ((base * enchantMultiplier) * masteryMultiplier);
+    }
+
     static void reset() { definitions = null; }
 
     static Bonus of(String itemData) {
