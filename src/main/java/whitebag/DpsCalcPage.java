@@ -151,7 +151,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             JLabel l = new JLabel("<html><b>" + esc(name(weapon.id)) + "</b><br>" + esc(weapon.damageText()) + "  ·  "
                     + String.format(Locale.ROOT, "%.2f", weapon.shotsPerSecond(d, weaponEnchant.rate())) + " shots a second"
                     + (weapon.procText(a, exalt, condition, wisdom, d, mastery, weaponEnchant, enemy,
-                    stat -> abilityStat(c, stat)).isEmpty() ? "" : "<br>" + esc(weapon.procText(a, exalt, condition, wisdom, d, mastery, weaponEnchant, enemy, stat -> abilityStat(c, stat)))) + "</html>");
+                    stat -> weaponProcStat(c, stat)).isEmpty() ? "" : "<br>" + esc(weapon.procText(a, exalt, condition, wisdom, d, mastery, weaponEnchant, enemy, stat -> weaponProcStat(c, stat)))) + "</html>");
             l.setFont(Cute.font(Font.PLAIN, 13));
             l.setForeground(Pixel.INK);
             row.add(l);
@@ -163,9 +163,9 @@ final class DpsCalcPage extends MoreTabs.Page {
             boolean mineShown = false;
             for (int x : DEFS) {
                 if (x == enemy) mineShown = true;
-                rows.add(new String[]{x == enemy ? x + "  (yours)" : String.valueOf(x), fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, wisdom, x, stat -> abilityStat(c, stat)))});
+                rows.add(new String[]{x == enemy ? x + "  (yours)" : String.valueOf(x), fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, wisdom, x, stat -> weaponProcStat(c, stat)))});
             }
-            if (!mineShown) rows.add(new String[]{enemy + "  (yours)", fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, wisdom, enemy, stat -> abilityStat(c, stat)))});
+            if (!mineShown) rows.add(new String[]{enemy + "  (yours)", fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, wisdom, enemy, stat -> weaponProcStat(c, stat)))});
             list.add(table(rows));
         }
         // Equipped ability: damage per activation, never guessed DPS.
@@ -322,7 +322,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             WeaponDps w = WeaponDps.of(e.getKey());
             if (w == null || (slot > 0 && w.slotType != slot) || (weapon != null && w.id == weapon.id)) continue;
             ranked.add(new Object[]{w, e.getValue(), w.dps(a, d, exalt, condition, mastery, new EnchantXml.Bonus(), wisdom, enemy,
-                    stat -> abilityStat(c, stat))});
+                    stat -> weaponProcStat(c, stat))});
         }
         ranked.sort((x, y) -> Double.compare((double) y[2], (double) x[2]));
         if (!ranked.isEmpty()) {
@@ -332,7 +332,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             List<String[]> rows = new ArrayList<>();
             rows.add(new String[]{"Weapon", "DPS", "vs yours", "Where"});
             double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, new EnchantXml.Bonus(), wisdom, enemy,
-                    stat -> abilityStat(c, stat));
+                    stat -> weaponProcStat(c, stat));
             for (int i = 0; i < Math.min(12, ranked.size()); i++) {
                 WeaponDps w = (WeaponDps) ranked.get(i)[0];
                 double v = (double) ranked.get(i)[2];
@@ -353,7 +353,7 @@ final class DpsCalcPage extends MoreTabs.Page {
                 if (!n.toLowerCase(Locale.ROOT).contains(q)) continue;
                 WeaponDps w = WeaponDps.of(id);
                 if (w == null) continue;
-                found.add(new Object[]{w, n, w.dps(a, d, exalt, condition, mastery, new EnchantXml.Bonus(), wisdom, enemy, stat -> abilityStat(c, stat))});
+                found.add(new Object[]{w, n, w.dps(a, d, exalt, condition, mastery, new EnchantXml.Bonus(), wisdom, enemy, stat -> weaponProcStat(c, stat))});
             }
             found.sort((x, y) -> Double.compare((double) y[2], (double) x[2]));
             if (found.isEmpty()) {
@@ -361,7 +361,7 @@ final class DpsCalcPage extends MoreTabs.Page {
             } else {
                 List<String[]> rows = new ArrayList<>();
                 rows.add(new String[]{"Weapon", "Damage", "DPS", "vs yours"});
-                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, new EnchantXml.Bonus(), wisdom, enemy, stat -> abilityStat(c, stat));
+                double base = weapon == null ? 0 : weapon.dps(a, d, exalt, condition, mastery, new EnchantXml.Bonus(), wisdom, enemy, stat -> weaponProcStat(c, stat));
                 for (int i = 0; i < Math.min(15, found.size()); i++) {
                     WeaponDps w = (WeaponDps) found.get(i)[0];
                     double v = (double) found.get(i)[2];
@@ -374,6 +374,11 @@ final class DpsCalcPage extends MoreTabs.Page {
                 }
             }
         }
+    }
+
+    private static int weaponProcStat(MeTracker.Thing c, String stat) {
+        if (stat == null || stat.trim().isEmpty()) return 0;
+        return c == null ? -1 : abilityStat(c, stat);
     }
 
     private static int abilityStat(MeTracker.Thing c, String stat) {
