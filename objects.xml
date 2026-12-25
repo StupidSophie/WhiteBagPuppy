@@ -1,0 +1,2941 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Objects>
+  <Object type="0xffff" id="OBJ_TYPE_MAX">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <Size>0</Size>
+  </Object>
+  <Object type="0x0700" id="Dungeon Portal">
+    <Class>Portal</Class>
+    <HelperDialog title="Dungeon Portals">Dungeons offer challenging encounters with generally stronger enemies and bosses. They reward higher-quality loot, with harder dungeons granting better rewards and valuable Stat Potions.</HelperDialog>
+    <IntergamePortal />
+    <Texture>
+      <File>lofiEnvironment</File>
+      <Index>0x7c</Index>
+    </Texture>
+  </Object>
+  <Object type="0x070f" id="Invisible Placeholder">
+    <Class>Character</Class>
+    <Texture>
+      <File>lofiChar8x8</File>
+      <Index>0xb5</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>0</Size>
+  </Object>
+  <Object type="0x0711" id="Trap">
+    <Class>Trap</Class>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <Size>-1</Size>
+    <Z>-0.2</Z>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x3cc0" id="Poison">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <Size>-1</Size>
+  </Object>
+  <Object type="0x0712" id="Nexus Portal">
+    <Class>Portal</Class>
+    <Size>80</Size>
+    <IntergamePortal />
+    <NexusPortal />
+    <SafeZonePortal />
+    <Texture>
+      <File>lofiChar216x16</File>
+      <Index>0x3f</Index>
+    </Texture>
+    <HelperDialog title="The Realm">Enter the Realm of the Mad God and begin your adventure. Defeat monsters, conquer Dungeons, teleport to other players, and claim valuable loot. Death is permanent, but you can return to safety at any time using your Escape to Nexus key ({0} by default). Clear enough enemies to close the portal and you may earn a one-way ticket to the almighty Oryx castle.</HelperDialog>
+  </Object>
+  <Object type="0x7f33" id="Cowardice Portal Maker 1">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>lofiEnvironment</File>
+      <Index>0xbf</Index>
+    </Texture>
+    <Size>0</Size>
+  </Object>
+  <Object type="0x7f38" id="Cowardice Portal Maker 2">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>lofiEnvironment</File>
+      <Index>0xcf</Index>
+    </Texture>
+    <Size>0</Size>
+  </Object>
+  <Object type="0x071c" id="Random Realm Portal">
+    <Class>Portal</Class>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <DungeonName>Random Realm</DungeonName>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x36</Index>
+    </Texture>
+  </Object>
+  <Object type="0x0720" id="Vault Portal">
+    <Class>Portal</Class>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <DungeonName>Vault</DungeonName>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0xf8</Index>
+    </Texture>
+    <HelperDialog title="The Vault">This is your home! Here you can store your personal items and will be safekept in your chest. Progress in your journey to unlock great means to empower your equipment.</HelperDialog>
+    <ShadowSize>0</ShadowSize>
+  </Object>
+  <Object type="0x075b" id="Arena Portal">
+    <Class>ArenaPortal</Class>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <Texture>
+      <File>lofiObjBig</File>
+      <Index>0xe9</Index>
+    </Texture>
+    <ShadowSize>0</ShadowSize>
+  </Object>
+  <Object type="0x7b80" id="Info Board Test">
+    <Class>InformationBoard</Class>
+    <Texture>
+      <File>lofiObj</File>
+      <Index>909</Index>
+    </Texture>
+    <HelperDialog title="Information board">Stay up to date with ongoing events and the latest news. Check here to see what is happening in the Realm.</HelperDialog>
+    <Static />
+  </Object>
+  <Object type="0x01c7" id="White Fountain">
+    <Class>GameObject</Class>
+    <Model>Tower</Model>
+    <Effect color="0x4165D5">Fountain</Effect>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x96</Index>
+    </Texture>
+  </Object>
+  <Object type="0x074f" id="Winter Fountain Frozen">
+    <Class>GameObject</Class>
+    <Model>Tower</Model>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x96</Index>
+    </Texture>
+    <ShadowSize>0</ShadowSize>
+  </Object>
+  <Object type="0x0ddb" id="Winter Fountain Snowy">
+    <Class>GameObject</Class>
+    <Model>Tower</Model>
+    <Effect color="0xF0F0FF">FountainSnowy</Effect>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x96</Index>
+    </Texture>
+  </Object>
+  <Object type="0x01f0" id="Fountain Placer Center">
+    <Class>Character</Class>
+    <Size>0</Size>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x96</Index>
+    </Texture>
+  </Object>
+  <Object type="0x060b" id="Fountain Placer Center Snowy">
+    <Class>Character</Class>
+    <Size>0</Size>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x96</Index>
+    </Texture>
+  </Object>
+  <Object type="0x01ef" id="Halloween Fountain">
+    <Class>GameObject</Class>
+    <Model>Tower</Model>
+    <Effect color="0x91121c">Fountain</Effect>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x162</Index>
+    </Texture>
+    <ShadowSize>0</ShadowSize>
+  </Object>
+  <Object type="0x01ca" id="Merchant">
+    <Class>Merchant</Class>
+    <Texture>
+      <File>lofiObj2</File>
+      <Index>0x77</Index>
+    </Texture>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x074e" id="Winter now">
+    <Class>Character</Class>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <Size>-1</Size>
+    <ShadowSize>0</ShadowSize>
+    <NoMiniMap />
+    <Effect color="0xFFFFFF" rate="4" life="3" lifeVariance=".25" speed="0" speedVariance=".5" size="5" rise="-.6" riseVariance=".1" rangeX="5" rangeY="5">CustomParticles</Effect>
+  </Object>
+  <Object type="0x0755" id="Charachter Changer Maker LF">
+    <Class>Character</Class>
+    <Size>0</Size>
+    <Texture>
+      <File>lofiChar8x8</File>
+      <Index>0x18</Index>
+    </Texture>
+  </Object>
+  <Object type="0x0756" id="Charachter Changer Maker">
+    <Class>Character</Class>
+    <Size>0</Size>
+    <Texture>
+      <File>lofiChar8x8</File>
+      <Index>0x08</Index>
+    </Texture>
+  </Object>
+  <Object type="0x072f" id="Guild Hall Portal">
+    <Class>GuildHallPortal</Class>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <DungeonName>Guild Hall</DungeonName>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x54</Index>
+    </Texture>
+    <ShadowSize>0</ShadowSize>
+    <HelperDialog title="Guild hall">Here you can meet your fellow guildmates, if you have enlisted in a guild of course. Try chatting with the friendly Guill, or even asking him for 'potions'!</HelperDialog>
+  </Object>
+  <Object type="0x0736" id="Guild Hall Upgrade 1">
+    <DisplayId>Guild Hall Upgrade</DisplayId>
+    <Class>GuildMerchant</Class>
+    <Price>10000</Price>
+    <GuildItem>GuildHallUpgrade</GuildItem>
+    <GuildItemParam>Guild Hall 2</GuildItemParam>
+    <Description>This will make your Guild Hall larger and more attractive. This takes effect immediately after purchase.</Description>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x98</Index>
+    </Texture>
+    <OccupySquare />
+    <Static />
+  </Object>
+  <Object type="0x0737" id="Guild Hall Upgrade 2">
+    <DisplayId>Guild Hall Upgrade</DisplayId>
+    <Class>GuildMerchant</Class>
+    <Price>100000</Price>
+    <GuildItem>GuildHallUpgrade</GuildItem>
+    <GuildItemParam>Guild Hall 3</GuildItemParam>
+    <Description>This will make your Guild Hall larger and more attractive. This takes effect immediately after purchase.</Description>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x98</Index>
+    </Texture>
+    <OccupySquare />
+    <Static />
+  </Object>
+  <Object type="0x0738" id="Guild Hall Upgrade 3">
+    <DisplayId>Guild Hall Upgrade</DisplayId>
+    <Class>GuildMerchant</Class>
+    <Price>250000</Price>
+    <GuildItem>GuildHallUpgrade</GuildItem>
+    <GuildItemParam>Guild Hall 4</GuildItemParam>
+    <Description>This will make your Guild Hall larger and more attractive. This takes effect immediately after purchase.</Description>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x98</Index>
+    </Texture>
+    <OccupySquare />
+    <Static />
+  </Object>
+  <Object type="0x0749" id="G Door Opener">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <Size>-1</Size>
+    <Sound id="0">monster/traps_death</Sound>
+  </Object>
+  <Object type="0x073a" id="Cube">
+    <Class>GameObject</Class>
+    <Model>Cube</Model>
+  </Object>
+  <Object type="0x073b" id="Big Cube">
+    <Class>GameObject</Class>
+    <Model>Big Cube</Model>
+  </Object>
+  <Object type="0x073c" id="Ico">
+    <Class>GameObject</Class>
+    <Model>Ico</Model>
+  </Object>
+  <Object type="0x073d" id="Octa">
+    <Class>GameObject</Class>
+    <Model>Octa</Model>
+  </Object>
+  <Object type="0x073e" id="Pyramid">
+    <Class>GameObject</Class>
+    <Model>Pyramid</Model>
+  </Object>
+  <Object type="0x073f" id="Tetra">
+    <Class>GameObject</Class>
+    <Model>Tetra</Model>
+  </Object>
+  <Object type="0x0740" id="Dodec">
+    <Class>GameObject</Class>
+    <Model>Dodec</Model>
+  </Object>
+  <Object type="0x0750" id="Cloth Bazaar Portal">
+    <Class>Portal</Class>
+    <DungeonName>Cloth Bazaar</DungeonName>
+    <DisplayId>Grand Bazaar</DisplayId>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <Texture>
+      <File>grandBazaarObjects16x16</File>
+      <Index>0x230</Index>
+    </Texture>
+    <Animation prob="1" period="0">
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x230</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x231</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x232</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x233</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x234</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x235</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x236</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x237</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x238</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x239</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x23a</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>grandBazaarObjects16x16</File>
+          <Index>0x23b</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+    <HelperDialog title="The Grand Bazaar">Colorful wares, useful and pretty! You can also use the Shop menu to see a full catalogue and latest discounts.</HelperDialog>
+  </Object>
+  <Object type="0x0751" id="Cloth Bazaar Portal Maker">
+    <Class>Character</Class>
+    <Size>0</Size>
+    <Texture>
+      <File>lofiEnvironment2</File>
+      <Index>0x36</Index>
+    </Texture>
+  </Object>
+  <Object type="0x0753" id="Pet Yard Portal">
+    <Class>Portal</Class>
+    <DungeonName>Pet Yard</DungeonName>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x0d</Index>
+    </Texture>
+    <DisplayId>{objects.Pet_Yard_Portal}</DisplayId>
+    <HelperDialog title="The Pet Yard">Hatch Eggs into Pets here at the Pet Yard and raise them into powerful companions. Eggs drop from enemies across the Realm and Dungeons. Speak with the Yard Caretaker to learn more.</HelperDialog>
+    <Size>100</Size>
+    <ShadowSize>100</ShadowSize>
+  </Object>
+  <Object type="0x0754" id="Pet Upgrader">
+    <Class>PetUpgrader</Class>
+    <Texture>
+      <File>lofiObj2</File>
+      <Index>0xfb</Index>
+    </Texture>
+    <Size>-1</Size>
+    <ShadowSize>0</ShadowSize>
+  </Object>
+  <Object type="0x0511" id="Mystery Box">
+    <Class>MysteryBoxGround</Class>
+    <Texture>
+      <File>lofiObj2</File>
+      <Index>0x0f</Index>
+    </Texture>
+  </Object>
+  <Object type="0x222b" id="Mystery Box Ground Object">
+    <Class>MysteryBoxGround</Class>
+    <HelperDialog title="The Shop">Browse a selection of items, from useful upgrades to cosmetics. Check the Shop to see what's currently available.</HelperDialog>
+    <NoMiniMap />
+    <ShadowSize>0</ShadowSize>
+    <Size>-1</Size>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x494</Index>
+    </Texture>
+  </Object>
+  <Object type="0x222c" id="mb shopkeep1">
+    <DisplayId>Mystery Box Shop</DisplayId>
+    <Class>Merchant</Class>
+    <ShadowSize>50</ShadowSize>
+    <Size>80</Size>
+    <Texture>
+      <File>lofiObjBig</File>
+      <Index>0x153</Index>
+    </Texture>
+  </Object>
+  <Object type="0x222d" id="mb shopkeep2">
+    <DisplayId>Mystery Box Shop</DisplayId>
+    <Class>Merchant</Class>
+    <ShadowSize>50</ShadowSize>
+    <Size>80</Size>
+    <Texture>
+      <File>lofiObjBig</File>
+      <Index>0x154</Index>
+    </Texture>
+  </Object>
+  <Object type="0x22f0" id="Fortune Ground Object">
+    <Class>FortuneGround</Class>
+    <NoMiniMap />
+    <ShadowSize>0</ShadowSize>
+    <Size>-1</Size>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x494</Index>
+    </Texture>
+  </Object>
+  <Object type="0x22f1" id="ft shopkeep">
+    <DisplayId>The Alchemist</DisplayId>
+    <Class>GameObject</Class>
+    <ShadowSize>50</ShadowSize>
+    <Size>100</Size>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x4f5</Index>
+    </Texture>
+  </Object>
+  <Object type="0x1757" id="ft Vases with rug">
+    <Class>GameObject</Class>
+    <ShowName />
+    <Size>100</Size>
+    <Texture>
+      <File>lofiCharBig</File>
+      <Index>0x170</Index>
+    </Texture>
+  </Object>
+  <Object type="0x1758" id="ft Vases">
+    <Class>GameObject</Class>
+    <ShowName />
+    <Size>100</Size>
+    <Texture>
+      <File>lofiCharBig</File>
+      <Index>0x171</Index>
+    </Texture>
+  </Object>
+  <Object type="0x175A" id="Daily Login Rewards">
+    <Class>DailyLoginRewards</Class>
+    <DisplayId>Login Seer</DisplayId>
+    <ShadowSize>50</ShadowSize>
+    <Size>120</Size>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x4Fa</Index>
+    </Texture>
+  </Object>
+  <Object type="0x175B" id="Daily Login Rewards Inv Object">
+    <Class>DailyLoginRewards</Class>
+    <HelperDialog title="The Login Seer">Visit the Login Seer each day to claim your daily rewards. The more you return, the more you earn.</HelperDialog>
+    <ShadowSize>0</ShadowSize>
+    <Size>-1</Size>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x175C" id="Daily Login Portal">
+    <Class>Portal</Class>
+    <DungeonName>Daily Login Room</DungeonName>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x4f7</Index>
+    </Texture>
+    <Animation prob="1" period=".8">
+      <Frame time="0.4">
+        <Texture>
+          <File>lofiObj3</File>
+          <Index>0x4f7</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.4">
+        <Texture>
+          <File>lofiObj3</File>
+          <Index>0x4f8</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+  </Object>
+  <Object type="0x1754" id="Quest Rewards">
+    <Class>QuestRewards</Class>
+    <DisplayId>The Tinkerer</DisplayId>
+    <ShadowSize>50</ShadowSize>
+    <Size>120</Size>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x4F6</Index>
+    </Texture>
+  </Object>
+  <Object type="0x1755" id="Quest Rewards Inv Object">
+    <Class>QuestRewards</Class>
+    <HelperDialog title="The Tinkerer" radius="4">Bring quest items to the Tinkerer to receive special potions and chests. Marks dropped from Dungeon bosses are especially valuable to him.</HelperDialog>
+    <ShadowSize>0</ShadowSize>
+    <Size>-1</Size>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x1756" id="Daily Quest Portal">
+    <DisplayId>Daily Quest Room</DisplayId>
+    <Class>Portal</Class>
+    <IntergamePortal />
+    <SafeZonePortal />
+    <DungeonName>Daily Quest Room</DungeonName>
+    <HelperDialog title="Daily Quests" radius="4">Earn rewards just by playing. Don't forget to visit the Login Seer each day! You can also bring quest items to the Tinkerer to get special potions and chests. He loves Marks dropped from Dungeon bosses more than anything!</HelperDialog>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x4f7</Index>
+    </Texture>
+    <Animation prob="1" period=".8">
+      <Frame time="0.4">
+        <Texture>
+          <File>lofiObj3</File>
+          <Index>0x4f7</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.4">
+        <Texture>
+          <File>lofiObj3</File>
+          <Index>0x4f8</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+  </Object>
+  <Object type="0x9bca" id="New DPS TG 0">
+    <DisplayId>DPS Guill 0</DisplayId>
+    <Class>InteractiveInfoObject</Class>
+    <Group>DPSDummies</Group>
+    <Enemy />
+    <Exp>195</Exp>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x97</Index>
+    </Texture>
+    <Size>100</Size>
+    <MaxHitPoints>1000000</MaxHitPoints>
+    <ShadowSize>50</ShadowSize>
+    <AlwaysPositiveHealth />
+    <InteractInfo distance="2" title="DPS Dummy 0 Def" text="This DPS dummy has 0 defense. Say 'Start' or 'Ready' to start a 5 second vulnerability period. The dummy will then heal to show you the amount of damage you did in that time!" />
+    <NoMiniMap />
+  </Object>
+  <Object type="0x9bcb" id="New DPS TG 15">
+    <DisplayId>DPS Guill 15</DisplayId>
+    <Class>InteractiveInfoObject</Class>
+    <Group>DPSDummies</Group>
+    <Enemy />
+    <Exp>130</Exp>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x97</Index>
+    </Texture>
+    <Size>120</Size>
+    <MaxHitPoints>1000000</MaxHitPoints>
+    <InteractInfo distance="2" title="DPS Dummy 15 Def" text="This DPS dummy has 15 defense. Say 'Start' or 'Ready' to start a 5 second vulnerability period. The dummy will then heal to show you the amount of damage you did in that time!" />
+    <ShadowSize>50</ShadowSize>
+    <Defense>15</Defense>
+    <AlwaysPositiveHealth />
+    <NoMiniMap />
+  </Object>
+  <Object type="0x9bcc" id="New DPS TG 50">
+    <DisplayId>DPS Guill 50</DisplayId>
+    <Class>InteractiveInfoObject</Class>
+    <Group>DPSDummies</Group>
+    <Enemy />
+    <Exp>195</Exp>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x97</Index>
+    </Texture>
+    <Size>140</Size>
+    <MaxHitPoints>1000000</MaxHitPoints>
+    <InteractInfo distance="2" title="DPS Dummy 50 Def" text="This DPS dummy has 50 defense. Say 'Start' or 'Ready' to start a 5 second vulnerability period. The dummy will then heal to show you the amount of damage you did in that time!" />
+    <ShadowSize>50</ShadowSize>
+    <Defense>50</Defense>
+    <AlwaysPositiveHealth />
+    <NoMiniMap />
+  </Object>
+  <Object type="0xaf00" id="New DPS TG Fourth">
+    <DisplayId>DPS Guill 50</DisplayId>
+    <Class>InteractiveInfoObject</Class>
+    <Group>DPSDummies</Group>
+    <Enemy />
+    <Exp>195</Exp>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x97</Index>
+    </Texture>
+    <Size>120</Size>
+    <MaxHitPoints>1000000</MaxHitPoints>
+    <InteractInfo distance="2" title="DPS Dummy 25%" text="This DPS dummy takes 25% less damage. Say 'Start' or 'Ready' to start a 5 second vulnerability period. The dummy will then heal to show you the amount of damage you did in that time!" />
+    <ShadowSize>50</ShadowSize>
+    <Defense>50</Defense>
+    <AlwaysPositiveHealth />
+    <NoMiniMap />
+    <Block />
+  </Object>
+  <Object type="0xaf01" id="New DPS TG Half">
+    <DisplayId>DPS Guill 50</DisplayId>
+    <Class>InteractiveInfoObject</Class>
+    <Group>DPSDummies</Group>
+    <Enemy />
+    <Exp>195</Exp>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x97</Index>
+    </Texture>
+    <Size>140</Size>
+    <MaxHitPoints>1000000</MaxHitPoints>
+    <InteractInfo distance="2" title="DPS Dummy 50%" text="This DPS dummy takes 50% less damage. Say 'Start' or 'Ready' to start a 5 second vulnerability period. The dummy will then heal to show you the amount of damage you did in that time!" />
+    <ShadowSize>50</ShadowSize>
+    <Defense>50</Defense>
+    <AlwaysPositiveHealth />
+    <NoMiniMap />
+    <Block />
+  </Object>
+  <Object type="0x9bcd" id="New DPS TG Speaker">
+    <DisplayId>DPS Tester</DisplayId>
+    <Class>Character</Class>
+    <Texture>
+      <File>lofiEnvironment3</File>
+      <Index>0x97</Index>
+    </Texture>
+    <Size>0</Size>
+    <ShadowSize>0</ShadowSize>
+    <NoMiniMap />
+  </Object>
+  <Object id="Nexus Guill" type="0xbf01">
+    <DisplayId>Guill</DisplayId>
+    <Class>Character</Class>
+    <AnimatedTexture>
+      <File>d3Chars8x8rEmbed</File>
+      <Index>17</Index>
+    </AnimatedTexture>
+    <NoMiniMap />
+    <Size>140</Size>
+  </Object>
+  <Object id="Nexus Tinkerer" type="0xbf02">
+    <DisplayId>The Tinkerer</DisplayId>
+    <Class>Character</Class>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x4F6</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>140</Size>
+  </Object>
+  <Object id="Nexus Seer" type="0xbf03">
+    <DisplayId>Login Seer</DisplayId>
+    <Class>Character</Class>
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x4Fa</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>140</Size>
+  </Object>
+  <Object id="Nexus Blacksmith" type="0xbf04">
+    <DisplayId>The Blacksmith</DisplayId>
+    <Class>Character</Class>
+    <Texture>
+      <File>d3LofiObjBigEmbed</File>
+      <Index>0x15</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>140</Size>
+  </Object>
+  <Object id="Nexus Enchanter" type="0xbf05">
+    <DisplayId>The Enchanter</DisplayId>
+    <Class>Character</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>0</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>140</Size>
+  </Object>
+  <Object id="Nexus Caretaker" type="0xbf06">
+    <DisplayId>Yard Caretaker</DisplayId>
+    <Class>Character</Class>
+    <Texture>
+      <File>lofiObjBig</File>
+      <Index>0xe0</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>140</Size>
+  </Object>
+  <Object id="Nexus Cafe Owner" type="0x9b9a">
+    <DisplayId>The Cafe Owner</DisplayId>
+    <Class>Character</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>0</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>100</Size>
+  </Object>
+  <Object id="Nexus Cafe Puddle Telegraph" type="0x9b9f">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>0</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>1</Size>
+  </Object>
+  <Object id="Nexus Cafe Minigame Target" type="0x9b9b">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>0</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>30</Size>
+  </Object>
+  <Object id="Nexus Cafe TP" type="0x9b9c">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>0</Index>
+    </Texture>
+    <NoMiniMap />
+    <Size>1</Size>
+  </Object>
+  <Object id="Nexus Cafe Puddle" type="0x9b9d">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects32x32</File>
+      <Index>73</Index>
+    </Texture>
+    <DrawOnGround />
+    <NoMiniMap />
+    <Size>50</Size>
+  </Object>
+  <Object id="Nexus Wood Wall" type="0x9ba2">
+    <Class>Wall</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>506</Index>
+    </Texture>
+    <Top>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>507</Index>
+      </Texture>
+    </Top>
+    <Static />
+    <FullOccupy />
+    <OccupySquare />
+    <EnemyOccupySquare />
+  </Object>
+  <Object id="Nexus White Wall" type="0x9ba3">
+    <Class>Wall</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>508</Index>
+    </Texture>
+    <Top>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>509</Index>
+      </Texture>
+    </Top>
+    <Static />
+    <FullOccupy />
+    <OccupySquare />
+    <EnemyOccupySquare />
+  </Object>
+  <Object id="Nexus Small Mush" type="0x9bbc">
+    <Class>GameObject</Class>
+    <RandomTexture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>534</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>535</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>536</Index>
+      </Texture>
+    </RandomTexture>
+    <Size>100</Size>
+    <Static />
+  </Object>
+  <Object id="Nexus Mush" type="0x9bbd">
+    <Class>GameObject</Class>
+    <RandomTexture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>537</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>538</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>539</Index>
+      </Texture>
+    </RandomTexture>
+    <Size>100</Size>
+    <Static />
+  </Object>
+  <Object id="Nexus Small Tree" type="0x9bbe">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>540</Index>
+    </Texture>
+    <Size>100</Size>
+    <Static />
+  </Object>
+  <Object id="Nexus Small Bush" type="0x9bbf">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects8x8</File>
+      <Index>541</Index>
+    </Texture>
+    <Size>100</Size>
+    <Static />
+  </Object>
+  <Object id="Nexus Grass Object" type="0x9bc0">
+    <Class>GameObject</Class>
+    <RandomTexture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>542</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>543</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>544</Index>
+      </Texture>
+    </RandomTexture>
+    <Size>100</Size>
+    <Static />
+  </Object>
+  <Object id="Nexus Tree" type="0x9bc1">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects16x16</File>
+      <Index>422</Index>
+    </Texture>
+    <Size>100</Size>
+    <Static />
+  </Object>
+  <Object id="Nexus Bush" type="0x9bc2">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects16x16</File>
+      <Index>423</Index>
+    </Texture>
+    <Size>100</Size>
+    <Static />
+  </Object>
+  <Object id="Nexus Cloud" type="0x9bc3">
+    <Class>GameObject</Class>
+    <RandomTexture>
+      <Texture>
+        <File>nexusObjects16x16</File>
+        <Index>424</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects16x16</File>
+        <Index>425</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects16x16</File>
+        <Index>426</Index>
+      </Texture>
+    </RandomTexture>
+    <Size>100</Size>
+    <Static />
+    <DrawOnGround />
+  </Object>
+  <Object id="Nexus Small Cloud" type="0x9bc4">
+    <Class>GameObject</Class>
+    <RandomTexture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>545</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>546</Index>
+      </Texture>
+      <Texture>
+        <File>nexusObjects8x8</File>
+        <Index>547</Index>
+      </Texture>
+    </RandomTexture>
+    <Size>100</Size>
+    <Static />
+    <DrawOnGround />
+  </Object>
+  <Object id="Nexus Oryxmas Tree" type="0x9bc9">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>nexusObjects32x32</File>
+      <Index>34</Index>
+    </Texture>
+    <Size>100</Size>
+    <Static />
+    <DrawOnGround />
+  </Object>
+  <Object id="Nexus Tiramisu" type="0x9bce">
+    <DisplayId>Hostess Tiramisu</DisplayId>
+    <Class>Character</Class>
+    <AnimatedTexture>
+      <File>playerskins16</File>
+      <Index>604</Index>
+    </AnimatedTexture>
+    <NoMiniMap />
+    <Size>100</Size>
+    <Block />
+  </Object>
+  <Object type="0xbb34" id="Nexus Tiramisu Food Dropper">
+    <DisplayId>Tiramisu's Gift</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <AlwaysPositiveHealth />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x83a</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <HitSound>monster/rocks_hit</HitSound>
+    <DeathSound>monster/rocks_death</DeathSound>
+    <Defense>0</Defense>
+    <Size>1</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xbb35" id="Nexus Tiramisu Skin Dropper">
+    <DisplayId>Tiramisu's Gift</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <AlwaysPositiveHealth />
+    <Texture>
+      <File>santaWorkshopObjects8x8</File>
+      <Index>0x5b</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <HitSound>monster/rocks_hit</HitSound>
+    <DeathSound>monster/rocks_death</DeathSound>
+    <Defense>0</Defense>
+    <Size>1</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x22f2" id="Beginner Quest Chest">
+    <DisplayId>Beginner Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x19d</Index>
+    </Texture>
+    <MaxHitPoints>1250</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>10000</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x0d8d" id="Standard Quest Chest">
+    <DisplayId>Standard Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d3LofiObjEmbed</File>
+      <Index>0x11</Index>
+    </Texture>
+    <MaxHitPoints>2000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>20000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x0d8f" id="Mighty Quest Chest">
+    <DisplayId>Mighty Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d3LofiObjEmbed</File>
+      <Index>0x13</Index>
+    </Texture>
+    <MaxHitPoints>3750</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>40000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x22f3" id="Honeyed Epic Quest Chest">
+    <DisplayId>Honeyed Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x16f</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x22fb" id="Marble Epic Quest Chest">
+    <DisplayId>Marble Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1a8</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x22fc" id="Cultish Epic Quest Chest">
+    <DisplayId>Cultish Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1ac</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x22fd" id="Voided Epic Quest Chest">
+    <DisplayId>Voided Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1aa</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x22fe" id="Legacy Royal Epic Quest Chest">
+    <DisplayId>Royal Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1ae</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3975" id="Royal Epic Quest Chest">
+    <DisplayId>Royal Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>oryxHordeObjects8x8</File>
+      <Index>0x19a</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x22ff" id="Crystallized Epic Quest Chest">
+    <DisplayId>Crystallized Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x19f</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xc181" id="Steampunk Epic Quest Chest">
+    <DisplayId>Steampunk Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>steamworksObjects8x8</File>
+      <Index>760</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x5005" id="Moonlit Epic Quest Chest">
+    <DisplayId>Moonlit Epic Quest Chest</DisplayId>
+    <Enemy />
+    <Class>Character</Class>
+    <Texture>
+      <File>moonlightVillageObjects8x8</File>
+      <Index>538</Index>
+    </Texture>
+    <Size>140</Size>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x5cfa" id="Spectral Epic Quest Chest">
+    <DisplayId>Spectral Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>specPenObjects8x8</File>
+      <Index>119</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x1495" id="Citadel Epic Quest Chest">
+    <DisplayId>Citadel Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>iceCitadelObjects8x8</File>
+      <Index>267</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x8f0a" id="Primordial Epic Quest Chest">
+    <DisplayId>Primordial Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>fungalCavernObjects8x8</File>
+      <Index>152</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xdbc6" id="Alien Quest Chest">
+    <DisplayId>Alien Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>alienInvasionObjects8x8</File>
+      <Index>655</Index>
+    </Texture>
+    <MaxHitPoints>3750</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>40000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72c7" id="Fungal Cavern Guild Chest">
+    <DisplayId>Fungal Cavern Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72c9" id="Tomb Guild Chest">
+    <DisplayId>Tomb Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72cb" id="Nest Guild Chest">
+    <DisplayId>Nest Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72DE" id="Advanced Nest Guild Chest">
+    <DisplayId>Plagued Nest Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72cd" id="LOD Guild Chest">
+    <DisplayId>LOD Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72cf" id="Ocean Trench Guild Chest">
+    <DisplayId>Ocean Trench Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72d1" id="Haunted Cemetery Guild Chest">
+    <DisplayId>Haunted Cemetery Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72d3" id="Lost Halls Guild Chest">
+    <DisplayId>Lost Halls Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72d5" id="Shatters Guild Chest">
+    <DisplayId>Shatters Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72d7" id="Mountain Temple Guild Chest">
+    <DisplayId>Mountain Temple Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72d9" id="Secluded Thicket Guild Chest">
+    <DisplayId>Secluded Thicket Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x72db" id="Parasite Chambers Guild Chest">
+    <DisplayId>Parasite Chambers Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3925" id="Sulfurous Wetlands Guild Chest">
+    <DisplayId>Sulfurous Wetlands Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x64c6" id="Guild Present Chest">
+    <DisplayId>Guild Present Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <RandomTexture>
+      <Texture>
+        <File>santaWorkshopObjects16x16</File>
+        <Index>0x1e</Index>
+      </Texture>
+      <Texture>
+        <File>santaWorkshopObjects16x16</File>
+        <Index>0x2e</Index>
+      </Texture>
+      <Texture>
+        <File>santaWorkshopObjects16x16</File>
+        <Index>0x3e</Index>
+      </Texture>
+    </RandomTexture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x7412" id="Nexus Anchor">
+    <Class>Character</Class>
+    <NoMiniMap />
+    <Texture>
+      <File>lofiInterfaceBig</File>
+      <Index>6</Index>
+    </Texture>
+    <AltTexture id="1">
+      <Texture>
+        <File>invisible</File>
+        <Index>0</Index>
+      </Texture>
+    </AltTexture>
+    <Size>0</Size>
+    <Presentation>
+      <Style id="SetAlt1">
+        <StyleStep altTextureId="1">SetAltTexture</StyleStep>
+      </Style>
+    </Presentation>
+  </Object>
+  <Object type="0x7413" id="Nexus Chinese Dragon">
+    <Class>Character</Class>
+    <AnimatedTexture>
+      <File>petsDivine</File>
+      <Index>37</Index>
+    </AnimatedTexture>
+    <Size>120</Size>
+    <ShadowSize>60</ShadowSize>
+    <Z>0.8</Z>
+    <Flying />
+  </Object>
+  <Object type="0x7414" id="Nexus Paper Lantern">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>d3LofiObjEmbed16</File>
+      <Index>0x2a</Index>
+    </Texture>
+    <Animation prob="0.2" period="10" periodJitter="5">
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x29</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x2a</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x29</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x2a</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x29</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+    <Animation prob="0.2" period="35" periodJitter="10">
+      <Frame time="0.3">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x29</Index>
+        </Texture>
+      </Frame>
+      <Frame time="1.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x28</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x29</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+    <Size>80</Size>
+    <ShadowSize>180</ShadowSize>
+    <ShadowColor>0xff8271</ShadowColor>
+    <Z>0.5</Z>
+    <Flying />
+  </Object>
+  <Object type="0x7415" id="Nexus Paper Lantern Small">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>d3LofiObjEmbed16</File>
+      <Index>0x22</Index>
+    </Texture>
+    <Animation prob="0.2" period="10" periodJitter="5">
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x21</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x22</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x21</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x22</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x21</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+    <Animation prob="0.2" period="35" periodJitter="10">
+      <Frame time="0.3">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x21</Index>
+        </Texture>
+      </Frame>
+      <Frame time="1.2">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x20</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>d3LofiObjEmbed16</File>
+          <Index>0x21</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+    <Size>80</Size>
+    <ShadowSize>100</ShadowSize>
+    <ShadowColor>0xff8271</ShadowColor>
+    <Z>0.4</Z>
+    <Flying />
+  </Object>
+  <Object type="0x1565" id="Dwarf Miner">
+    <Color>0x00FFFF</Color>
+    <Class>Character</Class>
+    <DisplayId>Dwarf Miner</DisplayId>
+    <ShadowSize>50</ShadowSize>
+    <Size>120</Size>
+    <AnimatedTexture>
+      <File>chars16x8rEncounters</File>
+      <Index>2</Index>
+    </AnimatedTexture>
+  </Object>
+  <Object type="0x1566" id="Dwarf Guard">
+    <Color>0x00FFFF</Color>
+    <Class>Character</Class>
+    <DisplayId>Dwarf Guard</DisplayId>
+    <ShadowSize>50</ShadowSize>
+    <Size>120</Size>
+    <AnimatedTexture>
+      <File>playerskins</File>
+      <Index>213</Index>
+    </AnimatedTexture>
+  </Object>
+  <Object type="0x1567" id="Dwarf Majesty">
+    <Color>0x00FFFF</Color>
+    <Class>Character</Class>
+    <DisplayId>Dwarf Majesty</DisplayId>
+    <ShadowSize>50</ShadowSize>
+    <Size>120</Size>
+    <AnimatedTexture>
+      <File>chars8x8rLow1</File>
+      <Index>0x16</Index>
+    </AnimatedTexture>
+  </Object>
+  <Object type="0x1568" id="Dwarf Advisor">
+    <Color>0x00FFFF</Color>
+    <Class>Character</Class>
+    <DisplayId>Dwarf Advisor</DisplayId>
+    <ShadowSize>50</ShadowSize>
+    <Size>120</Size>
+    <AnimatedTexture>
+      <File>chars8x8rLow1</File>
+      <Index>0x13</Index>
+    </AnimatedTexture>
+  </Object>
+  <Object type="0xb4af" id="Wall of Fame">
+    <Class>WallOfFame</Class>
+    <HelperDialog title="The Wall of Fame" radius="5">Names etched here will stand the test of time. The Wall of Fame honors those who have supported the Realm and secured their place in its history.</HelperDialog>
+    <Model>Statue</Model>
+    <NoTexture />
+  </Object>
+  <Object type="0x7e94" id="Blacksmith">
+    <DisplayId>The Blacksmith</DisplayId>
+    <Class>Character</Class>
+    <ShadowSize>50</ShadowSize>
+    <Size>100</Size>
+    <Texture>
+      <File>d3LofiObjBigEmbed</File>
+      <Index>0x15</Index>
+    </Texture>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x7e95" id="Blacksmith Inv Object">
+    <Class>Blacksmith</Class>
+    <Size>-1</Size>
+    <ShadowSize>0</ShadowSize>
+    <Texture>
+      <File>d3LofiObjBigEmbed</File>
+      <Index>0x15</Index>
+    </Texture>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x7e96" id="Blacksmith Magic Anvil">
+    <Class>Blacksmith</Class>
+    <ShadowSize>50</ShadowSize>
+    <Size>100</Size>
+    <Texture>
+      <File>d3LofiObjBigEmbed</File>
+      <Index>0x16</Index>
+    </Texture>
+    <Animation prob="0.8" period="0">
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjBigEmbed</File>
+          <Index>0x16</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjBigEmbed</File>
+          <Index>0x17</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjBigEmbed</File>
+          <Index>0x18</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.2">
+        <Texture>
+          <File>d3LofiObjBigEmbed</File>
+          <Index>0x19</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+    <HelperDialog title="The Blacksmith" radius="5">The Blacksmith forges new items by dismantling others. Unlock new recipes using Blueprints found across the Realm.</HelperDialog>
+  </Object>
+  <Object type="0x7e97" id="Blacksmith Rack 1">
+    <Class>GameObject</Class>
+    <ShadowSize>50</ShadowSize>
+    <Size>100</Size>
+    <Texture>
+      <File>d3LofiObjBigEmbed</File>
+      <Index>0x1a</Index>
+    </Texture>
+  </Object>
+  <Object type="0x7e98" id="Blacksmith Rack 2">
+    <Class>GameObject</Class>
+    <ShadowSize>50</ShadowSize>
+    <Size>100</Size>
+    <Texture>
+      <File>d3LofiObjBigEmbed</File>
+      <Index>0x1b</Index>
+    </Texture>
+  </Object>
+  <Object type="0x381c" id="Lab Guild Chest">
+    <DisplayId>Mad Lab Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x381d" id="Davy's Guild Chest">
+    <DisplayId>Davy's Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x381e" id="Deadwater Docks Guild Chest">
+    <DisplayId>Deadwater Docks Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x381f" id="Woodland Labyrinth Guild Chest">
+    <DisplayId>Woodland Labyrinth Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3820" id="The Crawling Depths Guild Chest">
+    <DisplayId>The Crawling Depths Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3821" id="Ice Cave Guild Chest">
+    <DisplayId>Ice Cave Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3822" id="Shaitan's Guild Chest">
+    <DisplayId>Shaitan's Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3823" id="Reef Guild Chest">
+    <DisplayId>Reef Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3824" id="Puppet Master's Encore Guild Chest">
+    <DisplayId>Puppet Master's Encore Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x381a" id="The Third Dimension Guild Chest">
+    <DisplayId>The Third Dimension Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x381b" id="High Tech Terror Guild Chest">
+    <DisplayId>High Tech Terror Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x9530" id="Interregnum Quest Chest">
+    <DisplayId>Interregnum Treasure Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1185</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xc324" id="The Enchanter">
+    <Class>Enchanter</Class>
+    <DisplayId>The Enchanter</DisplayId>
+    <ShadowSize>50</ShadowSize>
+    <Size>100</Size>
+    <Texture>
+      <File>enchantments16x16</File>
+      <Index>0x1d</Index>
+    </Texture>
+    <Animation prob="1">
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x1d</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x1e</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x1f</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x20</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x21</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x22</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x23</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x24</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x67ad" id="Enchanter Animated Furniture 1">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>enchantments28x16</File>
+      <Index>0x7</Index>
+    </Texture>
+    <Animation prob="1" period=".8">
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x7</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x8</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x9</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0xa</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0xb</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0xc</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0xd</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0xe</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0xf</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x10</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x11</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.1">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x12</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+  </Object>
+  <Object type="0x67ae" id="Enchanter Animated Furniture 2">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>enchantments28x16</File>
+      <Index>0x13</Index>
+    </Texture>
+    <Animation prob="1" period=".8">
+      <Frame time="0.15">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x13</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.15">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x14</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.15">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x15</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.15">
+        <Texture>
+          <File>enchantments28x16</File>
+          <Index>0x16</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+  </Object>
+  <Object type="0x67b5" id="Enchanter Animated Furniture 3">
+    <Class>GameObject</Class>
+    <Texture>
+      <File>enchantments16x16</File>
+      <Index>0x19</Index>
+    </Texture>
+    <Animation prob="1" period=".8">
+      <Frame time="0.3">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x19</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x1a</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x1b</Index>
+        </Texture>
+      </Frame>
+      <Frame time="0.3">
+        <Texture>
+          <File>enchantments16x16</File>
+          <Index>0x1c</Index>
+        </Texture>
+      </Frame>
+    </Animation>
+  </Object>
+  <Object type="0x67b6" id="Enchanter Inv Object">
+    <Class>Enchanter</Class>
+    <ShadowSize>0</ShadowSize>
+    <Size>-1</Size>
+    <Texture>
+      <File>enchantments16x16</File>
+      <Index>0x1d</Index>
+    </Texture>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x44bd" id="Aspirant's Sword Dropper">
+    <DisplayId>Aspirant's Sword Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44be" id="Aspirant's Wand Dropper">
+    <DisplayId>Aspirant's Wand Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44bf" id="Aspirant's Blade Dropper">
+    <DisplayId>Aspirant's Blade Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c0" id="Aspirant's Bow Dropper">
+    <DisplayId>Aspirant's Bow Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44ca" id="Aspirant's Dagger Dropper">
+    <DisplayId>Aspirant's Dagger Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44cb" id="Aspirant's Staff Dropper">
+    <DisplayId>Aspirant's Staff Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c3" id="Aspirant's Plate Dropper">
+    <DisplayId>Aspirant's Plate Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c4" id="Aspirant's Hide Dropper">
+    <DisplayId>Aspirant's Hide Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c5" id="Aspirant's Robes Dropper">
+    <DisplayId>Aspirant's Robes Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c6" id="Ring of the Stalwart Dropper">
+    <DisplayId>Ring of the Stalwart Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c7" id="Ring of the Magus Dropper">
+    <DisplayId>Ring of the Magus Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c8" id="Ring of the Sniper Dropper">
+    <DisplayId>Ring of the Sniper Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44c9" id="Ring of the Swiftblade Dropper">
+    <DisplayId>Ring of the Swiftblade Dropper</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>1257</Index>
+    </Texture>
+    <MaxHitPoints>2500</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>0</Exp>
+    <TrackLoot />
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x44CE" id="Crucible Changer Maker">
+    <Class>Character</Class>
+    <Size>0</Size>
+    <Texture>
+      <File>lofiChar16x16</File>
+      <Index>107</Index>
+    </Texture>
+  </Object>
+  <Object type="0x7314" id="Tavern Guild Chest">
+    <DisplayId>Tavern Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xAD76" id="SpecPen Guild Chest">
+    <DisplayId>Spectral Penitentiary Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>specPenObjects8x8</File>
+      <Index>119</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x7315" id="Bomb">
+    <Class>StickyBomb</Class>
+    <Texture>
+      <File>invisible</File>
+      <Index>0</Index>
+    </Texture>
+    <Size>-1</Size>
+    <Z>-0.2</Z>
+    <NoMiniMap />
+  </Object>
+  <Object type="0x7319" id="LightCone test">
+    <Class>LightCone</Class>
+    <Model>LightCone</Model>
+    <NoTexture />
+    <Size>300</Size>
+  </Object>
+  <Object type="0xFEB" id="Belladonna's Garden Guild Chest">
+    <DisplayId>Belladonna's Garden Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x33cb" id="Trials of Cronus Guild Chest">
+    <DisplayId>Trials of Cronus Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>specPenObjects8x8</File>
+      <Index>119</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3454" id="Cursed Library Guild Chest">
+    <DisplayId>Cursed Library Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3455" id="Kogbold Steamworks Guild Chest">
+    <DisplayId>Kogbold Steamworks Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3456" id="Advanced Kogbold Steamworks Guild Chest">
+    <DisplayId>Advanced Kogbold Steamworks Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0x3457" id="Abyss of Demons Guild Chest">
+    <DisplayId>Abyss of Demons Guild Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <Texture>
+      <File>lofiObj3</File>
+      <Index>0x466</Index>
+    </Texture>
+    <MaxHitPoints>15000</MaxHitPoints>
+    <KeepDamageRecord />
+    <TrackLoot />
+    <Defense>0</Defense>
+    <Size>160</Size>
+    <Exp>0</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD90" id="Rare Mighty Quest Chest">
+    <DisplayId>Rare Mighty Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d3LofiObjEmbed</File>
+      <Index>0x13</Index>
+    </Texture>
+    <MaxHitPoints>3750</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>40000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD8A" id="Uncommon Mighty Quest Chest">
+    <DisplayId>Uncommon Mighty Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d3LofiObjEmbed</File>
+      <Index>0x13</Index>
+    </Texture>
+    <MaxHitPoints>3750</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>40000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD7A" id="Uncommon Honeyed Epic Quest Chest">
+    <DisplayId>Uncommon Honeyed Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x16f</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD7C" id="Rare Honeyed Epic Quest Chest">
+    <DisplayId>Rare Honeyed Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x16f</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD86" id="Uncommon Citadel Epic Quest Chest">
+    <DisplayId>Uncommon Citadel Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>iceCitadelObjects8x8</File>
+      <Index>267</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD88" id="Rare Citadel Epic Quest Chest">
+    <DisplayId>Rare Citadel Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>iceCitadelObjects8x8</File>
+      <Index>267</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD82" id="Uncommon Crystallized Epic Quest Chest">
+    <DisplayId>Uncommon Crystallized Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x19f</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD84" id="Rare Crystallized Epic Quest Chest">
+    <DisplayId>Rare Crystallized Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x19f</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD7E" id="Uncommon Cultish Epic Quest Chest">
+    <DisplayId>Uncommon Cultish Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1ac</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD80" id="Rare Cultish Epic Quest Chest">
+    <DisplayId>Rare Cultish Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1ac</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD76" id="Uncommon Marble Epic Quest Chest">
+    <DisplayId>Uncommon Marble Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1a8</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD78" id="Rare Marble Epic Quest Chest">
+    <DisplayId>Rare Marble Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1a8</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD72" id="Uncommon Moonlit Epic Quest Chest">
+    <DisplayId>Uncommon Moonlit Epic Quest Chest</DisplayId>
+    <Enemy />
+    <Class>Character</Class>
+    <Texture>
+      <File>moonlightVillageObjects8x8</File>
+      <Index>538</Index>
+    </Texture>
+    <Size>140</Size>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD74" id="Rare Moonlit Epic Quest Chest">
+    <DisplayId>Rare Moonlit Epic Quest Chest</DisplayId>
+    <Enemy />
+    <Class>Character</Class>
+    <Texture>
+      <File>moonlightVillageObjects8x8</File>
+      <Index>538</Index>
+    </Texture>
+    <Size>140</Size>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD6E" id="Uncommon Royal Epic Quest Chest">
+    <DisplayId>Uncommon Royal Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>oryxHordeObjects8x8</File>
+      <Index>0x19a</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD70" id="Rare Royal Epic Quest Chest">
+    <DisplayId>Rare Royal Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>oryxHordeObjects8x8</File>
+      <Index>0x19a</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD6A" id="Uncommon Spectral Epic Quest Chest">
+    <DisplayId>Uncommon Spectral Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>specPenObjects8x8</File>
+      <Index>119</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD6C" id="Rare Spectral Epic Quest Chest">
+    <DisplayId>Rare Spectral Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>specPenObjects8x8</File>
+      <Index>119</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD66" id="Uncommon Steampunk Epic Quest Chest">
+    <DisplayId>Uncommon Steampunk Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>steamworksObjects8x8</File>
+      <Index>760</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD68" id="Rare Steampunk Epic Quest Chest">
+    <DisplayId>Rare Steampunk Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>steamworksObjects8x8</File>
+      <Index>760</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD62" id="Uncommon Voided Epic Quest Chest">
+    <DisplayId>Uncommon Voided Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1aa</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+  <Object type="0xFD64" id="Rare Voided Epic Quest Chest">
+    <DisplayId>Rare Voided Epic Quest Chest</DisplayId>
+    <Class>Character</Class>
+    <Enemy />
+    <TrackLoot />
+    <Texture>
+      <File>d2LofiObjEmbed</File>
+      <Index>0x1aa</Index>
+    </Texture>
+    <MaxHitPoints>5000</MaxHitPoints>
+    <Defense>0</Defense>
+    <Size>140</Size>
+    <Exp>60000</Exp>
+    <KillStat stat="StructureKills" />
+    <Labels>CHEST</Labels>
+  </Object>
+</Objects>
