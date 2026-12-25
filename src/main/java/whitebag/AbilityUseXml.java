@@ -10,11 +10,43 @@ import org.w3c.dom.Node;
 final class AbilityUseXml {
     private AbilityUseXml() {}
 
+    static final class Burst {
+        final int minHex, maxHex;
+        final int minDamage, maxDamage, baseShots;
+        final float statMin, statModDamage, statModNumShots;
+        final String scalingStat;
+        final boolean armorPiercing;
+
+        Burst(int minHex, int maxHex, int minDamage, int maxDamage, int baseShots,
+              String scalingStat, float statMin, float statModDamage,
+              float statModNumShots, boolean armorPiercing) {
+            this.minHex = minHex;
+            this.maxHex = maxHex;
+            this.minDamage = minDamage;
+            this.maxDamage = maxDamage;
+            this.baseShots = Math.max(0, baseShots);
+            this.scalingStat = scalingStat == null ? "" : scalingStat;
+            this.statMin = statMin;
+            this.statModDamage = statModDamage;
+            this.statModNumShots = statModNumShots;
+            this.armorPiercing = armorPiercing;
+        }
+
+        private float bonus(int stat) { return Math.max(0, stat - statMin); }
+        int min(int stat) { return Math.max(0, Math.round(minDamage + statModDamage * bonus(stat))); }
+        int max(int stat) { return Math.max(0, Math.round(maxDamage + statModDamage * bonus(stat))); }
+        int shots(int stat) {
+            return Math.max(0, baseShots + (int) Math.floor(statModNumShots * bonus(stat)));
+        }
+        boolean hexGated() { return minHex > 0 || maxHex < 100; }
+    }
+
     static final class Damage {
         final String scalingStat;
         final int statMin;
         final float impact, total, duration, statModDamage, statModImpact;
         final float hexBase, hexPerStack, hexStackMultiplier, hexStatModBase, hexStatModStack;
+        final java.util.List<Burst> bursts = new java.util.ArrayList<>();
 
         Damage(String scalingStat, int statMin, float impact, float total, float duration,
                float statModDamage, float statModImpact, float hexBase, float hexPerStack,
@@ -69,6 +101,10 @@ final class AbilityUseXml {
     }
 
     static Damage fromXml(String xml) {
+        return fromXml(xml, ItemXml::objectXml);
+    }
+
+    static Damage fromXml(String xml, java.util.function.IntFunction<String> objectLookup) {
         Element item = ItemXml.parseOne(xml);
         if (item == null) return null;
         Damage found = null;
@@ -76,18 +112,18 @@ final class AbilityUseXml {
             if (!(n instanceof Element)) continue;
             Element trigger = (Element) n;
             String tag = trigger.getTagName();
-            if (!"OnPlayerAbilityActivate".equals(tag) && !"OnDetonateHexActivate".equals(tag)) continue;            if (!trigger.getAttribute("requiredConditions").trim().isEmpty()
-                    || !trigger.getAttribute("mustWear").trim().isEmpty()) continue;
+            if (!"OnPlayerAbilityActivate".equals(tag) && !"OnDetonateHexActivate".equals(tag)) continue;
+            if (conditional(trigger)) continue;
             java.util.List<Element> effects = new java.util.ArrayList<>();
-            if ("PoisonGrenade".equals(trigger.getTextContent().trim()) || "DetonateHex".equals(trigger.getTextContent().trim())) effects.add(trigger);
+            if ("PoisonGrenade".equals(trigger.getTextContent().trim())
+                    || "DetonateHex".equals(trigger.getTextContent().trim())) effects.add(trigger);
             org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
             for (int i = 0; i < activates.getLength(); i++) {
                 Node a = activates.item(i);
                 if (a instanceof Element) effects.add((Element) a);
             }
             for (Element effect : effects) {
-                if (!effect.getAttribute("requiredConditions").trim().isEmpty()
-                        || !effect.getAttribute("mustWear").trim().isEmpty()) continue;
+                if (conditional(effect)) continue;
                 String kind = effect.getTextContent().trim();
                 String stat = attr(effect, "scalingStat", attr(trigger, "scalingStat", ""));
                 int floor = (int) number(effect, "statModScalingMin", number(trigger, "statModScalingMin", 0));
@@ -97,35 +133,118 @@ final class AbilityUseXml {
                     float duration = number(effect, "duration", number(trigger, "duration", 0));
                     float mod = number(effect, "statModDamage", number(trigger, "statModDamage", 0));
                     float modImpact = number(effect, "statModImpactDamage", number(trigger, "statModImpactDamage", 0));
-                    if (impact > 0 || total > 0) {
+                    if (impact > 0 || total > 0)
                         found = merge(found, new Damage(stat, floor, impact, total, duration, mod, modImpact, 0, 0, 0, 0, 0));
-                    }
                 } else if ("DetonateHex".equals(kind)) {
                     float base = number(effect, "baseDamage", number(trigger, "baseDamage", 0));
                     float per = number(effect, "stackDamage", number(trigger, "stackDamage", 0));
                     float multiplier = number(effect, "stackMultiplier", number(trigger, "stackMultiplier", 0));
                     float modBase = number(effect, "statModBaseDamage", number(trigger, "statModBaseDamage", 0));
                     float modPer = number(effect, "statModStackDamage", number(trigger, "statModStackDamage", 0));
-                    if (base > 0 || per > 0) {
+                    if (base > 0 || per > 0)
                         found = merge(found, new Damage(stat, floor, 0, 0, 0, 0, 0, base, per, multiplier, modBase, modPer));
-                    }
                 }
             }
         }
-        return found != null && (found.hasPoison() || found.hasHex()) ? found : null;
+
+        Element ownProjectile = firstChild(item, "Projectile");
+        int defaultShots = Math.max(1, (int) number(item, "NumProjectiles", 1));
+        java.util.List<Burst> bursts = new java.util.ArrayList<>();
+        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element e = (Element) n;
+            if ("Activate".equals(e.getTagName())) {
+                addProjectileEffect(e, 0, 100, ownProjectile, defaultShots, objectLookup, bursts);
+            } else if ("OnDetonateHexActivate".equals(e.getTagName())) {
+                if (conditional(e)) continue;
+                org.w3c.dom.NodeList activates = e.getElementsByTagName("Activate");
+                for (int i = 0; i < activates.getLength(); i++) {
+                    Node an = activates.item(i);
+                    if (an instanceof Element) {
+                        Element effect = (Element) an;
+                        if ("BulletNova".equals(effect.getTextContent().trim()))
+                            addProjectileEffect(effect, (int) number(effect, "minHex", number(e, "minHex", 0)),
+                                    (int) number(effect, "maxHex", number(e, "maxHex", 100)),
+                                    ownProjectile, defaultShots, objectLookup, bursts);
+                    }
+                }
+            } else if ("OnPlayerAbilityActivate".equals(e.getTagName())) {
+                if (conditional(e)) continue;
+                org.w3c.dom.NodeList activates = e.getElementsByTagName("Activate");
+                for (int i = 0; i < activates.getLength(); i++) {
+                    Node an = activates.item(i);
+                    if (an instanceof Element)
+                        addProjectileEffect((Element) an, 0, 100, ownProjectile, defaultShots, objectLookup, bursts);
+                }
+            }
+        }
+        if (!bursts.isEmpty()) {
+            if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            found.bursts.addAll(bursts);
+        }
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty()) ? found : null;
+    }
+
+    private static void addProjectileEffect(Element effect, int minHex, int maxHex,
+                                            Element ownProjectile, int defaultShots,
+                                            java.util.function.IntFunction<String> objectLookup,
+                                            java.util.List<Burst> out) {
+        if (conditional(effect)) return;
+        String kind = effect.getTextContent().trim();
+        if (!"Shoot".equals(kind) && !"BulletNova".equals(kind) && !"BulletCreate".equals(kind)) return;
+        Element projectile = ownProjectile;
+        if ("BulletCreate".equals(kind) && !effect.getAttribute("type").trim().isEmpty()) {
+            try {
+                String external = objectLookup.apply(Integer.decode(effect.getAttribute("type").trim()));
+                Element object = ItemXml.parseOne(external);
+                projectile = object == null ? null : firstChild(object, "Projectile");
+            } catch (RuntimeException ignored) { projectile = null; }
+        }
+        if (projectile == null) return;
+        int min = childNumber(projectile, "MinDamage", -1);
+        int max = childNumber(projectile, "MaxDamage", -1);
+        if (min < 0 || max < 0) {
+            int fixed = childNumber(projectile, "Damage", -1);
+            if (fixed < 0) return;
+            min = max = fixed;
+        }
+        String stat = attr(effect, "scalingStat", "");
+        float statMin = number(effect, "statModScalingMin", 0);
+        int shots = (int) number(effect, "numShots", defaultShots);
+        out.add(new Burst(minHex, maxHex, min, max, shots, stat, statMin,
+                number(effect, "statModDamage", 0), number(effect, "statModNumShots", 0),
+                firstChild(projectile, "ArmorPiercing") != null));
+    }
+
+    private static boolean conditional(Element e) {
+        return !e.getAttribute("requiredConditions").trim().isEmpty()
+                || !e.getAttribute("mustWear").trim().isEmpty();
+    }
+
+    private static Element firstChild(Element parent, String tag) {
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
+            if (n instanceof Element && tag.equals(n.getNodeName())) return (Element) n;
+        return null;
+    }
+
+    private static int childNumber(Element parent, String tag, int fallback) {
+        Element child = firstChild(parent, tag);
+        if (child == null) return fallback;
+        try { return Integer.parseInt(child.getTextContent().trim()); }
+        catch (RuntimeException ignored) { return fallback; }
     }
 
     private static Damage merge(Damage a, Damage b) {
         if (a == null) return b;
-        // Multiple independently declared poison/hex effects are uncommon. Sum
-        // their flat components only when they use the same scaling stat/floor;
-        // otherwise omit the ambiguous combination rather than misstate it.
         if (!a.scalingStat.equalsIgnoreCase(b.scalingStat) || a.statMin != b.statMin) return a;
-        return new Damage(a.scalingStat, a.statMin, a.impact + b.impact, a.total + b.total,
+        Damage merged = new Damage(a.scalingStat, a.statMin, a.impact + b.impact, a.total + b.total,
                 Math.max(a.duration, b.duration), a.statModDamage + b.statModDamage,
                 a.statModImpact + b.statModImpact, a.hexBase + b.hexBase, a.hexPerStack + b.hexPerStack,
                 Math.max(a.hexStackMultiplier, b.hexStackMultiplier), a.hexStatModBase + b.hexStatModBase,
                 a.hexStatModStack + b.hexStatModStack);
+        merged.bursts.addAll(a.bursts);
+        merged.bursts.addAll(b.bursts);
+        return merged;
     }
 
     private static String attr(Element e, String key, String fallback) {
