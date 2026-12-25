@@ -1944,10 +1944,26 @@ public final class AllTests {
         AbilityUseXml.Damage abilityPoisonProc = AbilityUseXml.fromXml(triggeredPoisonAbility);
         expect(abilityPoisonProc != null && abilityPoisonProc.triggeredPoisons.size() == 1,
                 "OnPlayerAbilityActivate PoisonGrenade is retained separately");
-        String hitProcNova = "<Object><OnPlayerHitActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerHitActivate></Object>";
-        expectEq(null, AbilityUseXml.fromXml(hitProcNova), "hit-triggered DamageNova proc is not misreported as guaranteed per-use ability damage");
-        String abilityProcNova = "<Object><OnPlayerAbilityActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerAbilityActivate></Object>";
-        expectEq(null, AbilityUseXml.fromXml(abilityProcNova), "equipment ability-triggered DamageNova proc is not merged into the native ability readout");
+        String hitProcNova = "<Object><OnPlayerHitActivate><Activate activationCount='2' minDamage='100' maxDamage='140' radius='3' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>DamageNova</Activate></OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage hitNovaDamage = AbilityUseXml.fromXml(hitProcNova);
+        expect(hitNovaDamage != null && hitNovaDamage.triggeredDamageNovas.size() == 1,
+                "hit-triggered DamageNova is retained as a separate triggered effect");
+        AbilityUseXml.TriggeredDamageNova hitNova = hitNovaDamage == null || hitNovaDamage.triggeredDamageNovas.isEmpty()
+                ? null : hitNovaDamage.triggeredDamageNovas.get(0);
+        expectEq("OnPlayerHitActivate", hitNova == null ? null : hitNova.trigger,
+                "hit-triggered DamageNova retains its trigger label");
+        expectEq(120, hitNova == null ? -1 : hitNova.nova.perHit(60),
+                "triggered DamageNova applies its declared stat scaling");
+        expectEq(240, hitNova == null ? -1 : hitNova.nova.total(60),
+                "triggered DamageNova totals its waves for one enemy");
+        String abilityProcNova = "<Object><OnPlayerAbilityActivate><Activate activationCount='1' minDamage='80' maxDamage='120'>DamageNova</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage abilityNovaDamage = AbilityUseXml.fromXml(abilityProcNova);
+        expect(abilityNovaDamage != null && abilityNovaDamage.triggeredDamageNovas.size() == 1,
+                "ability-triggered DamageNova is retained separately from native ability damage");
+        expect(abilityNovaDamage != null && abilityNovaDamage.damageNovas.isEmpty() && abilityNovaDamage.bursts.isEmpty(),
+                "triggered DamageNova is not double-counted as a guaranteed per-use ability effect");
+        String conditionalProcNova = "<Object><OnPlayerHitActivate requiredConditions='Berserk'><Activate minDamage='999' maxDamage='999'>DamageNova</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalProcNova), "conditional triggered DamageNova is excluded");
         String hitProcSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
         expectEq(null, AbilityUseXml.fromXml(hitProcSummon, id -> null, name -> "<Object id='Summon Bear'><Projectile><Damage>99</Damage></Projectile></Object>"),
                 "hit-triggered summon proc is not misreported as a native ability summon");
