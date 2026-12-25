@@ -738,12 +738,17 @@ final class Account {
         if (questsPanel != null) questsPanel.changed();
         MeTracker.Thing t = me.character();
         if (t == null) {
+            dps.masteryMultiplier(1.0f);
+            dps.weaponEnchantData(null);
             // CreateSuccess clears the live character; the next load, even of the same character, needs a fresh quiet baseline.
             shinyGearCharId = -1;
             shinyGearSnapshot = null;
             return;
         }
         if (t != null) {
+            dps.masteryMultiplier(DpsDamage.masteryMultiplier(me.exalts(t.objectType)));
+            String[] equippedData = me.equippedData();
+            dps.weaponEnchantData(equippedData == null ? null : equippedData[0]);
             String n = DpsTracker.cleanName(t.s(StatType.NAME_STAT));
             if (n != null && !n.isEmpty()) SwingUtilities.invokeLater(() -> setLabel(n));
 
