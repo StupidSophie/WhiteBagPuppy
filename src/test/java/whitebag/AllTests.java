@@ -74,6 +74,7 @@ public final class AllTests {
         updateFeed();
         dungeonServer();
         guildShinies();
+        fightHistoryExtras();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -295,6 +296,59 @@ public final class AllTests {
     }
 
     /** 2.34.76: a shiny on a character is reported once, however often it's swapped off and on. */
+    static FightLog.Fight testFight(long at, String title, double seconds, double... dps) {
+        java.util.List<DpsTracker.Row> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < dps.length; i++) rows.add(new DpsTracker.Row("P" + i, i == dps.length - 1, (long) dps[i], 1, dps[i]));
+        FightLog.Fight f = new FightLog.Fight();
+        f.at = at;
+        f.account = "acc";
+        f.board = new DpsTracker.Board(title, 1000, seconds, true, 1000, rows);
+        return f;
+    }
+
+    static void fightHistoryExtras() {
+        FightLog.Fight a = testFight(1000, "Oryx", 60, 5000, 4000), b = testFight(3000, "Void", 30, 9000),
+                c = testFight(2000, "Shatters", 300, 3000, 2000, 1000);
+        java.util.List<FightLog.Fight> l = new java.util.ArrayList<>(java.util.Arrays.asList(a, b, c));
+        FightHistoryPage.sort(l, 0);
+        expectEq("Void", l.get(0).board.title, "newest first");
+        FightHistoryPage.sort(l, 1);
+        expectEq("Void", l.get(0).board.title, "top DPS first");
+        FightHistoryPage.sort(l, 2);
+        expectEq("Shatters", l.get(0).board.title, "longest first");
+        FightHistoryPage.sort(l, 3);
+        expectEq("Shatters", l.get(0).board.title, "biggest group first");
+
+        double[] many = new double[14];
+        for (int i = 0; i < many.length; i++) many[i] = 1000 - i;   // the last one is you, in 14th
+        DpsTracker.Board big = testFight(1, "Big", 60, many).board;
+        DpsTracker.Board top = LogTabs.FightCard.pictureBoard(big, true);
+        expectEq(11, top.rows.size(), "top 10 picture keeps you when you're further down");
+        expect(top.rows.get(10).you, "you're the last row of the top 10 picture");
+        expectEq(14, top.allPlayers, "the top 10 picture remembers how many fought");
+        expect(LogTabs.FightCard.pictureBoard(big, false) == big, "whole board picture is the board");
+
+        try {
+            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("marks", ".txt");
+            java.nio.file.Files.delete(tmp);
+            FightMarks.file = tmp;
+            FightMarks.reset();
+            String k = FightMarks.key(a);
+            FightMarks.star(k, true);
+            FightMarks.remove(FightMarks.key(b), true);
+            FightMarks.reset();   // read back from the file
+            expect(FightMarks.starred(k), "a starred fight stays starred");
+            expect(FightMarks.removed(FightMarks.key(b)) && !FightMarks.removed(k), "only the removed fight is removed");
+            FightMarks.remove(FightMarks.key(b), false);
+            expect(!FightMarks.removed(FightMarks.key(b)), "a removed fight can be put back");
+            FightMarks.file = java.nio.file.Paths.get("fight-marks.txt");
+            FightMarks.reset();
+            java.nio.file.Files.deleteIfExists(tmp);
+        } catch (java.io.IOException e) {
+            expect(false, "fight marks: " + e);
+        }
+    }
+
     static void guildShinies() {
         MeTracker.Thing t = new MeTracker.Thing();
         t.ints.put(packets.data.enums.StatType.INVENTORY_0_STAT, 9001);   // shiny weapon

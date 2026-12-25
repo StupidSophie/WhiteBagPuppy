@@ -221,6 +221,8 @@ public class DpsTracker {
         public int enemyType = -1;
         /** The map it was fought in ("Oryx's Chamber"), or "". */
         public String map = "";
+        /** A cut-down copy for the Top 10 picture (2.34.77): how many players the whole fight had; -1 otherwise. */
+        public int allPlayers = -1;
 
         Board(String title, int maxHp, double seconds, boolean killed, long total, List<Row> rows) {
             this.title = title;

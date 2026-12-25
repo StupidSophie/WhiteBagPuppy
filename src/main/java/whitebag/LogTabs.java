@@ -846,6 +846,11 @@ final class LogTabs {
         /** For the shared picture's footer (2.34.76): the dungeon and when the fight ended. */
         private String map = "";
         private long at;
+        /** Fights > History (2.34.77): the fight's key for Star and Remove, and what to do after either. */
+        private String markKey;
+        private Runnable marked;
+        /** The picture: the whole board, or the top 10 (and you, if you're further down). */
+        private boolean top10;
 
         FightCard(DpsTracker.Board b, String when, boolean open, java.util.function.Consumer<Boolean> remember) {
             this(b, when, open, remember, "", 0);
@@ -890,6 +895,35 @@ final class LogTabs {
             return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
         }
 
+        /** Adds Star and Remove (or Put back) under the board, for Fights > History. */
+        FightCard withMarks(String key, Runnable changed) {
+            markKey = key;
+            marked = changed;
+            if (open) setOpen(true);
+            return this;
+        }
+
+        /** The board for the picture: all of it, or the top 10 plus you if you placed lower. */
+        static DpsTracker.Board pictureBoard(DpsTracker.Board b, boolean top10) {
+            if (!top10 || b.rows.size() <= 10) return b;
+            java.util.List<DpsTracker.Row> rows = new java.util.ArrayList<>(b.rows.subList(0, 10));
+            for (DpsTracker.Row r : b.rows.subList(10, b.rows.size())) if (r.you) rows.add(r);
+            DpsTracker.Board c = new DpsTracker.Board(b.title, b.maxHp, b.seconds, b.killed, b.total, rows);
+            c.kind = b.kind;
+            c.takenDmg = b.takenDmg;
+            c.takenHits = b.takenHits;
+            c.hasGuard = b.hasGuard;
+            c.endMs = b.endMs;
+            c.keys = b.keys;
+            c.keyMap = b.keyMap;
+            c.enemyType = b.enemyType;
+            c.map = b.map;
+            int all = 0;
+            for (DpsTracker.Row r : b.rows) if (!DpsTracker.UNKNOWN.equals(r.name)) all++;
+            c.allPlayers = all;
+            return c;
+        }
+
         /** "Copy picture" and "Save picture": the whole board as one image, nothing cut off (2.34.76). */
         private JComponent shareButtons() {
             JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6)) {
@@ -904,11 +938,11 @@ final class LogTabs {
             copy.setToolTipText("The whole board as a picture, ready to paste into Discord");
             save.setToolTipText("Saves the whole board as a PNG in the pup's pictures folder");
             copy.addActionListener(e -> {
-                boolean ok = ShareImage.copy(ShareImage.render(b, map, at));
+                boolean ok = ShareImage.copy(ShareImage.render(pictureBoard(b, top10), map, at));
                 flash(copy, ok ? "Copied!" : "Couldn't copy", "Copy picture");
             });
             save.addActionListener(e -> {
-                java.io.File f = ShareImage.save(ShareImage.render(b, map, at), b.title, at);
+                java.io.File f = ShareImage.save(ShareImage.render(pictureBoard(b, top10), map, at), b.title, at);
                 flash(save, f == null ? "Couldn't save" : "Saved!", "Save picture");
                 if (f != null) {
                     save.setToolTipText("Saved to " + f.getAbsolutePath());
@@ -918,6 +952,29 @@ final class LogTabs {
                     }
                 }
             });
+            if (markKey != null) {
+                boolean gone = FightMarks.removed(markKey), star = FightMarks.starred(markKey);
+                Pixel.Button starB = new Pixel.Button(star ? "Unstar" : "Star", false);
+                starB.setToolTipText(star ? "Unstar this fight" : "Star it to find it again with the Starred box");
+                starB.addActionListener(e -> {
+                    FightMarks.star(markKey, !FightMarks.starred(markKey));
+                    if (marked != null) marked.run();
+                });
+                Pixel.Button removeB = new Pixel.Button(gone ? "Put back" : "Remove", false);
+                removeB.setToolTipText(gone ? "Show this fight in the history again" : "Hide this fight from the history (Removed brings it back)");
+                removeB.addActionListener(e -> {
+                    if (!gone && CuteDialog.showConfirmDialog(this, "Remove this fight from your history?\n\nYou can put it back from the Removed box.",
+                            "Remove fight", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                    FightMarks.remove(markKey, !gone);
+                    if (marked != null) marked.run();
+                });
+                row.add(starB);
+                row.add(removeB);
+                row.add(Box.createHorizontalStrut(12));
+            }
+            if (b.rows.size() > 10) {
+                row.add(new Segments(new String[]{"Whole board", "Top 10"}, top10 ? 1 : 0, i -> top10 = i == 1));
+            }
             row.add(copy);
             row.add(save);
             return row;
@@ -1531,6 +1588,7 @@ final class LogTabs {
             String kind = whole ? "WHOLE RUN" : b.kind == DpsTracker.Kind.BOSS ? (b.killed ? "BOSS DOWN" : "BOSS") : b.kind == DpsTracker.Kind.MINIBOSS ? "MINIBOSS" : "FIGHT";
             int players = 0;
             for (DpsTracker.Row r : b.rows) if (!DpsTracker.UNKNOWN.equals(r.name)) players++;
+            if (b.allPlayers > players) players = b.allPlayers;   // the Top 10 picture still says how many fought
             String line = whole ? shortNum(b.total) + " damage over " + duration(b.seconds) + " · " + players + (players == 1 ? " player" : " players")
                     : (b.killed ? "Defeated in " : "Fought for ") + duration(b.seconds) + " by " + players + (players == 1 ? " player" : " players") + " · " + shortNum(b.maxHp) + " HP";
             // the numbers on the right, as many as fit

@@ -46,7 +46,9 @@ final class ShareImage {
         gv.dispose();
         g.setFont(Cute.font(Font.PLAIN, 13));
         g.setColor(Pixel.MUTED);
-        g.drawString(footer(where, at), PAD + 4, h - PAD / 2 - 14);
+        String foot = footer(where, at);
+        if (b.allPlayers > b.rows.size()) foot = "Top 10 of " + b.allPlayers + " · " + foot;
+        g.drawString(foot, PAD + 4, h - PAD / 2 - 14);
         g.dispose();
         return img;
     }
