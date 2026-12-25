@@ -1944,6 +1944,23 @@ public final class AllTests {
         AbilityUseXml.Damage abilityPoisonProc = AbilityUseXml.fromXml(triggeredPoisonAbility);
         expect(abilityPoisonProc != null && abilityPoisonProc.triggeredPoisons.size() == 1,
                 "OnPlayerAbilityActivate PoisonGrenade is retained separately");
+        String hitProcVampire = "<Object><OnPlayerHitActivate totalDamage='80' heal='15' ignoreDef='20' radius='3' wisDamageBase='2' wisMin='50'>VampireBlast</OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage hitVampireDamage = AbilityUseXml.fromXml(hitProcVampire);
+        expect(hitVampireDamage != null && hitVampireDamage.triggeredVampireBlasts.size() == 1,
+                "hit-triggered VampireBlast is retained separately");
+        AbilityUseXml.TriggeredVampireBlast hitVampire = hitVampireDamage == null || hitVampireDamage.triggeredVampireBlasts.isEmpty()
+                ? null : hitVampireDamage.triggeredVampireBlasts.get(0);
+        expectEq("OnPlayerHitActivate", hitVampire == null ? null : hitVampire.trigger,
+                "triggered VampireBlast retains its trigger label");
+        expectEq(100, hitVampire == null ? -1 : hitVampire.blast.damage(60),
+                "triggered VampireBlast applies its WIS scaling");
+        String abilityProcVampire = "<Object><OnPlayerAbilityActivate><Activate totalDamage='60' wisDamageBase='1' wisMin='40'>VampireBlast</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage abilityVampireDamage = AbilityUseXml.fromXml(abilityProcVampire);
+        expect(abilityVampireDamage != null && abilityVampireDamage.triggeredVampireBlasts.size() == 1
+                        && abilityVampireDamage.vampireBlasts.isEmpty(),
+                "ability-triggered VampireBlast stays separate from guaranteed per-use damage");
+        String conditionalVampire = "<Object><OnPlayerHitActivate requiredConditions='Berserk'><Activate totalDamage='999'>VampireBlast</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalVampire), "conditional VampireBlast proc is excluded");
         String hitProcNova = "<Object><OnPlayerHitActivate><Activate activationCount='2' minDamage='100' maxDamage='140' radius='3' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>DamageNova</Activate></OnPlayerHitActivate></Object>";
         AbilityUseXml.Damage hitNovaDamage = AbilityUseXml.fromXml(hitProcNova);
         expect(hitNovaDamage != null && hitNovaDamage.triggeredDamageNovas.size() == 1,
