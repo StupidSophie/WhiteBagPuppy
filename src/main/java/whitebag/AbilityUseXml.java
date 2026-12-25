@@ -316,7 +316,7 @@ final class AbilityUseXml {
             Node n = damageActivates.item(i);
             if (!(n instanceof Element)) continue;
             Element effect = (Element) n;
-            if (conditionalInTree(effect)) continue;
+            if (conditionalInTree(effect) || insideProcTrigger(effect)) continue;
             String kind = effect.getTextContent().trim();
             if ("VampireBlast".equals(kind)) {
                 VampireBlast blast = new VampireBlast(
@@ -352,7 +352,7 @@ final class AbilityUseXml {
             Node an = summonActivates.item(ai);
             if (!(an instanceof Element)) continue;
             Element effect = (Element) an;
-            if (conditionalInTree(effect)) continue;
+            if (conditionalInTree(effect) || insideProcTrigger(effect)) continue;
             String kind = effect.getTextContent().trim();
             if (!"SpawnCreep".equals(kind) && !"RaiseDead".equals(kind)) continue;
             String name = attr(effect, "SpawnCreep".equals(kind) ? "objectId" : "undeadId", "").trim();
@@ -532,6 +532,16 @@ final class AbilityUseXml {
     private static boolean conditionalInTree(Element e) {
         for (Node n = e; n instanceof Element; n = n.getParentNode()) {
             if (conditional((Element) n)) return true;
+        }
+        return false;
+    }
+
+    /** A triggered gear proc is not guaranteed damage from using the equipped ability. */
+    private static boolean insideProcTrigger(Element e) {
+        for (Node n = e.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+            String tag = ((Element) n).getTagName();
+            if (tag.startsWith("OnPlayer") || "OnDetonateHexActivate".equals(tag)
+                    || "OnConditionEndActivate".equals(tag) || "OnSwitchAbilityActivate".equals(tag)) return true;
         }
         return false;
     }
