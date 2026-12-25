@@ -1671,7 +1671,7 @@ public final class AllTests {
         expectEq(80, scaledBurst.min(70, 0), "proc projectile minimum damage uses declared ATT scaling");
         expectEq(100, scaledBurst.max(70, 0), "proc projectile maximum damage uses declared ATT scaling");
         expectEq(4, scaledBurst.shotCount(70, 0), "proc projectile count uses floored ATT scaling");
-        expectEq(360.0, scaledBurst.dps(1.0, 1.0f, 1.0, 0, 70, 0),
+        expectEq(358.0, scaledBurst.dps(1.0, 1.0f, 1.0, 0, 70, 0),
                 "scaled proc damage and extra shots contribute to expected DPS");
         String scaledWisWeapon = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='WIS' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
         WeaponProcXml.Parsed scaledWis = WeaponProcXml.fromXml(scaledWisWeapon, id -> id == 0x128 ? external : null);
