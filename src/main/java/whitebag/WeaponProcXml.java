@@ -45,7 +45,7 @@ final class WeaponProcXml {
 
         int shotCount(int statValue) {
             return Math.max(0, shots + (int) Math.floor(statModNumShots
-                    * Math.max(0, statValue - statMin)));
+                    * Math.max(0, statValue - statMin) + 0.000001));
         }
 
         // Compatibility helpers for the earlier ATT/WIS-only API.
