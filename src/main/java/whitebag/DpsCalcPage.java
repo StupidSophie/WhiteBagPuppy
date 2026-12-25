@@ -204,6 +204,35 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (burst.hexGated()) value += " · when consuming " + burst.minHex + "–" + burst.maxHex + " hex stacks";
                     list.add(note(value + ". Damage is shown before enemy DEF."));
                 }
+                for (AbilityUseXml.Lightning lightning : abilityDamage.lightning) {
+                    int wis = abilityStat(c, "WIS");
+                    if (wis < 0) {
+                        list.add(note("This lightning ability uses WIS scaling, but the current WIS value is unavailable."));
+                        continue;
+                    }
+                    if (lightning.maxTargets > 0 || lightning.totalDamage > 0) {
+                        String chain = "Lightning chain: " + fmt(lightning.chainDamage(wis))
+                                + " on the first enemy; up to " + fmt(lightning.chainTargets(wis))
+                                + " targets, " + fmt(lightning.chainTotal(wis))
+                                + " theoretical damage across the full chain (with falloff).";
+                        list.add(note(chain));
+                    }
+                    if (lightning.hasShockblast()) {
+                        int stat = abilityStat(c, lightning.scalingStat);
+                        if (stat < 0) {
+                            list.add(note("The lightning shockblast has an unsupported scaling stat, so its damage is omitted."));
+                        } else {
+                            String shock = "Shockblast: " + fmt(lightning.shockPerEnemy(stat))
+                                    + " per enemy over " + fmt(lightning.aoeActivationCount)
+                                    + " pulses; up to " + fmt(lightning.shockTargets(wis))
+                                    + " targets (" + fmt(lightning.shockTotal(stat, wis))
+                                    + " theoretical total if every pulse hits every target)";
+                            if (lightning.aoeRange > 0 || lightning.statModRadius > 0)
+                                shock += "; radius " + String.format(Locale.ROOT, "%.2f", lightning.shockRadius(wis)) + " tiles";
+                            list.add(note(shock + "."));
+                        }
+                    }
+                }
             }
             gap(4);
             list.add(small("Per activation, not DPS. The pup does not invent an ability cooldown or assume every target is hit."));
