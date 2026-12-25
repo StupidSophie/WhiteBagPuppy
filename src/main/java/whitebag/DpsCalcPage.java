@@ -238,6 +238,22 @@ final class DpsCalcPage extends MoreTabs.Page {
                         list.add(note(value + ". Damage per trigger, before enemy DEF."));
                     }
                 }
+                if (!abilityDamage.triggeredPoisons.isEmpty()) {
+                    list.add(note("Triggered poison effects (not included in DPS; proc frequency is not established):"));
+                    for (AbilityUseXml.TriggeredPoison poison : abilityDamage.triggeredPoisons) {
+                        int stat = abilityStat(c, poison.scalingStat);
+                        if (stat < 0) {
+                            list.add(note(poison.trigger + ": poison has an unsupported scaling stat, so its value is omitted."));
+                            continue;
+                        }
+                        int impact = poison.impact(stat), delivered = poison.delivered(stat);
+                        String value = poison.trigger + ": " + fmt(impact) + " impact, "
+                                + fmt(delivered) + " delivered total per enemy";
+                        if (poison.duration > 0 && delivered > impact)
+                            value += " (" + fmt(delivered - impact) + " DoT over " + fmt(poison.duration) + "s)";
+                        list.add(note(value + " · armor piercing. Damage per trigger, before enemy DEF."));
+                    }
+                }
                 for (AbilityUseXml.Trap trap : abilityDamage.traps) {
                     int stat = abilityStat(c, trap.scalingStat);
                     if (stat < 0) {
