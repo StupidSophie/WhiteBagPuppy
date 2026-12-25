@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.79
 
-- **Fixed:** the dungeon callout could name the wrong server again (like USMW2 while you were on USWest4). 2.34.78's built-in list of server addresses was out of date: the game had moved its servers to other addresses since. That list is gone, so the pup won't name a server it isn't sure of. Pick yours under Alerts > Dungeon callout > **Your server** (the game doesn't tell the pup which server you're on).
+- **Fixed:** the dungeon callout could name the wrong server (like USMW2 while you were on USWest4). The pup knows each server by its Nexus's address, but 2.34.78 also used that list for dungeons, and dungeons run on shared machines: one hosted on USMidWest2's machine made it say USMW2. Now only the Nexus is looked up, and the realms and dungeons you go to from it keep its server.
 
 ## 2.34.78
 

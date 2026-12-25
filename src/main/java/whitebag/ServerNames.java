@@ -32,11 +32,23 @@ final class ServerNames {
     /** Servers a not-yet-known address could still be (narrowed with each realm seen through it). */
     private static final Map<String, Set<String>> maybe = new HashMap<>();
 
-    /*
-     * 2.34.78 had a built-in list of each server's address (from a September 2026 copy of the game's server list).
-     * Removed in 2.34.79: the addresses had moved since (USWest4 was on what the list called USMidWest2), so it named
-     * the wrong server. The game's live list needs your login, which the pup never uses.
+    /**
+     * Each server's own address: the one the game connects you to first, its Nexus (Sophie's list, the same as the
+     * game's server list in max-minty/RotMG-API). 2.34.79: used for the Nexus only. 2.34.78 used it everywhere, but
+     * dungeons (and realms) run on shared machines, and one on USMidWest2's machine made a USWest4 call say USMW2.
+     * An address that isn't here is learned the old way, or the callout leaves the server out (or uses your pick).
      */
+    static final Map<String, String> SERVER_ADDRESSES = new HashMap<>();
+
+    static {
+        String[][] list = {{"EUEast", "18.184.218.174"}, {"EUSouthWest", "35.180.67.120"}, {"EUNorth", "18.159.133.120"},
+                {"EUWest", "15.237.60.223"}, {"EUWest2", "52.16.86.215"}, {"USEast", "54.234.226.24"},
+                {"USEast2", "54.209.152.223"}, {"USWest", "54.86.47.176"}, {"USWest3", "18.144.30.153"},
+                {"USWest4", "54.235.235.140"}, {"USMidWest", "18.221.120.59"}, {"USMidWest2", "3.140.254.133"},
+                {"USSouth", "3.82.126.16"}, {"USSouth3", "52.207.206.31"}, {"USSouthWest", "54.153.13.68"},
+                {"USNorthWest", "34.238.176.119"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"}};
+        for (String[] e : list) SERVER_ADDRESSES.put(e[1], e[0]);
+    }
 
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */
     static synchronized void reset() {
@@ -111,6 +123,7 @@ final class ServerNames {
             // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
             return recent && prevServer != null ? prevServer : "";
         }
+        if (nexus && SERVER_ADDRESSES.containsKey(ip)) return SERVER_ADDRESSES.get(ip);   // a server's own Nexus: certain
         String server = known().get(ip);
         if (realm) {
             AttiFeed.start();
