@@ -83,8 +83,6 @@ public class MeTracker {
     private int lastTickId = -1;
     private static final long TICK_GAP_MS = 5000;
     volatile java.util.function.Consumer<UpgradeWatch.Upgrade> onUpgrade = u -> { };
-    /** Called only when your own enchant item data changes while you're in the vault; contains no chat data. */
-    volatile java.util.function.BiConsumer<String,String> onEnchantDataChanged = (before,after) -> { };
     /** Told how many ms the pup is behind the game, when that's long enough to notice (2.34.28). */
     volatile java.util.function.LongConsumer onBehind = ms -> { };
     /** The most the pup has been behind the game this session, in ms (for the debug info). */
@@ -290,10 +288,8 @@ public class MeTracker {
         int[] out = new int[4];
         for (int i = 0; i < 4; i++) {
             if (gear[i] <= 0 || i >= data.length) continue;
-            // Rarity is based on unlocked slots only. Locked (-2) and absent (-3)
-            // slot entries must not inflate an item to Divine.
-            int unlockedSlots = Enchant.unlockedSlots(data[i]);
-            out[i] = unlockedSlots < 1 || unlockedSlots > 4 ? 0 : unlockedSlots;
+            java.util.List<Integer> slots = Enchant.slots(data[i]);
+            out[i] = slots == null || slots.size() < 1 || slots.size() > 4 ? 0 : slots.size();
         }
         return out;
     }
@@ -617,17 +613,14 @@ public class MeTracker {
     private void onUpdate(Packet packet) {
         UpdatePacket p = (UpdatePacket) packet;
         boolean changed = false;
-        String enchantBefore=null,enchantAfter=null;
         synchronized (this) {
             if (p.newObjects != null && myId != -1) {
                 for (ObjectData o : p.newObjects) {
                     if (o.status == null) continue;
                     if (o.status.objectId == myId) {
                         if (me == null) me = new Thing();
-                        if (enchantBefore==null) enchantBefore=me.s(StatType.UNIQUE_DATA_STRING);
                         me.objectType = o.objectType;
                         apply(me, o.status);
-                        enchantAfter=me.s(StatType.UNIQUE_DATA_STRING);
                         pendingUpgrades.addAll(upgrades.update(o.status.stats));
                         noteLootTimers(o.status);
                         noteFame();
@@ -645,13 +638,7 @@ public class MeTracker {
             if (p.drops != null) for (int id : p.drops) if (others.remove(id) != null) changed = true;
         }
         if (changed) fire();
-        noteEnchantDataChange(enchantBefore,enchantAfter);
         firePendingUpgrades();
-    }
-
-    private void noteEnchantDataChange(String before,String after) {
-        if(before==null || after==null || before.equals(after) || !RunLog.isVault(mapTitle))return;
-        try { onEnchantDataChanged.accept(before,after); } catch(Exception ignored) { }
     }
 
     private void firePendingUpgrades() {
@@ -674,7 +661,6 @@ public class MeTracker {
         NewTickPacket p = (NewTickPacket) packet;
         if (p.status == null) return;
         boolean changed = false;
-        String enchantBefore=null,enchantAfter=null;
         synchronized (this) {
             if (me != null) notePlay(); // every game tick counts, even standing still
             long tickNow = System.currentTimeMillis();
@@ -690,9 +676,7 @@ public class MeTracker {
             for (ObjectStatusData s : p.status) {
                 if (s == null || s.stats == null || s.stats.length == 0) continue;
                 if (s.objectId == myId && me != null) {
-                    if (enchantBefore==null) enchantBefore=me.s(StatType.UNIQUE_DATA_STRING);
                     changed |= apply(me, s);
-                    enchantAfter=me.s(StatType.UNIQUE_DATA_STRING);
                     pendingUpgrades.addAll(upgrades.update(s.stats));
                     noteLootTimers(s);
                     noteFame();
@@ -716,7 +700,6 @@ public class MeTracker {
             }
         }
         if (changed) fire();
-        noteEnchantDataChange(enchantBefore,enchantAfter);
         firePendingUpgrades();
     }
 

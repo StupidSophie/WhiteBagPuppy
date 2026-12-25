@@ -165,8 +165,6 @@ final class Account {
     /** Me > Tinker Quests. */
     AboutMe.Panel questsPanel;
     MoreTabs.VaultPage vaultPage;
-    /** Private Enchant planning page; kept off the public release branch until approved. */
-    EnchantPlannerPage enchantPage;
     MoreTabs.LootPage lootPage;
     BookPage bookPage;
     /** Loot > Item finder (2.34.0). */
@@ -212,7 +210,6 @@ final class Account {
         };
         vault = new VaultStore(() -> {
             if (vaultPage != null) vaultPage.changed();
-            if (enchantPage != null) enchantPage.changed();
             if (treasuryPage != null) treasuryPage.changed();
         }, t -> host.log(prefix() + t));
         vault.seasonalNow = () -> Owned.seasonal(me.character()); // a seasonal character has a vault of its own
@@ -575,11 +572,6 @@ final class Account {
         aboutPanel = new AboutMe.Panel(me);
         questsPanel = new AboutMe.Panel(me, true);
         vaultPage = new MoreTabs.VaultPage(vault);
-        enchantPage = new EnchantPlannerPage(me, vault);
-        me.onEnchantDataChanged = (before,after) -> {
-            EnchantPlannerPage page=enchantPage;
-            if(page!=null) page.liveEnchantDataChanged(before,after);
-        };
         if (Features.REALM_FEEDS) {   // the Events and Realms tabs are switched off for now (Features)
             eventsPage = new MoreTabs.EventsPage(events);
             realmsPage = new RealmsPage();
@@ -635,13 +627,12 @@ final class Account {
 
     /** Redraws the pages that show items (after the game files are read). */
     void refreshPages() {
-        for (MoreTabs.Page p : new MoreTabs.Page[]{lootPage, bookPage, killsPage, tradesPage, vaultPage, enchantPage, badgesPage, chestPage, holidayPage,
+        for (MoreTabs.Page p : new MoreTabs.Page[]{lootPage, bookPage, killsPage, tradesPage, vaultPage, badgesPage, chestPage, holidayPage,
                 titlesPage, wardrobePage, famePage, fameBonusPage, charactersPage, lootHistoryPage, shinyPage, contestPage, treasuryPage, eventsPage}) if (p != null) p.changed();
         if (dungeonPage != null) dungeonPage.changed();
         if (puzzlePage != null) puzzlePage.changed();
         if (aboutPanel != null) aboutPanel.changed();
         if (questsPanel != null) questsPanel.changed();
-        if (enchantPage != null) enchantPage.changed();
     }
 
     private volatile boolean toldUnreadStats;

@@ -14,7 +14,6 @@ public final class AllTests {
         java.awt.GraphicsEnvironment.isHeadless();
         packets.packetcapture.sniff.assembly.TcpStreamErrorHandlerTest.run();
         packets.packetcapture.sniff.assembly.TcpStreamBuilderIntegrationTest.run();
-        enchantDataRules();
         enchantAlerts();
         ownSounds();
         searchCombo();
@@ -66,44 +65,6 @@ public final class AllTests {
         System.exit(failures == 0 ? 0 : 1);
     }
 
-    /** Enchantment odds, artifact pools and reroll prices are read from the shipped game XML. */
-    static void enchantDataRules() {
-        System.out.println("Enchanter XML rules");
-        EnchantData.reset();
-        java.io.File xmlDir=new java.io.File(System.getProperty("wbp.repo","."),"assets/xml");
-        if(!new java.io.File(xmlDir,"equip.xml").isFile()){
-            System.out.println("  skip  game XML isn't installed in this test checkout");
-            return;
-        }
-        EnchantData data=EnchantData.load();
-        expect(data!=null,"the game XML loads from the configured repository root");
-        if(data==null)return;
-        EnchantData.Enchantment loot3=data.enchantments().stream().filter(e->"Loot Bonus III".equals(e.name)).findFirst().orElse(null);
-        EnchantData.Enchantment loot4=data.enchantments().stream().filter(e->"Loot Bonus IV".equals(e.name)).findFirst().orElse(null);
-        if(loot3!=null && loot4!=null){
-            expect(data.satisfiesGoal(loot4.id,loot3.id,3),"Loot Bonus IV automatically satisfies a Loot Bonus III goal");
-            expect(data.satisfiesGoal(loot4.id,loot3.id,4),"Loot Bonus IV also satisfies a Loot Bonus IV goal");
-            expect(!data.satisfiesGoal(loot3.id,loot4.id,4),"Loot Bonus III does not satisfy a Loot Bonus IV goal");
-        }else{
-            expect(false,"Loot Bonus III and IV definitions are present for tier-aware goal tests");
-        }
-        EnchantData.Equipment sword=data.equipment(0x0A6C);
-        expect(sword!=null,"Broad Sword has an EnchantmentSlots definition");
-        if(sword!=null){
-            expectEq(50,data.baseItemDust(0x0A6C,1),"one-slot rarity uses its full XML cost");
-            expectEq(65,data.baseItemDust(0x0A6C,2),"two-slot rarity uses its full XML cost, not a sum");
-            expectEq(80,data.baseItemDust(0x0A6C,3),"three-slot rarity cost");
-            expectEq(100,data.baseItemDust(0x0A6C,4),"four-slot rarity cost");
-        }
-        EnchantData.Artifact magus=data.artifact(0x44EE);
-        expect(magus!=null,"Path of the Magus Engraving is recognised as an artifact");
-        expectEq("Magus Pool",magus==null?null:magus.pool,"artifact pool name is read from its XML");
-        expect(data.pools().stream().anyMatch(p->"Magus Pool".equals(p.id)),"the artifact's referenced pool exists");
-        expect(data.equipment().stream().anyMatch(e->"Default Enchantment Pool".equals(e.enchantmentList)),
-                "equipment references the default enchantment pool");
-        EnchantData.reset();
-    }
-
     /** 2.34.67 (from RealmHound): the game's newer stat layout, Primordial Cavern, every record in an item's code, Marks. */
     static void realmHoundFixes() throws Exception {
         System.out.println("RealmHound fixes");
@@ -133,7 +94,6 @@ public final class AllTests {
         o.write(5); o.write(1); o.write(0); o.write(7); o.write(0);   // one meter
         String odd = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(o.toByteArray());
         expectEq(Enchant.UNCOMMON.ordinal() + 1, Enchant.unlockedSlots(odd), "slots read when they aren't first (two unlocked)");
-        expectEq(3, Enchant.totalSlots(odd), "rarity counts all three slots, including the locked one");
         expectEq(Enchant.RARE, Enchant.of(odd), "so it's Rare");
         expectEq("[273, -1]", String.valueOf(Enchant.slots(odd)), "the enchant and the empty slot, not the locked one");
         expect(Enchant.read("AAIE") == null, "a code cut short is unreadable");
