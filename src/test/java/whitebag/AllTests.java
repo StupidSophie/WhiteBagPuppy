@@ -1728,6 +1728,19 @@ public final class AllTests {
         String conditionalLightning = "<Object><Activate requiredConditions=\"Berserk\" totalDamage=\"999\">Lightning</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalLightning), "conditional Lightning effects are excluded");
 
+        String shuriken = "<Object><Projectile><MinDamage>55</MinDamage><MaxDamage>75</MaxDamage><ArmorPiercing /></Projectile>"
+                + "<NumProjectiles>4</NumProjectiles><Activate scalingStat=\\"WIS\\" statModScalingMin=\\"34\\" statModDamage=\\"0.5\\">ShurikenAbility</Activate></Object>";
+        AbilityUseXml.Damage sd = AbilityUseXml.fromXml(shuriken);
+        expect(sd != null && sd.bursts.size() == 1, "damaging ShurikenAbility is parsed as a per-use projectile burst");
+        AbilityUseXml.Burst se = sd.bursts.get(0);
+        expectEq(78, se.min(79), "shuriken minimum damage scales with WIS");
+        expectEq(98, se.max(79), "shuriken maximum damage scales with WIS");
+        expectEq(4, se.shots(79), "shuriken keeps its equipped projectile count");
+        expect(se.armorPiercing, "shuriken projectile armor piercing is retained");
+        String mechanicOnlyShuriken = "<Object><Projectile><MinDamage>0</MinDamage><MaxDamage>0</MaxDamage></Projectile>"
+                + "<Activate effect=\\"Stasis Immune\\">ShurikenAbility</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(mechanicOnlyShuriken), "non-damaging ShurikenAbility is not counted as damage");
+
         String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
                 + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalVolley), "conditional ability projectile bursts are excluded");
