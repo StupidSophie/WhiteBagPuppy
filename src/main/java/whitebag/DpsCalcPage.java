@@ -175,6 +175,8 @@ final class DpsCalcPage extends MoreTabs.Page {
             gap(16);
             list.add(heading("your ability", name(abilityId)));
             gap(6);
+            if (abilityDamage.dashTrailDamage > 0)
+                list.add(note("Dash trail: " + fmt(abilityDamage.dashTrailDamage) + " damage per dash activation, before enemy DEF."));
             int abilityStat = abilityStat(c, abilityDamage.scalingStat);
             if (abilityStat < 0) {
                 list.add(note("This ability has a damage effect, but its scaling stat is not supported yet. The pup is leaving the number out rather than guessing."));
@@ -241,7 +243,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
                 + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
-                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys and Lightning are shown separately per use, without guessed cooldowns; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
+                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
