@@ -60,6 +60,9 @@ final class ItemXml {
     private static volatile Map<String, File> objectFilesByName;
     private static final Map<Integer, String> externalObjectXml = new HashMap<>();
     private static final Map<String, String> externalSummonXml = new HashMap<>();
+    // Keep each source document parsed once: many equipment abilities can summon
+    // different objects from the same large XML file.
+    private static final Map<File, Document> externalSummonDocuments = new HashMap<>();
     private static final Set<String> missingSummonObjects = new HashSet<>();
     private static final Set<Integer> missingExternalObjects = new HashSet<>();
     private static final Set<Integer> logged = new HashSet<>();
@@ -72,6 +75,7 @@ final class ItemXml {
         synchronized (externalObjectXml) {
             externalObjectXml.clear();
             externalSummonXml.clear();
+            externalSummonDocuments.clear();
             missingExternalObjects.clear();
             missingSummonObjects.clear();
         }
@@ -191,14 +195,19 @@ final class ItemXml {
             if (missingSummonObjects.contains(key)) return null;
             File file = files == null ? null : files.get(key);
             if (file == null) { missingSummonObjects.add(key); return null; }
-            String found = findObjectXml(file, key);
+            Document doc = externalSummonDocuments.get(file);
+            if (doc == null) {
+                doc = loadObjectDocument(file);
+                if (doc != null) externalSummonDocuments.put(file, doc);
+            }
+            String found = findObjectXml(doc, key);
             if (found == null) missingSummonObjects.add(key);
             else externalSummonXml.put(key, found);
             return found;
         }
     }
 
-    private static String findObjectXml(File file, String name) {
+    private static Document loadObjectDocument(File file) {
         try {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             try {
@@ -206,7 +215,15 @@ final class ItemXml {
                 dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
                 dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
             } catch (Exception ignored) { }
-            Document doc = dbf.newDocumentBuilder().parse(file);
+            return dbf.newDocumentBuilder().parse(file);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String findObjectXml(Document doc, String name) {
+        if (doc == null) return null;
+        try {
             Transformer tf = TransformerFactory.newInstance().newTransformer();
             tf.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
             NodeList objects = doc.getElementsByTagName("Object");
