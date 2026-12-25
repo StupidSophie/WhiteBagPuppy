@@ -261,16 +261,20 @@ final class AbilityUseXml {
         }
 
         // Resolve named summon entities separately from numeric projectile objects.
-        // A summon persists and attacks over time, so only its per-projectile hit
-        // range is reported; no attack count, lifetime total or DPS is inferred.
-        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (!(n instanceof Element)) continue;
-            Element effect = (Element) n;
-            if (!"Activate".equals(effect.getTagName()) || conditional(effect)) continue;
+        // RealmHound accepts activations both at the object root and inside Ability
+        // blocks, so inspect all descendant Activate nodes (not just direct children).
+        // A summon persists and attacks over time: report per-projectile hits only.
+        org.w3c.dom.NodeList summonActivates = item.getElementsByTagName("Activate");
+        java.util.Set<String> seenSummons = new java.util.HashSet<>();
+        for (int ai = 0; ai < summonActivates.getLength(); ai++) {
+            Node an = summonActivates.item(ai);
+            if (!(an instanceof Element)) continue;
+            Element effect = (Element) an;
+            if (conditionalInTree(effect)) continue;
             String kind = effect.getTextContent().trim();
             if (!"SpawnCreep".equals(kind) && !"RaiseDead".equals(kind)) continue;
             String name = attr(effect, "SpawnCreep".equals(kind) ? "objectId" : "undeadId", "").trim();
-            if (name.isEmpty() || summonLookup == null) continue;
+            if (name.isEmpty() || summonLookup == null || !seenSummons.add(name)) continue;
             String summonXml = summonLookup.apply(name);
             Element creature = summonXml == null ? null : ItemXml.parseOne(summonXml);
             if (creature == null) continue;
@@ -397,6 +401,13 @@ final class AbilityUseXml {
     private static boolean conditional(Element e) {
         return !e.getAttribute("requiredConditions").trim().isEmpty()
                 || !e.getAttribute("mustWear").trim().isEmpty();
+    }
+
+    private static boolean conditionalInTree(Element e) {
+        for (Node n = e; n instanceof Element; n = n.getParentNode()) {
+            if (conditional((Element) n)) return true;
+        }
+        return false;
     }
 
     private static Element firstChild(Element parent, String tag) {
