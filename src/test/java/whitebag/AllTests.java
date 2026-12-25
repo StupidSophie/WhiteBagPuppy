@@ -1856,6 +1856,19 @@ public final class AllTests {
         AbilityUseXml.Damage deduplicated = AbilityUseXml.fromXml(duplicateSummon, id -> null, name -> summonObject);
         expect(deduplicated != null && deduplicated.summons.size() == 1, "duplicate references to the same summon are shown once");
 
+        // Stage 25: these proc records are condition/multiplier effects, not independent damage packets.
+        String genericConditionProc = "<Object><OnPlayerHitActivate><Activate Proc='1' Effect='Slowed' Duration='4' Range='3.5' Target='enemy'>GenericActivate</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(genericConditionProc),
+                "GenericActivate condition proc is not fabricated as direct damage");
+        String genericSelfBuff = "<Object><Activate Center='player' Duration='5' Effect='Damaging' Range='5.5' Target='player'>GenericActivate</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(genericSelfBuff),
+                "GenericActivate self-condition is not treated as an independent damage event");
+        String effectBlastProc = "<Object><OnPlayerHitActivate><Activate condEffect='Slowed' condDuration='4' radius='3'>EffectBlast</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(effectBlastProc),
+                "EffectBlast condition proc has no direct damage packet");
+        String damageMultiplierProc = "<Object><OnPlayerHitActivate><Activate Type='self' Mult='0.85' Duration='5'>DamageMultAura</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(damageMultiplierProc),
+                "DamageMultAura changes damage taken but creates no damage event");
         String triggeredSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
         AbilityUseXml.Damage triggeredBear = AbilityUseXml.fromXml(triggeredSummon, id -> null,
                 name -> "Summon Bear".equals(name) ? summonObject : null);
