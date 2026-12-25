@@ -101,6 +101,23 @@ final class AbilityUseXml {
         boolean hasDamage() { return totalDamage > 0 || bombDamage > 0; }
     }
 
+    static final class SummonProjectile {
+        final String summonName, projectileName, scalingStat;
+        final float statMin, statModDamage;
+        final int minDamage, maxDamage;
+        final boolean armorPiercing;
+        SummonProjectile(String summonName, String projectileName, String scalingStat, float statMin,
+                         float statModDamage, int minDamage, int maxDamage, boolean armorPiercing) {
+            this.summonName = summonName; this.projectileName = projectileName;
+            this.scalingStat = scalingStat == null ? "" : scalingStat;
+            this.statMin = statMin; this.statModDamage = statModDamage;
+            this.minDamage = minDamage; this.maxDamage = maxDamage; this.armorPiercing = armorPiercing;
+        }
+        private float bonus(int stat) { return Math.max(0, stat - statMin); }
+        int min(int stat) { return Math.max(0, Math.round(minDamage + statModDamage * bonus(stat))); }
+        int max(int stat) { return Math.max(0, Math.round(maxDamage + statModDamage * bonus(stat))); }
+    }
+
     static final class Damage {
         final String scalingStat;
         final int statMin;
@@ -109,6 +126,7 @@ final class AbilityUseXml {
         final java.util.List<Burst> bursts = new java.util.ArrayList<>();
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
         final java.util.List<Trap> traps = new java.util.ArrayList<>();
+        final java.util.List<SummonProjectile> summons = new java.util.ArrayList<>();
         int dashTrailDamage;
 
         Damage(String scalingStat, int statMin, float impact, float total, float duration,
@@ -168,6 +186,11 @@ final class AbilityUseXml {
     }
 
     static Damage fromXml(String xml, java.util.function.IntFunction<String> objectLookup) {
+        return fromXml(xml, objectLookup, ItemXml::objectXml);
+    }
+
+    static Damage fromXml(String xml, java.util.function.IntFunction<String> objectLookup,
+                          java.util.function.Function<String, String> summonLookup) {
         Element item = ItemXml.parseOne(xml);
         if (item == null) return null;
         Damage found = null;
@@ -237,6 +260,53 @@ final class AbilityUseXml {
             }
         }
 
+        // Resolve named summon entities separately from numeric projectile objects.
+        // A summon persists and attacks over time, so only its per-projectile hit
+        // range is reported; no attack count, lifetime total or DPS is inferred.
+        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element effect = (Element) n;
+            if (!"Activate".equals(effect.getTagName()) || conditional(effect)) continue;
+            String kind = effect.getTextContent().trim();
+            if (!"SpawnCreep".equals(kind) && !"RaiseDead".equals(kind)) continue;
+            String name = attr(effect, "SpawnCreep".equals(kind) ? "objectId" : "undeadId", "").trim();
+            if (name.isEmpty() || summonLookup == null) continue;
+            String summonXml = summonLookup.apply(name);
+            Element creature = summonXml == null ? null : ItemXml.parseOne(summonXml);
+            if (creature == null) continue;
+            org.w3c.dom.NodeList projectiles = creature.getElementsByTagName("Projectile");
+            boolean hasDisplayIds = false;
+            for (int i = 0; i < projectiles.getLength(); i++) {
+                Node pn = projectiles.item(i);
+                if (pn instanceof Element && !text((Element) pn, "DisplayId").isEmpty()) hasDisplayIds = true;
+            }
+            String stat = attr(effect, "scalingStat", "");
+            float statMin = number(effect, "statModScalingMin", 0);
+            float statMod = number(effect, "statModDamage", 0);
+            String summonName = text(creature, "DisplayId");
+            if (summonName.isEmpty()) summonName = name;
+            for (int i = 0; i < projectiles.getLength(); i++) {
+                Node pn = projectiles.item(i);
+                if (!(pn instanceof Element)) continue;
+                Element projectile = (Element) pn;
+                if ("true".equalsIgnoreCase(attr(projectile, "ignoreOnTooltip", "false"))
+                        || "1".equals(attr(projectile, "ignoreOnTooltip", "0"))) continue;
+                String projectileName = text(projectile, "DisplayId");
+                if (hasDisplayIds && projectileName.isEmpty()) continue;
+                int min = childNumber(projectile, "MinDamage", -1);
+                int max = childNumber(projectile, "MaxDamage", -1);
+                if (min < 0 || max < 0) {
+                    int fixed = childNumber(projectile, "Damage", -1);
+                    if (fixed < 0) continue;
+                    min = max = fixed;
+                }
+                if (min <= 0 && max <= 0) continue;
+                found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                found.summons.add(new SummonProjectile(summonName, projectileName, stat, statMin,
+                        statMod, min, max, firstChild(projectile, "ArmorPiercing") != null));
+            }
+        }
+
         // Kensei Dash trail is declared only under StartUse; do not treat an
         // unrelated Dash activation elsewhere in the item XML as damage.
         Element startUse = firstChild(item, "StartUse");
@@ -287,7 +357,7 @@ final class AbilityUseXml {
             if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             found.bursts.addAll(bursts);
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || found.dashTrailDamage > 0) ? found : null;
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -356,6 +426,8 @@ final class AbilityUseXml {
         merged.lightning.addAll(b.lightning);
         merged.traps.addAll(a.traps);
         merged.traps.addAll(b.traps);
+        merged.summons.addAll(a.summons);
+        merged.summons.addAll(b.summons);
         merged.dashTrailDamage = Math.max(a.dashTrailDamage, b.dashTrailDamage);
         return merged;
     }
