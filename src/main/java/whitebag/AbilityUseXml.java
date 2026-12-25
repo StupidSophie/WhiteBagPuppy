@@ -289,6 +289,7 @@ final class AbilityUseXml {
             float statMod = number(effect, "statModDamage", 0);
             String summonName = text(creature, "DisplayId");
             if (summonName.isEmpty()) summonName = name;
+            boolean usedMetadataFallback = false;
             for (int i = 0; i < projectiles.getLength(); i++) {
                 Node pn = projectiles.item(i);
                 if (!(pn instanceof Element)) continue;
@@ -296,7 +297,11 @@ final class AbilityUseXml {
                 if ("true".equalsIgnoreCase(attr(projectile, "ignoreOnTooltip", "false"))
                         || "1".equals(attr(projectile, "ignoreOnTooltip", "0"))) continue;
                 String projectileName = attr(projectile, "displayId", text(projectile, "DisplayId"));
+                // RealmHound enriches summon projectile display metadata from allies.xml.
+                // If that metadata is unavailable, it falls back to the first damaging
+                // projectile rather than treating every projectile variant as visible.
                 if (hasDisplayIds && projectileName.isEmpty()) continue;
+                if (!hasDisplayIds && usedMetadataFallback) continue;
                 int min = childNumber(projectile, "MinDamage", -1);
                 int max = childNumber(projectile, "MaxDamage", -1);
                 if (min < 0 || max < 0) {
@@ -308,6 +313,7 @@ final class AbilityUseXml {
                 found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
                 found.summons.add(new SummonProjectile(summonName, projectileName, stat, statMin,
                         statMod, min, max, firstChild(projectile, "ArmorPiercing") != null));
+                if (!hasDisplayIds) usedMetadataFallback = true;
             }
         }
 
