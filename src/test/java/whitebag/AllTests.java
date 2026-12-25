@@ -1929,16 +1929,16 @@ public final class AllTests {
         AbilityUseXml.Damage poisonProc = AbilityUseXml.fromXml(triggeredPoison);
         expect(poisonProc != null && poisonProc.triggeredPoisons.size() == 1,
                 "OnPlayerHitActivate PoisonGrenade is retained as a separate triggered effect");
-        AbilityUseXml.TriggeredPoison poison = poisonProc == null || poisonProc.triggeredPoisons.isEmpty()
+        AbilityUseXml.TriggeredPoison triggeredPoisonData = poisonProc == null || poisonProc.triggeredPoisons.isEmpty()
                 ? null : poisonProc.triggeredPoisons.get(0);
-        expectEq("OnPlayerHitActivate", poison == null ? null : poison.trigger,
-                "triggered poison retains its trigger label");
-        expectEq(130, poison == null ? -1 : poison.impact(320),
-                "triggered poison applies impact stat scaling at one tenth");
-        expectEq(300, poison == null ? -1 : poison.total(320),
-                "triggered poison applies total damage stat scaling at one tenth");
-        expectEq(266, poison == null ? -1 : poison.delivered(320),
-                "triggered poison accounts for the final expiry tick not landing");
+        expectEq("OnPlayerHitActivate", triggeredPoisonData == null ? null : triggeredPoisonData.trigger,
+                "triggered triggeredPoisonData retains its trigger label");
+        expectEq(130, triggeredPoisonData == null ? -1 : triggeredPoisonData.impact(320),
+                "triggered triggeredPoisonData applies impact stat scaling at one tenth");
+        expectEq(300, triggeredPoisonData == null ? -1 : triggeredPoisonData.total(320),
+                "triggered triggeredPoisonData applies total damage stat scaling at one tenth");
+        expectEq(266, triggeredPoisonData == null ? -1 : triggeredPoisonData.delivered(320),
+                "triggered triggeredPoisonData accounts for the final expiry tick not landing");
         String triggeredPoisonAbility = "<Object><OnPlayerAbilityActivate><Activate scalingStat='WIS' "
                 + "impactDamage='40' totalDamage='40'>PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
         AbilityUseXml.Damage abilityPoisonProc = AbilityUseXml.fromXml(triggeredPoisonAbility);
