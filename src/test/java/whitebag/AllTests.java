@@ -1813,6 +1813,23 @@ public final class AllTests {
         } finally {
             index.set(null, previous);
         }
+
+        java.lang.reflect.Field names = ItemXml.class.getDeclaredField("objectFilesByName");
+        names.setAccessible(true);
+        Object previousNames = names.get(null);
+        try {
+            String namedXml = "<Objects><Object type='0x7FFE' id='Summon Bear'><DisplayId>Bear</DisplayId>"
+                    + "<Projectile><Damage>88</Damage></Projectile></Object></Objects>";
+            java.nio.file.Files.write(file.toPath(), namedXml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            names.set(null, java.util.Collections.singletonMap("Summon Bear", file));
+            String byName = ItemXml.objectXml("Summon Bear");
+            org.w3c.dom.Element bear = ItemXml.parseOne(byName);
+            expectEq("Bear", bear == null ? null : bear.getElementsByTagName("DisplayId").item(0).getTextContent(),
+                    "summoned creature XML is resolved by its id name");
+            expectEq(null, ItemXml.objectXml("Missing Bear"), "unknown summoned creature names stay unresolved");
+        } finally {
+            names.set(null, previousNames);
+        }
     }
 
 }
