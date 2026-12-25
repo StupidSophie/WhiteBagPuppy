@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -52,103 +53,120 @@ final class EnchantPlannerPage extends MoreTabs.Page {
 
     @Override
     void fill() {
-        list.add(AboutMe.left(new Pixel.Heading("enchant planner", 2)));
-        gap(4);
-        list.add(AboutMe.left(Pixel.note("A little workshop for planning your gear. The pup only uses values read from your game files.")));
+        list.add(AboutMe.left(new Pixel.Heading("Enchant calculator", 3)));
+        gap(2);
+        list.add(AboutMe.left(Pixel.note("The cheapest way to the enchants you want, and roughly how much dust it takes. Odds come from your game files.")));
         gap(12);
-
         MeTracker.Thing character = me.character();
-        int classType = character == null ? -1 : character.objectType;
-        String className = classType < 0 ? "Waiting for character" : AboutMe.objectName(classType, "Unknown class");
-        list.add(card("Your class", className));
-        gap(8);
+        EnchantData data = EnchantData.peek();
+        list.add(AboutMe.left(gearBar(data)));
+        gap(14);
 
-        list.add(AboutMe.left(new Pixel.Heading("your gear", 3)));
-        int[] equipped = me.equipped();
-        int[] rarities = me.equippedRarity();
-        if (equipped == null) {
-            list.add(AboutMe.left(Pixel.note("Load into the game and the pup will fill in your four equipment slots.")));
-        } else {
-            for (int i = 0; i < 4; i++) {
-                int id = i < equipped.length ? equipped[i] : -1;
-                String item = id <= 0 ? "Empty" : ItemInfo.of(id).name;
-                int rarity = rarities == null || i >= rarities.length ? 0 : rarities[i];
-                String rarityName = rarity >= 1 && rarity <= 4 ? Enchant.values()[rarity].label : "No rarity data";
-                ItemXml.Info xml = id > 0 ? ItemXml.of(id) : null;
-                String slots = xml == null || id <= 0 ? "" : " · slot type " + (xml.slotType > 0 ? xml.slotType : "unknown");
-                String enchantData = id <= 0 ? "" : slotDetails(id);
-                // Reuse the game's extracted item sprite so the gear panel shows the actual equipped item.
-                // The enchantment rarity stays visible beside the item name, with slot/enchantment details below.
-                list.add(AboutMe.left(new AboutMe.Card(id, gearNames[i], item,
-                        rarityName + slots + (enchantData.isEmpty() ? "" : " · " + enchantData))));
-                gap(5);
-            }
-        }
-
+        // Two equal columns (GridBag would fall back to minimum sizes and squash the number tiles when space is tight).
+        JPanel cols = new JPanel(new GridLayout(1, 2, 14, 0));
+        cols.setOpaque(false);
+        JPanel left = column(), right = column();
+        cols.add(left);
+        cols.add(right);
+        addPlannerControls(data, character, left, right);
+        list.add(AboutMe.left(cols));
         gap(10);
-        list.add(AboutMe.left(new Pixel.Heading("vault & gift chest", 3)));
-        VaultStore.Copy copy = vault.copy(Owned.seasonal(character));
-        int[] stored = concat(copy.vault, copy.gifts);
-        int count = 0;
-        for (int id : stored) if (id > 0) count++;
-        list.add(AboutMe.left(Pixel.note(count + " stored item(s) available to inspect. This is the live vault snapshot, not a guessed artifact list.")));
-        EnchantData loadedData = EnchantData.peek();
-        if (loadedData != null) {
-            Map<Integer, Integer> artifactCounts = new LinkedHashMap<>();
-            for (int id : stored) if (id > 0 && loadedData.artifact(id) != null)
-                artifactCounts.put(id, artifactCounts.getOrDefault(id, 0) + 1);
-            list.add(AboutMe.left(new Pixel.Heading("artifact inventory", 3)));
-            if (artifactCounts.isEmpty()) {
-                list.add(AboutMe.left(Pixel.note("No recognised Enchanter artifacts in the current vault or gift chest snapshot.")));
-            } else {
-                for (Map.Entry<Integer, Integer> entry : artifactCounts.entrySet()) {
-                    EnchantData.Artifact artifact = loadedData.artifact(entry.getKey());
-                    String detail = artifact.name + " ×" + entry.getValue() + " · " + artifact.pool
-                            + " · " + artifact.dustAmount + " " + artifact.dustType
-                            + " · charge consumption chance " + String.format(java.util.Locale.ROOT,"%.1f%%",artifact.consumeProbability*100.0);
-                    list.add(card("Artifact", detail));
-                    gap(4);
+        list.add(AboutMe.left(Pixel.note(data == null ? "Reading the enchant rules from your game files…"
+                : data.enchantments().size() + " enchants, " + data.pools().size() + " pools and "
+                + data.artifacts().size() + " artifacts read from your game files. Lock costs and the live Enchanter aren't counted yet.")));
+    }
+
+    /** A vertical stack for one side of the two columns. */
+    private static JPanel column() {
+        JPanel p = new JPanel();
+        p.setOpaque(false);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        return p;
+    }
+
+    /** A soft rounded block with a small heading. */
+    private static MeCards.Block block(String title) {
+        MeCards.Block b = new MeCards.Block();
+        if (title != null) {
+            JLabel t = new JLabel(title.toUpperCase(java.util.Locale.ROOT));
+            t.setFont(Cute.font(Font.BOLD, 11));
+            t.setForeground(Pixel.MUTED);
+            t.setAlignmentX(Component.LEFT_ALIGNMENT);
+            b.add(t);
+            b.add(Box.createVerticalStrut(8));
+        }
+        return b;
+    }
+
+    /** A quiet note that wraps instead of being cut off with "…". */
+    private static JLabel wrap(String text) {
+        JLabel l = new JLabel("<html><div style='width:340px'>" + escape(text) + "</div></html>");
+        l.setFont(Cute.font(Font.PLAIN, 12));
+        l.setForeground(Pixel.MUTED);
+        return l;
+    }
+
+    private static void put(JComponent into, JComponent c) {
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        into.add(c);
+    }
+
+    /** Your four worn items in a row (click one to plan it) and the whole set's base reroll dust. */
+    private JComponent gearBar(EnchantData data) {
+        JPanel row = new JPanel(new GridLayout(1, 0, 10, 0));
+        row.setOpaque(false);
+        int[] equipped = me.equipped(), rarities = me.equippedRarity();
+        Map<String, Integer> totals = new TreeMap<>();
+        for (int i = 0; i < 4; i++) {
+            int id = equipped == null || i >= equipped.length ? -1 : equipped[i];
+            int rarity = rarities == null || i >= rarities.length ? 0 : rarities[i];
+            String rarityName = rarity >= 1 && rarity <= 4 ? Enchant.values()[rarity].label : "";
+            String line = id <= 0 ? "Empty" : ItemInfo.of(id).name;
+            String cost = "";
+            if (data != null && id > 0 && rarity >= 1 && rarity <= 4) {
+                EnchantData.Equipment eq = data.equipment(id);
+                Integer dust = data.baseItemDust(id, rarity);
+                if (eq != null && dust != null) {
+                    cost = dust + " " + dustName(eq.dustType);
+                    totals.merge(eq.dustType, dust, Integer::sum);
                 }
             }
-            gap(6);
-        }
-        if (count > 0) {
-            List<Integer> ids = new ArrayList<>();
-            for (int id : stored) if (id > 0) ids.add(id);
-            Collections.sort(ids, Comparator.comparing((Integer id) -> ItemInfo.of(id).name, String.CASE_INSENSITIVE_ORDER));
-            int shown = Math.min(ids.size(), 36);
-            JPanel grid = new JPanel(new GridLayout(0, 2, 8, 4));
-            grid.setOpaque(false);
-            for (int i = 0; i < shown; i++) {
-                int id = ids.get(i);
-                ItemInfo info = ItemInfo.of(id);
-                String artifact = artifactDetails(id);
-                JLabel label = new JLabel("<html>" + escape(info.name)
-                        + (artifact.isEmpty() ? "" : "<br><span style='color:#76627f'>" + escape(artifact) + "</span>")
-                        + "</html>");
-                label.setFont(Cute.font(Font.PLAIN, 12));
-                label.setForeground(Pixel.INK);
-                label.setToolTipText("Item type " + id);
-                grid.add(label);
+            AboutMe.Card card = new AboutMe.Card(id, gearNames[i], line, (rarityName + (cost.isEmpty() ? "" : " · " + cost)).trim());
+            final int pick = id;
+            if (id > 0) {
+                card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                card.setToolTipText("Plan this item");
+                card.addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                        selectedItemType = pick;
+                        selectedSlotCount = 0;
+                        changed();
+                    }
+                });
             }
-            list.add(AboutMe.left(grid));
-            if (ids.size() > shown) list.add(AboutMe.left(Pixel.note("Showing the first " + shown + " items; " + (ids.size() - shown) + " more are stored.")));
-        } else {
-            list.add(AboutMe.left(Pixel.note(copy.at == 0 ? "The pup has not received a vault snapshot yet. Visit your vault in-game." : "No items in the saved vault or gift chest.")));
+            row.add(card);
         }
+        StringBuilder total = new StringBuilder();
+        for (Map.Entry<String, Integer> e : totals.entrySet()) {
+            if (total.length() > 0) total.append(" + ");
+            total.append(e.getValue()).append(" ").append(dustName(e.getKey()));
+        }
+        JPanel bar = new JPanel(new BorderLayout(12, 0));
+        bar.setOpaque(false);
+        bar.add(row, BorderLayout.CENTER);
+        if (equipped == null) {
+            bar.add(AboutMe.left(Pixel.note("Load into the game and your gear shows up here.")), BorderLayout.SOUTH);
+        } else {
+            JComponent tile = Pixel.statTile("WHOLE SET", total.length() == 0 ? "–" : total.toString(), "one reroll of each, no locks", Pixel.TONE_LAV);
+            tile.setPreferredSize(new Dimension(230, 76));
+            bar.add(tile, BorderLayout.EAST);
+        }
+        return bar;
+    }
 
-        gap(12);
-        EnchantData data = EnchantData.peek();
-        addEquippedDustSummary(data);
-        addPlannerControls(data, character);
-        list.add(card("Game enchant data",
-                data == null ? "Reading enchantment definitions, item costs, pool weights and artifact rules from assets/xml…"
-                        : data.enchantments().size() + " enchantments · " + data.pools().size() + " pools · "
-                        + data.artifacts().size() + " artifact definitions loaded from the game files."));
-        gap(6);
-        list.add(AboutMe.left(Pixel.note("Base item dust, artifact costs and pool weights are read from the game XML. Locked-slot pricing and exact live Enchanter behaviour still need verification.")));
-        gap(4);
-        list.add(AboutMe.left(Pixel.note("Set up multiple goals above. Exact live Enchanter step tracking still needs packet-level verification in-game.")));
+    /** "redDust" to "red". */
+    private static String dustName(String type) {
+        return type == null ? "" : type.replace("Dust", "").toLowerCase(java.util.Locale.ROOT);
     }
 
     private static final class ItemChoice {
@@ -166,199 +184,343 @@ final class EnchantPlannerPage extends MoreTabs.Page {
         ArtifactChoice(int type,String name){this.type=type;this.name=name;}
         public String toString(){return name;}
     }
-    private void addPlannerControls(EnchantData data,MeTracker.Thing character) {
-        list.add(AboutMe.left(new Pixel.Heading("plan a roll",3)));
-        if(data==null || !ItemXml.ready()){list.add(AboutMe.left(Pixel.note("The pup is still reading the game files.")));return;}
-        Map<Integer,String> options=new LinkedHashMap<>();
-        int[] equipped=me.equipped();
-        if(equipped!=null)for(int id:equipped)if(id>0 && data.equipment(id)!=null)options.put(id,ItemInfo.of(id).name+" · equipped");
-        VaultStore.Copy copy=vault.copy(Owned.seasonal(character));
-        for(int id:concat(copy.vault,copy.gifts))if(id>0 && data.equipment(id)!=null)options.putIfAbsent(id,ItemInfo.of(id).name+" · vault");
-        if(options.isEmpty()){list.add(AboutMe.left(Pixel.note("No enchantable gear found in the current gear or vault snapshot.")));return;}
-        List<ItemChoice> choices=new ArrayList<>();
-        for(Map.Entry<Integer,String> e:options.entrySet())choices.add(new ItemChoice(e.getKey(),e.getValue()));
-        if(!options.containsKey(selectedItemType))selectedItemType=choices.get(0).type;
-        JComboBox<ItemChoice> itemBox=new JComboBox<>(choices.toArray(new ItemChoice[0]));
-        for(int i=0;i<choices.size();i++)if(choices.get(i).type==selectedItemType)itemBox.setSelectedIndex(i);
-        itemBox.addActionListener(e->{ItemChoice c=(ItemChoice)itemBox.getSelectedItem();if(c!=null){selectedItemType=c.type;changed();}});
-        list.add(formRow("Item",itemBox));
-        int initialSlots=selectedSlotCount>0?selectedSlotCount:1;
-        if(equipped!=null){int[] rarities=me.equippedRarity();for(int i=0;i<equipped.length;i++)if(equipped[i]==selectedItemType && selectedSlotCount==0 && rarities!=null && rarities[i]>0)initialSlots=rarities[i];}
-        JComboBox<Integer> slots=new JComboBox<>(new Integer[]{1,2,3,4});slots.setSelectedItem(initialSlots);
-        selectedSlotCount=(Integer)slots.getSelectedItem();
-        slots.addActionListener(e->{selectedSlotCount=(Integer)slots.getSelectedItem();changed();});
-        list.add(formRow("Enchantment slots",slots));
-        List<EnchantData.Artifact> availableArtifacts=new ArrayList<>();
-        VaultStore.Copy artifactCopy=vault.copy(Owned.seasonal(character));
-        for(int id:concat(artifactCopy.vault,artifactCopy.gifts))if(id>0){
-            EnchantData.Artifact a=data.artifact(id);
-            if(a!=null && availableArtifacts.stream().noneMatch(x->x.type==a.type))availableArtifacts.add(a);
+    private void addPlannerControls(EnchantData data, MeTracker.Thing character, JPanel left, JPanel right) {
+        MeCards.Block item = block("Item");
+        put(left, item);
+        if (data == null || !ItemXml.ready()) {
+            put(item, wrap("The pup is still reading the game files."));
+            return;
         }
-        availableArtifacts.sort(Comparator.comparing(a->a.name,String.CASE_INSENSITIVE_ORDER));
-        List<ArtifactChoice> artifactChoices=new ArrayList<>();
-        artifactChoices.add(new ArtifactChoice(-1,"No artifact"));
-        for(EnchantData.Artifact a:availableArtifacts)artifactChoices.add(new ArtifactChoice(a.type,a.name+" · "+a.dustAmount+" "+a.dustType));
-        if(artifactChoices.stream().noneMatch(a->a.type==selectedArtifactType))selectedArtifactType=-1;
-        JComboBox<ArtifactChoice> artifactBox=new JComboBox<>(artifactChoices.toArray(new ArtifactChoice[0]));
-        for(int i=0;i<artifactChoices.size();i++)if(artifactChoices.get(i).type==selectedArtifactType)artifactBox.setSelectedIndex(i);
-        artifactBox.addActionListener(e->{ArtifactChoice a=(ArtifactChoice)artifactBox.getSelectedItem();if(a!=null){selectedArtifactType=a.type;changed();}});
-        list.add(formRow("Artifact / tarot",artifactBox));
-        EnchantData.Artifact selectedArtifact=data.artifact(selectedArtifactType);
-        if(selectedArtifact!=null){
-            list.add(card("Artifact cost per reroll",selectedArtifact.dustAmount+" "+selectedArtifact.dustType
-                    +" each reroll · chance artifact charge is consumed "+String.format(java.util.Locale.ROOT,"%.1f%%",selectedArtifact.consumeProbability*100.0)
-                    +" · boosts pool "+selectedArtifact.pool));
-            list.add(AboutMe.left(Pixel.note("Item and artifact dust are shown separately because they may use different dust colours. Artifact usage is not included in the item dust total.")));
-        }else{
-            list.add(AboutMe.left(Pixel.note("Artifact dust is charged on each reroll; the consumption chance controls whether an artifact charge is used up. Costs are listed separately.")));
+        Map<Integer, String> options = new LinkedHashMap<>();
+        int[] equipped = me.equipped();
+        if (equipped != null) for (int id : equipped) if (id > 0 && data.equipment(id) != null) options.put(id, ItemInfo.of(id).name + " · wearing");
+        VaultStore.Copy copy = vault.copy(Owned.seasonal(character));
+        for (int id : concat(copy.vault, copy.gifts)) if (id > 0 && data.equipment(id) != null) options.putIfAbsent(id, ItemInfo.of(id).name + " · vault");
+        if (options.isEmpty()) {
+            put(item, wrap("No gear to enchant yet. Load into the game, or visit your vault."));
+            return;
         }
-        List<GoalChoice> goals=new ArrayList<>();
-        for(EnchantData.Enchantment en:data.enchantments())if(en.id!=null && !en.id.isEmpty() && en.name!=null && !en.name.isEmpty() && en.labels.contains("ROLLABLE"))goals.add(new GoalChoice(en.id,en.name));
-        goals.sort(Comparator.comparing(g->g.name,String.CASE_INSENSITIVE_ORDER));
-        if(!goals.isEmpty()){
-            if(goalTargets.isEmpty())goalTargets.add(new GoalTarget());
-            for(GoalTarget target:goalTargets)if(goals.stream().noneMatch(g->g.id.equals(target.enchantmentId)))target.enchantmentId=goals.get(0).id;
-            list.add(AboutMe.left(new Pixel.Heading("your enchantment goals",3)));
-            list.add(AboutMe.left(Pixel.note(liveStatus)));
-            for(int goalIndex=0;goalIndex<goalTargets.size();goalIndex++){
-                final int index=goalIndex;
-                GoalTarget target=goalTargets.get(index);
-                JPanel goalPanel=new JPanel();
-                goalPanel.setLayout(new BoxLayout(goalPanel,BoxLayout.Y_AXIS));
-                goalPanel.setOpaque(true);goalPanel.setBackground(Pixel.LAV_SOFT);
-                goalPanel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Pixel.LINE),BorderFactory.createEmptyBorder(7,9,7,9)));
-                JLabel heading=new JLabel("Goal "+(index+1));
-                heading.setFont(Cute.font(Font.BOLD,12));heading.setForeground(Pixel.MUTED);goalPanel.add(heading);
-                JComboBox<GoalChoice> goalBox=new JComboBox<>(goals.toArray(new GoalChoice[0]));
-                for(int i=0;i<goals.size();i++)if(goals.get(i).id.equals(target.enchantmentId))goalBox.setSelectedIndex(i);
-                goalBox.addActionListener(e->{GoalChoice g=(GoalChoice)goalBox.getSelectedItem();if(g!=null){target.enchantmentId=g.id;changed();}});
-                goalPanel.add(formRow("Enchantment",goalBox));
-                int maxTier=maximumTierForGoal(data,target.enchantmentId);
-                if(target.minimumTier>maxTier)target.minimumTier=maxTier;
-                Integer[] tierOptions=new Integer[maxTier];
-                for(int tier=1;tier<=maxTier;tier++)tierOptions[tier-1]=tier;
-                JComboBox<Integer> tierBox=new JComboBox<>(tierOptions);
-                tierBox.setSelectedItem(target.minimumTier);
-                tierBox.addActionListener(e->{target.minimumTier=(Integer)tierBox.getSelectedItem();changed();});
-                goalPanel.add(formRow("Minimum tier",tierBox));
-                JCheckBox haveIt=new JCheckBox("Already have this (otherwise: want it)",target.have);
-                haveIt.setOpaque(false);haveIt.setFont(Cute.font(Font.PLAIN,12));haveIt.setForeground(Pixel.INK);
-                haveIt.addActionListener(e->{target.have=haveIt.isSelected();changed();});
-                goalPanel.add(haveIt);
-                Set<String> existing=keptEnchantments(selectedItemType,equipped,character);
-                boolean automaticallyOwned=goalAlreadySatisfied(data,target,existing);
-                boolean owned=target.have || automaticallyOwned;
-                Set<String> kept=keepCurrentRolls?existing:Collections.emptySet();
-                int effectiveMinimumTier=data.minimumTierForGoal(target.enchantmentId,target.minimumTier);
-                Double chance=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),effectiveMinimumTier,kept,selectedArtifact==null?null:selectedArtifact.pool);
-                String odds=owned?"Owned — excluded from the wanted-goal count":chance==null?"Odds unavailable for this item and pool":String.format(java.util.Locale.ROOT,"%.3f%% per eligible roll",chance*100.0);
-                JLabel result=new JLabel(odds);result.setFont(Cute.font(Font.PLAIN,12));result.setForeground(Pixel.INK);goalPanel.add(result);
-                if(!owned && chance!=null && chance>0.0 && chance<=1.0){
-                    int lucky=geometricRolls(chance,0.10), average=(int)Math.ceil(1.0/chance), unlucky=geometricRolls(chance,0.90);
-                    String range="Rolls to hit · lucky "+lucky+" · average "+average+" · unlucky "+unlucky;
-                    goalPanel.add(new JLabel(range));
-                }
-                if(goalTargets.size()>1){
-                    JButton remove=new JButton("Remove goal");
-                    remove.addActionListener(e->{if(goalTargets.size()>1){goalTargets.remove(index);changed();}});
-                    goalPanel.add(remove);
-                }
-                goalPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-                goalPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE,goalPanel.getPreferredSize().height+8));
-                list.add(AboutMe.left(goalPanel));gap(5);
-            }
-            JButton addGoal=new JButton("＋ Add another goal");
-            addGoal.setFont(Cute.font(Font.BOLD,12));
-            addGoal.setEnabled(goalTargets.size()<8);
-            addGoal.addActionListener(e->{if(goalTargets.size()<8){goalTargets.add(new GoalTarget());changed();}});
-            list.add(AboutMe.left(addGoal));
-            JCheckBox keep=new JCheckBox("Keep the other enchantments currently on this equipped item",keepCurrentRolls);
-            keep.setOpaque(false);keep.setFont(Cute.font(Font.PLAIN,12));keep.setForeground(Pixel.INK);
-            keep.setEnabled(keptEnchantments(selectedItemType,equipped,character).size()>0);
-            keep.addActionListener(e->{keepCurrentRolls=keep.isSelected();changed();});
-            list.add(AboutMe.left(keep));
+        List<ItemChoice> choices = new ArrayList<>();
+        for (Map.Entry<Integer, String> e : options.entrySet()) choices.add(new ItemChoice(e.getKey(), e.getValue()));
+        if (!options.containsKey(selectedItemType)) selectedItemType = choices.get(0).type;
+        JComboBox<ItemChoice> itemBox = new JComboBox<>(choices.toArray(new ItemChoice[0]));
+        for (int i = 0; i < choices.size(); i++) if (choices.get(i).type == selectedItemType) itemBox.setSelectedIndex(i);
+        itemBox.addActionListener(e -> {
+            ItemChoice ch = (ItemChoice) itemBox.getSelectedItem();
+            if (ch != null) { selectedItemType = ch.type; selectedSlotCount = 0; changed(); }
+        });
+        put(item, formRow("Item", itemBox));
+        item.add(Box.createVerticalStrut(4));
+        put(item, wrap(dustLine(data, selectedItemType)));
+
+        int initialSlots = selectedSlotCount > 0 ? selectedSlotCount : 1;
+        if (equipped != null && selectedSlotCount == 0) {
+            int[] rarities = me.equippedRarity();
+            for (int i = 0; i < equipped.length; i++)
+                if (equipped[i] == selectedItemType && rarities != null && i < rarities.length && rarities[i] > 0) initialSlots = rarities[i];
         }
-        EnchantData.Equipment eq=data.equipment(selectedItemType);
-        int slotCount=(Integer)slots.getSelectedItem();
-        Integer dust=data.baseItemDust(selectedItemType,slotCount);
-        list.add(card("Base item reroll dust",dust==null?"Base dust unavailable":dust+" "+eq.dustType));
-        list.add(AboutMe.left(Pixel.note("Locked-slot surcharges are not included. The game XML contains template-specific LockCost values, but their mapping to this item's Enchanter price has not been verified yet.")));
-        if(dust!=null){
-            list.add(AboutMe.left(Pixel.note("Dust totals are estimated from each wanted goal's individual odds. Lucky = 10th-percentile rolls; unlucky = 90th-percentile rolls. These are planning estimates, not a guaranteed sequence.")));
+        selectedSlotCount = Math.max(1, Math.min(4, initialSlots));
+        item.add(Box.createVerticalStrut(10));
+        put(item, small("Rarity · how many slots it has"));
+        String[] rarityNames = new String[4];
+        for (int r = 1; r <= 4; r++) {
+            Integer d = data.baseItemDust(selectedItemType, r);
+            rarityNames[r - 1] = Enchant.values()[r].label + (d == null ? "" : " · " + d);
         }
-        if(dust!=null){
-            double averageRolls=0.0, averageArtifactDust=0.0, expectedConsumed=0.0;
-            long luckyRolls=0, unluckyRolls=0;
-            int planned=0;
-            Set<String> existingForRoute=keptEnchantments(selectedItemType,equipped,character);
-            Set<String> keptForRoute=keepCurrentRolls?existingForRoute:Collections.emptySet();
-            for(GoalTarget target:goalTargets)if(!target.have && !goalAlreadySatisfied(data,target,existingForRoute)){
-                int effectiveMinimumTier=data.minimumTierForGoal(target.enchantmentId,target.minimumTier);
-                Double p=data.probabilityForEquipmentGoal(selectedItemType,data.goalLabels(target.enchantmentId),effectiveMinimumTier,keptForRoute,selectedArtifact==null?null:selectedArtifact.pool);
-                if(p!=null && p>0.0){
-                    int lucky=geometricRolls(p,0.10), unlucky=geometricRolls(p,0.90);
-                    double average=1.0/p;
-                    luckyRolls+=lucky;unluckyRolls+=unlucky;averageRolls+=average;
-                    if(selectedArtifact!=null){
-                        averageArtifactDust+=average*selectedArtifact.dustAmount;
-                        expectedConsumed+=average*selectedArtifact.consumeProbability;
+        JPanel rarityRow = new JPanel(new GridLayout(1, 4, 6, 0));
+        rarityRow.setOpaque(false);
+        for (int r = 1; r <= 4; r++) {
+            final int slots = r;
+            Pixel.Button b = new Pixel.Button(rarityNames[r - 1], r == selectedSlotCount);
+            b.addActionListener(e -> { selectedSlotCount = slots; changed(); });
+            rarityRow.add(b);
+        }
+        put(item, rarityRow);
+
+        // ---- the enchants you want
+        List<GoalChoice> goals = new ArrayList<>();
+        for (EnchantData.Enchantment en : data.enchantments())
+            if (en.id != null && !en.id.isEmpty() && en.name != null && !en.name.isEmpty() && en.labels.contains("ROLLABLE"))
+                goals.add(new GoalChoice(en.id, en.name));
+        goals.sort(Comparator.comparing(g -> g.name, String.CASE_INSENSITIVE_ORDER));
+        Set<String> existing = keptEnchantments(selectedItemType, equipped, character);
+        Set<String> kept = keepCurrentRolls ? existing : Collections.emptySet();
+        List<EnchantData.Artifact> availableArtifacts = new ArrayList<>();
+        Map<Integer, Integer> owned = new LinkedHashMap<>();
+        for (int id : concat(copy.vault, copy.gifts)) if (id > 0) {
+            EnchantData.Artifact a = data.artifact(id);
+            if (a == null) continue;
+            owned.merge(a.type, 1, Integer::sum);
+            if (availableArtifacts.stream().noneMatch(x -> x.type == a.type)) availableArtifacts.add(a);
+        }
+        availableArtifacts.sort(Comparator.comparing(a -> a.name, String.CASE_INSENSITIVE_ORDER));
+        if (availableArtifacts.stream().noneMatch(a -> a.type == selectedArtifactType)) selectedArtifactType = -1;
+        EnchantData.Artifact selectedArtifact = data.artifact(selectedArtifactType);
+
+        if (!goals.isEmpty()) {
+            if (goalTargets.isEmpty()) goalTargets.add(new GoalTarget());
+            for (GoalTarget target : goalTargets)
+                if (goals.stream().noneMatch(g -> g.id.equals(target.enchantmentId))) target.enchantmentId = goals.get(0).id;
+            MeCards.Block want = block("Enchants");
+            left.add(Box.createVerticalStrut(12));
+            put(left, want);
+            put(want, wrap(liveStatus));
+            want.add(Box.createVerticalStrut(6));
+            for (int goalIndex = 0; goalIndex < goalTargets.size(); goalIndex++) {
+                final int index = goalIndex;
+                GoalTarget target = goalTargets.get(index);
+                boolean automaticallyOwned = goalAlreadySatisfied(data, target, existing);
+                boolean has = target.have || automaticallyOwned;
+                JPanel row = new JPanel(new BorderLayout(8, 4)) {
+                    @Override protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        Cute.smooth(g);
+                        g.setColor(Pixel.SHEET);
+                        g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 12));
+                        g.setColor(has ? Pixel.MINT_INK : Pixel.PRIMARY);
+                        g.fillRect(0, 6, 4, getHeight() - 12);
+                        g.dispose();
                     }
-                    planned++;
+                    @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, getPreferredSize().height); }
+                };
+                row.setOpaque(false);
+                row.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 8));
+                JComboBox<GoalChoice> goalBox = new JComboBox<>(goals.toArray(new GoalChoice[0]));
+                for (int i = 0; i < goals.size(); i++) if (goals.get(i).id.equals(target.enchantmentId)) goalBox.setSelectedIndex(i);
+                goalBox.addActionListener(e -> {
+                    GoalChoice g = (GoalChoice) goalBox.getSelectedItem();
+                    if (g != null) { target.enchantmentId = g.id; changed(); }
+                });
+                int maxTier = maximumTierForGoal(data, target.enchantmentId);
+                if (target.minimumTier > maxTier) target.minimumTier = maxTier;
+                Integer[] tierOptions = new Integer[maxTier];
+                for (int tier = 1; tier <= maxTier; tier++) tierOptions[tier - 1] = tier;
+                JComboBox<Integer> tierBox = new JComboBox<>(tierOptions);
+                tierBox.setSelectedItem(target.minimumTier);
+                tierBox.setToolTipText("This tier or better");
+                tierBox.addActionListener(e -> { target.minimumTier = (Integer) tierBox.getSelectedItem(); changed(); });
+                JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+                controls.setOpaque(false);
+                JLabel tierLabel = small("tier");
+                controls.add(tierLabel);
+                controls.add(tierBox);
+                Pixel.Button state = new Pixel.Button(has ? "HAS IT" : "WANT", !has);
+                state.setToolTipText(automaticallyOwned ? "It's already on this item" : "Click to switch between has it and want");
+                state.setEnabled(!automaticallyOwned);
+                state.addActionListener(e -> { target.have = !target.have; changed(); });
+                controls.add(state);
+                if (goalTargets.size() > 1) {
+                    Pixel.Button remove = new Pixel.Button("×", false);
+                    remove.setToolTipText("Remove");
+                    remove.addActionListener(e -> { if (goalTargets.size() > 1) { goalTargets.remove(index); changed(); } });
+                    controls.add(remove);
                 }
+                row.add(goalBox, BorderLayout.CENTER);
+                row.add(controls, BorderLayout.EAST);
+                put(want, row);
+                want.add(Box.createVerticalStrut(6));
             }
-            if(planned>0){
-                long luckyItemDust=(long)luckyRolls*dust, averageItemDust=(long)Math.ceil(averageRolls*dust), unluckyItemDust=(long)unluckyRolls*dust;
-                String routeCosts="Goals with usable odds: "+planned+" · rolls lucky / average / unlucky: "+luckyRolls+" / "+String.format(java.util.Locale.ROOT,"%.1f",averageRolls)+" / "+unluckyRolls
-                        +" · base item dust: "+luckyItemDust+" / "+averageItemDust+" / "+unluckyItemDust+" "+eq.dustType;
-                Map<String,long[]> byColour=new TreeMap<>();
-                long[] itemRange=byColour.computeIfAbsent(eq.dustType,k->new long[3]);
-                itemRange[0]+=luckyItemDust;itemRange[1]+=averageItemDust;itemRange[2]+=unluckyItemDust;
-                if(selectedArtifact!=null){
-                    routeCosts+=" · artifact dust per reroll (average total): "+(long)Math.ceil(averageArtifactDust)+" "+selectedArtifact.dustType
-                            +" · expected artifact charges used: "+String.format(java.util.Locale.ROOT,"%.2f",expectedConsumed);
-                    long[] artifactRange=byColour.computeIfAbsent(selectedArtifact.dustType,k->new long[3]);
-                    artifactRange[0]+=(long)luckyRolls*selectedArtifact.dustAmount;
-                    artifactRange[1]+=(long)Math.ceil(averageArtifactDust);
-                    artifactRange[2]+=(long)unluckyRolls*selectedArtifact.dustAmount;
-                }
-                StringBuilder split=new StringBuilder();
-                for(Map.Entry<String,long[]> entry:byColour.entrySet()){
-                    if(split.length()>0)split.append(" · ");
-                    split.append(entry.getKey()).append(": ").append(entry.getValue()[0]).append(" / ")
-                            .append(entry.getValue()[1]).append(" / ").append(entry.getValue()[2]);
-                }
-                routeCosts+=" · dust by colour (lucky / average / unlucky): "+split;
-                list.add(card("Sequential multi-goal estimate",routeCosts));
-                list.add(AboutMe.left(Pixel.note("This adds individual goal estimates as if pursued sequentially, but keeps the same base item price at every stage. Artifact dust is charged on every reroll; the artifact consumption probability estimates charges used, not dust saved. Locked-slot surcharges, changing odds after each kept roll and optimal goal ordering are not included.")));
+            Pixel.Button addGoal = new Pixel.Button("+ another enchant", false);
+            addGoal.setEnabled(goalTargets.size() < 8);
+            addGoal.addActionListener(e -> { if (goalTargets.size() < 8) { goalTargets.add(new GoalTarget()); changed(); } });
+            put(want, addGoal);
+            JCheckBox keep = new JCheckBox("Keep the other enchants already on it", keepCurrentRolls);
+            keep.setOpaque(false); keep.setFont(Cute.font(Font.PLAIN, 12)); keep.setForeground(Pixel.INK);
+            keep.setEnabled(!existing.isEmpty());
+            keep.addActionListener(e -> { keepCurrentRolls = keep.isSelected(); changed(); });
+            want.add(Box.createVerticalStrut(4));
+            put(want, keep);
+        }
+
+        // ---- artifacts
+        MeCards.Block arts = block("Artifact");
+        left.add(Box.createVerticalStrut(12));
+        put(left, arts);
+        List<ArtifactChoice> artifactChoices = new ArrayList<>();
+        artifactChoices.add(new ArtifactChoice(-1, "No artifact"));
+        for (EnchantData.Artifact a : availableArtifacts)
+            artifactChoices.add(new ArtifactChoice(a.type, a.name + " · " + a.dustAmount + " " + dustName(a.dustType)));
+        JComboBox<ArtifactChoice> artifactBox = new JComboBox<>(artifactChoices.toArray(new ArtifactChoice[0]));
+        for (int i = 0; i < artifactChoices.size(); i++) if (artifactChoices.get(i).type == selectedArtifactType) artifactBox.setSelectedIndex(i);
+        artifactBox.addActionListener(e -> {
+            ArtifactChoice a = (ArtifactChoice) artifactBox.getSelectedItem();
+            if (a != null) { selectedArtifactType = a.type; changed(); }
+        });
+        put(arts, formRow("Use", artifactBox));
+        if (owned.isEmpty()) {
+            arts.add(Box.createVerticalStrut(6));
+            put(arts, wrap(copy.at == 0 ? "Visit your vault so the pup can see your artifacts." : "No artifacts in your vault or gift chest."));
+        } else {
+            JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
+            chips.setOpaque(false);
+            Map<String, Integer> charges = new LinkedHashMap<>();
+            Map<String, Boolean> inUse = new HashMap<>();
+            for (Map.Entry<Integer, Integer> e : owned.entrySet()) {
+                EnchantData.Artifact a = data.artifact(e.getKey());
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(.*?) x(\\d+)$").matcher(a.name);
+                String base = m.matches() ? m.group(1) : a.name;
+                int each = m.matches() ? Integer.parseInt(m.group(2)) : 1;
+                charges.merge(base, each * e.getValue(), Integer::sum);
+                if (a.type == selectedArtifactType) inUse.put(base, true);
             }
+            for (Map.Entry<String, Integer> e : charges.entrySet())
+                chips.add(chip(e.getKey() + " ×" + e.getValue(), inUse.containsKey(e.getKey())));
+            put(arts, chips);
+        }
+        if (selectedArtifact != null) put(arts, wrap(selectedArtifact.dustAmount + " " + dustName(selectedArtifact.dustType)
+                + " each enchant · " + Math.round(selectedArtifact.consumeProbability * 100) + "% chance it's used up"));
+
+        // ---- the answer
+        EnchantData.Equipment eq = data.equipment(selectedItemType);
+        Integer dust = data.baseItemDust(selectedItemType, selectedSlotCount);
+        double averageRolls = 0.0, averageArtifactDust = 0.0, expectedConsumed = 0.0;
+        long luckyRolls = 0, unluckyRolls = 0;
+        List<String[]> steps = new ArrayList<>();
+        for (GoalTarget target : goalTargets) {
+            if (target.have || goalAlreadySatisfied(data, target, existing)) continue;
+            int effectiveMinimumTier = data.minimumTierForGoal(target.enchantmentId, target.minimumTier);
+            Double p = data.probabilityForEquipmentGoal(selectedItemType, data.goalLabels(target.enchantmentId), effectiveMinimumTier, kept,
+                    selectedArtifact == null ? null : selectedArtifact.pool);
+            String name = goalName(goals, target.enchantmentId) + (effectiveMinimumTier > 0 && maximumTierForGoal(data, target.enchantmentId) > effectiveMinimumTier ? " or better" : "");
+            if (p == null || p <= 0.0) {
+                steps.add(new String[]{"Roll for " + name, p == null ? "No odds for this item and artifact" : "Can't roll on this item with what you're keeping"});
+                continue;
+            }
+            int lucky = geometricRolls(p, 0.10), unlucky = geometricRolls(p, 0.90);
+            double average = 1.0 / p;
+            luckyRolls += lucky; unluckyRolls += unlucky; averageRolls += average;
+            if (selectedArtifact != null) {
+                averageArtifactDust += average * selectedArtifact.dustAmount;
+                expectedConsumed += average * selectedArtifact.consumeProbability;
+            }
+            String each = dust == null ? "" : " · " + dust + " " + dustName(eq.dustType)
+                    + (selectedArtifact == null ? "" : " + " + selectedArtifact.dustAmount + " " + dustName(selectedArtifact.dustType)) + " each";
+            steps.add(new String[]{(selectedArtifact == null ? "Roll for " : "Use " + selectedArtifact.name.replaceAll(" x\\d+$", "") + ", roll for ") + name,
+                    "1 in " + oneIn(p) + " per slot roll" + each + " · about " + Math.round(Math.ceil(average)) + " enchants"});
+        }
+
+        MeCards.Block answer = block("On average, this item costs");
+        put(right, answer);
+        if (dust == null || eq == null) {
+            put(answer, wrap("The game files don't list a cost for this item."));
+        } else if (averageRolls <= 0) {
+            put(answer, wrap(steps.isEmpty() ? "Nothing to roll for: add an enchant you want." : "None of these can roll on this item."));
+        } else {
+            JPanel tiles = new JPanel(new GridLayout(1, 0, 10, 0));
+            tiles.setOpaque(false);
+            long avgItem = (long) Math.ceil(averageRolls * dust);
+            tiles.add(Pixel.statTile(dustName(eq.dustType).toUpperCase(java.util.Locale.ROOT) + " DUST", String.format(java.util.Locale.ROOT, "%,d", avgItem),
+                    String.format(java.util.Locale.ROOT, "%,d lucky · %,d unlucky", luckyRolls * dust, unluckyRolls * dust), toneFor(eq.dustType)));
+            if (selectedArtifact != null) {
+                long avgArt = (long) Math.ceil(averageArtifactDust);
+                tiles.add(Pixel.statTile(dustName(selectedArtifact.dustType).toUpperCase(java.util.Locale.ROOT) + " DUST", String.format(java.util.Locale.ROOT, "%,d", avgArt),
+                        String.format(java.util.Locale.ROOT, "%,d lucky · %,d unlucky", luckyRolls * selectedArtifact.dustAmount, unluckyRolls * selectedArtifact.dustAmount),
+                        toneFor(selectedArtifact.dustType)));
+            }
+            put(answer, tiles);
+            answer.add(Box.createVerticalStrut(8));
+            put(answer, wrap(String.format(java.util.Locale.ROOT, "About %.0f enchants in all (lucky %d, unlucky %d: 1 in 10 runs is luckier or unluckier).",
+                    averageRolls, luckyRolls, unluckyRolls)
+                    + (selectedArtifact == null ? "" : String.format(java.util.Locale.ROOT, " About %.1f %s get used up.", expectedConsumed, selectedArtifact.name.replaceAll(" x\\d+$", "")))));
+        }
+
+        if (!steps.isEmpty()) {
+            MeCards.Block route = block("Steps");
+            right.add(Box.createVerticalStrut(12));
+            put(right, route);
+            int n = 1;
+            for (String[] st : steps) {
+                put(route, step(n++, st[0], st[1]));
+                route.add(Box.createVerticalStrut(6));
+            }
+            put(route, wrap("Each step is worked out on its own, one after another. The chance of a hit on any of several open slots, and lock costs, aren't counted yet."));
         }
     }
-    /** Base reroll dust for the currently worn set, grouped by its actual XML dust colour. */
-    private void addEquippedDustSummary(EnchantData data) {
-        if(data==null)return;
-        int[] gear=me.equipped(), slots=me.equippedRarity();
-        if(gear==null || slots==null)return;
-        Map<String,Integer> totals=new TreeMap<>();
-        List<String> details=new ArrayList<>();
-        for(int i=0;i<Math.min(4,gear.length);i++){
-            if(i>=slots.length || gear[i]<=0 || slots[i]<1 || slots[i]>4)continue;
-            EnchantData.Equipment item=data.equipment(gear[i]);
-            Integer cost=data.baseItemDust(gear[i],slots[i]);
-            if(item==null || cost==null)continue;
-            totals.put(item.dustType,totals.getOrDefault(item.dustType,0)+cost);
-            details.add(gearNames[i]+": "+ItemInfo.of(gear[i]).name+" · "+slots[i]+" slot(s) · "+cost+" "+item.dustType);
-        }
-        if(details.isEmpty())return;
-        list.add(AboutMe.left(new Pixel.Heading("worn set dust estimate",3)));
-        for(String detail:details)list.add(AboutMe.left(Pixel.note(detail)));
-        StringBuilder total=new StringBuilder();
-        for(Map.Entry<String,Integer> e:totals.entrySet()){
-            if(total.length()>0)total.append(" · ");
-            total.append(e.getValue()).append(" ").append(e.getKey());
-        }
-        list.add(card("Full worn set · one base reroll each",total.toString()));
-        list.add(AboutMe.left(Pixel.note("This is the base cost for one reroll of each worn item, with no locks or artifacts. Actual rerolls are paid separately per item.")));
-        gap(6);
+
+    private static int toneFor(String dustType) {
+        String d = dustName(dustType);
+        return d.startsWith("green") ? Pixel.TONE_MINT : d.startsWith("red") ? Pixel.TONE_PINK : Pixel.TONE_LAV;
+    }
+
+    private static String oneIn(double p) {
+        double n = 1.0 / p;
+        return n < 10 ? String.format(java.util.Locale.ROOT, "%.1f", n) : String.format(java.util.Locale.ROOT, "%,d", Math.round(n));
+    }
+
+    private static String goalName(List<GoalChoice> goals, String id) {
+        for (GoalChoice g : goals) if (g.id.equals(id)) return g.name;
+        return id;
+    }
+
+    private static String dustLine(EnchantData data, int itemType) {
+        EnchantData.Equipment eq = data.equipment(itemType);
+        return eq == null ? "" : "Rolls with " + dustName(eq.dustType) + " dust";
+    }
+
+    private static JLabel small(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(Cute.font(Font.BOLD, 12));
+        l.setForeground(Pixel.MUTED);
+        return l;
+    }
+
+    /** A rounded pill, filled when it's the artifact in use. */
+    private static JComponent chip(String text, boolean on) {
+        JLabel l = new JLabel(text) {
+            @Override protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                g.setColor(on ? Pixel.PRIMARY : Pixel.SHEET);
+                g.fill(Pixel.round(0, 0, getWidth(), getHeight(), getHeight()));
+                g.dispose();
+                super.paintComponent(g0);
+            }
+        };
+        l.setFont(Cute.font(Font.BOLD, 12));
+        l.setForeground(on ? Pixel.CHOSEN_TEXT : Pixel.INK);
+        l.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
+        return l;
+    }
+
+    /** One numbered step: a round number, a bold line and a quiet line under it. */
+    private static JComponent step(int n, String title, String detail) {
+        JPanel p = new JPanel(new BorderLayout(10, 0)) {
+            @Override public Dimension getMaximumSize() { return new Dimension(Integer.MAX_VALUE, getPreferredSize().height); }
+        };
+        p.setOpaque(false);
+        JLabel num = new JLabel(String.valueOf(n), SwingConstants.CENTER) {
+            @Override protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                g.setColor(n == 1 ? Pixel.PRIMARY : Pixel.LAV);
+                g.fillOval(0, 0, 28, 28);
+                g.dispose();
+                super.paintComponent(g0);
+            }
+            @Override public Dimension getPreferredSize() { return new Dimension(28, 28); }
+        };
+        num.setFont(Cute.font(Font.BOLD, 13));
+        num.setForeground(n == 1 ? Pixel.CHOSEN_TEXT : Pixel.INK);
+        num.setVerticalAlignment(SwingConstants.CENTER);
+        JPanel numWrap = new JPanel(new BorderLayout());
+        numWrap.setOpaque(false);
+        numWrap.add(num, BorderLayout.NORTH);
+        JLabel text = new JLabel("<html><b>" + escape(title) + "</b><br><span style='color:#7C7196'>" + escape(detail) + "</span></html>") {
+            @Override protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                g.setColor(Pixel.SHEET);
+                g.fill(Pixel.round(0, 0, getWidth(), getHeight(), 14));
+                g.dispose();
+                super.paintComponent(g0);
+            }
+        };
+        text.setFont(Cute.font(Font.PLAIN, 13));
+        text.setForeground(Pixel.INK);
+        text.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        p.add(numWrap, BorderLayout.WEST);
+        p.add(text, BorderLayout.CENTER);
+        return p;
     }
 
     /** A vault-only item-code change was observed; match the selected worn item and tick off goals it now satisfies. */
