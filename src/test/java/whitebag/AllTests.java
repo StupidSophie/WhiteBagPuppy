@@ -1919,6 +1919,8 @@ public final class AllTests {
                 id -> id == 0x124 ? triggeredProjectile : null);
         expect(abilityTriggered != null && abilityTriggered.triggeredBursts.size() == 1,
                 "OnPlayerAbilityActivate BulletCreate is retained separately from native ability damage");
+        expect(abilityTriggered != null && abilityTriggered.bursts.isEmpty(),
+                "ability-triggered BulletCreate is not double-counted as a guaranteed per-use volley");
         expectEq("OnPlayerAbilityActivate", abilityTriggered == null || abilityTriggered.triggeredBursts.isEmpty()
                 ? null : abilityTriggered.triggeredBursts.get(0).trigger,
                 "ability-triggered projectile keeps its trigger label");
