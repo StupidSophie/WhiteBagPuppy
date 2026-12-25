@@ -61,7 +61,7 @@ final class ServerNames {
             Path f = Paths.get("server-debug.txt");
             List<String> lines = Files.exists(f) ? new ArrayList<>(Files.readAllLines(f, StandardCharsets.UTF_8)) : new ArrayList<>();
             String listed = SERVER_ADDRESSES.get(ip);
-            lines.add(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  " + area + "  " + ip
+            lines.add(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  [" + UpdateCheck.VERSION + "]  " + area + "  " + ip
                     + (listed != null ? " (" + listed + "'s address)" : "") + "  from " + (prevIp == null || prevIp.isEmpty() ? "-" : prevIp)
                     + " (" + (prevServer == null || prevServer.isEmpty() ? "?" : prevServer) + ")  ->  " + (chosen.isEmpty() ? "no server" : chosen));
             while (lines.size() > 300) lines.remove(0);
@@ -193,7 +193,17 @@ final class ServerNames {
     static synchronized String arrived(String ip, String prevIp, String prevServer, boolean recent, boolean nexus, String realmName) {
         if (ip == null || ip.isEmpty()) return "";
         if (realmName != null) realmName = DeathNotice.clean(realmName); // "{s.ogre}" -> "Ogre"
-        boolean realm = realmName != null && !letters(realmName).isEmpty();
+        // the Nexus first: the game gives it a realm name too, which made it look like a realm (so it was never looked up)
+        if (nexus && SERVER_ADDRESSES.containsKey(ip)) {   // a server's own Nexus: certain
+            String here = SERVER_ADDRESSES.get(ip);
+            // you came out of a dungeon into this Nexus: that dungeon was on this server (party joins included)
+            if (lastAreaIp != null && !lastAreaIp.equals(ip) && System.currentTimeMillis() - lastAreaAt < 3 * 3600_000L) {
+                sawMachine(lastAreaIp, here);
+            }
+            lastAreaIp = null;
+            return here;
+        }
+        boolean realm = !nexus && realmName != null && !letters(realmName).isEmpty();
         if (realm && AttiFeed.realms().isEmpty()) {
             // no realm list (it's off for now): a realm is reached from its own server's Nexus, so it's on that server
             return recent && prevServer != null ? prevServer : "";
@@ -208,15 +218,6 @@ final class ServerNames {
             lastAreaIp = ip;
             lastAreaAt = System.currentTimeMillis();
             return machine != null ? machine : from;
-        }
-        if (nexus && SERVER_ADDRESSES.containsKey(ip)) {   // a server's own Nexus: certain
-            String here = SERVER_ADDRESSES.get(ip);
-            // you came out of a dungeon into this Nexus: that dungeon was on this server (party joins included)
-            if (lastAreaIp != null && !lastAreaIp.equals(ip) && System.currentTimeMillis() - lastAreaAt < 3 * 3600_000L) {
-                sawMachine(lastAreaIp, here);
-            }
-            lastAreaIp = null;
-            return here;
         }
         lastAreaIp = null;
         String server = known().get(ip);

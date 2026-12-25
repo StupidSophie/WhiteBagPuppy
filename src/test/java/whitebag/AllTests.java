@@ -384,6 +384,7 @@ public final class AllTests {
         AttiFeed.setRealmsForTest(new String[0][]);
         // Sophie on USWest4: its Nexus by address, then a dungeon that runs on USMidWest2's machine (3.140.254.133)
         expectEq("USWest4", ServerNames.arrived("54.235.235.140", "", "", true, true, null), "USWest4's Nexus by its address");
+        expectEq("Asia", ServerNames.arrived("3.0.147.127", "", "", true, true, "Nexus"), "the Nexus has a realm name too: still the Nexus");
         expectEq("USWest4", ServerNames.arrived("3.140.254.133", "54.235.235.140", "USWest4", true, false, null),
                 "a dungeon on another server's machine keeps your server (2.34.78 said USMW2)");
         expectEq("USWest4", ServerNames.arrived("44.1.2.3", "54.235.235.140", "USWest4", true, false, "Djinn"), "a realm from that Nexus");
