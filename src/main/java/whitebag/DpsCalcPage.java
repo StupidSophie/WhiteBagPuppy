@@ -206,6 +206,17 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (burst.hexGated()) value += " · when consuming " + burst.minHex + "–" + burst.maxHex + " hex stacks";
                     list.add(note(value + ". Damage is shown before enemy DEF."));
                 }
+                for (AbilityUseXml.Trap trap : abilityDamage.traps) {
+                    int stat = abilityStat(c, trap.scalingStat);
+                    if (stat < 0) {
+                        list.add(note("This trap has a damage effect, but its scaling stat is unsupported; the pup is leaving the number out rather than guessing."));
+                        continue;
+                    }
+                    int trapHit = trap.trapDamage(stat), bombHit = trap.bombDamage(stat);
+                    String value = "Trap: " + fmt(trapHit) + " damage";
+                    if (bombHit > 0) value += " + " + fmt(bombHit) + " bomb damage per trigger";
+                    list.add(note(value + ". Declared pre-DEF damage; actual hits depend on enemies triggering the trap."));
+                }
                 for (AbilityUseXml.Lightning lightning : abilityDamage.lightning) {
                     int wis = abilityStat(c, "WIS");
                     if (wis < 0) {
@@ -243,7 +254,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
                 + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
-                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
+                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning, Trap and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
