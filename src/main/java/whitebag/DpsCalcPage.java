@@ -228,6 +228,31 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (bombHit > 0) value += " + " + fmt(bombHit) + " bomb damage per trigger";
                     list.add(note(value + ". Declared pre-DEF damage; actual hits depend on enemies triggering the trap."));
                 }
+                for (AbilityUseXml.VampireBlast blast : abilityDamage.vampireBlasts) {
+                    int wis = abilityStat(c, "WIS");
+                    if (wis < 0) {
+                        list.add(note("Vampire Blast has damage, but the current WIS value is unavailable."));
+                        continue;
+                    }
+                    String value = "Vampire Blast: " + fmt(blast.damage(wis)) + " damage per enemy";
+                    if (blast.ignoreDef > 0) value += " · ignores " + fmt(blast.ignoreDef) + " DEF";
+                    if (blast.heal > 0) value += " · heals " + fmt(blast.heal) + " HP";
+                    if (blast.radius > 0) value += " · " + String.format(Locale.ROOT, "%.1f", blast.radius) + " tile radius";
+                    list.add(note(value + ". Declared per activation; not converted into DPS."));
+                }
+                for (AbilityUseXml.DamageNova nova : abilityDamage.damageNovas) {
+                    int stat = abilityStat(c, nova.scalingStat);
+                    if (stat < 0) {
+                        list.add(note("Damage Nova has an unsupported scaling stat; the pup is leaving the number out rather than guessing."));
+                        continue;
+                    }
+                    int waves = nova.waves(stat), perWave = nova.perHit(stat);
+                    if (waves <= 0 || perWave <= 0) continue;
+                    String value = "Damage Nova: " + fmt(perWave) + " per wave × " + waves
+                            + " = " + fmt(nova.total(stat)) + " theoretical damage to one enemy";
+                    if (nova.range(stat) > 0) value += " · " + String.format(Locale.ROOT, "%.2f", nova.range(stat)) + " tile radius";
+                    list.add(note(value + " if every wave hits. Declared per activation; not DPS."));
+                }
                 for (AbilityUseXml.SummonProjectile summon : abilityDamage.summons) {
                     int stat = abilityStat(c, summon.scalingStat);
                     if (stat < 0) {
@@ -279,7 +304,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
                 + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
-                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning, Trap and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; summoned creature projectile damage is shown per hit only, not converted into DPS; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
+                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning, Trap, Vampire Blast, Damage Nova and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; summoned creature projectile damage is shown per hit only, not converted into DPS; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
