@@ -15,6 +15,7 @@ Download the latest from [Releases](../../releases/latest).
   - The live DPS tracker now works out each shot's damage exactly like the game does when your weapon has damage enchants or Exaltation Mastery, so it no longer comes out 1 too high on some shots.
   - Poison procs that grow with DEX, DEF, VIT, SPD or max MP now count (they were left out; only ATT and WIS worked).
   - The damage maths follows RealmHound's (MIT licensed, credited in licenses/RealmHound-LICENSE.md).
+- **Share a fight as a picture:** open a fight in Fights > History and press **Copy picture** (paste it straight into Discord) or **Save picture** (a PNG in the pup's pictures folder). It's the whole board, banner to last player, nothing cut off, with the dungeon, date and pup version along the bottom.
 - **Fixed:** shiny gear notes could post twice, and again every time you swapped the item off and back on. Now each shiny is reported once per character.
 - **Fixed:** the Vault page could suddenly show an empty vault. While you're in the vault, the game sometimes sends an update that leaves some chests out, and the pup read those chests as empty. Now it keeps what they held until the game sends them again.
 
