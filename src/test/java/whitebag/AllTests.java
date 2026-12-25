@@ -1898,6 +1898,30 @@ public final class AllTests {
         expectEq(null, AbilityUseXml.fromXml(conditional), "conditional ability effects are excluded");
         expectEq(null, AbilityUseXml.fromXml("<Object><OnPlayerAbilityActivate>UnknownAbilityEffect</OnPlayerAbilityActivate></Object>"), "unsupported effects are not guessed");
 
+        String triggeredHit = "<Object><OnPlayerHitActivate><Activate type='0x124' numShots='2' scalingStat='DEX' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerHitActivate></Object>";
+        String triggeredAbility = "<Object><OnPlayerAbilityActivate proc='0.25' cooldown='3'><Activate type='0x124' scalingStat='ATT'>BulletCreate</Activate></OnPlayerAbilityActivate></Object>";
+        String triggeredProjectile = "<Object><Projectile><MinDamage>30</MinDamage><MaxDamage>50</MaxDamage><ArmorPiercing /></Projectile></Object>";
+        AbilityUseXml.Damage hitTriggered = AbilityUseXml.fromXml(triggeredHit,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(hitTriggered != null && hitTriggered.triggeredBursts.size() == 1,
+                "OnPlayerHitActivate BulletCreate is retained as a separate triggered effect");
+        AbilityUseXml.TriggeredBurst hitBurst = hitTriggered == null || hitTriggered.triggeredBursts.isEmpty()
+                ? null : hitTriggered.triggeredBursts.get(0);
+        expectEq("OnPlayerHitActivate", hitBurst == null ? null : hitBurst.trigger,
+                "hit-triggered projectile keeps its trigger label");
+        expectEq(2, hitBurst == null ? -1 : hitBurst.burst.shots(60),
+                "hit-triggered projectile retains its shot count and DEX scaling context");
+        expectEq(40, hitBurst == null ? -1 : hitBurst.burst.min(60),
+                "hit-triggered projectile damage applies its declared stat scaling");
+        expect(hitBurst != null && hitBurst.burst.armorPiercing,
+                "hit-triggered projectile retains armor piercing");
+        AbilityUseXml.Damage abilityTriggered = AbilityUseXml.fromXml(triggeredAbility,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(abilityTriggered != null && abilityTriggered.triggeredBursts.size() == 1,
+                "OnPlayerAbilityActivate BulletCreate is retained separately from native ability damage");
+        expectEq("OnPlayerAbilityActivate", abilityTriggered == null || abilityTriggered.triggeredBursts.isEmpty()
+                ? null : abilityTriggered.triggeredBursts.get(0).trigger,
+                "ability-triggered projectile keeps its trigger label");
         String hitProcNova = "<Object><OnPlayerHitActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerHitActivate></Object>";
         expectEq(null, AbilityUseXml.fromXml(hitProcNova), "hit-triggered DamageNova proc is not misreported as guaranteed per-use ability damage");
         String abilityProcNova = "<Object><OnPlayerAbilityActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerAbilityActivate></Object>";
