@@ -1862,6 +1862,14 @@ public final class AllTests {
         String conditional = "<Object><OnPlayerAbilityActivate requiredConditions=\"Berserk\"><Activate impactDamage=\"999\" totalDamage=\"999\">PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditional), "conditional ability effects are excluded");
         expectEq(null, AbilityUseXml.fromXml("<Object><OnPlayerAbilityActivate>UnknownAbilityEffect</OnPlayerAbilityActivate></Object>"), "unsupported effects are not guessed");
+
+        String hitProcNova = "<Object><OnPlayerHitActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(hitProcNova), "hit-triggered DamageNova proc is not misreported as guaranteed per-use ability damage");
+        String abilityProcNova = "<Object><OnPlayerAbilityActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerAbilityActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(abilityProcNova), "equipment ability-triggered DamageNova proc is not merged into the native ability readout");
+        String hitProcSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(hitProcSummon, id -> null, name -> "<Object id='Summon Bear'><Projectile><Damage>99</Damage></Projectile></Object>"),
+                "hit-triggered summon proc is not misreported as a native ability summon");
     }
     /** The file index retains external object paths and parses only the requested object on demand. */
     static void externalProjectileObjectLookup() throws Exception {
