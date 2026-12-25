@@ -1856,6 +1856,32 @@ public final class AllTests {
         AbilityUseXml.Damage deduplicated = AbilityUseXml.fromXml(duplicateSummon, id -> null, name -> summonObject);
         expect(deduplicated != null && deduplicated.summons.size() == 1, "duplicate references to the same summon are shown once");
 
+        String triggeredSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage triggeredBear = AbilityUseXml.fromXml(triggeredSummon, id -> null,
+                name -> "Summon Bear".equals(name) ? summonObject : null);
+        expect(triggeredBear != null && triggeredBear.triggeredSummons.size() == 1,
+                "on-hit SpawnCreep is retained as a triggered summon projectile");
+        expectEq("OnPlayerHitActivate", triggeredBear.triggeredSummons.get(0).trigger,
+                "triggered summon retains its event label");
+        expectEq(60, triggeredBear.triggeredSummons.get(0).summon.min(60),
+                "triggered summon projectile keeps declared stat scaling");
+        expect(triggeredBear.summons.isEmpty(),
+                "triggered summon is not counted as a guaranteed ability summon");
+        String triggeredUndead = "<Object><OnDetonateHexActivate minHex='2'><Activate undeadId='Bloodsucker Undead'>RaiseDead</Activate></OnDetonateHexActivate></Object>";
+        AbilityUseXml.Damage triggeredGhoul = AbilityUseXml.fromXml(triggeredUndead, id -> null,
+                name -> "Bloodsucker Undead".equals(name) ? undeadObject : null);
+        expect(triggeredGhoul != null && triggeredGhoul.triggeredSummons.size() == 1,
+                "hex-triggered RaiseDead resolves its summon projectile");
+        expectEq("OnDetonateHexActivate", triggeredGhoul.triggeredSummons.get(0).trigger,
+                "hex-triggered summon retains its trigger label");
+        String conditionalTriggeredSummon = "<Object><OnEnemyHitActivate requiredConditions='Damaging'><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnEnemyHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalTriggeredSummon, id -> null, name -> summonObject),
+                "conditional triggered summons are excluded");
+        String duplicateTriggeredSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear'>SpawnCreep</Activate><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage duplicateTriggered = AbilityUseXml.fromXml(duplicateTriggeredSummon, id -> null, name -> summonObject);
+        expect(duplicateTriggered != null && duplicateTriggered.triggeredSummons.size() == 1,
+                "duplicate same-trigger summon references are deduplicated");
+
         String hiveTooltip = "<ExtraTooltipData>"
                 + "<EffectInfo description='Summon 3 bees to aid you in combat for 6 seconds' name=''/>"
                 + "<EffectInfo name='Bee Attack' description='120 damage every 0.6 seconds'/>"
