@@ -71,6 +71,7 @@ public final class AllTests {
         externalProjectileObjectLookup();
         vaultPartialUpdate();
         shinyGearOnce();
+        updateFeed();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -292,6 +293,39 @@ public final class AllTests {
     }
 
     /** 2.34.76: a shiny on a character is reported once, however often it's swapped off and on. */
+    static void updateFeed() {
+        String h = String.join("", java.util.Collections.nCopies(32, "ab"));
+        UpdateCheck.Feed f = UpdateCheck.parseFeed("{\"tag\":\"2.34.77\",\"page\":\"https://femcore.gay/download\","
+                + "\"jar\":\"https://femcore.gay/pup/download/2.34.77/WhiteBagPuppy.jar\",\"sha256\":\"" + h.toUpperCase() + "\","
+                + "\"files\":{\"WhiteBagPuppyLauncher.exe\":{\"url\":\"https://femcore.gay/pup/download/2.34.77/WhiteBagPuppyLauncher.exe\",\"sha256\":\"" + h + "\"},"
+                + "\"Bad\":{\"url\":\"https://evil.example/x.exe\",\"sha256\":\"" + h + "\"}}}");
+        expect(f != null, "femcore.gay feed is read");
+        expectEq("2.34.77", f.tag, "feed tag");
+        expectEq(h, f.sha.get("https://femcore.gay/pup/download/2.34.77/WhiteBagPuppy.jar"), "feed jar checksum, lower case");
+        expect(f.sha.containsKey("https://femcore.gay/pup/download/2.34.77/WhiteBagPuppyLauncher.exe"), "feed launcher checksum");
+        expect(!f.sha.containsKey("https://evil.example/x.exe"), "feed ignores files that aren't on femcore.gay");
+        expect(UpdateCheck.parseFeed("{\"tag\":\"2.34.77\",\"jar\":\"https://evil.example/WhiteBagPuppy.jar\",\"sha256\":\"" + h + "\"}") == null,
+                "feed refuses a jar that isn't on femcore.gay");
+        expect(UpdateCheck.parseFeed("{\"tag\":\"2.34.77\",\"jar\":\"https://femcore.gay/pup/download/2.34.77/WhiteBagPuppy.jar\"}") == null,
+                "feed refuses a jar without a checksum");
+        expect(UpdateCheck.parseFeed("<html>") == null, "feed ignores an error page");
+        try {
+            java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-256");
+            d.update("pup".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            java.security.MessageDigest d2 = java.security.MessageDigest.getInstance("SHA-256");
+            d2.update("pup".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String real = new java.math.BigInteger(1, d2.digest()).toString(16);
+            while (real.length() < 64) real = "0" + real;
+            expect(Updater.matches(real, d), "checksum matches");
+            java.security.MessageDigest d3 = java.security.MessageDigest.getInstance("SHA-256");
+            d3.update("not pup".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            expect(!Updater.matches(real, d3), "checksum mismatch is refused");
+            expect(Updater.matches(null, d3), "no checksum expected for a GitHub download");
+        } catch (Exception e) {
+            expect(false, "checksum test: " + e);
+        }
+    }
+
     static void shinyGearOnce() {
         System.out.println("Shiny gear once");
         java.util.Set<String> seen = new java.util.HashSet<>();

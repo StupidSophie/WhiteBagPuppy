@@ -2282,7 +2282,7 @@ public class WhiteBagNotifier {
             return;
         }
         int ok = CuteDialog.showConfirmDialog(frame,
-                "Update to " + AppName.get() + " " + updateTag + "?\n\nThe pup backs up your files, downloads the update from GitHub,\n"
+                "Update to " + AppName.get() + " " + updateTag + "?\n\nThe pup backs up your files, downloads the update,\n"
                         + "then closes and opens again on the new version (your old one is kept as " + jar.getName() + ".old).",
                 "Update", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
@@ -2365,7 +2365,7 @@ public class WhiteBagNotifier {
                 problem -> {
                     System.out.println("Update check: " + problem);
                     // say so in the diary, so a stuck update isn't a mystery
-                    SwingUtilities.invokeLater(() -> log("*tilts head* couldn't check GitHub for updates: " + problem
+                    SwingUtilities.invokeLater(() -> log("*tilts head* couldn't check for updates: " + problem
                             + (byHand ? "" : ". I'll try again later, or press Check for updates on Settings.")));
                 });
     }
