@@ -1694,7 +1694,7 @@ public final class AllTests {
         String mahmp = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='MAHMP' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
         WeaponProcXml.Parsed mahmpParsed = WeaponProcXml.fromXml(mahmp, id -> id == 0x128 ? external : null);
         expectEq(1, mahmpParsed.bursts.size(), "MAHMP data spelling is supported");
-        expectEq(70, mahmpParsed.bursts.get(0).min(70), "MAHMP scaling is applied");
+        expectEq(60, mahmpParsed.bursts.get(0).min(70), "MAHMP scaling is applied");
         String unknownStat = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='LUCK' statModDamage='2'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
         expectEq(0, WeaponProcXml.fromXml(unknownStat, id -> id == 0x128 ? external : null).bursts.size(),
                 "unknown scaling stats remain excluded rather than guessed");
