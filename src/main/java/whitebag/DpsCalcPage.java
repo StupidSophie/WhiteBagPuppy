@@ -170,7 +170,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         // Equipped ability: damage per activation, never guessed DPS.
         int abilityId = c == null ? -1 : c.i(StatType.INVENTORY_1_STAT, -1);
         ItemXml.Info abilityInfo = abilityId > 0 ? ItemXml.of(abilityId) : null;
-        AbilityUseXml.Damage abilityDamage = abilityInfo == null ? null : AbilityUseXml.fromXml(abilityInfo.xml);
+        AbilityUseXml.Damage abilityDamage = abilityInfo == null ? null : AbilityUseXml.fromXml(abilityInfo.xml, ItemXml::objectXml, ItemXml::objectXml);
         if (abilityDamage != null) {
             gap(16);
             list.add(heading("your ability", name(abilityId)));
@@ -217,6 +217,20 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (bombHit > 0) value += " + " + fmt(bombHit) + " bomb damage per trigger";
                     list.add(note(value + ". Declared pre-DEF damage; actual hits depend on enemies triggering the trap."));
                 }
+                for (AbilityUseXml.SummonProjectile summon : abilityDamage.summons) {
+                    int stat = abilityStat(c, summon.scalingStat);
+                    if (stat < 0) {
+                        list.add(note(summon.summonName + " summon has projectile damage, but its scaling stat is unsupported; the pup is leaving the number out rather than guessing."));
+                        continue;
+                    }
+                    int min = summon.min(stat), max = summon.max(stat);
+                    String range = min == max ? fmt(min) : fmt(min) + "–" + fmt(max);
+                    String value = summon.summonName + " summon";
+                    if (!summon.projectileName.isEmpty()) value += " (" + summon.projectileName + ")";
+                    value += ": " + range + " damage per projectile hit";
+                    if (summon.armorPiercing) value += " · armor piercing";
+                    list.add(note(value + ". This is not a per-use total or DPS: the summon attacks over time, and its hit count/cadence is not declared."));
+                }
                 for (AbilityUseXml.Lightning lightning : abilityDamage.lightning) {
                     int wis = abilityStat(c, "WIS");
                     if (wis < 0) {
@@ -254,7 +268,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
                 + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
-                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning, Trap and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
+                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning, Trap and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; summoned creature projectile damage is shown per hit only, not converted into DPS; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
