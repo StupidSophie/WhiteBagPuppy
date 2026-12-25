@@ -548,7 +548,8 @@ final class AbilityUseXml {
             if (!(n instanceof Element)) continue;
             Element trigger = (Element) n;
             String tag = trigger.getTagName();
-            if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)) continue;
+            if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)
+                    && !"OnPlayerShootActivate".equals(tag)) continue;
             if (conditionalInTree(trigger)) continue;
             org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
             for (int i = 0; i < activates.getLength(); i++) {
