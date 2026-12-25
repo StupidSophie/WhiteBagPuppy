@@ -337,6 +337,25 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (summon.armorPiercing) value += " · armor piercing";
                     list.add(note(value + ". This is not a per-use total or DPS: the summon attacks over time, and its hit count/cadence is not declared."));
                 }
+                if (!abilityDamage.triggeredSummons.isEmpty()) {
+                    list.add(note("Triggered summon projectile effects (not included in DPS; proc frequency and summon attack cadence are not established):"));
+                    for (AbilityUseXml.TriggeredSummonProjectile triggered : abilityDamage.triggeredSummons) {
+                        AbilityUseXml.SummonProjectile summon = triggered.summon;
+                        int stat = abilityStat(c, summon.scalingStat);
+                        if (stat < 0) {
+                            list.add(note(triggered.trigger + ": " + summon.summonName
+                                    + " summon projectile has an unsupported scaling stat, so its value is omitted."));
+                            continue;
+                        }
+                        int min = summon.min(stat), max = summon.max(stat);
+                        String range = min == max ? fmt(min) : fmt(min) + "–" + fmt(max);
+                        String value = triggered.trigger + ": " + summon.summonName + " summon";
+                        if (!summon.projectileName.isEmpty()) value += " (" + summon.projectileName + ")";
+                        value += ": " + range + " damage per projectile hit";
+                        if (summon.armorPiercing) value += " · armor piercing";
+                        list.add(note(value + ". Damage per summon hit; not a per-trigger total or DPS."));
+                    }
+                }
                 for (AbilityUseXml.Lightning lightning : abilityDamage.lightning) {
                     int wis = abilityStat(c, "WIS");
                     if (wis < 0) {
