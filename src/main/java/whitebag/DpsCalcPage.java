@@ -187,6 +187,23 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (abilityDamage.hexStackMultiplier != 0) value += " (with the item stack multiplier)";
                     list.add(note(value + ". Actual damage depends on the hex stacks consumed."));
                 }
+                for (AbilityUseXml.Burst burst : abilityDamage.bursts) {
+                    int stat = abilityStat(c, burst.scalingStat);
+                    if (stat < 0) {
+                        list.add(note("This ability also fires a projectile volley, but its scaling stat is not supported yet. The pup is leaving that number out rather than guessing."));
+                        continue;
+                    }
+                    int shots = burst.shots(stat);
+                    if (shots <= 0) continue;
+                    int min = burst.min(stat), max = burst.max(stat);
+                    String range = min == max ? fmt(min) : fmt(min) + "–" + fmt(max);
+                    String value = "Projectile volley: " + range + " per projectile ×" + shots;
+                    value += " (" + fmt((long) min * shots) + "–" + fmt((long) max * shots)
+                            + " total if every projectile hits one enemy)";
+                    if (burst.armorPiercing) value += " · armor piercing";
+                    if (burst.hexGated()) value += " · when consuming " + burst.minHex + "–" + burst.maxHex + " hex stacks";
+                    list.add(note(value + ". Damage is shown before enemy DEF."));
+                }
             }
             gap(4);
             list.add(small("Per activation, not DPS. The pup does not invent an ability cooldown or assume every target is hit."));
