@@ -76,6 +76,7 @@ public final class AllTests {
         realmServerNotSticky();
         serverAddresses();
         partyJoinMachines();
+        serverCommandReply();
         guildShinies();
         fightHistoryExtras();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -384,11 +385,36 @@ public final class AllTests {
         AttiFeed.setRealmsForTest(new String[0][]);
         // Sophie on USWest4: its Nexus by address, then a dungeon that runs on USMidWest2's machine (3.140.254.133)
         expectEq("USWest4", ServerNames.arrived("54.235.235.140", "", "", true, true, null), "USWest4's Nexus by its address");
+        expectEq("Asia", ServerNames.arrived("3.0.147.127", "", "", true, true, "Nexus"), "the Nexus has a realm name too: still the Nexus");
         expectEq("USWest4", ServerNames.arrived("3.140.254.133", "54.235.235.140", "USWest4", true, false, null),
                 "a dungeon on another server's machine keeps your server (2.34.78 said USMW2)");
         expectEq("USWest4", ServerNames.arrived("44.1.2.3", "54.235.235.140", "USWest4", true, false, "Djinn"), "a realm from that Nexus");
         expectEq("USEast2", ServerNames.arrived("54.209.152.223", "", "USWest4", true, true, null), "changing to USEast2");
         expectEq("", ServerNames.arrived("9.9.9.9", "", "", true, true, null), "an unknown Nexus address names no server");
+    }
+
+    static void serverCommandReply() {
+        expectEq("USWest4", ServerNames.serverReply("", -1, "", "USWest4 Nexus"), "/server in the Nexus");
+        expectEq("USMidWest2", ServerNames.serverReply("", -1, "", "  USMidWest2 NexusPortal.Djinn "), "/server in a realm");
+        expectEq(null, ServerNames.serverReply("Sophie", 1234, "", "USWest4 Nexus"), "a player typing it doesn't count");
+        expectEq(null, ServerNames.serverReply("", -1, "Sophie", "USWest4 Nexus"), "a whisper doesn't count");
+        expectEq(null, ServerNames.serverReply("", -1, "", "EUWest is popping right now"), "ordinary words don't count");
+        expectEq(null, ServerNames.serverReply("", -1, "", "Narnia Nexus"), "only a real server name");
+        expectEq("Australia", ServerNames.arrived("13.236.87.250", "", "", true, true, null), "Australia's second address");
+        try {
+            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("machines", ".txt");
+            java.nio.file.Files.delete(tmp);
+            ServerNames.MACHINES = tmp;
+            ServerNames.reset();
+            ServerNames.sawMachine("8.8.8.8", "USWest4");
+            ServerNames.told("8.8.8.8", "USSouth3", false, true);   // /server in a dungeon: the game is right
+            expectEq("USSouth3", ServerNames.machineServer("8.8.8.8"), "/server in a dungeon corrects its machine");
+            ServerNames.MACHINES = java.nio.file.Paths.get("server-machines.txt");
+            ServerNames.reset();
+            java.nio.file.Files.deleteIfExists(tmp);
+        } catch (java.io.IOException e) {
+            expect(false, "told: " + e);
+        }
     }
 
     static void partyJoinMachines() {
@@ -404,10 +430,7 @@ public final class AllTests {
             expectEq("Asia", ServerNames.arrived(depths, asia, "Asia", true, false, null), "first party join: not known yet");
             expectEq("USSouth3", ServerNames.arrived(uss3, depths, "Asia", true, true, null), "out into USSouth3");
             ServerNames.arrived(asia, "", "", true, true, null);
-            expectEq("Asia", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen once: still not sure");
-            ServerNames.arrived(uss3, depths, "Asia", true, true, null);
-            ServerNames.arrived(asia, "", "", true, true, null);
-            expectEq("USSouth3", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen twice: a party join to USSouth3");
+            expectEq("USSouth3", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen once: a party join to USSouth3");
             // a machine that hosted two servers' dungeons isn't used
             ServerNames.sawMachine("9.9.9.9", "USWest4");
             ServerNames.sawMachine("9.9.9.9", "USWest4");

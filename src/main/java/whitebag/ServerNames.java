@@ -46,7 +46,11 @@ final class ServerNames {
                 {"USEast2", "54.209.152.223"}, {"USWest", "54.86.47.176"}, {"USWest3", "18.144.30.153"},
                 {"USWest4", "54.235.235.140"}, {"USMidWest", "18.221.120.59"}, {"USMidWest2", "3.140.254.133"},
                 {"USSouth", "3.82.126.16"}, {"USSouth3", "52.207.206.31"}, {"USSouthWest", "54.153.13.68"},
-                {"USNorthWest", "34.238.176.119"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"}};
+                {"USNorthWest", "34.238.176.119"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"},
+                // more front addresses some servers have, from RealmHound's table (MIT, pillarzz/RealmHound)
+                {"USEast2", "52.87.248.5"}, {"USEast", "34.204.7.91"}, {"USMidWest", "3.133.12.23"},
+                {"Australia", "13.236.87.250"}, {"EUWest", "35.180.231.146"}, {"EUWest", "13.36.195.40"},
+                {"EUWest", "13.37.234.147"}};
         for (String[] e : list) SERVER_ADDRESSES.put(e[1], e[0]);
     }
 
@@ -61,8 +65,8 @@ final class ServerNames {
             Path f = Paths.get("server-debug.txt");
             List<String> lines = Files.exists(f) ? new ArrayList<>(Files.readAllLines(f, StandardCharsets.UTF_8)) : new ArrayList<>();
             String listed = SERVER_ADDRESSES.get(ip);
-            lines.add(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  " + area + "  " + ip
-                    + (listed != null ? " (" + listed + "'s address)" : "") + "  from " + (prevIp == null || prevIp.isEmpty() ? "-" : prevIp)
+            lines.add(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  [" + UpdateCheck.VERSION + "]  " + area + "  " + ip
+                    + (listed != null ? " (" + listed + "'s address)" : machineServer(ip) != null ? " (hosts " + machineServer(ip) + " dungeons)" : "") + "  from " + (prevIp == null || prevIp.isEmpty() ? "-" : prevIp)
                     + " (" + (prevServer == null || prevServer.isEmpty() ? "?" : prevServer) + ")  ->  " + (chosen.isEmpty() ? "no server" : chosen));
             while (lines.size() > 300) lines.remove(0);
             Files.write(f, lines, StandardCharsets.UTF_8);
@@ -120,12 +124,50 @@ final class ServerNames {
         }
     }
 
-    /** The one server this machine's dungeons have always been on (seen twice or more), else null. */
+    /**
+     * The one server this machine's dungeons have always been on, else null. 2.34.79: once is enough. Sophie's runs
+     * showed each dungeon machine hosting one server's dungeons (3.82.125.206 and 54.85.46.190 always USSouth3,
+     * 52.90.84.209 USWest4); a machine seen with two servers isn't used.
+     */
     static synchronized String machineServer(String ip) {
         Map<String, Integer> m = machines().get(ip);
         if (m == null || m.size() != 1) return null;
         Map.Entry<String, Integer> only = m.entrySet().iterator().next();
-        return only.getValue() >= 2 ? only.getKey() : null;
+        return only.getValue() >= 1 ? only.getKey() : null;
+    }
+
+    // ------------------------------------------------------------------ the game's /server reply (2.34.79)
+    /**
+     * The server named in the game's reply to /server ("USWest4 Nexus", "USMidWest2 NexusPortal.Djinn"), or null.
+     * Only a system message counts (no recipient, and no player sending it), and only a server name the pup knows,
+     * so ordinary chat can't be mistaken for it. The way RealmHound reads it (MIT, pillarzz/RealmHound).
+     */
+    static String serverReply(String name, int objectId, String recipient, String text) {
+        if (recipient != null && !recipient.trim().isEmpty()) return null;
+        String n = name == null ? "" : name.trim();
+        if (!(objectId < 0 || n.isEmpty() || (n.startsWith("*") && n.endsWith("*")))) return null;
+        String t = text == null ? "" : text.trim();
+        int sp = t.indexOf(' ');
+        if (sp <= 0) return null;
+        String server = t.substring(0, sp), where = t.substring(sp + 1).trim();
+        if (!server.matches("[A-Za-z0-9]+") || where.isEmpty() || where.contains(" ") && !where.startsWith("NexusPortal.")) return null;
+        for (String known : DungeonCallout.SERVERS) if (known.equalsIgnoreCase(server)) return known;
+        for (String known : SERVER_ADDRESSES.values()) if (known.equalsIgnoreCase(server)) return known;
+        return null;
+    }
+
+    /**
+     * The game said which server you're on: remember it for this address. In a Nexus that isn't on the list, its
+     * address is that server's; in a dungeon, its machine hosts that server's dungeons (a party join included).
+     */
+    static synchronized void told(String ip, String server, boolean nexus, boolean dungeon) {
+        if (ip == null || ip.isEmpty() || server == null || server.isEmpty()) return;
+        if (nexus && !SERVER_ADDRESSES.containsKey(ip)) learn(ip, server);
+        if (dungeon) {
+            Map<String, Integer> m = machines().get(ip);
+            if (m != null) m.keySet().removeIf(k -> !k.equals(server));   // the game said so: other guesses go
+            sawMachine(ip, server);
+        }
     }
 
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */
@@ -193,22 +235,7 @@ final class ServerNames {
     static synchronized String arrived(String ip, String prevIp, String prevServer, boolean recent, boolean nexus, String realmName) {
         if (ip == null || ip.isEmpty()) return "";
         if (realmName != null) realmName = DeathNotice.clean(realmName); // "{s.ogre}" -> "Ogre"
-        boolean realm = realmName != null && !letters(realmName).isEmpty();
-        if (realm && AttiFeed.realms().isEmpty()) {
-            // no realm list (it's off for now): a realm is reached from its own server's Nexus, so it's on that server
-            return recent && prevServer != null ? prevServer : "";
-        }
-        if (!realm && !nexus) {
-            // a dungeon (or the vault, guild hall...) is on the server you came from. Its address isn't looked up or
-            // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
-            String from = recent && prevServer != null ? prevServer : "";
-            // 2.34.79: a party join takes you to another server's dungeon. If this machine has only ever hosted that
-            // other server's dungeons (seen at least twice, from where you came out), it's that one
-            String machine = machineServer(ip);
-            lastAreaIp = ip;
-            lastAreaAt = System.currentTimeMillis();
-            return machine != null ? machine : from;
-        }
+        // the Nexus first: the game gives it a realm name too, which made it look like a realm (so it was never looked up)
         if (nexus && SERVER_ADDRESSES.containsKey(ip)) {   // a server's own Nexus: certain
             String here = SERVER_ADDRESSES.get(ip);
             // you came out of a dungeon into this Nexus: that dungeon was on this server (party joins included)
@@ -217,6 +244,22 @@ final class ServerNames {
             }
             lastAreaIp = null;
             return here;
+        }
+        boolean realm = !nexus && realmName != null && !letters(realmName).isEmpty();
+        if (realm && AttiFeed.realms().isEmpty()) {
+            // no realm list (it's off for now): a realm is reached from its own server's Nexus, so it's on that server
+            return recent && prevServer != null ? prevServer : "";
+        }
+        if (!realm && !nexus) {
+            // a dungeon (or the vault, guild hall...) is on the server you came from. Its address isn't looked up or
+            // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
+            String from = recent && prevServer != null ? prevServer : "";
+            // 2.34.79: a party join takes you to another server's dungeon. If this machine has only ever hosted one
+            // server's dungeons (learned from where you came out), it's that one
+            String machine = machineServer(ip);
+            lastAreaIp = ip;
+            lastAreaAt = System.currentTimeMillis();
+            return machine != null ? machine : from;
         }
         lastAreaIp = null;
         String server = known().get(ip);
