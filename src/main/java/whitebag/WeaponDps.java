@@ -144,7 +144,7 @@ final class WeaponDps {
         double procDps = 0;
         for (WeaponProcXml.Proc proc : procs) procDps += proc.dps(att, wisdom, rate);
         for (WeaponProcXml.Burst burst : bursts)
-            procDps += burst.dps(mult, masteryMultiplier, rate, def);
+            procDps += burst.dps(mult, masteryMultiplier, rate, def, att, wisdom);
         return perVolley * rate + procDps;
     }
 
@@ -158,7 +158,7 @@ final class WeaponDps {
             else poison += proc.dps(att, wisdom, rate);
         }
         for (WeaponProcXml.Burst burst : bursts) projectile += burst.dps(
-                attackMultiplier(att, exaltBonus, condition), masteryMultiplier, rate, def);
+                attackMultiplier(att, exaltBonus, condition), masteryMultiplier, rate, def, att, wisdom);
         StringBuilder out = new StringBuilder();
         if (poison > 0) out.append(String.format(java.util.Locale.ROOT, "Poison proc +%.1f DPS", poison));
         if (bleeding > 0) {
