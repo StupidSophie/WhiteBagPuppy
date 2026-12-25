@@ -380,10 +380,14 @@ final class Account {
             boolean recent = now - lastMapAt < 10 * 60_000L;
             String was = server;
             // 2.34.79: the game calls it "{s.nexus}", so the plain name never matched and the Nexus was never recognised
-            boolean nexusHere = "Nexus".equalsIgnoreCase(BagTracker.cleanName(m.name, m.displayName));
-            server = ServerNames.arrived(ip, lastMapIp, was, recent, nexusHere, m.realmName);
+            String areaName = BagTracker.cleanName(m.name, m.displayName);
+            boolean nexusHere = "Nexus".equalsIgnoreCase(areaName);
+            // 2.34.79: only the realm itself is a realm. The game gives the Nexus and dungeons a "realm name" too, which
+            // made them look like realms (so dungeons were never learned, and /server never re-copied the call)
+            boolean realmHere = "Realm of the Mad God".equalsIgnoreCase(areaName);
+            server = ServerNames.arrived(ip, lastMapIp, was, recent, nexusHere, realmHere ? m.realmName : null);
             areaNexus = nexusHere;
-            areaRealm = !nexusHere && m.realmName != null && !DeathNotice.clean(m.realmName).replaceAll("[^A-Za-z]", "").isEmpty();
+            areaRealm = realmHere;
             ServerNames.debugLine(BagTracker.cleanName(m.name, m.displayName), ip, lastMapIp, was, server);
             lastMapIp = ip;
             lastMapAt = now;
