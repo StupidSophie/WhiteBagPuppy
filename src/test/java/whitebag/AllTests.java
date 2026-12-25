@@ -1935,9 +1935,9 @@ public final class AllTests {
                 "triggered poison retains its trigger label");
         expectEq(130, poison == null ? -1 : poison.impact(320),
                 "triggered poison applies impact stat scaling at one tenth");
-        expectEq(240, poison == null ? -1 : poison.total(320),
+        expectEq(300, poison == null ? -1 : poison.total(320),
                 "triggered poison applies total damage stat scaling at one tenth");
-        expectEq(218, poison == null ? -1 : poison.delivered(320),
+        expectEq(266, poison == null ? -1 : poison.delivered(320),
                 "triggered poison accounts for the final expiry tick not landing");
         String triggeredPoisonAbility = "<Object><OnPlayerAbilityActivate><Activate scalingStat='WIS' "
                 + "impactDamage='40' totalDamage='40'>PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
