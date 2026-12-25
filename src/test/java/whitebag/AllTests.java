@@ -1708,11 +1708,11 @@ public final class AllTests {
         expectEq(2, ev.bursts.get(0).shots(0), "external ability projectile count is retained");
         expectEq(null, AbilityUseXml.fromXml(externalAbility, id -> null), "unresolved external ability projectiles are omitted");
 
-        String lightning = "<Object><Activate totalDamage=\\\"150\\\" decrDamage=\\\"60\\\" maxTargets=\\\"5\\\" "
-                + "wisDamageBase=\\\"60\\\" wisMin=\\\"50\\\" wisPerTarget=\\\"6\\\" "
-                + "aoeDamage=\\\"60\\\" aoeActivationCount=\\\"3\\\" aoeMaxTargets=\\\"2\\\" "
-                + "aoeRange=\\\"1.5\\\" scalingStat=\\\"ATT\\\" statModScalingMin=\\\"50\\\" "
-                + "statModDamage=\\\"14\\\" statModPerTarget=\\\"10\\\" statModRadius=\\\"0.05\\\">Lightning</Activate></Object>";
+        String lightning = "<Object><Activate totalDamage=\"150\" decrDamage=\"60\" maxTargets=\"5\" "
+                + "wisDamageBase=\"60\" wisMin=\"50\" wisPerTarget=\"6\" "
+                + "aoeDamage=\"60\" aoeActivationCount=\"3\" aoeMaxTargets=\"2\" "
+                + "aoeRange=\"1.5\" scalingStat=\"ATT\" statModScalingMin=\"50\" "
+                + "statModDamage=\"14\" statModPerTarget=\"10\" statModRadius=\"0.05\">Lightning</Activate></Object>";
         AbilityUseXml.Damage ld = AbilityUseXml.fromXml(lightning);
         expect(ld != null && ld.lightning.size() == 1, "Lightning ability parses as a per-use damage effect");
         AbilityUseXml.Lightning le = ld.lightning.get(0);
@@ -1725,7 +1725,7 @@ public final class AllTests {
         expectEq(1200, le.shockTotal(79, 79), "shockblast total counts every pulse across maximum targets");
         expect(Math.abs(le.shockRadius(79) - 2.95f) < 0.001f, "shockblast radius scales from WIS");
 
-        String conditionalLightning = "<Object><Activate requiredConditions=\\\"Berserk\\\" totalDamage=\\\"999\\\">Lightning</Activate></Object>";
+        String conditionalLightning = "<Object><Activate requiredConditions=\"Berserk\" totalDamage=\"999\">Lightning</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalLightning), "conditional Lightning effects are excluded");
 
         String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
