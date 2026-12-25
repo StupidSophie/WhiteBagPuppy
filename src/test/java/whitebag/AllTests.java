@@ -73,6 +73,7 @@ public final class AllTests {
         shinyGearOnce();
         updateFeed();
         dungeonServer();
+        guildShinies();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -294,6 +295,22 @@ public final class AllTests {
     }
 
     /** 2.34.76: a shiny on a character is reported once, however often it's swapped off and on. */
+    static void guildShinies() {
+        MeTracker.Thing t = new MeTracker.Thing();
+        t.ints.put(packets.data.enums.StatType.INVENTORY_0_STAT, 9001);   // shiny weapon
+        t.ints.put(packets.data.enums.StatType.INVENTORY_1_STAT, 42);     // plain ability
+        t.ints.put(packets.data.enums.StatType.INVENTORY_3_STAT, 9002);   // shiny ring
+        java.util.Set<String> sent = new java.util.HashSet<>();
+        java.util.function.IntPredicate shiny = id -> id >= 9000;
+        java.util.List<Object[]> first = Account.guildShinies("Miaushan", t, sent, shiny);
+        expectEq(2, first.size(), "a guildmate's two shinies are found");
+        expectEq(9001, first.get(0)[0], "the shiny weapon");
+        expectEq(3, first.get(1)[1], "the shiny ring's slot");
+        expectEq(0, Account.guildShinies("miaushan", t, sent, shiny).size(), "each guildmate's shiny is sent once a session");
+        t.ints.put(packets.data.enums.StatType.INVENTORY_1_STAT, 9003);
+        expectEq(1, Account.guildShinies("Miaushan", t, sent, shiny).size(), "a newly worn shiny is sent");
+    }
+
     static void dungeonServer() {
         expectEq("EUWest", ServerNames.arrived("10.0.0.9", "10.0.0.1", "EUWest", true, false, null), "a dungeon is on the server you came from");
         expectEq("USEast", ServerNames.arrived("10.0.0.9", "10.0.0.2", "USEast", true, false, ""), "the same dungeon address from another server");

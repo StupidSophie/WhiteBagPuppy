@@ -96,6 +96,10 @@ final class Account {
         default void shinyEquipped(Account a, String player, int charId, String characterClass,
                                    int itemId, int slot, int rarity, long at) {
         }
+
+        /** A guildmate in view is wearing a shiny item (Biscuit posts it if it's new to their shiny collection). */
+        default void guildShinySeen(Account a, String player, String characterClass, int itemId, int slot, int rarity, long at) {
+        }
     }
 
     final int index;
@@ -139,6 +143,9 @@ final class Account {
     /** "character:item" shinies already reported this session: swapping gear back and forth, or the game briefly
      *  sending a slot as empty, never reports the same shiny on the same character twice (2.34.76). */
     private final java.util.Set<String> shinyReported = new java.util.HashSet<>();
+    /** Guildmates' shinies already sent this session, as "name:item" (Biscuit also posts each only once). */
+    private final java.util.Set<String> guildShinySent = new java.util.HashSet<>();
+    private long guildShinyAt;
     /** What's killed this account's characters (lower-case name -> times), and who's been warned about on this map. */
     private volatile java.util.Map<String, Integer> killers, nearly;
     final CloseCalls closeCalls;
@@ -315,7 +322,17 @@ final class Account {
         chests.register(bus);
         // each visit to a dungeon is a run, for drop rates
         // the game ticks several times a second while you're in: how the Discord status knows you're playing
-        bus.register(packets.PacketType.NEWTICK, p -> lastTick = System.currentTimeMillis());
+        bus.register(packets.PacketType.NEWTICK, p -> {
+            lastTick = System.currentTimeMillis();
+            if (lastTick - guildShinyAt >= 3000) {   // guildmates' shiny gear, a few times a minute
+                guildShinyAt = lastTick;
+                try {
+                    lookForGuildShinies(lastTick);
+                } catch (Exception e) {
+                    // never let this get in the way of the rest
+                }
+            }
+        });
         // a guildmate's death notice (the gravestone message at the top left), from anywhere
         bus.register(packets.PacketType.NOTIFICATION, p -> {
             DeathNotice n = DeathNotice.of((packets.incoming.NotificationPacket) p);
@@ -737,6 +754,38 @@ final class Account {
     }
 
     /** The slots that now hold a shiny this character hasn't been reported wearing (and marks them reported). */
+    private static final packets.data.enums.StatType[] GEAR_SLOTS = {packets.data.enums.StatType.INVENTORY_0_STAT,
+            packets.data.enums.StatType.INVENTORY_1_STAT, packets.data.enums.StatType.INVENTORY_2_STAT, packets.data.enums.StatType.INVENTORY_3_STAT};
+
+    /** Guildmates in view (same guild as you, not you) wearing a shiny item not sent yet this session. */
+    private void lookForGuildShinies(long now) {
+        String guild = me.myGuild();
+        if (guild.isEmpty()) return;
+        String mine = me.myName();
+        for (PlayersTracker.Player p : players.players()) {
+            String n = p.name();
+            if (n.isEmpty() || n.equalsIgnoreCase(mine) || !guild.equals(p.thing.s(packets.data.enums.StatType.GUILD_NAME_STAT).trim())) continue;
+            for (Object[] hit : guildShinies(n, p.thing, guildShinySent, LootBook::isShiny)) {
+                host.guildShinySeen(this, n, AboutMe.objectName(p.thing.objectType, ""), (Integer) hit[0], (Integer) hit[1], (Integer) hit[2], now);
+            }
+        }
+    }
+
+    /** {item, slot, rarity} for each shiny this player wears that isn't in {@code sent} yet (and marks it sent). */
+    static java.util.List<Object[]> guildShinies(String name, MeTracker.Thing t, java.util.Set<String> sent, java.util.function.IntPredicate isShiny) {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        String[] data = t.s(packets.data.enums.StatType.UNIQUE_DATA_STRING).split(",", -1);
+        for (int slot = 0; slot < 4; slot++) {
+            int item = t.i(GEAR_SLOTS[slot], -1);
+            if (item <= 0 || !isShiny.test(item)) continue;
+            if (!sent.add(name.toLowerCase(java.util.Locale.ROOT) + ":" + item)) continue;
+            java.util.List<Integer> en = slot < data.length ? Enchant.slots(data[slot]) : null;
+            int rarity = en == null || en.size() < 1 || en.size() > 4 ? 0 : en.size();
+            out.add(new Object[]{item, slot, rarity});
+        }
+        return out;
+    }
+
     static java.util.List<Integer> newShinySlots(int[] before, int[] gear, int cid, java.util.Set<String> reported,
                                                  java.util.function.IntPredicate isShiny) {
         java.util.List<Integer> out = new java.util.ArrayList<>();
