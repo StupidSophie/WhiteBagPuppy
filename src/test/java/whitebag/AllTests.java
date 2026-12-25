@@ -1924,6 +1924,26 @@ public final class AllTests {
         expectEq("OnPlayerAbilityActivate", abilityTriggered == null || abilityTriggered.triggeredBursts.isEmpty()
                 ? null : abilityTriggered.triggeredBursts.get(0).trigger,
                 "ability-triggered projectile keeps its trigger label");
+        String triggeredPoison = "<Object><OnPlayerHitActivate scalingStat='MAXMP' statModScalingMin='300' "
+                + "impactDamage='100' totalDamage='200' duration='1' statModImpactDamage='15' statModDamage='50'>PoisonGrenade</OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage poisonProc = AbilityUseXml.fromXml(triggeredPoison);
+        expect(poisonProc != null && poisonProc.triggeredPoisons.size() == 1,
+                "OnPlayerHitActivate PoisonGrenade is retained as a separate triggered effect");
+        AbilityUseXml.TriggeredPoison poison = poisonProc == null || poisonProc.triggeredPoisons.isEmpty()
+                ? null : poisonProc.triggeredPoisons.get(0);
+        expectEq("OnPlayerHitActivate", poison == null ? null : poison.trigger,
+                "triggered poison retains its trigger label");
+        expectEq(130, poison == null ? -1 : poison.impact(320),
+                "triggered poison applies impact stat scaling at one tenth");
+        expectEq(240, poison == null ? -1 : poison.total(320),
+                "triggered poison applies total damage stat scaling at one tenth");
+        expectEq(218, poison == null ? -1 : poison.delivered(320),
+                "triggered poison accounts for the final expiry tick not landing");
+        String triggeredPoisonAbility = "<Object><OnPlayerAbilityActivate><Activate scalingStat='WIS' "
+                + "impactDamage='40' totalDamage='40'>PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage abilityPoisonProc = AbilityUseXml.fromXml(triggeredPoisonAbility);
+        expect(abilityPoisonProc != null && abilityPoisonProc.triggeredPoisons.size() == 1,
+                "OnPlayerAbilityActivate PoisonGrenade is retained separately");
         String hitProcNova = "<Object><OnPlayerHitActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerHitActivate></Object>";
         expectEq(null, AbilityUseXml.fromXml(hitProcNova), "hit-triggered DamageNova proc is not misreported as guaranteed per-use ability damage");
         String abilityProcNova = "<Object><OnPlayerAbilityActivate><Activate minDamage='900' maxDamage='900'>DamageNova</Activate></OnPlayerAbilityActivate></Object>";
