@@ -118,6 +118,40 @@ final class AbilityUseXml {
         int max(int stat) { return Math.max(0, Math.round(maxDamage + statModDamage * bonus(stat))); }
     }
 
+    static final class VampireBlast {
+        final float totalDamage, heal, ignoreDef, radius, wisDamageBase, wisMin;
+        VampireBlast(float totalDamage, float heal, float ignoreDef, float radius, float wisDamageBase, float wisMin) {
+            this.totalDamage = totalDamage; this.heal = heal; this.ignoreDef = ignoreDef;
+            this.radius = radius; this.wisDamageBase = wisDamageBase; this.wisMin = wisMin;
+        }
+        int damage(int wis) {
+            return Math.max(0, Math.round(totalDamage + wisDamageBase * Math.max(0, wis - wisMin)));
+        }
+    }
+
+    static final class DamageNova {
+        final float activationCount, minDamage, maxDamage, radius, statMin;
+        final float statModDamage, statModActivationCount, statModRadius;
+        final String scalingStat;
+        DamageNova(float activationCount, float minDamage, float maxDamage, float radius,
+                   String scalingStat, float statMin, float statModDamage,
+                   float statModActivationCount, float statModRadius) {
+            this.activationCount = activationCount; this.minDamage = minDamage; this.maxDamage = maxDamage;
+            this.radius = radius; this.scalingStat = scalingStat == null ? "" : scalingStat;
+            this.statMin = statMin; this.statModDamage = statModDamage;
+            this.statModActivationCount = statModActivationCount; this.statModRadius = statModRadius;
+        }
+        private float bonus(int stat) { return Math.max(0, stat - statMin); }
+        int perHit(int stat) {
+            return Math.max(0, Math.round((minDamage + maxDamage) / 2f + statModDamage * bonus(stat)));
+        }
+        int waves(int stat) {
+            return Math.max(0, (int) (activationCount + (float) Math.floor(statModActivationCount * bonus(stat))));
+        }
+        float range(int stat) { return radius + statModRadius * bonus(stat); }
+        int total(int stat) { return perHit(stat) * waves(stat); }
+    }
+
     /** Tooltip-declared attack for named bee summons whose entity XML has no projectile block. */
     static final class BeeAttack {
         final int beeCount, damage, range;
@@ -139,6 +173,8 @@ final class AbilityUseXml {
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
         final java.util.List<Trap> traps = new java.util.ArrayList<>();
         final java.util.List<SummonProjectile> summons = new java.util.ArrayList<>();
+        final java.util.List<VampireBlast> vampireBlasts = new java.util.ArrayList<>();
+        final java.util.List<DamageNova> damageNovas = new java.util.ArrayList<>();
         BeeAttack beeAttack;
         int dashTrailDamage;
 
@@ -269,6 +305,38 @@ final class AbilityUseXml {
                 if (trap.hasDamage()) {
                     found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
                     found.traps.add(trap);
+                }
+            }
+        }
+
+        // These are direct per-use damage actives in RealmHound's ability model.
+        // Accept nested Ability blocks too, while excluding any condition-gated parent.
+        org.w3c.dom.NodeList damageActivates = item.getElementsByTagName("Activate");
+        for (int i = 0; i < damageActivates.getLength(); i++) {
+            Node n = damageActivates.item(i);
+            if (!(n instanceof Element)) continue;
+            Element effect = (Element) n;
+            if (conditionalInTree(effect)) continue;
+            String kind = effect.getTextContent().trim();
+            if ("VampireBlast".equals(kind)) {
+                VampireBlast blast = new VampireBlast(
+                        number(effect, "totalDamage", 0), number(effect, "heal", 0),
+                        number(effect, "ignoreDef", 0), number(effect, "radius", 0),
+                        number(effect, "wisDamageBase", 0), number(effect, "wisMin", 0));
+                if (blast.totalDamage > 0) {
+                    found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                    found.vampireBlasts.add(blast);
+                }
+            } else if ("DamageNova".equals(kind)) {
+                DamageNova nova = new DamageNova(
+                        number(effect, "activationCount", 1), number(effect, "minDamage", 0),
+                        number(effect, "maxDamage", 0), number(effect, "radius", 0),
+                        attr(effect, "scalingStat", ""), number(effect, "statModScalingMin", 0),
+                        number(effect, "statModDamage", 0), number(effect, "statModActivationCount", 0),
+                        number(effect, "statModRadius", 0));
+                if (nova.minDamage > 0 || nova.maxDamage > 0) {
+                    found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                    found.damageNovas.add(nova);
                 }
             }
         }
@@ -419,7 +487,7 @@ final class AbilityUseXml {
             if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             found.bursts.addAll(bursts);
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -497,6 +565,10 @@ final class AbilityUseXml {
         merged.traps.addAll(b.traps);
         merged.summons.addAll(a.summons);
         merged.summons.addAll(b.summons);
+        merged.vampireBlasts.addAll(a.vampireBlasts);
+        merged.vampireBlasts.addAll(b.vampireBlasts);
+        merged.damageNovas.addAll(a.damageNovas);
+        merged.damageNovas.addAll(b.damageNovas);
         if (merged.beeAttack == null) merged.beeAttack = b.beeAttack;
         merged.dashTrailDamage = Math.max(a.dashTrailDamage, b.dashTrailDamage);
         return merged;
