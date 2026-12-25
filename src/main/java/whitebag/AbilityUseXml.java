@@ -41,6 +41,16 @@ final class AbilityUseXml {
         boolean hexGated() { return minHex > 0 || maxHex < 100; }
     }
 
+    /** Damage caused by an equipment trigger; frequency is intentionally not inferred. */
+    static final class TriggeredBurst {
+        final String trigger;
+        final Burst burst;
+        TriggeredBurst(String trigger, Burst burst) {
+            this.trigger = trigger;
+            this.burst = burst;
+        }
+    }
+
     static final class Lightning {
         final float totalDamage, decrDamage, wisDamageBase, wisMin, wisPerTarget;
         final float aoeDamage, aoeRange, statMin, statModDamage, statModPerTarget, statModRadius;
@@ -170,6 +180,7 @@ final class AbilityUseXml {
         final float impact, total, duration, statModDamage, statModImpact;
         final float hexBase, hexPerStack, hexStackMultiplier, hexStatModBase, hexStatModStack;
         final java.util.List<Burst> bursts = new java.util.ArrayList<>();
+        final java.util.List<TriggeredBurst> triggeredBursts = new java.util.ArrayList<>();
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
         final java.util.List<Trap> traps = new java.util.ArrayList<>();
         final java.util.List<SummonProjectile> summons = new java.util.ArrayList<>();
@@ -487,7 +498,29 @@ final class AbilityUseXml {
             if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             found.bursts.addAll(bursts);
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
+
+        // Keep equipment-triggered projectile damage separate from guaranteed
+        // ability-use damage. No proc frequency is available here, so this is
+        // a per-trigger amount and must never feed steady-state DPS.
+        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element trigger = (Element) n;
+            String tag = trigger.getTagName();
+            if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)) continue;
+            if (conditionalInTree(trigger)) continue;
+            org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
+            for (int i = 0; i < activates.getLength(); i++) {
+                Node an = activates.item(i);
+                if (!(an instanceof Element)) continue;
+                java.util.List<Burst> triggered = new java.util.ArrayList<>();
+                addProjectileEffect((Element) an, 0, 100, ownProjectile, defaultShots, objectLookup, triggered);
+                for (Burst burst : triggered) {
+                    if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                    found.triggeredBursts.add(new TriggeredBurst(tag, burst));
+                }
+            }
+        }
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.triggeredBursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -569,6 +602,8 @@ final class AbilityUseXml {
                 a.hexStatModStack + b.hexStatModStack);
         merged.bursts.addAll(a.bursts);
         merged.bursts.addAll(b.bursts);
+        merged.triggeredBursts.addAll(a.triggeredBursts);
+        merged.triggeredBursts.addAll(b.triggeredBursts);
         merged.lightning.addAll(a.lightning);
         merged.lightning.addAll(b.lightning);
         merged.traps.addAll(a.traps);
