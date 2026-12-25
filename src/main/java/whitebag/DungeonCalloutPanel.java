@@ -73,6 +73,8 @@ final class DungeonCalloutPanel extends JPanel {
         serverRow.add(serverBox);
         serverRow.add(Pixel.note("Work it out knows each server's Nexus by its address; pick one only if it gets it wrong"));
         add(row(serverRow));
+        add(Box.createVerticalStrut(2));
+        add(left(Pixel.note("Party joined someone on another server? Type /server in the dungeon: the pup copies the call again with the right server.")));
         add(Box.createVerticalStrut(8));
         JPanel modRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         modRow.setOpaque(false);
