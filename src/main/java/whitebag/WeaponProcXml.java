@@ -14,23 +14,57 @@ final class WeaponProcXml {
     static final class Burst {
         final int minDamage, maxDamage, shots;
         final boolean armorPiercing;
-        final float chance, cooldown;
+        final float chance, cooldown, statMin, statModDamage, statModNumShots;
+        final String scalingStat;
 
         Burst(int minDamage, int maxDamage, int shots, boolean armorPiercing, float chance, float cooldown) {
+            this(minDamage, maxDamage, shots, armorPiercing, chance, cooldown, "", 0, 0, 0);
+        }
+
+        Burst(int minDamage, int maxDamage, int shots, boolean armorPiercing, float chance, float cooldown,
+              String scalingStat, float statMin, float statModDamage, float statModNumShots) {
             this.minDamage = minDamage;
             this.maxDamage = maxDamage;
             this.shots = Math.max(1, shots);
             this.armorPiercing = armorPiercing;
             this.chance = chance;
             this.cooldown = cooldown;
+            this.scalingStat = scalingStat == null ? "" : scalingStat;
+            this.statMin = statMin;
+            this.statModDamage = statModDamage;
+            this.statModNumShots = statModNumShots;
+        }
+
+        private int statValue(int attack, int wisdom) {
+            if ("ATT".equals(scalingStat) || "ATTACK".equals(scalingStat)) return attack;
+            if ("WIS".equals(scalingStat) || "WISDOM".equals(scalingStat)) return wisdom;
+            return 0;
+        }
+
+        int min(int attack, int wisdom) {
+            return Math.max(0, Math.round(minDamage + statModDamage * Math.max(0, statValue(attack, wisdom) - statMin)));
+        }
+
+        int max(int attack, int wisdom) {
+            return Math.max(0, Math.round(maxDamage + statModDamage * Math.max(0, statValue(attack, wisdom) - statMin)));
+        }
+
+        int shotCount(int attack, int wisdom) {
+            return Math.max(0, shots + (int) Math.floor(statModNumShots
+                    * Math.max(0, statValue(attack, wisdom) - statMin)));
         }
 
         double dps(double attackMultiplier, float masteryMultiplier, double shotsPerSecond, int def) {
+            return dps(attackMultiplier, masteryMultiplier, shotsPerSecond, def, 0, 0);
+        }
+
+        double dps(double attackMultiplier, float masteryMultiplier, double shotsPerSecond, int def,
+                   int attack, int wisdom) {
             double rate = activationRate(chance, cooldown, shotsPerSecond);
-            int min = Math.max(0, (int) (minDamage * masteryMultiplier));
-            int max = Math.max(0, (int) (maxDamage * masteryMultiplier));
+            int min = Math.max(0, (int) (min(attack, wisdom) * masteryMultiplier));
+            int max = Math.max(0, (int) (max(attack, wisdom) * masteryMultiplier));
             WeaponDps.Shot shot = new WeaponDps.Shot(min, max, armorPiercing);
-            return WeaponDps.avgHit(shot, attackMultiplier, def) * shots * rate;
+            return WeaponDps.avgHit(shot, attackMultiplier, def) * shotCount(attack, wisdom) * rate;
         }
     }
 
@@ -196,12 +230,12 @@ final class WeaponProcXml {
             if (!(node instanceof Element)) continue;
             Element activate = (Element) node;
             if (!"BulletCreate".equals(activate.getTextContent().trim())) continue;
-            // Attribute-based stat scaling and condition gates need their own
-            // formulas/state; omit rather than treating them as fixed damage.
-            if (activate.hasAttribute("requiredConditions") || activate.hasAttribute("mustWear")
-                    || number(activate, "statModDamage", 0) != 0
-                    || number(activate, "statModNumShots", 0) != 0
-                    || !activate.getAttribute("scalingStat").trim().isEmpty()) continue;
+            // Condition gates and unsupported scaling stats need separate state;
+            // never silently treat them as fixed damage.
+            if (activate.hasAttribute("requiredConditions") || activate.hasAttribute("mustWear")) continue;
+            String scalingStat = activate.getAttribute("scalingStat").trim().toUpperCase(java.util.Locale.ROOT);
+            if (!scalingStat.isEmpty() && !"ATT".equals(scalingStat) && !"ATTACK".equals(scalingStat)
+                    && !"WIS".equals(scalingStat) && !"WISDOM".equals(scalingStat)) continue;
             String type = activate.getAttribute("type").trim();
             if (type.isEmpty()) continue;
             int objectId;
@@ -222,7 +256,9 @@ final class WeaponProcXml {
             }
             boolean ap = firstChild(projectile, "ArmorPiercing") != null;
             int shots = Math.max(1, (int) number(activate, "numShots", 1));
-            out.add(new Burst(min, max, shots, ap, chance, cooldown));
+            out.add(new Burst(min, max, shots, ap, chance, cooldown, scalingStat,
+                    number(activate, "statModScalingMin", 0), number(activate, "statModDamage", 0),
+                    number(activate, "statModNumShots", 0)));
         }
     }
 
