@@ -729,7 +729,7 @@ final class AbilityUseXml {
                 found.triggeredVampireBlasts.add(new TriggeredVampireBlast(tag, blast));
             }
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.triggeredBursts.isEmpty() || !found.triggeredPoisons.isEmpty() || !found.triggeredDamageNovas.isEmpty() || !found.triggeredVampireBlasts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.triggeredBursts.isEmpty() || !found.triggeredPoisons.isEmpty() || !found.triggeredDamageNovas.isEmpty() || !found.triggeredVampireBlasts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.triggeredSummons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -819,6 +819,8 @@ final class AbilityUseXml {
         merged.traps.addAll(b.traps);
         merged.summons.addAll(a.summons);
         merged.summons.addAll(b.summons);
+        merged.triggeredSummons.addAll(a.triggeredSummons);
+        merged.triggeredSummons.addAll(b.triggeredSummons);
         merged.vampireBlasts.addAll(a.vampireBlasts);
         merged.vampireBlasts.addAll(b.vampireBlasts);
         merged.damageNovas.addAll(a.damageNovas);
