@@ -167,6 +167,31 @@ final class DpsCalcPage extends MoreTabs.Page {
             if (!mineShown) rows.add(new String[]{enemy + "  (yours)", fmt(weapon.dps(a, d, exalt, condition, mastery, weaponEnchant, wisdom, enemy))});
             list.add(table(rows));
         }
+        // Equipped ability: damage per activation, never guessed DPS.
+        int abilityId = c == null ? -1 : c.i(StatType.INVENTORY_1_STAT, -1);
+        ItemXml.Info abilityInfo = abilityId > 0 ? ItemXml.of(abilityId) : null;
+        AbilityUseXml.Damage abilityDamage = abilityInfo == null ? null : AbilityUseXml.fromXml(abilityInfo.xml);
+        if (abilityDamage != null) {
+            gap(16);
+            list.add(heading("your ability", name(abilityId)));
+            gap(6);
+            int abilityStat = abilityStat(c, abilityDamage.scalingStat);
+            if (abilityStat < 0) {
+                list.add(note("This ability has a damage effect, but its scaling stat is not supported yet. The pup is leaving the number out rather than guessing."));
+            } else {
+                if (abilityDamage.hasPoison()) {
+                    list.add(note("Poison: about " + fmt(abilityDamage.poisonDelivered(abilityStat)) + " damage per use to one enemy (impact + DoT that lands before expiry). Poison is armor-piercing."));
+                }
+                if (abilityDamage.hasHex()) {
+                    String value = "Hex blast: " + fmt(abilityDamage.hexBase(abilityStat)) + " base damage + " + fmt(abilityDamage.hexPerStack(abilityStat)) + " per consumed hex stack";
+                    if (abilityDamage.hexStackMultiplier != 0) value += " (with the item stack multiplier)";
+                    list.add(note(value + ". Actual damage depends on the hex stacks consumed."));
+                }
+            }
+            gap(4);
+            list.add(small("Per activation, not DPS. The pup does not invent an ability cooldown or assume every target is hit."));
+        }
+
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
                 + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
@@ -237,6 +262,28 @@ final class DpsCalcPage extends MoreTabs.Page {
                 }
             }
         }
+    }
+
+    private static int abilityStat(MeTracker.Thing c, String stat) {
+        if (stat == null || stat.trim().isEmpty()) return 0;
+        String key = stat.trim().toUpperCase(Locale.ROOT);
+        String[] candidates;
+        switch (key) {
+            case "ATT": case "ATTACK": candidates = new String[]{"ATTACK_STAT"}; break;
+            case "DEX": case "DEXTERITY": candidates = new String[]{"DEXTERITY_STAT"}; break;
+            case "WIS": case "WISDOM": candidates = new String[]{"WISDOM_STAT"}; break;
+            case "DEF": case "DEFENSE": candidates = new String[]{"DEFENSE_STAT"}; break;
+            case "SPD": case "SPEED": candidates = new String[]{"SPEED_STAT"}; break;
+            case "VIT": case "VITALITY": candidates = new String[]{"VITALITY_STAT"}; break;
+            case "MAXMP": case "MAHMP": candidates = new String[]{"MAX_MP_STAT", "MAXMP_STAT", "MAXMP"}; break;
+            case "MAXHP": candidates = new String[]{"MAX_HP_STAT", "MAXHP_STAT", "MAXHP"}; break;
+            default: return -1;
+        }
+        for (String candidate : candidates) {
+            try { return Math.max(0, c.i(StatType.valueOf(candidate), 0)); }
+            catch (IllegalArgumentException ignored) { }
+        }
+        return -1;
     }
 
     private static String pct(double v, double base) {
