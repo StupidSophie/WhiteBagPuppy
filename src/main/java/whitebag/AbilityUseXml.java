@@ -432,6 +432,11 @@ final class AbilityUseXml {
         return merged;
     }
 
+    private static String text(Element parent, String tag) {
+        Element child = firstChild(parent, tag);
+        return child == null ? "" : child.getTextContent().trim();
+    }
+
     private static String attr(Element e, String key, String fallback) {
         String v = e.getAttribute(key).trim();
         return v.isEmpty() ? fallback : v;
