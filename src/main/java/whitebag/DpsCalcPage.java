@@ -294,6 +294,22 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (blast.radius > 0) value += " · " + String.format(Locale.ROOT, "%.1f", blast.radius) + " tile radius";
                     list.add(note(value + ". Declared per activation; not converted into DPS."));
                 }
+                if (!abilityDamage.triggeredVampireBlasts.isEmpty()) {
+                    list.add(note("Triggered Vampire Blast effects (not included in DPS; proc frequency is not established):"));
+                    for (AbilityUseXml.TriggeredVampireBlast triggered : abilityDamage.triggeredVampireBlasts) {
+                        AbilityUseXml.VampireBlast blast = triggered.blast;
+                        int wis = abilityStat(c, "WIS");
+                        if (wis < 0) {
+                            list.add(note(triggered.trigger + ": Vampire Blast uses WIS scaling, but the current WIS value is unavailable."));
+                            continue;
+                        }
+                        String value = triggered.trigger + ": " + fmt(blast.damage(wis)) + " damage per enemy";
+                        if (blast.ignoreDef > 0) value += " · ignores " + fmt(blast.ignoreDef) + " DEF";
+                        if (blast.heal > 0) value += " · heals " + fmt(blast.heal) + " HP";
+                        if (blast.radius > 0) value += " · " + String.format(Locale.ROOT, "%.1f", blast.radius) + " tile radius";
+                        list.add(note(value + ". Damage per trigger; not DPS."));
+                    }
+                }
                 for (AbilityUseXml.DamageNova nova : abilityDamage.damageNovas) {
                     int stat = abilityStat(c, nova.scalingStat);
                     if (stat < 0) {
