@@ -254,6 +254,23 @@ final class DpsCalcPage extends MoreTabs.Page {
                         list.add(note(value + " · armor piercing. Damage per trigger, before enemy DEF."));
                     }
                 }
+                if (!abilityDamage.triggeredDamageNovas.isEmpty()) {
+                    list.add(note("Triggered Damage Nova effects (not included in DPS; proc frequency is not established):"));
+                    for (AbilityUseXml.TriggeredDamageNova triggered : abilityDamage.triggeredDamageNovas) {
+                        AbilityUseXml.DamageNova nova = triggered.nova;
+                        int stat = abilityStat(c, nova.scalingStat);
+                        if (stat < 0) {
+                            list.add(note(triggered.trigger + ": Damage Nova has an unsupported scaling stat, so its value is omitted."));
+                            continue;
+                        }
+                        int waves = nova.waves(stat), perWave = nova.perHit(stat);
+                        if (waves <= 0 || perWave <= 0) continue;
+                        String value = triggered.trigger + ": " + fmt(perWave) + " per wave × " + waves
+                                + " = " + fmt(nova.total(stat)) + " theoretical damage to one enemy";
+                        if (nova.range(stat) > 0) value += " · " + String.format(Locale.ROOT, "%.2f", nova.range(stat)) + " tile radius";
+                        list.add(note(value + ". Damage per trigger if every wave hits; not DPS."));
+                    }
+                }
                 for (AbilityUseXml.Trap trap : abilityDamage.traps) {
                     int stat = abilityStat(c, trap.scalingStat);
                     if (stat < 0) {
