@@ -1761,6 +1761,26 @@ public final class AllTests {
         expectEq(null, AbilityUseXml.fromXml(conditionalTrap), "conditional traps are excluded");
         expectEq(null, AbilityUseXml.fromXml("<Object><Activate totalDamage='0' bombDamage='0'>Trap</Activate></Object>"), "zero-damage traps are excluded");
 
+        String summonAbility = "<Object><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></Object>";
+        String summonObject = "<Object id='Summon Bear'><DisplayId>Bear</DisplayId><Projectile><MinDamage>40</MinDamage><MaxDamage>60</MaxDamage><ArmorPiercing /></Projectile></Object>";
+        AbilityUseXml.Damage summon = AbilityUseXml.fromXml(summonAbility, id -> null, name -> "Summon Bear".equals(name) ? summonObject : null);
+        expect(summon != null && summon.summons.size() == 1, "SpawnCreep resolves its named summoned creature");
+        expectEq(60, summon.summons.get(0).min(60), "summon projectile minimum receives declared stat scaling");
+        expectEq(80, summon.summons.get(0).max(60), "summon projectile maximum receives declared stat scaling");
+        expectEq("Bear", summon.summons.get(0).summonName, "summon display name comes from creature XML");
+        expect(summon.summons.get(0).armorPiercing, "summon projectile armor piercing is retained");
+        String undeadAbility = "<Object><Activate undeadId='Bloodsucker Undead'>RaiseDead</Activate></Object>";
+        String undeadObject = "<Object id='Bloodsucker Undead'><Projectile><Damage>75</Damage></Projectile></Object>";
+        AbilityUseXml.Damage undead = AbilityUseXml.fromXml(undeadAbility, id -> null, name -> "Bloodsucker Undead".equals(name) ? undeadObject : null);
+        expect(undead != null && undead.summons.size() == 1, "RaiseDead resolves its named undead creature");
+        expectEq(75, undead.summons.get(0).min(0), "fixed summon projectile damage is retained");
+        String ignoredVariants = "<Object id='Summon Bear'><Projectile><DisplayId>Visible</DisplayId><Damage>40</Damage></Projectile><Projectile><Damage>999</Damage></Projectile></Object>";
+        AbilityUseXml.Damage visible = AbilityUseXml.fromXml(summonAbility, id -> null, name -> ignoredVariants);
+        expect(visible != null && visible.summons.size() == 1, "hidden projectile variants are excluded when display variants exist");
+        expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> null), "unresolved named summons are excluded");
+        String zeroSummon = "<Object id='Summon Bear'><Projectile><Damage>0</Damage></Projectile></Object>";
+        expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> zeroSummon), "non-damaging summon projectiles are excluded");
+
         String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
                 + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalVolley), "conditional ability projectile bursts are excluded");
