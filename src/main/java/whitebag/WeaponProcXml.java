@@ -212,10 +212,11 @@ final class WeaponProcXml {
             if (projectileObject == null) continue;
             Element projectile = firstChild(projectileObject, "Projectile");
             if (projectile == null) continue;
-            int min = (int) number(projectile, "MinDamage", -1);
-            int max = (int) number(projectile, "MaxDamage", -1);
+            // Projectile damage is stored in child elements, not attributes.
+            int min = childNumber(projectile, "MinDamage", -1);
+            int max = childNumber(projectile, "MaxDamage", -1);
             if (min < 0 || max < 0) {
-                int fixed = (int) number(projectile, "Damage", -1);
+                int fixed = childNumber(projectile, "Damage", -1);
                 if (fixed < 0) continue;
                 min = max = fixed;
             }
@@ -229,6 +230,16 @@ final class WeaponProcXml {
         for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
             if (n instanceof Element && tag.equals(((Element) n).getTagName())) return (Element) n;
         return null;
+    }
+
+    private static int childNumber(Element parent, String tag, int fallback) {
+        Element child = firstChild(parent, tag);
+        if (child == null) return fallback;
+        try {
+            return (int) Float.parseFloat(child.getTextContent().trim());
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
     }
 
     private static float number(Element e, String attr, float fallback) {
