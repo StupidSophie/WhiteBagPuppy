@@ -1778,10 +1778,13 @@ public final class AllTests {
         AbilityUseXml.Damage visible = AbilityUseXml.fromXml(summonAbility, id -> null, name -> ignoredVariants);
         expect(visible != null && visible.summons.size() == 1, "hidden projectile variants are excluded when display variants exist");
         expectEq("Visible", visible.summons.get(0).projectileName, "summon projectile displayId attribute is retained");
-        String metadataMissing = "<Object id='Summon Bear'><Projectile><Damage>40</Damage></Projectile><Projectile><Damage>999</Damage></Projectile></Object>";
+        String metadataMissing = "<Object id='Summon Bear'><Projectile><Damage>40</Damage></Projectile>"
+                + "<Projectile><Damage>999</Damage></Projectile>"
+                + "<Projectile ignoreOnTooltip='true'><Damage>888</Damage></Projectile></Object>";
         AbilityUseXml.Damage fallback = AbilityUseXml.fromXml(summonAbility, id -> null, name -> metadataMissing);
-        expect(fallback != null && fallback.summons.size() == 1, "without allies metadata only the first damaging summon projectile is used");
-        expectEq(40, fallback.summons.get(0).minDamage, "metadata fallback uses the first damaging projectile");
+        expect(fallback != null && fallback.summons.size() == 2, "without display metadata all non-hidden damaging summon projectiles are retained");
+        expectEq(40, fallback.summons.get(0).minDamage, "metadata fallback retains the first damaging projectile");
+        expectEq(999, fallback.summons.get(1).minDamage, "metadata fallback retains later damaging projectiles too");
         expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> null), "unresolved named summons are excluded");
         String zeroSummon = "<Object id='Summon Bear'><Projectile><Damage>0</Damage></Projectile></Object>";
         expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> zeroSummon), "non-damaging summon projectiles are excluded");
