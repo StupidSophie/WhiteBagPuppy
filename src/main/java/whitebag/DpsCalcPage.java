@@ -177,6 +177,17 @@ final class DpsCalcPage extends MoreTabs.Page {
             gap(6);
             if (abilityDamage.dashTrailDamage > 0)
                 list.add(note("Dash trail: " + fmt(abilityDamage.dashTrailDamage) + " damage per dash activation, before enemy DEF."));
+            if (abilityDamage.beeAttack != null) {
+                AbilityUseXml.BeeAttack bees = abilityDamage.beeAttack;
+                String attack = "Hivemaster bee attack: " + fmt(bees.damage) + " damage every "
+                        + String.format(Locale.ROOT, "%.1f", bees.interval) + " seconds; "
+                        + bees.beeCount + " bees summoned";
+                if (bees.duration > 0) attack += " for " + String.format(Locale.ROOT, "%.0f", bees.duration) + " seconds";
+                if (bees.range > 0) attack += " · " + bees.range + " tile range";
+                list.add(note(attack + ". Read directly from the item's tooltip; not converted into DPS."));
+                if (!bees.utilityEffect.isEmpty())
+                    list.add(note("Red bee utility effect: " + bees.utilityEffect));
+            }
             int abilityStat = abilityStat(c, abilityDamage.scalingStat);
             if (abilityStat < 0) {
                 list.add(note("This ability has a damage effect, but its scaling stat is not supported yet. The pup is leaving the number out rather than guessing."));
