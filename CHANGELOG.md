@@ -7,6 +7,8 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Fixed:** the dungeon callout could name the wrong server (like USMW2 while you were on USWest4). The pup knows each server by its Nexus's address, but 2.34.78 also used that list for dungeons, and dungeons run on shared machines: one hosted on USMidWest2's machine made it say USMW2. Now only the Nexus is looked up, and the realms and dungeons you go to from it keep its server.
 
+- With **Save debug files** on, the pup keeps server-debug.txt: one line per area with its game address and the server it chose (only server addresses and area names). Send it to Sophie if a callout names the wrong server.
+
 ## 2.34.78
 
 - **Fixed:** the dungeon callout could keep calling the wrong server (like EUW while you were on USEast2). When a realm's name was open on more than one server, the pup guessed the server you came from and remembered that guess for the realm and the Nexus, so one wrong guess stuck to everything after it. It no longer guesses, and starts a fresh list of server addresses (the old server-ips.txt is left alone).

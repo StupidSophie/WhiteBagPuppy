@@ -50,6 +50,26 @@ final class ServerNames {
         for (String[] e : list) SERVER_ADDRESSES.put(e[1], e[0]);
     }
 
+    /**
+     * 2.34.79: with Save debug files on, one line per area in server-debug.txt: the time, the area, its game address
+     * (and the server that address belongs to, if it's on the list), where you came from and the server the pup chose.
+     * Only game server addresses and area names: nothing about you. Kept to the newest 300 lines.
+     */
+    static synchronized void debugLine(String area, String ip, String prevIp, String prevServer, String chosen) {
+        if (!DebugFiles.on) return;
+        try {
+            Path f = Paths.get("server-debug.txt");
+            List<String> lines = Files.exists(f) ? new ArrayList<>(Files.readAllLines(f, StandardCharsets.UTF_8)) : new ArrayList<>();
+            String listed = SERVER_ADDRESSES.get(ip);
+            lines.add(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  " + area + "  " + ip
+                    + (listed != null ? " (" + listed + "'s address)" : "") + "  from " + (prevIp == null || prevIp.isEmpty() ? "-" : prevIp)
+                    + " (" + (prevServer == null || prevServer.isEmpty() ? "?" : prevServer) + ")  ->  " + (chosen.isEmpty() ? "no server" : chosen));
+            while (lines.size() > 300) lines.remove(0);
+            Files.write(f, lines, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
+    }
+
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */
     static synchronized void reset() {
         known = null;

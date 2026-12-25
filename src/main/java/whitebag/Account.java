@@ -356,6 +356,7 @@ final class Account {
             boolean recent = now - lastMapAt < 10 * 60_000L;
             String was = server;
             server = ServerNames.arrived(ip, lastMapIp, was, recent, "Nexus".equalsIgnoreCase(m.name), m.realmName);
+            ServerNames.debugLine(BagTracker.cleanName(m.name, m.displayName), ip, lastMapIp, was, server);
             lastMapIp = ip;
             lastMapAt = now;
             if (!server.isEmpty() && !server.equals(was)) host.log(prefix() + "*sniffs the air* you're on " + server + ".");
