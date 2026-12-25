@@ -1628,13 +1628,13 @@ public final class AllTests {
                 + "<OnPlayerShootActivate requiredConditions=\"Berserk\">"
                 + "<Activate type=\"0x123\" numShots=\"9\">BulletCreate</Activate>"
                 + "</OnPlayerShootActivate>"
-                + "<OnPlayerShootActivate><Activate type=\"0x124\" statModDamage=\"1\">BulletCreate</Activate></OnPlayerShootActivate>"
+                + "<OnPlayerShootActivate><Activate type=\"0x124\" scalingStat=\"DEX\" statModDamage=\"1\">BulletCreate</Activate></OnPlayerShootActivate>"
                 + "</Object>";
         String external = "<Object type=\"0x123\"><Projectile><MinDamage>40</MinDamage>"
                 + "<MaxDamage>60</MaxDamage></Projectile></Object>";
         WeaponProcXml.Parsed parsed = WeaponProcXml.fromXml(weapon,
                 id -> id == 0x123 ? external : null);
-        expectEq(1, parsed.bursts.size(), "conditional and unsupported scaled BulletCreate entries are excluded");
+        expectEq(1, parsed.bursts.size(), "conditional and unsupported-stat BulletCreate entries are excluded");
         WeaponProcXml.Burst burst = parsed.bursts.get(0);
         expectEq(40, burst.minDamage, "external projectile minimum damage is resolved");
         expectEq(60, burst.maxDamage, "external projectile maximum damage is resolved");
@@ -1664,6 +1664,20 @@ public final class AllTests {
                 "<Object><OnPlayerShootActivate><Activate type=\"0x127\">BulletCreate</Activate></OnPlayerShootActivate></Object>",
                 id -> null);
         expectEq(0, missing.bursts.size(), "an unresolved external projectile is not guessed");
+        String scaledWeapon = "<Object><OnPlayerShootActivate><Activate type='0x128' numShots='2' scalingStat='ATT' statModScalingMin='50' statModDamage='2' statModNumShots='0.1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        WeaponProcXml.Parsed scaled = WeaponProcXml.fromXml(scaledWeapon, id -> id == 0x128 ? external : null);
+        expectEq(1, scaled.bursts.size(), "ATT-scaled BulletCreate proc is parsed");
+        WeaponProcXml.Burst scaledBurst = scaled.bursts.get(0);
+        expectEq(80, scaledBurst.min(70, 0), "proc projectile minimum damage uses declared ATT scaling");
+        expectEq(100, scaledBurst.max(70, 0), "proc projectile maximum damage uses declared ATT scaling");
+        expectEq(4, scaledBurst.shotCount(70, 0), "proc projectile count uses floored ATT scaling");
+        expectEq(360.0, scaledBurst.dps(1.0, 1.0f, 1.0, 0, 70, 0),
+                "scaled proc damage and extra shots contribute to expected DPS");
+        String scaledWisWeapon = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='WIS' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        WeaponProcXml.Parsed scaledWis = WeaponProcXml.fromXml(scaledWisWeapon, id -> id == 0x128 ? external : null);
+        expectEq(1, scaledWis.bursts.size(), "WIS-scaled BulletCreate proc is parsed");
+        expectEq(70, scaledWis.bursts.get(0).min(0, 80), "proc projectile damage uses declared WIS scaling");
+
     }
 
     /** Stage 7: supported ability poison and hex damage are reported per use, not converted into guessed DPS. */
