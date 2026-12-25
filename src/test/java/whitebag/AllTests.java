@@ -75,6 +75,7 @@ public final class AllTests {
         dungeonServer();
         realmServerNotSticky();
         serverAddresses();
+        partyJoinMachines();
         guildShinies();
         fightHistoryExtras();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -381,11 +382,43 @@ public final class AllTests {
     static void serverAddresses() {
         ServerNames.reset();
         AttiFeed.setRealmsForTest(new String[0][]);
-        // Sophie's case: the pup said EUWest on USEast2. 54.209.152.223 is USEast2's own address.
-        expectEq("USEast2", ServerNames.arrived("54.209.152.223", "", "EUWest", true, true, null), "USEast2's Nexus by its address");
-        expectEq("USEast2", ServerNames.arrived("44.1.2.3", "54.209.152.223", "USEast2", true, false, "Djinn"), "a realm from that Nexus");
-        expectEq("USEast2", ServerNames.arrived("44.1.2.4", "44.1.2.3", "USEast2", true, false, null), "and a dungeon from the realm");
-        expectEq("EUWest", ServerNames.arrived("15.237.60.223", "", "USEast2", true, true, null), "changing to EUWest");
+        // Sophie on USWest4: its Nexus by address, then a dungeon that runs on USMidWest2's machine (3.140.254.133)
+        expectEq("USWest4", ServerNames.arrived("54.235.235.140", "", "", true, true, null), "USWest4's Nexus by its address");
+        expectEq("USWest4", ServerNames.arrived("3.140.254.133", "54.235.235.140", "USWest4", true, false, null),
+                "a dungeon on another server's machine keeps your server (2.34.78 said USMW2)");
+        expectEq("USWest4", ServerNames.arrived("44.1.2.3", "54.235.235.140", "USWest4", true, false, "Djinn"), "a realm from that Nexus");
+        expectEq("USEast2", ServerNames.arrived("54.209.152.223", "", "USWest4", true, true, null), "changing to USEast2");
+        expectEq("", ServerNames.arrived("9.9.9.9", "", "", true, true, null), "an unknown Nexus address names no server");
+    }
+
+    static void partyJoinMachines() {
+        try {
+            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("machines", ".txt");
+            java.nio.file.Files.delete(tmp);
+            ServerNames.MACHINES = tmp;
+            ServerNames.reset();
+            AttiFeed.setRealmsForTest(new String[0][]);
+            // Sophie's server-debug.txt: from the Asia Nexus, a party join into a USSouth3 Crawling Depths, out into USSouth3
+            String asia = "3.0.147.127", uss3 = "52.207.206.31", depths = "3.82.125.206";
+            expectEq("Asia", ServerNames.arrived(asia, "", "", true, true, null), "the Asia Nexus");
+            expectEq("Asia", ServerNames.arrived(depths, asia, "Asia", true, false, null), "first party join: not known yet");
+            expectEq("USSouth3", ServerNames.arrived(uss3, depths, "Asia", true, true, null), "out into USSouth3");
+            ServerNames.arrived(asia, "", "", true, true, null);
+            expectEq("Asia", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen once: still not sure");
+            ServerNames.arrived(uss3, depths, "Asia", true, true, null);
+            ServerNames.arrived(asia, "", "", true, true, null);
+            expectEq("USSouth3", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen twice: a party join to USSouth3");
+            // a machine that hosted two servers' dungeons isn't used
+            ServerNames.sawMachine("9.9.9.9", "USWest4");
+            ServerNames.sawMachine("9.9.9.9", "USWest4");
+            ServerNames.sawMachine("9.9.9.9", "USMidWest2");
+            expectEq("USWest4", ServerNames.arrived("9.9.9.9", "54.235.235.140", "USWest4", true, false, null), "a shared machine: the server you came from");
+            ServerNames.MACHINES = java.nio.file.Paths.get("server-machines.txt");
+            ServerNames.reset();
+            java.nio.file.Files.deleteIfExists(tmp);
+        } catch (java.io.IOException e) {
+            expect(false, "machines: " + e);
+        }
     }
 
     static void realmServerNotSticky() {

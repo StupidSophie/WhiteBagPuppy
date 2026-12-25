@@ -33,25 +33,106 @@ final class ServerNames {
     private static final Map<String, Set<String>> maybe = new HashMap<>();
 
     /**
-     * Each server's own address (the one the game connects to first: its Nexus), from the game's server list as
-     * documented in max-minty/RotMG-API (responses/account/servers.xml, September 2026). Addresses can change: one
-     * that isn't here is learned the old way, or the callout leaves the server out (or uses the server you picked).
+     * Each server's own address: the one the game connects you to first, its Nexus (Sophie's list, the same as the
+     * game's server list in max-minty/RotMG-API). 2.34.79: used for the Nexus only. 2.34.78 used it everywhere, but
+     * dungeons (and realms) run on shared machines, and one on USMidWest2's machine made a USWest4 call say USMW2.
+     * An address that isn't here is learned the old way, or the callout leaves the server out (or uses your pick).
      */
     static final Map<String, String> SERVER_ADDRESSES = new HashMap<>();
 
     static {
-        String[][] list = {{"USEast", "54.234.226.24"}, {"USEast2", "54.209.152.223"}, {"USWest", "54.86.47.176"},
-                {"USWest3", "18.144.30.153"}, {"USWest4", "54.235.235.140"}, {"USSouth", "3.82.126.16"},
-                {"USSouth3", "52.207.206.31"}, {"USSouthWest", "54.153.13.68"}, {"USMidWest", "18.221.120.59"},
-                {"USMidWest2", "3.140.254.133"}, {"USNorthWest", "34.238.176.119"}, {"EUWest", "15.237.60.223"},
-                {"EUWest2", "52.16.86.215"}, {"EUNorth", "18.159.133.120"}, {"EUEast", "18.184.218.174"},
-                {"EUSouthWest", "35.180.67.120"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"}};
+        String[][] list = {{"EUEast", "18.184.218.174"}, {"EUSouthWest", "35.180.67.120"}, {"EUNorth", "18.159.133.120"},
+                {"EUWest", "15.237.60.223"}, {"EUWest2", "52.16.86.215"}, {"USEast", "54.234.226.24"},
+                {"USEast2", "54.209.152.223"}, {"USWest", "54.86.47.176"}, {"USWest3", "18.144.30.153"},
+                {"USWest4", "54.235.235.140"}, {"USMidWest", "18.221.120.59"}, {"USMidWest2", "3.140.254.133"},
+                {"USSouth", "3.82.126.16"}, {"USSouth3", "52.207.206.31"}, {"USSouthWest", "54.153.13.68"},
+                {"USNorthWest", "34.238.176.119"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"}};
         for (String[] e : list) SERVER_ADDRESSES.put(e[1], e[0]);
+    }
+
+    /**
+     * 2.34.79: with Save debug files on, one line per area in server-debug.txt: the time, the area, its game address
+     * (and the server that address belongs to, if it's on the list), where you came from and the server the pup chose.
+     * Only game server addresses and area names: nothing about you. Kept to the newest 300 lines.
+     */
+    static synchronized void debugLine(String area, String ip, String prevIp, String prevServer, String chosen) {
+        if (!DebugFiles.on) return;
+        try {
+            Path f = Paths.get("server-debug.txt");
+            List<String> lines = Files.exists(f) ? new ArrayList<>(Files.readAllLines(f, StandardCharsets.UTF_8)) : new ArrayList<>();
+            String listed = SERVER_ADDRESSES.get(ip);
+            lines.add(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  " + area + "  " + ip
+                    + (listed != null ? " (" + listed + "'s address)" : "") + "  from " + (prevIp == null || prevIp.isEmpty() ? "-" : prevIp)
+                    + " (" + (prevServer == null || prevServer.isEmpty() ? "?" : prevServer) + ")  ->  " + (chosen.isEmpty() ? "no server" : chosen));
+            while (lines.size() > 300) lines.remove(0);
+            Files.write(f, lines, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------------ dungeon machines (2.34.79)
+    /** Dungeon machines: which servers' dungeons each one was seen hosting, and how often (server-machines.txt). */
+    static Path MACHINES = Paths.get("server-machines.txt");
+    private static Map<String, Map<String, Integer>> machines;
+    private static String lastAreaIp;
+    private static long lastAreaAt;
+
+    private static synchronized Map<String, Map<String, Integer>> machines() {
+        if (machines == null) {
+            machines = new HashMap<>();
+            try {
+                if (Files.exists(MACHINES)) {
+                    for (String l : Files.readAllLines(MACHINES, StandardCharsets.UTF_8)) {
+                        int eq = l.indexOf('=');
+                        if (eq <= 0) continue;
+                        Map<String, Integer> m = new HashMap<>();
+                        for (String part : l.substring(eq + 1).split(",")) {
+                            int c = part.lastIndexOf(':');
+                            if (c > 0) m.put(part.substring(0, c).trim(), Integer.parseInt(part.substring(c + 1).trim()));
+                        }
+                        if (!m.isEmpty()) machines.put(l.substring(0, eq).trim(), m);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return machines;
+    }
+
+    static synchronized void sawMachine(String ip, String server) {
+        Map<String, Integer> m = machines().computeIfAbsent(ip, k -> new HashMap<>());
+        m.merge(server, 1, Integer::sum);
+        List<String> lines = new ArrayList<>();
+        for (Map.Entry<String, Map<String, Integer>> e : machines.entrySet()) {
+            StringBuilder b = new StringBuilder(e.getKey()).append('=');
+            boolean first = true;
+            for (Map.Entry<String, Integer> s : e.getValue().entrySet()) {
+                if (!first) b.append(',');
+                b.append(s.getKey()).append(':').append(s.getValue());
+                first = false;
+            }
+            lines.add(b.toString());
+        }
+        java.util.Collections.sort(lines);
+        try {
+            Files.write(MACHINES, lines, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** The one server this machine's dungeons have always been on (seen twice or more), else null. */
+    static synchronized String machineServer(String ip) {
+        Map<String, Integer> m = machines().get(ip);
+        if (m == null || m.size() != 1) return null;
+        Map.Entry<String, Integer> only = m.entrySet().iterator().next();
+        return only.getValue() >= 2 ? only.getKey() : null;
     }
 
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */
     static synchronized void reset() {
         known = null;
+        machines = null;
+        lastAreaIp = null;
         maybe.clear();
     }
 
@@ -113,8 +194,6 @@ final class ServerNames {
         if (ip == null || ip.isEmpty()) return "";
         if (realmName != null) realmName = DeathNotice.clean(realmName); // "{s.ogre}" -> "Ogre"
         boolean realm = realmName != null && !letters(realmName).isEmpty();
-        String listed = SERVER_ADDRESSES.get(ip);
-        if (listed != null) return listed;   // a server's own address (its Nexus): certain
         if (realm && AttiFeed.realms().isEmpty()) {
             // no realm list (it's off for now): a realm is reached from its own server's Nexus, so it's on that server
             return recent && prevServer != null ? prevServer : "";
@@ -122,8 +201,24 @@ final class ServerNames {
         if (!realm && !nexus) {
             // a dungeon (or the vault, guild hall...) is on the server you came from. Its address isn't looked up or
             // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
-            return recent && prevServer != null ? prevServer : "";
+            String from = recent && prevServer != null ? prevServer : "";
+            // 2.34.79: a party join takes you to another server's dungeon. If this machine has only ever hosted that
+            // other server's dungeons (seen at least twice, from where you came out), it's that one
+            String machine = machineServer(ip);
+            lastAreaIp = ip;
+            lastAreaAt = System.currentTimeMillis();
+            return machine != null ? machine : from;
         }
+        if (nexus && SERVER_ADDRESSES.containsKey(ip)) {   // a server's own Nexus: certain
+            String here = SERVER_ADDRESSES.get(ip);
+            // you came out of a dungeon into this Nexus: that dungeon was on this server (party joins included)
+            if (lastAreaIp != null && !lastAreaIp.equals(ip) && System.currentTimeMillis() - lastAreaAt < 3 * 3600_000L) {
+                sawMachine(lastAreaIp, here);
+            }
+            lastAreaIp = null;
+            return here;
+        }
+        lastAreaIp = null;
         String server = known().get(ip);
         if (realm) {
             AttiFeed.start();

@@ -3,6 +3,14 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.79
+
+- **Fixed:** the dungeon callout could name the wrong server (like USMW2 while you were on USWest4). The pup knows each server by its Nexus's address, but 2.34.78 also used that list for dungeons, and dungeons run on shared machines: one hosted on USMidWest2's machine made it say USMW2. Now only the Nexus is looked up, and the realms and dungeons you go to from it keep its server.
+
+- **Fixed:** the pup never recognised the Nexus when working out your server (the game names it "{s.nexus}", and the pup looked for "Nexus"), so it couldn't tell your server from the Nexus at all.
+- **Party joins to another server:** when you come out of a dungeon into a server's Nexus, the pup remembers which server that dungeon's machine belongs to (in server-machines.txt). Once a machine has hosted the same server's dungeons twice, a party join onto it calls that server (like USS3 from the Asia Nexus). Machines that host more than one server's dungeons aren't used, and the call takes the server you came from.
+- With **Save debug files** on, the pup keeps server-debug.txt: one line per area with its game address and the server it chose (only server addresses and area names). Send it to Sophie if a callout names the wrong server.
+
 ## 2.34.78
 
 - **Fixed:** the dungeon callout could keep calling the wrong server (like EUW while you were on USEast2). When a realm's name was open on more than one server, the pup guessed the server you came from and remembered that guess for the realm and the Nexus, so one wrong guess stuck to everything after it. It no longer guesses, and starts a fresh list of server addresses (the old server-ips.txt is left alone).

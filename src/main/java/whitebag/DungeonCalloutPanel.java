@@ -71,7 +71,7 @@ final class DungeonCalloutPanel extends JPanel {
                 v -> set("callout.serverName", v == null || v.equals(DungeonCallout.WORK_IT_OUT) ? "" : v.trim()));
         serverBox.setPreferredSize(new Dimension(170, serverBox.getPreferredSize().height));
         serverRow.add(serverBox);
-        serverRow.add(Pixel.note("Work it out knows the servers by their address; pick one only if it gets it wrong"));
+        serverRow.add(Pixel.note("Work it out knows each server's Nexus by its address; pick one only if it gets it wrong"));
         add(row(serverRow));
         add(Box.createVerticalStrut(8));
         JPanel modRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));

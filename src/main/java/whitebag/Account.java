@@ -355,7 +355,10 @@ final class Account {
             String ip = serverIp;
             boolean recent = now - lastMapAt < 10 * 60_000L;
             String was = server;
-            server = ServerNames.arrived(ip, lastMapIp, was, recent, "Nexus".equalsIgnoreCase(m.name), m.realmName);
+            // 2.34.79: the game calls it "{s.nexus}", so the plain name never matched and the Nexus was never recognised
+            boolean nexusHere = "Nexus".equalsIgnoreCase(BagTracker.cleanName(m.name, m.displayName));
+            server = ServerNames.arrived(ip, lastMapIp, was, recent, nexusHere, m.realmName);
+            ServerNames.debugLine(BagTracker.cleanName(m.name, m.displayName), ip, lastMapIp, was, server);
             lastMapIp = ip;
             lastMapAt = now;
             if (!server.isEmpty() && !server.equals(was)) host.log(prefix() + "*sniffs the air* you're on " + server + ".");
