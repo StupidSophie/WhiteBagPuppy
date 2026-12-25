@@ -57,6 +57,7 @@ final class ItemXml {
     private static volatile Map<Integer, Info> table;
     /** File index for non-item projectile objects referenced by BulletCreate. Stores paths, not XML. */
     private static volatile Map<Integer, File> objectFiles;
+    private static volatile Map<String, File> objectFilesByName;
     private static final Map<Integer, String> externalObjectXml = new HashMap<>();
     private static final Set<Integer> missingExternalObjects = new HashSet<>();
     private static final Set<Integer> logged = new HashSet<>();
@@ -65,6 +66,7 @@ final class ItemXml {
     static synchronized void reset() {
         table = null;
         objectFiles = null;
+        objectFilesByName = null;
         synchronized (externalObjectXml) {
             externalObjectXml.clear();
             missingExternalObjects.clear();
@@ -126,18 +128,20 @@ final class ItemXml {
         if (table != null) return table;
         Map<Integer, Info> t = new HashMap<>();
         Map<Integer, File> objects = new HashMap<>();
+        Map<String, File> objectsByName = new HashMap<>();
         File[] files = new File("assets/xml").listFiles((d, n) -> n.toLowerCase().endsWith(".xml"));
         if (files != null) {
             for (File f : files) {
                 try {
                     if (f.length() > 80_000_000) continue;
                     String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
-                    if (s.contains("<Object")) read(f, t, objects);
+                    if (s.contains("<Object")) read(f, t, objects, objectsByName);
                 } catch (Throwable ignored) {
                 }
             }
         }
         objectFiles = objects;
+        objectFilesByName = objectsByName;
         table = t;
         return t;
     }
@@ -168,6 +172,47 @@ final class ItemXml {
         }
     }
 
+    /** XML for a summoned creature referenced by its object id/name in SpawnCreep or RaiseDead. */
+    static String objectXml(String name) {
+        if (name == null || name.trim().isEmpty()) return null;
+        Map<String, File> files = objectFilesByName;
+        if (files == null) {
+            if (javax.swing.SwingUtilities.isEventDispatchThread()) return null;
+            load();
+            files = objectFilesByName;
+        }
+        String key = name.trim();
+        synchronized (externalObjectXml) {
+            String cacheKey = "name:" + key;
+            if (externalObjectXml.containsKey(cacheKey.hashCode())) return externalObjectXml.get(cacheKey.hashCode());
+            File file = files == null ? null : files.get(key);
+            if (file == null) return null;
+            String found = findObjectXml(file, key);
+            if (found != null) externalObjectXml.put(cacheKey.hashCode(), found);
+            return found;
+        }
+    }
+
+    private static String findObjectXml(File file, String name) {
+        try {
+            DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+            try {
+                dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+                dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+                dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            } catch (Exception ignored) { }
+            Document doc = dbf.newDocumentBuilder().parse(file);
+            Transformer tf = TransformerFactory.newInstance().newTransformer();
+            tf.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+            NodeList objects = doc.getElementsByTagName("Object");
+            for (int i = 0; i < objects.getLength(); i++) {
+                Element o = (Element) objects.item(i);
+                if (name.equals(o.getAttribute("id").trim())) return xml(tf, o);
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
     private static String findObjectXml(File file, int id) {
         try {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
@@ -190,7 +235,7 @@ final class ItemXml {
         return null;
     }
 
-    private static void read(File f, Map<Integer, Info> out, Map<Integer, File> objectFilesById) {
+    private static void read(File f, Map<Integer, Info> out, Map<Integer, File> objectFilesById, Map<String, File> objectFilesByName) {
         try {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             try {
@@ -203,6 +248,8 @@ final class ItemXml {
             NodeList objects = doc.getElementsByTagName("Object");
             for (int i = 0; i < objects.getLength(); i++) {
                 Element o = (Element) objects.item(i);
+                String objectName = o.getAttribute("id").trim();
+                if (!objectName.isEmpty()) objectFilesByName.putIfAbsent(objectName, f);
                 int type;
                 try {
                     type = Integer.decode(o.getAttribute("type").trim());
