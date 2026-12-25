@@ -62,7 +62,7 @@ final class ServerNames {
             List<String> lines = Files.exists(f) ? new ArrayList<>(Files.readAllLines(f, StandardCharsets.UTF_8)) : new ArrayList<>();
             String listed = SERVER_ADDRESSES.get(ip);
             lines.add(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  [" + UpdateCheck.VERSION + "]  " + area + "  " + ip
-                    + (listed != null ? " (" + listed + "'s address)" : "") + "  from " + (prevIp == null || prevIp.isEmpty() ? "-" : prevIp)
+                    + (listed != null ? " (" + listed + "'s address)" : machineServer(ip) != null ? " (hosts " + machineServer(ip) + " dungeons)" : "") + "  from " + (prevIp == null || prevIp.isEmpty() ? "-" : prevIp)
                     + " (" + (prevServer == null || prevServer.isEmpty() ? "?" : prevServer) + ")  ->  " + (chosen.isEmpty() ? "no server" : chosen));
             while (lines.size() > 300) lines.remove(0);
             Files.write(f, lines, StandardCharsets.UTF_8);
@@ -120,12 +120,16 @@ final class ServerNames {
         }
     }
 
-    /** The one server this machine's dungeons have always been on (seen twice or more), else null. */
+    /**
+     * The one server this machine's dungeons have always been on, else null. 2.34.79: once is enough. Sophie's runs
+     * showed each dungeon machine hosting one server's dungeons (3.82.125.206 and 54.85.46.190 always USSouth3,
+     * 52.90.84.209 USWest4); a machine seen with two servers isn't used.
+     */
     static synchronized String machineServer(String ip) {
         Map<String, Integer> m = machines().get(ip);
         if (m == null || m.size() != 1) return null;
         Map.Entry<String, Integer> only = m.entrySet().iterator().next();
-        return only.getValue() >= 2 ? only.getKey() : null;
+        return only.getValue() >= 1 ? only.getKey() : null;
     }
 
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */
@@ -212,8 +216,8 @@ final class ServerNames {
             // a dungeon (or the vault, guild hall...) is on the server you came from. Its address isn't looked up or
             // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
             String from = recent && prevServer != null ? prevServer : "";
-            // 2.34.79: a party join takes you to another server's dungeon. If this machine has only ever hosted that
-            // other server's dungeons (seen at least twice, from where you came out), it's that one
+            // 2.34.79: a party join takes you to another server's dungeon. If this machine has only ever hosted one
+            // server's dungeons (learned from where you came out), it's that one
             String machine = machineServer(ip);
             lastAreaIp = ip;
             lastAreaAt = System.currentTimeMillis();

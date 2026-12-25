@@ -405,10 +405,7 @@ public final class AllTests {
             expectEq("Asia", ServerNames.arrived(depths, asia, "Asia", true, false, null), "first party join: not known yet");
             expectEq("USSouth3", ServerNames.arrived(uss3, depths, "Asia", true, true, null), "out into USSouth3");
             ServerNames.arrived(asia, "", "", true, true, null);
-            expectEq("Asia", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen once: still not sure");
-            ServerNames.arrived(uss3, depths, "Asia", true, true, null);
-            ServerNames.arrived(asia, "", "", true, true, null);
-            expectEq("USSouth3", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen twice: a party join to USSouth3");
+            expectEq("USSouth3", ServerNames.arrived(depths, asia, "Asia", true, false, null), "seen once: a party join to USSouth3");
             // a machine that hosted two servers' dungeons isn't used
             ServerNames.sawMachine("9.9.9.9", "USWest4");
             ServerNames.sawMachine("9.9.9.9", "USWest4");
