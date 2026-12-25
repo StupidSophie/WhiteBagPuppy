@@ -70,9 +70,69 @@ final class ServerNames {
         }
     }
 
+    // ------------------------------------------------------------------ dungeon machines (2.34.79)
+    /** Dungeon machines: which servers' dungeons each one was seen hosting, and how often (server-machines.txt). */
+    static Path MACHINES = Paths.get("server-machines.txt");
+    private static Map<String, Map<String, Integer>> machines;
+    private static String lastAreaIp;
+    private static long lastAreaAt;
+
+    private static synchronized Map<String, Map<String, Integer>> machines() {
+        if (machines == null) {
+            machines = new HashMap<>();
+            try {
+                if (Files.exists(MACHINES)) {
+                    for (String l : Files.readAllLines(MACHINES, StandardCharsets.UTF_8)) {
+                        int eq = l.indexOf('=');
+                        if (eq <= 0) continue;
+                        Map<String, Integer> m = new HashMap<>();
+                        for (String part : l.substring(eq + 1).split(",")) {
+                            int c = part.lastIndexOf(':');
+                            if (c > 0) m.put(part.substring(0, c).trim(), Integer.parseInt(part.substring(c + 1).trim()));
+                        }
+                        if (!m.isEmpty()) machines.put(l.substring(0, eq).trim(), m);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return machines;
+    }
+
+    static synchronized void sawMachine(String ip, String server) {
+        Map<String, Integer> m = machines().computeIfAbsent(ip, k -> new HashMap<>());
+        m.merge(server, 1, Integer::sum);
+        List<String> lines = new ArrayList<>();
+        for (Map.Entry<String, Map<String, Integer>> e : machines.entrySet()) {
+            StringBuilder b = new StringBuilder(e.getKey()).append('=');
+            boolean first = true;
+            for (Map.Entry<String, Integer> s : e.getValue().entrySet()) {
+                if (!first) b.append(',');
+                b.append(s.getKey()).append(':').append(s.getValue());
+                first = false;
+            }
+            lines.add(b.toString());
+        }
+        java.util.Collections.sort(lines);
+        try {
+            Files.write(MACHINES, lines, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** The one server this machine's dungeons have always been on (seen twice or more), else null. */
+    static synchronized String machineServer(String ip) {
+        Map<String, Integer> m = machines().get(ip);
+        if (m == null || m.size() != 1) return null;
+        Map.Entry<String, Integer> only = m.entrySet().iterator().next();
+        return only.getValue() >= 2 ? only.getKey() : null;
+    }
+
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */
     static synchronized void reset() {
         known = null;
+        machines = null;
+        lastAreaIp = null;
         maybe.clear();
     }
 
@@ -141,9 +201,24 @@ final class ServerNames {
         if (!realm && !nexus) {
             // a dungeon (or the vault, guild hall...) is on the server you came from. Its address isn't looked up or
             // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
-            return recent && prevServer != null ? prevServer : "";
+            String from = recent && prevServer != null ? prevServer : "";
+            // 2.34.79: a party join takes you to another server's dungeon. If this machine has only ever hosted that
+            // other server's dungeons (seen at least twice, from where you came out), it's that one
+            String machine = machineServer(ip);
+            lastAreaIp = ip;
+            lastAreaAt = System.currentTimeMillis();
+            return machine != null ? machine : from;
         }
-        if (nexus && SERVER_ADDRESSES.containsKey(ip)) return SERVER_ADDRESSES.get(ip);   // a server's own Nexus: certain
+        if (nexus && SERVER_ADDRESSES.containsKey(ip)) {   // a server's own Nexus: certain
+            String here = SERVER_ADDRESSES.get(ip);
+            // you came out of a dungeon into this Nexus: that dungeon was on this server (party joins included)
+            if (lastAreaIp != null && !lastAreaIp.equals(ip) && System.currentTimeMillis() - lastAreaAt < 3 * 3600_000L) {
+                sawMachine(lastAreaIp, here);
+            }
+            lastAreaIp = null;
+            return here;
+        }
+        lastAreaIp = null;
         String server = known().get(ip);
         if (realm) {
             AttiFeed.start();
