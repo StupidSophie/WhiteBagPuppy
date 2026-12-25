@@ -1797,6 +1797,40 @@ public final class AllTests {
         AbilityUseXml.Damage deduplicated = AbilityUseXml.fromXml(duplicateSummon, id -> null, name -> summonObject);
         expect(deduplicated != null && deduplicated.summons.size() == 1, "duplicate references to the same summon are shown once");
 
+        String hiveTooltip = "<ExtraTooltipData>"
+                + "<EffectInfo description='Summon 3 bees to aid you in combat for 6 seconds' name=''/>"
+                + "<EffectInfo name='Bee Attack' description='120 damage every 0.6 seconds'/>"
+                + "<EffectInfo name='Bee Range' description='4 sqrs'/>"
+                + "<EffectInfo name='Red Bee Effect' description='Inflicts Curse for 4 seconds after being active for 1.6 seconds.'/>"
+                + "</ExtraTooltipData>";
+        String normalHive = "<Object id='EH Hivemaster Helm'>" + hiveTooltip
+                + "<Activate objectId='EH Ability Bee 1'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 2'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 3'>SpawnCreep</Activate></Object>";
+        AbilityUseXml.Damage hive = AbilityUseXml.fromXml(normalHive, id -> null, name -> null);
+        expect(hive != null && hive.beeAttack != null, "Hivemaster tooltip attack is recognised without fabricated bee projectiles");
+        expectEq(3, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.beeCount, "normal Hivemaster counts its three named bees");
+        expectEq(120, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.damage, "Hivemaster bee damage comes from tooltip metadata");
+        expect(Math.abs((hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.interval) - 0.6f) < 0.001f,
+                "Hivemaster bee attack interval comes from tooltip metadata");
+        expectEq(4, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.range, "Hivemaster bee range is read from tooltip metadata");
+        expectEq(6.0, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.duration, "Hivemaster summon duration is read from tooltip metadata");
+        expectEq("Inflicts Curse for 4 seconds after being active for 1.6 seconds.",
+                hive == null || hive.beeAttack == null ? null : hive.beeAttack.utilityEffect,
+                "red bee Curse is kept as a separate utility effect");
+        String shinyHive = "<Object id='EH Hivemaster Helm Shiny'>" + hiveTooltip
+                + "<Activate objectId='EH Ability Bee 1 Shiny'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 2 Shiny'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 3 Shiny'>SpawnCreep</Activate></Object>";
+        AbilityUseXml.Damage shiny = AbilityUseXml.fromXml(shinyHive, id -> null, name -> null);
+        expect(shiny != null && shiny.beeAttack != null && shiny.beeAttack.beeCount == 3,
+                "shiny Hivemaster recognises all three shiny bee references");
+        expectEq(120, shiny == null || shiny.beeAttack == null ? -1 : shiny.beeAttack.damage,
+                "shiny Hivemaster keeps the same tooltip-declared attack damage");
+        String unrelatedBee = "<Object><Activate objectId='Summon Bee'>SpawnCreep</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(unrelatedBee, id -> null, name -> null),
+                "unrelated bee summons do not receive Hivemaster tooltip damage");
+
         String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
                 + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalVolley), "conditional ability projectile bursts are excluded");
