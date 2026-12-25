@@ -223,6 +223,14 @@ public class DpsTracker {
         public String map = "";
         /** A cut-down copy for the Top 10 picture (2.34.77): how many players the whole fight had; -1 otherwise. */
         public int allPlayers = -1;
+        /** The same copy: the whole fight's board (its moments come from everyone), and each shown row's real place. */
+        public Board full;
+        public int[] places;
+
+        /** The place (1st = 1) of the row shown at index i. */
+        public int place(int i) {
+            return places != null && i < places.length ? places[i] : i + 1;
+        }
 
         Board(String title, int maxHp, double seconds, boolean killed, long total, List<Row> rows) {
             this.title = title;

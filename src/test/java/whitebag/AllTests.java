@@ -334,6 +334,9 @@ public final class AllTests {
         expectEq(11, top.rows.size(), "top 10 picture keeps you when you're further down");
         expect(top.rows.get(10).you, "you're the last row of the top 10 picture");
         expectEq(14, top.allPlayers, "the top 10 picture remembers how many fought");
+        expectEq(14, top.place(10), "your row keeps your real place (14th), not 11th");
+        expectEq(3, top.place(2), "the others keep theirs");
+        expect(top.full == big, "the top 10 picture's moments come from the whole fight");
         expect(LogTabs.FightCard.pictureBoard(big, false) == big, "whole board picture is the board");
 
         try {
