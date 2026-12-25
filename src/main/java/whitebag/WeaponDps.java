@@ -132,6 +132,14 @@ final class WeaponDps {
     /** Includes supported unconditional poison and projectile bleeding effects; both are armor-piercing. */
     double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier,
                EnchantXml.Bonus enchant, int wisdom, int def) {
+        return dps(att, dex, exaltBonus, condition, masteryMultiplier, enchant, wisdom, def,
+                stat -> ("ATT".equals(stat) || "ATTACK".equals(stat)) ? att
+                        : ("WIS".equals(stat) || "WISDOM".equals(stat)) ? wisdom : 0);
+    }
+
+    double dps(int att, int dex, int exaltBonus, int condition, float masteryMultiplier,
+               EnchantXml.Bonus enchant, int wisdom, int def,
+               java.util.function.ToIntFunction<String> scalingStatValue) {
         double mult = attackMultiplier(att, exaltBonus, condition);
         double perVolley = 0;
         for (int i = 0; i < shots.size(); i++) {
@@ -144,13 +152,22 @@ final class WeaponDps {
         double procDps = 0;
         for (WeaponProcXml.Proc proc : procs) procDps += proc.dps(att, wisdom, rate);
         for (WeaponProcXml.Burst burst : bursts)
-            procDps += burst.dps(mult, masteryMultiplier, rate, def, att, wisdom);
+            procDps += burst.dps(mult, masteryMultiplier, rate, def,
+                    scalingStatValue.applyAsInt(burst.scalingStat));
         return perVolley * rate + procDps;
     }
 
     /** A concise note for the supported proc contribution on the equipped weapon. */
     String procText(int att, int exaltBonus, int condition, int wisdom, int dex,
                     float masteryMultiplier, EnchantXml.Bonus enchant, int def) {
+        return procText(att, exaltBonus, condition, wisdom, dex, masteryMultiplier, enchant, def,
+                stat -> ("ATT".equals(stat) || "ATTACK".equals(stat)) ? att
+                        : ("WIS".equals(stat) || "WISDOM".equals(stat)) ? wisdom : 0);
+    }
+
+    String procText(int att, int exaltBonus, int condition, int wisdom, int dex,
+                    float masteryMultiplier, EnchantXml.Bonus enchant, int def,
+                    java.util.function.ToIntFunction<String> scalingStatValue) {
         double rate = shotsPerSecond(dex, enchant.rate());
         double poison = 0, bleeding = 0, projectile = 0;
         for (WeaponProcXml.Proc proc : procs) {
@@ -158,7 +175,8 @@ final class WeaponDps {
             else poison += proc.dps(att, wisdom, rate);
         }
         for (WeaponProcXml.Burst burst : bursts) projectile += burst.dps(
-                attackMultiplier(att, exaltBonus, condition), masteryMultiplier, rate, def, att, wisdom);
+                attackMultiplier(att, exaltBonus, condition), masteryMultiplier, rate, def,
+                scalingStatValue.applyAsInt(burst.scalingStat));
         StringBuilder out = new StringBuilder();
         if (poison > 0) out.append(String.format(java.util.Locale.ROOT, "Poison proc +%.1f DPS", poison));
         if (bleeding > 0) {
