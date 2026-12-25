@@ -118,6 +118,18 @@ final class AbilityUseXml {
         int max(int stat) { return Math.max(0, Math.round(maxDamage + statModDamage * bonus(stat))); }
     }
 
+    /** Tooltip-declared attack for named bee summons whose entity XML has no projectile block. */
+    static final class BeeAttack {
+        final int beeCount, damage, range;
+        final float interval, duration;
+        final String utilityEffect;
+        BeeAttack(int beeCount, int damage, float interval, int range, float duration, String utilityEffect) {
+            this.beeCount = beeCount; this.damage = damage; this.interval = interval;
+            this.range = range; this.duration = duration;
+            this.utilityEffect = utilityEffect == null ? "" : utilityEffect;
+        }
+    }
+
     static final class Damage {
         final String scalingStat;
         final int statMin;
@@ -127,6 +139,7 @@ final class AbilityUseXml {
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
         final java.util.List<Trap> traps = new java.util.ArrayList<>();
         final java.util.List<SummonProjectile> summons = new java.util.ArrayList<>();
+        BeeAttack beeAttack;
         int dashTrailDamage;
 
         Damage(String scalingStat, int statMin, float impact, float total, float duration,
@@ -266,6 +279,7 @@ final class AbilityUseXml {
         // A summon persists and attacks over time: report per-projectile hits only.
         org.w3c.dom.NodeList summonActivates = item.getElementsByTagName("Activate");
         java.util.Set<String> seenSummons = new java.util.HashSet<>();
+        int hiveBeeCount = 0;
         for (int ai = 0; ai < summonActivates.getLength(); ai++) {
             Node an = summonActivates.item(ai);
             if (!(an instanceof Element)) continue;
@@ -274,7 +288,9 @@ final class AbilityUseXml {
             String kind = effect.getTextContent().trim();
             if (!"SpawnCreep".equals(kind) && !"RaiseDead".equals(kind)) continue;
             String name = attr(effect, "SpawnCreep".equals(kind) ? "objectId" : "undeadId", "").trim();
-            if (name.isEmpty() || summonLookup == null || !seenSummons.add(name)) continue;
+            if (name.isEmpty() || !seenSummons.add(name)) continue;
+            if (name.matches("EH Ability Bee [123]( Shiny)?")) hiveBeeCount++;
+            if (summonLookup == null) continue;
             String summonXml = summonLookup.apply(name);
             Element creature = summonXml == null ? null : ItemXml.parseOne(summonXml);
             if (creature == null) continue;
@@ -311,6 +327,45 @@ final class AbilityUseXml {
                 found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
                 found.summons.add(new SummonProjectile(summonName, projectileName, stat, statMin,
                         statMod, min, max, firstChild(projectile, "ArmorPiercing") != null));
+            }
+        }
+        // Hivemaster's bee entities intentionally contain no Projectile nodes in the
+        // supplied game XML. Their attack is explicitly declared in ExtraTooltipData,
+        // so preserve that tooltip value as a separate special case rather than
+        // borrowing the unrelated "Summon Bee" projectile or inventing a cadence.
+        if (hiveBeeCount > 0) {
+            Element tooltip = firstChild(item, "ExtraTooltipData");
+            String attackDescription = "", rangeDescription = "", utilityDescription = "";
+            String summonDescription = "";
+            if (tooltip != null) {
+                org.w3c.dom.NodeList infos = tooltip.getElementsByTagName("EffectInfo");
+                for (int i = 0; i < infos.getLength(); i++) {
+                    Node infoNode = infos.item(i);
+                    if (!(infoNode instanceof Element)) continue;
+                    Element info = (Element) infoNode;
+                    String label = attr(info, "name", "");
+                    String description = attr(info, "description", "");
+                    if ("Bee Attack".equalsIgnoreCase(label)) attackDescription = description;
+                    else if ("Bee Range".equalsIgnoreCase(label)) rangeDescription = description;
+                    else if ("Red Bee Effect".equalsIgnoreCase(label)) utilityDescription = description;
+                    else if (label.isEmpty() && description.toLowerCase(java.util.Locale.ROOT).contains("summon 3 bees"))
+                        summonDescription = description;
+                }
+            }
+            java.util.regex.Matcher attack = java.util.regex.Pattern
+                    .compile("(?i)(\\d+)\\s+damage\\s+every\\s+([0-9.]+)\\s+seconds")
+                    .matcher(attackDescription);
+            if (attack.find()) {
+                int damage = Integer.parseInt(attack.group(1));
+                float interval = Float.parseFloat(attack.group(2));
+                java.util.regex.Matcher rangeMatch = java.util.regex.Pattern
+                        .compile("(?i)([0-9.]+)\\s+sqrs").matcher(rangeDescription);
+                int range = rangeMatch.find() ? Math.round(Float.parseFloat(rangeMatch.group(1))) : 0;
+                java.util.regex.Matcher durationMatch = java.util.regex.Pattern
+                        .compile("(?i)for\\s+([0-9.]+)\\s+seconds").matcher(summonDescription);
+                float duration = durationMatch.find() ? Float.parseFloat(durationMatch.group(1)) : 0;
+                found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                found.beeAttack = new BeeAttack(hiveBeeCount, damage, interval, range, duration, utilityDescription);
             }
         }
 
@@ -364,7 +419,7 @@ final class AbilityUseXml {
             if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             found.bursts.addAll(bursts);
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || found.dashTrailDamage > 0) ? found : null;
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -442,6 +497,7 @@ final class AbilityUseXml {
         merged.traps.addAll(b.traps);
         merged.summons.addAll(a.summons);
         merged.summons.addAll(b.summons);
+        if (merged.beeAttack == null) merged.beeAttack = b.beeAttack;
         merged.dashTrailDamage = Math.max(a.dashTrailDamage, b.dashTrailDamage);
         return merged;
     }
