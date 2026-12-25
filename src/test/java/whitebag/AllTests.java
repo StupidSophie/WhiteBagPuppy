@@ -67,6 +67,7 @@ public final class AllTests {
         weaponPoisonProcs();
         weaponBleedingProcs();
         weaponBulletCreateProcs();
+        abilityDamagePerUse();
         externalProjectileObjectLookup();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
@@ -1665,6 +1666,26 @@ public final class AllTests {
         expectEq(0, missing.bursts.size(), "an unresolved external projectile is not guessed");
     }
 
+    /** Stage 7: supported ability poison and hex damage are reported per use, not converted into guessed DPS. */
+    static void abilityDamagePerUse() {
+        System.out.println("Ability damage per use");
+        String poison = "<Object><OnPlayerAbilityActivate><Activate scalingStat=\"ATT\" statModScalingMin=\"50\" impactDamage=\"100\" totalDamage=\"500\" duration=\"1\" statModDamage=\"100\" statModImpactDamage=\"20\">PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage p = AbilityUseXml.fromXml(poison);
+        expect(p != null && p.hasPoison(), "unconditional ability poison is parsed");
+        expectEq(504, p == null ? -1 : p.poisonDelivered(60), "poison applies stat scaling and drops the final expiry tick");
+        expectEq(420, p == null ? -1 : p.poisonDelivered(50), "poison at its scaling floor delivers the expected damage");
+
+        String hex = "<Object><OnPlayerAbilityActivate><Activate scalingStat=\"WIS\" statModScalingMin=\"50\" baseDamage=\"100\" stackDamage=\"10\" stackMultiplier=\"0.01\" statModBaseDamage=\"2\" statModStackDamage=\"1\">DetonateHex</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage h = AbilityUseXml.fromXml(hex);
+        expect(h != null && h.hasHex(), "DetonateHex is parsed");
+        expectEq(120, h == null ? -1 : h.hexBase(60), "hex base damage scales with WIS");
+        expectEq(20, h == null ? -1 : h.hexPerStack(60), "hex per-stack damage scales with WIS");
+        expectEq(231, h == null ? -1 : h.hexDamage(60, 5), "hex stack multiplier is applied after base and per-stack damage");
+
+        String conditional = "<Object><OnPlayerAbilityActivate requiredConditions=\"Berserk\"><Activate impactDamage=\"999\" totalDamage=\"999\">PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditional), "conditional ability effects are excluded");
+        expectEq(null, AbilityUseXml.fromXml("<Object><OnPlayerAbilityActivate>UnknownAbilityEffect</OnPlayerAbilityActivate></Object>"), "unsupported effects are not guessed");
+    }
     /** The file index retains external object paths and parses only the requested object on demand. */
     static void externalProjectileObjectLookup() throws Exception {
         System.out.println("External projectile object lookup");
