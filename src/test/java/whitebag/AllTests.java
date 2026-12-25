@@ -76,6 +76,7 @@ public final class AllTests {
         realmServerNotSticky();
         serverAddresses();
         partyJoinMachines();
+        serverCommandReply();
         guildShinies();
         fightHistoryExtras();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
@@ -390,6 +391,30 @@ public final class AllTests {
         expectEq("USWest4", ServerNames.arrived("44.1.2.3", "54.235.235.140", "USWest4", true, false, "Djinn"), "a realm from that Nexus");
         expectEq("USEast2", ServerNames.arrived("54.209.152.223", "", "USWest4", true, true, null), "changing to USEast2");
         expectEq("", ServerNames.arrived("9.9.9.9", "", "", true, true, null), "an unknown Nexus address names no server");
+    }
+
+    static void serverCommandReply() {
+        expectEq("USWest4", ServerNames.serverReply("", -1, "", "USWest4 Nexus"), "/server in the Nexus");
+        expectEq("USMidWest2", ServerNames.serverReply("", -1, "", "  USMidWest2 NexusPortal.Djinn "), "/server in a realm");
+        expectEq(null, ServerNames.serverReply("Sophie", 1234, "", "USWest4 Nexus"), "a player typing it doesn't count");
+        expectEq(null, ServerNames.serverReply("", -1, "Sophie", "USWest4 Nexus"), "a whisper doesn't count");
+        expectEq(null, ServerNames.serverReply("", -1, "", "EUWest is popping right now"), "ordinary words don't count");
+        expectEq(null, ServerNames.serverReply("", -1, "", "Narnia Nexus"), "only a real server name");
+        expectEq("Australia", ServerNames.arrived("13.236.87.250", "", "", true, true, null), "Australia's second address");
+        try {
+            java.nio.file.Path tmp = java.nio.file.Files.createTempFile("machines", ".txt");
+            java.nio.file.Files.delete(tmp);
+            ServerNames.MACHINES = tmp;
+            ServerNames.reset();
+            ServerNames.sawMachine("8.8.8.8", "USWest4");
+            ServerNames.told("8.8.8.8", "USSouth3", false, true);   // /server in a dungeon: the game is right
+            expectEq("USSouth3", ServerNames.machineServer("8.8.8.8"), "/server in a dungeon corrects its machine");
+            ServerNames.MACHINES = java.nio.file.Paths.get("server-machines.txt");
+            ServerNames.reset();
+            java.nio.file.Files.deleteIfExists(tmp);
+        } catch (java.io.IOException e) {
+            expect(false, "told: " + e);
+        }
     }
 
     static void partyJoinMachines() {

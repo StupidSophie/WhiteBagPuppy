@@ -9,6 +9,8 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Fixed:** the pup never recognised the Nexus when working out your server (the game names it "{s.nexus}", and the pup looked for "Nexus"), so it couldn't tell your server from the Nexus at all.
 - **Party joins to another server:** when you come out of a dungeon into a server's Nexus, the pup remembers which server that dungeon's machine belongs to (in server-machines.txt). After that, a party join onto that machine calls its server (like USS3 from the Asia Nexus). Machines that host more than one server's dungeons aren't used, and the call takes the server you came from.
+- **Type /server to be sure:** when you type /server in game, the pup reads the game's reply (like "USWest4 Nexus") and uses that server straight away. In a dungeon it copies the call again with the right server, and remembers that dungeon's machine for next time. Only the game's own reply counts, not chat. The way RealmHound does it.
+- 7 more server addresses (some servers have more than one), from RealmHound's list.
 - With **Save debug files** on, the pup keeps server-debug.txt: one line per area with its game address and the server it chose (only server addresses and area names). Send it to Sophie if a callout names the wrong server.
 
 ## 2.34.78

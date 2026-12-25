@@ -46,7 +46,11 @@ final class ServerNames {
                 {"USEast2", "54.209.152.223"}, {"USWest", "54.86.47.176"}, {"USWest3", "18.144.30.153"},
                 {"USWest4", "54.235.235.140"}, {"USMidWest", "18.221.120.59"}, {"USMidWest2", "3.140.254.133"},
                 {"USSouth", "3.82.126.16"}, {"USSouth3", "52.207.206.31"}, {"USSouthWest", "54.153.13.68"},
-                {"USNorthWest", "34.238.176.119"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"}};
+                {"USNorthWest", "34.238.176.119"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"},
+                // more front addresses some servers have, from RealmHound's table (MIT, pillarzz/RealmHound)
+                {"USEast2", "52.87.248.5"}, {"USEast", "34.204.7.91"}, {"USMidWest", "3.133.12.23"},
+                {"Australia", "13.236.87.250"}, {"EUWest", "35.180.231.146"}, {"EUWest", "13.36.195.40"},
+                {"EUWest", "13.37.234.147"}};
         for (String[] e : list) SERVER_ADDRESSES.put(e[1], e[0]);
     }
 
@@ -130,6 +134,40 @@ final class ServerNames {
         if (m == null || m.size() != 1) return null;
         Map.Entry<String, Integer> only = m.entrySet().iterator().next();
         return only.getValue() >= 1 ? only.getKey() : null;
+    }
+
+    // ------------------------------------------------------------------ the game's /server reply (2.34.79)
+    /**
+     * The server named in the game's reply to /server ("USWest4 Nexus", "USMidWest2 NexusPortal.Djinn"), or null.
+     * Only a system message counts (no recipient, and no player sending it), and only a server name the pup knows,
+     * so ordinary chat can't be mistaken for it. The way RealmHound reads it (MIT, pillarzz/RealmHound).
+     */
+    static String serverReply(String name, int objectId, String recipient, String text) {
+        if (recipient != null && !recipient.trim().isEmpty()) return null;
+        String n = name == null ? "" : name.trim();
+        if (!(objectId < 0 || n.isEmpty() || (n.startsWith("*") && n.endsWith("*")))) return null;
+        String t = text == null ? "" : text.trim();
+        int sp = t.indexOf(' ');
+        if (sp <= 0) return null;
+        String server = t.substring(0, sp), where = t.substring(sp + 1).trim();
+        if (!server.matches("[A-Za-z0-9]+") || where.isEmpty() || where.contains(" ") && !where.startsWith("NexusPortal.")) return null;
+        for (String known : DungeonCallout.SERVERS) if (known.equalsIgnoreCase(server)) return known;
+        for (String known : SERVER_ADDRESSES.values()) if (known.equalsIgnoreCase(server)) return known;
+        return null;
+    }
+
+    /**
+     * The game said which server you're on: remember it for this address. In a Nexus that isn't on the list, its
+     * address is that server's; in a dungeon, its machine hosts that server's dungeons (a party join included).
+     */
+    static synchronized void told(String ip, String server, boolean nexus, boolean dungeon) {
+        if (ip == null || ip.isEmpty() || server == null || server.isEmpty()) return;
+        if (nexus && !SERVER_ADDRESSES.containsKey(ip)) learn(ip, server);
+        if (dungeon) {
+            Map<String, Integer> m = machines().get(ip);
+            if (m != null) m.keySet().removeIf(k -> !k.equals(server));   // the game said so: other guesses go
+            sawMachine(ip, server);
+        }
     }
 
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */

@@ -146,6 +146,8 @@ final class Account {
     /** Guildmates' shinies already sent this session, as "name:item" (Biscuit also posts each only once). */
     private final java.util.Set<String> guildShinySent = new java.util.HashSet<>();
     private long guildShinyAt;
+    /** What kind of area you're in (for the /server reply): the Nexus, a realm, or else a dungeon, vault and so on. */
+    private volatile boolean areaNexus, areaRealm;
     /** What's killed this account's characters (lower-case name -> times), and who's been warned about on this map. */
     private volatile java.util.Map<String, Integer> killers, nearly;
     final CloseCalls closeCalls;
@@ -343,6 +345,28 @@ final class Account {
                 host.log(prefix() + "a guild death message came that I couldn't read (it's in death-notices-debug.txt)");
             }
         });
+        // 2.34.79: the game's reply when you type /server ("USWest4 Nexus") says your server for sure
+        bus.register(packets.PacketType.TEXT, p -> {
+            packets.incoming.TextPacket t = (packets.incoming.TextPacket) p;
+            String said = ServerNames.serverReply(t.name, t.objectId, t.recipient, t.text);
+            if (said == null) return;
+            String ip = serverIp;
+            boolean dungeon = !areaNexus && !areaRealm && visitMap != null;
+            ServerNames.told(ip, said, areaNexus, dungeon);
+            if (said.equals(server)) {
+                host.log(prefix() + "*nods* yep, you're on " + said + ".");
+                return;
+            }
+            server = said;
+            host.log(prefix() + "*sniffs the air* you're on " + said + " (the game says so).");
+            if (dungeon && visitMap != null) {   // the call for this dungeon, with the right server
+                try {
+                    host.entered(this, visitMap, server, mods);
+                } catch (Throwable e) {
+                    host.log(prefix() + "*whimper* the dungeon callout tripped: " + e);
+                }
+            }
+        });
         bus.register(packets.PacketType.MAPINFO, p -> {
             packets.incoming.MapInfoPacket m = (packets.incoming.MapInfoPacket) p;
             long now = System.currentTimeMillis();
@@ -358,6 +382,8 @@ final class Account {
             // 2.34.79: the game calls it "{s.nexus}", so the plain name never matched and the Nexus was never recognised
             boolean nexusHere = "Nexus".equalsIgnoreCase(BagTracker.cleanName(m.name, m.displayName));
             server = ServerNames.arrived(ip, lastMapIp, was, recent, nexusHere, m.realmName);
+            areaNexus = nexusHere;
+            areaRealm = !nexusHere && m.realmName != null && !DeathNotice.clean(m.realmName).replaceAll("[^A-Za-z]", "").isEmpty();
             ServerNames.debugLine(BagTracker.cleanName(m.name, m.displayName), ip, lastMapIp, was, server);
             lastMapIp = ip;
             lastMapAt = now;
