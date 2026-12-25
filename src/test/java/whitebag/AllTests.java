@@ -1688,7 +1688,7 @@ public final class AllTests {
             if (!statParsed.bursts.isEmpty()) {
                 WeaponProcXml.Burst statBurst = statParsed.bursts.get(0);
                 expectEq(80, statBurst.min(70), statName + " applies damage scaling");
-                expectEq(4, statBurst.shotCount(70), statName + " applies shot-count scaling");
+                expectEq(3, statBurst.shotCount(70), statName + " applies shot-count scaling from its one base shot");
             }
         }
         String mahmp = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='MAHMP' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
