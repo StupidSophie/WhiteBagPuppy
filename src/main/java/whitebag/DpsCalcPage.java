@@ -292,8 +292,10 @@ final class DpsCalcPage extends MoreTabs.Page {
             case "DEF": case "DEFENSE": candidates = new String[]{"DEFENSE_STAT"}; break;
             case "SPD": case "SPEED": candidates = new String[]{"SPEED_STAT"}; break;
             case "VIT": case "VITALITY": candidates = new String[]{"VITALITY_STAT"}; break;
-            case "MAXMP": case "MAHMP": candidates = new String[]{"MAX_MP_STAT", "MAXMP_STAT", "MAXMP"}; break;
-            case "MAXHP": candidates = new String[]{"MAX_HP_STAT", "MAXHP_STAT", "MAXHP"}; break;
+            case "MAXMP": case "MAXMANA": case "MP": case "MAHMP":
+                candidates = new String[]{"MAX_MP_STAT", "MAXMP_STAT", "MAXMP"}; break;
+            case "MAXHP": case "MAX_HP": case "HP":
+                candidates = new String[]{"MAX_HP_STAT", "MAXHP_STAT", "MAXHP"}; break;
             default: return -1;
         }
         for (String candidate : candidates) {
