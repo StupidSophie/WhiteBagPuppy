@@ -51,6 +51,33 @@ final class AbilityUseXml {
         }
     }
 
+    /** Armor-piercing poison damage from an equipment trigger; never converted to DPS. */
+    static final class TriggeredPoison {
+        final String trigger, scalingStat;
+        final int statMin;
+        final float impact, total, duration, statModDamage, statModImpact;
+        TriggeredPoison(String trigger, String scalingStat, int statMin, float impact, float total,
+                        float duration, float statModDamage, float statModImpact) {
+            this.trigger = trigger;
+            this.scalingStat = scalingStat == null ? "" : scalingStat;
+            this.statMin = statMin;
+            this.impact = impact;
+            this.total = total;
+            this.duration = duration;
+            this.statModDamage = statModDamage;
+            this.statModImpact = statModImpact;
+        }
+        private float bonus(int stat) { return Math.max(0, stat - statMin); }
+        int impact(int stat) { return Math.max(0, Math.round(impact + statModImpact / 10f * bonus(stat))); }
+        int total(int stat) { return Math.max(0, Math.round(total + statModDamage / 10f * bonus(stat))); }
+        int delivered(int stat) {
+            int hit = impact(stat), dot = Math.max(0, total(stat) - hit);
+            if (duration <= 0 || dot == 0) return hit + dot;
+            int ticks = Math.max(0, (int) Math.floor(duration / 0.2f - 0.0001f));
+            return hit + Math.max(0, Math.round(dot * (0.2f * ticks / duration)));
+        }
+    }
+
     static final class Lightning {
         final float totalDamage, decrDamage, wisDamageBase, wisMin, wisPerTarget;
         final float aoeDamage, aoeRange, statMin, statModDamage, statModPerTarget, statModRadius;
@@ -181,6 +208,7 @@ final class AbilityUseXml {
         final float hexBase, hexPerStack, hexStackMultiplier, hexStatModBase, hexStatModStack;
         final java.util.List<Burst> bursts = new java.util.ArrayList<>();
         final java.util.List<TriggeredBurst> triggeredBursts = new java.util.ArrayList<>();
+        final java.util.List<TriggeredPoison> triggeredPoisons = new java.util.ArrayList<>();
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
         final java.util.List<Trap> traps = new java.util.ArrayList<>();
         final java.util.List<SummonProjectile> summons = new java.util.ArrayList<>();
@@ -512,7 +540,38 @@ final class AbilityUseXml {
                 }
             }
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.triggeredBursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
+        // On-hit / on-ability PoisonGrenade procs are per-trigger effects. Their
+        // trigger rate depends on combat events, so show damage per proc only.
+        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element trigger = (Element) n;
+            String tag = trigger.getTagName();
+            if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)) continue;
+            if (conditionalInTree(trigger)) continue;
+            java.util.List<Element> effects = new java.util.ArrayList<>();
+            if ("PoisonGrenade".equals(trigger.getTextContent().trim())) effects.add(trigger);
+            org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
+            for (int i = 0; i < activates.getLength(); i++) {
+                Node an = activates.item(i);
+                if (an instanceof Element && "PoisonGrenade".equals(an.getTextContent().trim()))
+                    effects.add((Element) an);
+            }
+            for (Element effect : effects) {
+                if (conditionalInTree(effect)) continue;
+                String stat = attr(effect, "scalingStat", attr(trigger, "scalingStat", ""));
+                int floor = (int) number(effect, "statModScalingMin", number(trigger, "statModScalingMin", 0));
+                float impact = number(effect, "impactDamage", number(trigger, "impactDamage", 0));
+                float total = number(effect, "totalDamage", number(trigger, "totalDamage", 0));
+                float duration = number(effect, "duration", number(trigger, "duration", 0));
+                float mod = number(effect, "statModDamage", number(trigger, "statModDamage", 0));
+                float modImpact = number(effect, "statModImpactDamage", number(trigger, "statModImpactDamage", 0));
+                if (impact <= 0 && total <= 0) continue;
+                if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                found.triggeredPoisons.add(new TriggeredPoison(tag, stat, floor, impact, total,
+                        duration, mod, modImpact));
+            }
+        }
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.triggeredBursts.isEmpty() || !found.triggeredPoisons.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
