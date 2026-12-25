@@ -1780,6 +1780,14 @@ public final class AllTests {
         expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> null), "unresolved named summons are excluded");
         String zeroSummon = "<Object id='Summon Bear'><Projectile><Damage>0</Damage></Projectile></Object>";
         expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> zeroSummon), "non-damaging summon projectiles are excluded");
+        String nestedSummon = "<Object><Ability name='Normal Ability'><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></Ability></Object>";
+        AbilityUseXml.Damage nested = AbilityUseXml.fromXml(nestedSummon, id -> null, name -> summonObject);
+        expect(nested != null && nested.summons.size() == 1, "summons inside an Ability block are resolved");
+        String conditionalNestedSummon = "<Object><Ability requiredConditions='Berserk'><Activate objectId='Summon Bear'>SpawnCreep</Activate></Ability></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalNestedSummon, id -> null, name -> summonObject), "summons inside conditional Ability blocks are excluded");
+        String duplicateSummon = "<Object><Activate objectId='Summon Bear'>SpawnCreep</Activate><Ability><Activate objectId='Summon Bear'>SpawnCreep</Activate></Ability></Object>";
+        AbilityUseXml.Damage deduplicated = AbilityUseXml.fromXml(duplicateSummon, id -> null, name -> summonObject);
+        expect(deduplicated != null && deduplicated.summons.size() == 1, "duplicate references to the same summon are shown once");
 
         String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
                 + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
