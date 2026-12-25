@@ -175,6 +175,16 @@ final class AbilityUseXml {
         int max(int stat) { return Math.max(0, Math.round(maxDamage + statModDamage * bonus(stat))); }
     }
 
+    /** Summon projectile damage caused by an equipment trigger; no proc rate is assumed. */
+    static final class TriggeredSummonProjectile {
+        final String trigger;
+        final SummonProjectile summon;
+        TriggeredSummonProjectile(String trigger, SummonProjectile summon) {
+            this.trigger = trigger;
+            this.summon = summon;
+        }
+    }
+
     static final class VampireBlast {
         final float totalDamage, heal, ignoreDef, radius, wisDamageBase, wisMin;
         VampireBlast(float totalDamage, float heal, float ignoreDef, float radius, float wisDamageBase, float wisMin) {
@@ -234,6 +244,7 @@ final class AbilityUseXml {
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
         final java.util.List<Trap> traps = new java.util.ArrayList<>();
         final java.util.List<SummonProjectile> summons = new java.util.ArrayList<>();
+        final java.util.List<TriggeredSummonProjectile> triggeredSummons = new java.util.ArrayList<>();
         final java.util.List<VampireBlast> vampireBlasts = new java.util.ArrayList<>();
         final java.util.List<DamageNova> damageNovas = new java.util.ArrayList<>();
         BeeAttack beeAttack;
@@ -456,6 +467,65 @@ final class AbilityUseXml {
                 found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
                 found.summons.add(new SummonProjectile(summonName, projectileName, stat, statMin,
                         statMod, min, max, firstChild(projectile, "ArmorPiercing") != null));
+            }
+        }
+        // Triggered summons are displayed separately: their proc frequency and attack
+        // cadence are not known, so they must never be folded into guaranteed ability damage or DPS.
+        java.util.Set<String> seenTriggeredSummons = new java.util.HashSet<>();
+        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element trigger = (Element) n;
+            String tag = trigger.getTagName();
+            if (!"OnPlayerAbilityActivate".equals(tag) && !"OnPlayerHitActivate".equals(tag)
+                    && !"OnEnemyHitActivate".equals(tag) && !"OnSwitchAbilityActivate".equals(tag)
+                    && !"OnDetonateHexActivate".equals(tag)) continue;
+            if (conditionalInTree(trigger)) continue;
+            org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
+            for (int ai = 0; ai < activates.getLength(); ai++) {
+                Node an = activates.item(ai);
+                if (!(an instanceof Element)) continue;
+                Element effect = (Element) an;
+                String kind = effect.getTextContent().trim();
+                if (!"SpawnCreep".equals(kind) && !"RaiseDead".equals(kind)) continue;
+                String name = attr(effect, "SpawnCreep".equals(kind) ? "objectId" : "undeadId", "").trim();
+                if (name.isEmpty() || !seenTriggeredSummons.add(tag + "|" + name)) continue;
+                if (summonLookup == null) continue;
+                String summonXml = summonLookup.apply(name);
+                Element creature = summonXml == null ? null : ItemXml.parseOne(summonXml);
+                if (creature == null) continue;
+                org.w3c.dom.NodeList projectiles = creature.getElementsByTagName("Projectile");
+                boolean hasDisplayIds = false;
+                for (int pi = 0; pi < projectiles.getLength(); pi++) {
+                    Node pn = projectiles.item(pi);
+                    if (pn instanceof Element && !attr((Element) pn, "displayId",
+                            text((Element) pn, "DisplayId")).isEmpty()) hasDisplayIds = true;
+                }
+                String stat = attr(effect, "scalingStat", attr(trigger, "scalingStat", ""));
+                float statMin = number(effect, "statModScalingMin", number(trigger, "statModScalingMin", 0));
+                float statMod = number(effect, "statModDamage", number(trigger, "statModDamage", 0));
+                String summonName = text(creature, "DisplayId");
+                if (summonName.isEmpty()) summonName = name;
+                for (int pi = 0; pi < projectiles.getLength(); pi++) {
+                    Node pn = projectiles.item(pi);
+                    if (!(pn instanceof Element)) continue;
+                    Element projectile = (Element) pn;
+                    if ("true".equalsIgnoreCase(attr(projectile, "ignoreOnTooltip", "false"))
+                            || "1".equals(attr(projectile, "ignoreOnTooltip", "0"))) continue;
+                    String projectileName = attr(projectile, "displayId", text(projectile, "DisplayId"));
+                    if (hasDisplayIds && projectileName.isEmpty()) continue;
+                    int min = childNumber(projectile, "MinDamage", -1);
+                    int max = childNumber(projectile, "MaxDamage", -1);
+                    if (min < 0 || max < 0) {
+                        int fixed = childNumber(projectile, "Damage", -1);
+                        if (fixed < 0) continue;
+                        min = max = fixed;
+                    }
+                    if (min <= 0 && max <= 0) continue;
+                    found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                    found.triggeredSummons.add(new TriggeredSummonProjectile(tag,
+                            new SummonProjectile(summonName, projectileName, stat, statMin,
+                                    statMod, min, max, firstChild(projectile, "ArmorPiercing") != null)));
+                }
             }
         }
         // Hivemaster's bee entities intentionally contain no Projectile nodes in the
