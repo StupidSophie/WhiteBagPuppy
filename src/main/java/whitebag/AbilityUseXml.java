@@ -484,14 +484,6 @@ final class AbilityUseXml {
                                     ownProjectile, defaultShots, objectLookup, bursts);
                     }
                 }
-            } else if ("OnPlayerAbilityActivate".equals(e.getTagName())) {
-                if (conditional(e)) continue;
-                org.w3c.dom.NodeList activates = e.getElementsByTagName("Activate");
-                for (int i = 0; i < activates.getLength(); i++) {
-                    Node an = activates.item(i);
-                    if (an instanceof Element)
-                        addProjectileEffect((Element) an, 0, 100, ownProjectile, defaultShots, objectLookup, bursts);
-                }
             }
         }
         if (!bursts.isEmpty()) {
