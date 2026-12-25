@@ -13,6 +13,7 @@ Download the latest from [Releases](../../releases/latest).
   - procs that set off from shooting, using your ability, getting hit or hitting enemies, shown apart from the damage you can count on every time
   - Procs that only apply a status (like slowing or weakening) aren't counted as damage. Nothing is guessed: what the game files don't say isn't added.
   - The live DPS tracker now works out each shot's damage exactly like the game does when your weapon has damage enchants or Exaltation Mastery, so it no longer comes out 1 too high on some shots.
+  - Poison procs that grow with DEX, DEF, VIT, SPD or max MP now count (they were left out; only ATT and WIS worked).
   - The damage maths follows RealmHound's (MIT licensed, credited in licenses/RealmHound-LICENSE.md).
 - **Fixed:** the Vault page could suddenly show an empty vault. While you're in the vault, the game sometimes sends an update that leaves some chests out, and the pup read those chests as empty. Now it keeps what they held until the game sends them again.
 

@@ -150,13 +150,19 @@ final class WeaponDps {
         }
         double rate = shotsPerSecond(dex, enchant.rate());
         double procDps = 0;
-        for (WeaponProcXml.Proc proc : procs) procDps += proc.dps(att, wisdom, rate);
+        for (WeaponProcXml.Proc proc : procs) procDps += proc.dps(withAttWis(scalingStatValue, att, wisdom), rate);
         for (WeaponProcXml.Burst burst : bursts) {
             int statValue = scalingStatValue.applyAsInt(burst.scalingStat);
             if (!burst.scalingStat.isEmpty() && statValue < 0) continue;
             procDps += burst.dps(mult, masteryMultiplier, rate, def, statValue);
         }
         return perVolley * rate + procDps;
+    }
+
+    /** ATT and WIS from the numbers given; every other scaling stat (DEX, DEF, VIT, SPD, MAXMP...) from the lookup, like the bursts. */
+    static java.util.function.ToIntFunction<String> withAttWis(java.util.function.ToIntFunction<String> lookup, int att, int wisdom) {
+        return stat -> ("ATT".equals(stat) || "ATTACK".equals(stat)) ? att
+                : ("WIS".equals(stat) || "WISDOM".equals(stat)) ? wisdom : lookup.applyAsInt(stat);
     }
 
     /** A concise note for the supported proc contribution on the equipped weapon. */
@@ -172,9 +178,10 @@ final class WeaponDps {
                     java.util.function.ToIntFunction<String> scalingStatValue) {
         double rate = shotsPerSecond(dex, enchant.rate());
         double poison = 0, bleeding = 0, projectile = 0;
+        java.util.function.ToIntFunction<String> stats = withAttWis(scalingStatValue, att, wisdom);
         for (WeaponProcXml.Proc proc : procs) {
-            if (proc.bleeding) bleeding += proc.dps(att, wisdom, rate);
-            else poison += proc.dps(att, wisdom, rate);
+            if (proc.bleeding) bleeding += proc.dps(stats, rate);
+            else poison += proc.dps(stats, rate);
         }
         for (WeaponProcXml.Burst burst : bursts) {
             int statValue = scalingStatValue.applyAsInt(burst.scalingStat);

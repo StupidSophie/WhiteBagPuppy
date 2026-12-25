@@ -123,12 +123,19 @@ final class WeaponProcXml {
         }
 
         int deliveredDamage(int attack, int wisdom) {
+            return deliveredDamage(s -> ("ATT".equals(s) || "ATTACK".equals(s)) ? attack
+                    : ("WIS".equals(s) || "WISDOM".equals(s)) ? wisdom : -1);
+        }
+
+        /** Any scaling stat the game uses (DEX, DEF, VIT, SPD, MAXMP...); a stat the lookup doesn't know (-1) isn't guessed. */
+        int deliveredDamage(java.util.function.ToIntFunction<String> statValue) {
             if (bleeding) return 0;
             int stat;
             if (scalingStat.isEmpty()) stat = 0;
-            else if ("ATT".equals(scalingStat) || "ATTACK".equals(scalingStat)) stat = attack;
-            else if ("WIS".equals(scalingStat) || "WISDOM".equals(scalingStat)) stat = wisdom;
-            else return 0; // don't guess at an unsupported scaling stat
+            else {
+                stat = statValue.applyAsInt(scalingStat);
+                if (stat < 0) return 0; // don't guess at an unsupported scaling stat
+            }
             float bonus = Math.max(0, stat - scalingMin);
             int impactDamage = Math.max(0, Math.round(impact + statModImpact / 10.0f * bonus));
             int totalDamage = Math.max(0, Math.round(total + statModDamage / 10.0f * bonus));
@@ -152,6 +159,11 @@ final class WeaponProcXml {
         double dps(int attack, int wisdom, double shotsPerSecond) {
             if (bleeding) return bleedDamagePerSecond * duration * Math.max(0, shotsPerSecond);
             return deliveredDamage(attack, wisdom) * activationsPerSecond(shotsPerSecond);
+        }
+
+        double dps(java.util.function.ToIntFunction<String> statValue, double shotsPerSecond) {
+            if (bleeding) return bleedDamagePerSecond * duration * Math.max(0, shotsPerSecond);
+            return deliveredDamage(statValue) * activationsPerSecond(shotsPerSecond);
         }
 
         String label() {

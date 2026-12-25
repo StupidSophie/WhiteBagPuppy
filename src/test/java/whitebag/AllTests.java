@@ -1507,6 +1507,11 @@ public final class AllTests {
         expect(Math.abs(bonus.max(1) - 1.0f) < 0.0001f, "projectile-specific maximum does not leak to other shots");
         expect(Math.abs(bonus.rate() - 1.05f) < 0.0001f, "primary fire-rate multiplier");
         expectEq(17, EnchantXml.scaleDamage(15, 1.10f, 1.025f), "enchantment range rounds before mastery, like the tooltip");
+        WeaponProcXml.Proc dexPoison = new WeaponProcXml.Proc("OnPlayerShootActivate", "DEX", 50, 100, 200, 3, 10, 0, 1, 0);
+        expectEq(0, dexPoison.deliveredDamage(75, 75), "the old ATT/WIS-only path can't scale a DEX poison");
+        expectEq(217, dexPoison.deliveredDamage(st -> "DEX".equals(st) ? 75 : -1),
+                "a DEX-scaled poison uses DEX: 100 impact + 125 over 3s (14 ticks land) = 217");
+        expectEq(0, dexPoison.deliveredDamage(st -> -1), "an unknown stat still isn't guessed");
         expectEq(104, EnchantXml.scaleShotDamage(100, 1.05f, 1.0f), "a live shot truncates 100 x 1.05f (104.99...) to 104, like the client");
         expectEq(105, EnchantXml.scaleDamage(100, 1.05f, 1.0f), "while the calculator's range rounds it to 105, like the tooltip");
         expectEq(136, EnchantXml.scaleShotDamage(100, 1.0f, 1.1f * 1.24f), "100 x 1.1 x 1.24 = 136.4 -> 136");
