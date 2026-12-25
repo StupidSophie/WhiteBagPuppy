@@ -282,7 +282,7 @@ final class AbilityUseXml {
             boolean hasDisplayIds = false;
             for (int i = 0; i < projectiles.getLength(); i++) {
                 Node pn = projectiles.item(i);
-                if (pn instanceof Element && !text((Element) pn, "DisplayId").isEmpty()) hasDisplayIds = true;
+                if (pn instanceof Element && !attr((Element) pn, "displayId", text((Element) pn, "DisplayId")).isEmpty()) hasDisplayIds = true;
             }
             String stat = attr(effect, "scalingStat", "");
             float statMin = number(effect, "statModScalingMin", 0);
@@ -295,7 +295,7 @@ final class AbilityUseXml {
                 Element projectile = (Element) pn;
                 if ("true".equalsIgnoreCase(attr(projectile, "ignoreOnTooltip", "false"))
                         || "1".equals(attr(projectile, "ignoreOnTooltip", "0"))) continue;
-                String projectileName = text(projectile, "DisplayId");
+                String projectileName = attr(projectile, "displayId", text(projectile, "DisplayId"));
                 if (hasDisplayIds && projectileName.isEmpty()) continue;
                 int min = childNumber(projectile, "MinDamage", -1);
                 int max = childNumber(projectile, "MaxDamage", -1);
