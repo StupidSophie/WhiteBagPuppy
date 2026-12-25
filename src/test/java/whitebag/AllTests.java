@@ -1741,6 +1741,15 @@ public final class AllTests {
                 + "<Activate effect=\"Stasis Immune\">ShurikenAbility</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(mechanicOnlyShuriken), "non-damaging ShurikenAbility is not counted as damage");
 
+        String dashTrail = "<Object><StartUse><Activate damage=\\"240\\">Dash</Activate></StartUse></Object>";
+        AbilityUseXml.Damage dash = AbilityUseXml.fromXml(dashTrail);
+        expect(dash != null, "Kensei StartUse Dash trail is parsed");
+        expectEq(240, dash == null ? -1 : dash.dashTrailDamage, "Dash trail damage is shown per activation");
+        String unrelatedDash = "<Object><Activate damage=\\"999\\">Dash</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(unrelatedDash), "Dash outside StartUse is not treated as trail damage");
+        String zeroDash = "<Object><StartUse><Activate damage=\\"0\\">Dash</Activate></StartUse></Object>";
+        expectEq(null, AbilityUseXml.fromXml(zeroDash), "zero-damage Dash is excluded");
+
         String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
                 + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalVolley), "conditional ability projectile bursts are excluded");
