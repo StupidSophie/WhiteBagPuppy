@@ -313,7 +313,15 @@ public final class AllTests {
         FightHistoryPage.sort(l, 0);
         expectEq("Void", l.get(0).board.title, "newest first");
         FightHistoryPage.sort(l, 1);
-        expectEq("Void", l.get(0).board.title, "top DPS first");
+        // you're the last row: Oryx 4000, Void 9000, Shatters 1000
+        expectEq("Void", l.get(0).board.title, "your best DPS first");
+        expectEq("Shatters", l.get(2).board.title, "your lowest DPS last");
+        FightLog.Fight notIn = testFight(4000, "Nexus", 10, 99999);
+        notIn.board.rows.set(0, new DpsTracker.Row("Someone", false, 99999, 1, 99999));
+        l.add(notIn);
+        FightHistoryPage.sort(l, 1);
+        expectEq("Nexus", l.get(3).board.title, "fights you weren't in go last");
+        l.remove(notIn);
         FightHistoryPage.sort(l, 2);
         expectEq("Shatters", l.get(0).board.title, "longest first");
         FightHistoryPage.sort(l, 3);

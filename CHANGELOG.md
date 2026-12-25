@@ -5,7 +5,7 @@ Download the latest from [Releases](../../releases/latest).
 
 ## 2.34.77
 
-- **Sort your fight history:** Fights > History can now show the newest fights first (like before), the highest DPS, the longest fights or the biggest groups. Sorted another way, each fight shows its date instead of sitting under a day heading.
+- **Sort your fight history:** Fights > History can now show the newest fights first (like before), your own best DPS (fights you weren't in go last), the longest fights or the biggest groups. Sorted another way, each fight shows its date instead of sitting under a day heading.
 - **Star and remove fights:** open a fight and press **Star** to keep it handy (tick **Starred** to see only those), or **Remove** to hide one you don't want, like a fight cut short by a disconnect. Nothing is deleted: tick **Removed** to see them and press **Put back**.
 - **Top 10 pictures:** for a fight with more than 10 players, pick **Top 10** next to Copy picture and Save picture for a shorter picture. If you placed lower than 10th, your row is added at the bottom, and the picture still says how many fought ("Top 10 of 14").
 

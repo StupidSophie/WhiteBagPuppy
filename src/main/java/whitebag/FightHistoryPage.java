@@ -23,7 +23,7 @@ import static whitebag.AboutMe.small;
 final class FightHistoryPage extends MoreTabs.Page {
     private static final String[] KINDS = {"All fights", "Bosses", "Minibosses", "Others"};
     private static final String[] WHEN = {"All time", "Today", "This week", "This month"};
-    private static final String[] SORT = {"Newest", "Top DPS", "Longest", "Biggest group"};
+    private static final String[] SORT = {"Newest", "My top DPS", "Longest", "Biggest group"};
     private static final int SHOW = 20;
     private final Predicate<String> mine;
     private final JTextField search = Pixel.field("", 22, "Search: boss, dungeon or player");
@@ -116,12 +116,12 @@ final class FightHistoryPage extends MoreTabs.Page {
         return false;
     }
 
-    /** Newest first, or by the top player's DPS, the fight's length or how many were in it (newest first on a tie). */
+    /** Newest first, or by your DPS (fights you weren't in go last), the fight's length or how many were in it (newest first on a tie). */
     static void sort(List<FightLog.Fight> fights, int how) {
         java.util.Comparator<FightLog.Fight> newest = (a, b) -> Long.compare(b.at, a.at);
         java.util.Comparator<FightLog.Fight> by;
         switch (how) {
-            case 1: by = (a, b) -> Double.compare(topDps(b), topDps(a)); break;
+            case 1: by = (a, b) -> Double.compare(myDps(b), myDps(a)); break;
             case 2: by = (a, b) -> Double.compare(b.board.seconds, a.board.seconds); break;
             case 3: by = (a, b) -> Integer.compare(b.board.rows.size(), a.board.rows.size()); break;
             default: by = newest;
@@ -129,10 +129,10 @@ final class FightHistoryPage extends MoreTabs.Page {
         fights.sort(by.thenComparing(newest));
     }
 
-    static double topDps(FightLog.Fight f) {
-        double best = 0;
-        for (DpsTracker.Row r : f.board.rows) best = Math.max(best, r.dps);
-        return best;
+    /** Your DPS in this fight, or -1 if you weren't in it. */
+    static double myDps(FightLog.Fight f) {
+        for (DpsTracker.Row r : f.board.rows) if (r.you) return r.dps;
+        return -1;
     }
 
     @Override
