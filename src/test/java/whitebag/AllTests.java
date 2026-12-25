@@ -1959,8 +1959,8 @@ public final class AllTests {
         expect(abilityVampireDamage != null && abilityVampireDamage.triggeredVampireBlasts.size() == 1
                         && abilityVampireDamage.vampireBlasts.isEmpty(),
                 "ability-triggered VampireBlast stays separate from guaranteed per-use damage");
-        String conditionalVampire = "<Object><OnPlayerHitActivate requiredConditions='Berserk'><Activate totalDamage='999'>VampireBlast</Activate></OnPlayerHitActivate></Object>";
-        expectEq(null, AbilityUseXml.fromXml(conditionalVampire), "conditional VampireBlast proc is excluded");
+        String conditionalVampireProc = "<Object><OnPlayerHitActivate requiredConditions='Berserk'><Activate totalDamage='999'>VampireBlast</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalVampireProc), "conditional VampireBlast proc is excluded");
         String hitProcNova = "<Object><OnPlayerHitActivate><Activate activationCount='2' minDamage='100' maxDamage='140' radius='3' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>DamageNova</Activate></OnPlayerHitActivate></Object>";
         AbilityUseXml.Damage hitNovaDamage = AbilityUseXml.fromXml(hitProcNova);
         expect(hitNovaDamage != null && hitNovaDamage.triggeredDamageNovas.size() == 1,
