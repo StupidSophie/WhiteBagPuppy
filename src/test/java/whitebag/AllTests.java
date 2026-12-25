@@ -2037,8 +2037,11 @@ public final class AllTests {
         String conditionalProcNova = "<Object><OnPlayerHitActivate requiredConditions='Berserk'><Activate minDamage='999' maxDamage='999'>DamageNova</Activate></OnPlayerHitActivate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalProcNova), "conditional triggered DamageNova is excluded");
         String hitProcSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
-        expectEq(null, AbilityUseXml.fromXml(hitProcSummon, id -> null, name -> "<Object id='Summon Bear'><Projectile><Damage>99</Damage></Projectile></Object>"),
-                "hit-triggered summon proc is not misreported as a native ability summon");
+        AbilityUseXml.Damage hitProcSummonDamage = AbilityUseXml.fromXml(hitProcSummon, id -> null,
+                name -> "<Object id='Summon Bear'><Projectile><Damage>99</Damage></Projectile></Object>");
+        expect(hitProcSummonDamage != null && hitProcSummonDamage.summons.isEmpty()
+                        && hitProcSummonDamage.triggeredSummons.size() == 1,
+                "hit-triggered summon proc is retained separately, not misreported as a native ability summon");
     }
     /** The file index retains external object paths and parses only the requested object on demand. */
     static void externalProjectileObjectLookup() throws Exception {
