@@ -381,11 +381,9 @@ public final class AllTests {
     static void serverAddresses() {
         ServerNames.reset();
         AttiFeed.setRealmsForTest(new String[0][]);
-        // Sophie's case: the pup said EUWest on USEast2. 54.209.152.223 is USEast2's own address.
-        expectEq("USEast2", ServerNames.arrived("54.209.152.223", "", "EUWest", true, true, null), "USEast2's Nexus by its address");
-        expectEq("USEast2", ServerNames.arrived("44.1.2.3", "54.209.152.223", "USEast2", true, false, "Djinn"), "a realm from that Nexus");
-        expectEq("USEast2", ServerNames.arrived("44.1.2.4", "44.1.2.3", "USEast2", true, false, null), "and a dungeon from the realm");
-        expectEq("EUWest", ServerNames.arrived("15.237.60.223", "", "USEast2", true, true, null), "changing to EUWest");
+        // 2.34.79: no built-in address list (it was out of date): an address it doesn't know names no server
+        expectEq("", ServerNames.arrived("3.140.254.133", "", "", true, true, null), "an unknown Nexus address names no server");
+        expectEq("", ServerNames.arrived("44.1.2.4", "3.140.254.133", "", true, false, null), "so neither does a dungeon from it");
     }
 
     static void realmServerNotSticky() {

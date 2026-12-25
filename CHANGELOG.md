@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.79
+
+- **Fixed:** the dungeon callout could name the wrong server again (like USMW2 while you were on USWest4). 2.34.78's built-in list of server addresses was out of date: the game had moved its servers to other addresses since. That list is gone, so the pup won't name a server it isn't sure of. Pick yours under Alerts > Dungeon callout > **Your server** (the game doesn't tell the pup which server you're on).
+
 ## 2.34.78
 
 - **Fixed:** the dungeon callout could keep calling the wrong server (like EUW while you were on USEast2). When a realm's name was open on more than one server, the pup guessed the server you came from and remembered that guess for the realm and the Nexus, so one wrong guess stuck to everything after it. It no longer guesses, and starts a fresh list of server addresses (the old server-ips.txt is left alone).

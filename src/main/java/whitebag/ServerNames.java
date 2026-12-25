@@ -32,22 +32,11 @@ final class ServerNames {
     /** Servers a not-yet-known address could still be (narrowed with each realm seen through it). */
     private static final Map<String, Set<String>> maybe = new HashMap<>();
 
-    /**
-     * Each server's own address (the one the game connects to first: its Nexus), from the game's server list as
-     * documented in max-minty/RotMG-API (responses/account/servers.xml, September 2026). Addresses can change: one
-     * that isn't here is learned the old way, or the callout leaves the server out (or uses the server you picked).
+    /*
+     * 2.34.78 had a built-in list of each server's address (from a September 2026 copy of the game's server list).
+     * Removed in 2.34.79: the addresses had moved since (USWest4 was on what the list called USMidWest2), so it named
+     * the wrong server. The game's live list needs your login, which the pup never uses.
      */
-    static final Map<String, String> SERVER_ADDRESSES = new HashMap<>();
-
-    static {
-        String[][] list = {{"USEast", "54.234.226.24"}, {"USEast2", "54.209.152.223"}, {"USWest", "54.86.47.176"},
-                {"USWest3", "18.144.30.153"}, {"USWest4", "54.235.235.140"}, {"USSouth", "3.82.126.16"},
-                {"USSouth3", "52.207.206.31"}, {"USSouthWest", "54.153.13.68"}, {"USMidWest", "18.221.120.59"},
-                {"USMidWest2", "3.140.254.133"}, {"USNorthWest", "34.238.176.119"}, {"EUWest", "15.237.60.223"},
-                {"EUWest2", "52.16.86.215"}, {"EUNorth", "18.159.133.120"}, {"EUEast", "18.184.218.174"},
-                {"EUSouthWest", "35.180.67.120"}, {"Asia", "3.0.147.127"}, {"Australia", "3.107.164.237"}};
-        for (String[] e : list) SERVER_ADDRESSES.put(e[1], e[0]);
-    }
 
     /** Forgets what was read (tests point {@link #FILE} somewhere else). */
     static synchronized void reset() {
@@ -113,8 +102,6 @@ final class ServerNames {
         if (ip == null || ip.isEmpty()) return "";
         if (realmName != null) realmName = DeathNotice.clean(realmName); // "{s.ogre}" -> "Ogre"
         boolean realm = realmName != null && !letters(realmName).isEmpty();
-        String listed = SERVER_ADDRESSES.get(ip);
-        if (listed != null) return listed;   // a server's own address (its Nexus): certain
         if (realm && AttiFeed.realms().isEmpty()) {
             // no realm list (it's off for now): a realm is reached from its own server's Nexus, so it's on that server
             return recent && prevServer != null ? prevServer : "";
