@@ -86,6 +86,21 @@ final class AbilityUseXml {
         float shockRadius(int wis) { return aoeRange + statModRadius * wisBonus(wis); }
     }
 
+    static final class Trap {
+        final float totalDamage, bombDamage, statMin, statModTrapDamage, statModBombDamage;
+        final String scalingStat;
+        Trap(float totalDamage, float bombDamage, String scalingStat, float statMin,
+             float statModTrapDamage, float statModBombDamage) {
+            this.totalDamage = totalDamage; this.bombDamage = bombDamage;
+            this.scalingStat = scalingStat == null ? "" : scalingStat; this.statMin = statMin;
+            this.statModTrapDamage = statModTrapDamage; this.statModBombDamage = statModBombDamage;
+        }
+        private float bonus(int stat) { return Math.max(0, stat - statMin); }
+        int trapDamage(int stat) { return Math.max(0, Math.round(totalDamage + statModTrapDamage * bonus(stat))); }
+        int bombDamage(int stat) { return Math.max(0, Math.round(bombDamage + statModBombDamage * bonus(stat))); }
+        boolean hasDamage() { return totalDamage > 0 || bombDamage > 0; }
+    }
+
     static final class Damage {
         final String scalingStat;
         final int statMin;
@@ -93,6 +108,7 @@ final class AbilityUseXml {
         final float hexBase, hexPerStack, hexStackMultiplier, hexStatModBase, hexStatModStack;
         final java.util.List<Burst> bursts = new java.util.ArrayList<>();
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
+        final java.util.List<Trap> traps = new java.util.ArrayList<>();
         int dashTrailDamage;
 
         Damage(String scalingStat, int statMin, float impact, float total, float duration,
@@ -197,18 +213,28 @@ final class AbilityUseXml {
         for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (!(n instanceof Element)) continue;
             Element e = (Element) n;
-            if (!"Activate".equals(e.getTagName()) || conditional(e)
-                    || !"Lightning".equals(e.getTextContent().trim())) continue;
-            found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
-            found.lightning.add(new Lightning(
-                    number(e, "totalDamage", 0), number(e, "decrDamage", 0),
-                    (int) number(e, "maxTargets", 1), number(e, "wisDamageBase", 0),
-                    number(e, "wisMin", 0), number(e, "wisPerTarget", 0),
-                    number(e, "aoeDamage", 0), (int) number(e, "aoeActivationCount", 0),
-                    (int) number(e, "aoeMaxTargets", 0), number(e, "aoeRange", 0),
-                    attr(e, "scalingStat", ""), number(e, "statModScalingMin", 0),
-                    number(e, "statModDamage", 0), number(e, "statModPerTarget", 0),
-                    number(e, "statModRadius", 0)));
+            if (!"Activate".equals(e.getTagName()) || conditional(e)) continue;
+            String kind = e.getTextContent().trim();
+            if ("Lightning".equals(kind)) {
+                found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                found.lightning.add(new Lightning(
+                        number(e, "totalDamage", 0), number(e, "decrDamage", 0),
+                        (int) number(e, "maxTargets", 1), number(e, "wisDamageBase", 0),
+                        number(e, "wisMin", 0), number(e, "wisPerTarget", 0),
+                        number(e, "aoeDamage", 0), (int) number(e, "aoeActivationCount", 0),
+                        (int) number(e, "aoeMaxTargets", 0), number(e, "aoeRange", 0),
+                        attr(e, "scalingStat", ""), number(e, "statModScalingMin", 0),
+                        number(e, "statModDamage", 0), number(e, "statModPerTarget", 0),
+                        number(e, "statModRadius", 0)));
+            } else if ("Trap".equals(kind)) {
+                Trap trap = new Trap(number(e, "totalDamage", 0), number(e, "bombDamage", 0),
+                        attr(e, "scalingStat", ""), number(e, "statModScalingMin", 0),
+                        number(e, "statModTrapDamage", 0), number(e, "statModBombDamage", 0));
+                if (trap.hasDamage()) {
+                    found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+                    found.traps.add(trap);
+                }
+            }
         }
 
         // Kensei Dash trail is declared only under StartUse; do not treat an
@@ -261,7 +287,7 @@ final class AbilityUseXml {
             if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             found.bursts.addAll(bursts);
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || found.dashTrailDamage > 0) ? found : null;
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -328,6 +354,8 @@ final class AbilityUseXml {
         merged.bursts.addAll(b.bursts);
         merged.lightning.addAll(a.lightning);
         merged.lightning.addAll(b.lightning);
+        merged.traps.addAll(a.traps);
+        merged.traps.addAll(b.traps);
         merged.dashTrailDamage = Math.max(a.dashTrailDamage, b.dashTrailDamage);
         return merged;
     }
