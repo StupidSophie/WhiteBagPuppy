@@ -41,12 +41,58 @@ final class AbilityUseXml {
         boolean hexGated() { return minHex > 0 || maxHex < 100; }
     }
 
+    static final class Lightning {
+        final float totalDamage, decrDamage, wisDamageBase, wisMin, wisPerTarget;
+        final float aoeDamage, aoeRange, statMin, statModDamage, statModPerTarget, statModRadius;
+        final int maxTargets, aoeActivationCount, aoeMaxTargets;
+        final String scalingStat;
+
+        Lightning(float totalDamage, float decrDamage, int maxTargets, float wisDamageBase,
+                  float wisMin, float wisPerTarget, float aoeDamage, int aoeActivationCount,
+                  int aoeMaxTargets, float aoeRange, String scalingStat, float statMin,
+                  float statModDamage, float statModPerTarget, float statModRadius) {
+            this.totalDamage = totalDamage; this.decrDamage = decrDamage; this.maxTargets = maxTargets;
+            this.wisDamageBase = wisDamageBase; this.wisMin = wisMin; this.wisPerTarget = wisPerTarget;
+            this.aoeDamage = aoeDamage; this.aoeActivationCount = aoeActivationCount;
+            this.aoeMaxTargets = aoeMaxTargets; this.aoeRange = aoeRange;
+            this.scalingStat = scalingStat == null ? "" : scalingStat; this.statMin = statMin;
+            this.statModDamage = statModDamage; this.statModPerTarget = statModPerTarget;
+            this.statModRadius = statModRadius;
+        }
+
+        private float wisBonus(int wis) { return Math.max(0, wis - (wisMin > 0 ? wisMin : statMin)); }
+        int chainDamage(int wis) {
+            return Math.max(0, Math.round(totalDamage) + (int) Math.floor(wisDamageBase / 10.0f * wisBonus(wis)));
+        }
+        int chainTargets(int wis) {
+            return Math.max(0, maxTargets) + (wisPerTarget > 0 ? (int) Math.floor(wisBonus(wis) / wisPerTarget) : 0);
+        }
+        int chainTotal(int wis) {
+            int damage = chainDamage(wis), targets = chainTargets(wis);
+            int falloff = Math.max(0, (int) decrDamage), total = 0;
+            for (int i = 0; i < targets; i++) total += Math.max(0, damage - falloff * i);
+            return total;
+        }
+        boolean hasShockblast() { return aoeDamage > 0 && aoeActivationCount > 0; }
+        int shockPerTrigger(int stat) {
+            return Math.max(0, (int) Math.floor(aoeDamage + statModDamage / 10.0f * Math.max(0, stat - statMin)));
+        }
+        int shockPerEnemy(int stat) { return shockPerTrigger(stat) * Math.max(0, aoeActivationCount); }
+        int shockTargets(int wis) {
+            return Math.max(0, aoeMaxTargets) + (statModPerTarget > 0
+                    ? (int) Math.floor(wisBonus(wis) * statModPerTarget / 100.0f) : 0);
+        }
+        int shockTotal(int stat, int wis) { return shockPerEnemy(stat) * shockTargets(wis); }
+        float shockRadius(int wis) { return aoeRange + statModRadius * wisBonus(wis); }
+    }
+
     static final class Damage {
         final String scalingStat;
         final int statMin;
         final float impact, total, duration, statModDamage, statModImpact;
         final float hexBase, hexPerStack, hexStackMultiplier, hexStatModBase, hexStatModStack;
         final java.util.List<Burst> bursts = new java.util.ArrayList<>();
+        final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
 
         Damage(String scalingStat, int statMin, float impact, float total, float duration,
                float statModDamage, float statModImpact, float hexBase, float hexPerStack,
@@ -147,6 +193,23 @@ final class AbilityUseXml {
             }
         }
 
+        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element e = (Element) n;
+            if (!"Activate".equals(e.getTagName()) || conditional(e)
+                    || !"Lightning".equals(e.getTextContent().trim())) continue;
+            found = found == null ? new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) : found;
+            found.lightning.add(new Lightning(
+                    number(e, "totalDamage", 0), number(e, "decrDamage", 0),
+                    (int) number(e, "maxTargets", 1), number(e, "wisDamageBase", 0),
+                    number(e, "wisMin", 0), number(e, "wisPerTarget", 0),
+                    number(e, "aoeDamage", 0), (int) number(e, "aoeActivationCount", 0),
+                    (int) number(e, "aoeMaxTargets", 0), number(e, "aoeRange", 0),
+                    attr(e, "scalingStat", ""), number(e, "statModScalingMin", 0),
+                    number(e, "statModDamage", 0), number(e, "statModPerTarget", 0),
+                    number(e, "statModRadius", 0)));
+        }
+
         Element ownProjectile = firstChild(item, "Projectile");
         int defaultShots = Math.max(1, childNumber(item, "NumProjectiles", 1));
         java.util.List<Burst> bursts = new java.util.ArrayList<>();
@@ -185,7 +248,7 @@ final class AbilityUseXml {
             if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             found.bursts.addAll(bursts);
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty()) ? found : null;
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.lightning.isEmpty()) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
@@ -247,6 +310,8 @@ final class AbilityUseXml {
                 a.hexStatModStack + b.hexStatModStack);
         merged.bursts.addAll(a.bursts);
         merged.bursts.addAll(b.bursts);
+        merged.lightning.addAll(a.lightning);
+        merged.lightning.addAll(b.lightning);
         return merged;
     }
 
