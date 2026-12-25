@@ -1774,9 +1774,10 @@ public final class AllTests {
         AbilityUseXml.Damage undead = AbilityUseXml.fromXml(undeadAbility, id -> null, name -> "Bloodsucker Undead".equals(name) ? undeadObject : null);
         expect(undead != null && undead.summons.size() == 1, "RaiseDead resolves its named undead creature");
         expectEq(75, undead.summons.get(0).min(0), "fixed summon projectile damage is retained");
-        String ignoredVariants = "<Object id='Summon Bear'><Projectile><DisplayId>Visible</DisplayId><Damage>40</Damage></Projectile><Projectile><Damage>999</Damage></Projectile></Object>";
+        String ignoredVariants = "<Object id='Summon Bear'><Projectile displayId='Visible'><Damage>40</Damage></Projectile><Projectile><Damage>999</Damage></Projectile></Object>";
         AbilityUseXml.Damage visible = AbilityUseXml.fromXml(summonAbility, id -> null, name -> ignoredVariants);
         expect(visible != null && visible.summons.size() == 1, "hidden projectile variants are excluded when display variants exist");
+        expectEq("Visible", visible.summons.get(0).projectileName, "summon projectile displayId attribute is retained");
         expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> null), "unresolved named summons are excluded");
         String zeroSummon = "<Object id='Summon Bear'><Projectile><Damage>0</Damage></Projectile></Object>";
         expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> zeroSummon), "non-damaging summon projectiles are excluded");
