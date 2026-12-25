@@ -79,6 +79,16 @@ final class AbilityUseXml {
     }
 
     /** DamageNova damage caused by an equipment trigger; no proc rate is assumed. */
+    /** VampireBlast damage caused by an equipment trigger; no proc rate is assumed. */
+    static final class TriggeredVampireBlast {
+        final String trigger;
+        final VampireBlast blast;
+        TriggeredVampireBlast(String trigger, VampireBlast blast) {
+            this.trigger = trigger;
+            this.blast = blast;
+        }
+    }
+
     static final class TriggeredDamageNova {
         final String trigger;
         final DamageNova nova;
@@ -220,6 +230,7 @@ final class AbilityUseXml {
         final java.util.List<TriggeredBurst> triggeredBursts = new java.util.ArrayList<>();
         final java.util.List<TriggeredPoison> triggeredPoisons = new java.util.ArrayList<>();
         final java.util.List<TriggeredDamageNova> triggeredDamageNovas = new java.util.ArrayList<>();
+        final java.util.List<TriggeredVampireBlast> triggeredVampireBlasts = new java.util.ArrayList<>();
         final java.util.List<Lightning> lightning = new java.util.ArrayList<>();
         final java.util.List<Trap> traps = new java.util.ArrayList<>();
         final java.util.List<SummonProjectile> summons = new java.util.ArrayList<>();
@@ -614,7 +625,37 @@ final class AbilityUseXml {
                 found.triggeredDamageNovas.add(new TriggeredDamageNova(tag, nova));
             }
         }
-        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.triggeredBursts.isEmpty() || !found.triggeredPoisons.isEmpty() || !found.triggeredDamageNovas.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
+        // VampireBlast gear procs are per-trigger effects, not guaranteed ability damage.
+        for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element)) continue;
+            Element trigger = (Element) n;
+            String tag = trigger.getTagName();
+            if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)) continue;
+            if (conditionalInTree(trigger)) continue;
+            java.util.List<Element> effects = new java.util.ArrayList<>();
+            if ("VampireBlast".equals(trigger.getTextContent().trim())
+                    && trigger.getElementsByTagName("Activate").getLength() == 0) effects.add(trigger);
+            org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
+            for (int i = 0; i < activates.getLength(); i++) {
+                Node an = activates.item(i);
+                if (an instanceof Element && "VampireBlast".equals(an.getTextContent().trim()))
+                    effects.add((Element) an);
+            }
+            for (Element effect : effects) {
+                if (conditionalInTree(effect)) continue;
+                VampireBlast blast = new VampireBlast(
+                        number(effect, "totalDamage", number(trigger, "totalDamage", 0)),
+                        number(effect, "heal", number(trigger, "heal", 0)),
+                        number(effect, "ignoreDef", number(trigger, "ignoreDef", 0)),
+                        number(effect, "radius", number(trigger, "radius", 0)),
+                        number(effect, "wisDamageBase", number(trigger, "wisDamageBase", 0)),
+                        number(effect, "wisMin", number(trigger, "wisMin", 0)));
+                if (blast.totalDamage <= 0) continue;
+                if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                found.triggeredVampireBlasts.add(new TriggeredVampireBlast(tag, blast));
+            }
+        }
+        return found != null && (found.hasPoison() || found.hasHex() || !found.bursts.isEmpty() || !found.triggeredBursts.isEmpty() || !found.triggeredPoisons.isEmpty() || !found.triggeredDamageNovas.isEmpty() || !found.triggeredVampireBlasts.isEmpty() || !found.lightning.isEmpty() || !found.traps.isEmpty() || !found.summons.isEmpty() || !found.vampireBlasts.isEmpty() || !found.damageNovas.isEmpty() || found.beeAttack != null || found.dashTrailDamage > 0) ? found : null;
     }
 
     private static void addProjectileEffect(Element effect, int minHex, int maxHex,
