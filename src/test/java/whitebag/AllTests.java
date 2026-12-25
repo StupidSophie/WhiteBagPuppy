@@ -1814,7 +1814,7 @@ public final class AllTests {
         expect(Math.abs((hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.interval) - 0.6f) < 0.001f,
                 "Hivemaster bee attack interval comes from tooltip metadata");
         expectEq(4, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.range, "Hivemaster bee range is read from tooltip metadata");
-        expectEq(6.0, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.duration, "Hivemaster summon duration is read from tooltip metadata");
+        expectEq(6.0f, hive == null || hive.beeAttack == null ? -1.0f : hive.beeAttack.duration, "Hivemaster summon duration is read from tooltip metadata");
         expectEq("Inflicts Curse for 4 seconds after being active for 1.6 seconds.",
                 hive == null || hive.beeAttack == null ? null : hive.beeAttack.utilityEffect,
                 "red bee Curse is kept as a separate utility effect");
