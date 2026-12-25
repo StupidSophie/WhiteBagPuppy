@@ -70,6 +70,7 @@ public final class AllTests {
         abilityDamagePerUse();
         externalProjectileObjectLookup();
         vaultPartialUpdate();
+        shinyGearOnce();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -288,6 +289,18 @@ public final class AllTests {
         String old = LogTabs.BoardView.guardShare(board, b);
         expect(old.contains("10 guarded hits<br>"), "an old fight without hit counts just leaves the share of hits out: " + old);
         expect(LogTabs.BoardView.guardShare(board, c).contains("No guarded hits"), "someone who guarded nothing says so");
+    }
+
+    /** 2.34.76: a shiny on a character is reported once, however often it's swapped off and on. */
+    static void shinyGearOnce() {
+        System.out.println("Shiny gear once");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.function.IntPredicate shiny = id -> id == 900;
+        expectEq(1, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 900, 4}, 7, seen, shiny).size(), "equipping a shiny reports it");
+        expectEq(0, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 900, 4}, 7, seen, shiny).size(), "swapping it off and back on doesn't");
+        expectEq(0, Account.newShinySlots(new int[]{1, 2, -1, 4}, new int[]{1, 2, 900, 4}, 7, seen, shiny).size(), "nor does the slot briefly reading empty");
+        expectEq(1, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 900, 4}, 8, seen, shiny).size(), "the same shiny on another character still does");
+        expectEq(0, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 5, 4}, 9, seen, shiny).size(), "an ordinary item never does");
     }
 
     /** 2.34.75: a vault update that leaves a chest out keeps that chest's items (Miaushan's vault "emptied" itself). */

@@ -417,7 +417,7 @@ public class WhiteBagNotifier {
                         + "&character=" + charId
                         + "&class=" + java.net.URLEncoder.encode(characterClass == null ? "" : characterClass, "UTF-8")
                         + "&item=" + itemId + "&slot=" + slot + "&rarity=" + rarity
-                        + "&at=" + at + "&event=" + java.util.UUID.randomUUID();
+                        + "&at=" + at + "&event=" + java.net.URLEncoder.encode("shiny-" + charId + "-" + itemId, "UTF-8"); // the same event every time, so Biscuit posts it once
                 webhook.sendJson(url, "{\"content\":\"A guild member equipped a shiny item.\"}",
                         java.util.Collections.emptyMap(), "shiny equipment");
             } catch (Exception e) {

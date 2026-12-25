@@ -136,6 +136,9 @@ final class Account {
     /** Last equipped-item snapshot used to report only actual shiny slot changes; first snapshot is silent. */
     private int shinyGearCharId = -1;
     private int[] shinyGearSnapshot;
+    /** "character:item" shinies already reported this session: swapping gear back and forth, or the game briefly
+     *  sending a slot as empty, never reports the same shiny on the same character twice (2.34.76). */
+    private final java.util.Set<String> shinyReported = new java.util.HashSet<>();
     /** What's killed this account's characters (lower-case name -> times), and who's been warned about on this map. */
     private volatile java.util.Map<String, Integer> killers, nearly;
     final CloseCalls closeCalls;
@@ -733,6 +736,18 @@ final class Account {
         return label.isEmpty() ? "" : "[" + label + "] ";
     }
 
+    /** The slots that now hold a shiny this character hasn't been reported wearing (and marks them reported). */
+    static java.util.List<Integer> newShinySlots(int[] before, int[] gear, int cid, java.util.Set<String> reported,
+                                                 java.util.function.IntPredicate isShiny) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        for (int slot = 0; slot < gear.length; slot++) {
+            int item = gear[slot];
+            if (item <= 0 || (before != null && slot < before.length && item == before[slot]) || !isShiny.test(item)) continue;
+            if (reported.add(cid + ":" + item)) out.add(slot);
+        }
+        return out;
+    }
+
     private void meChanged() {
         if (aboutPanel != null) aboutPanel.changed();
         if (questsPanel != null) questsPanel.changed();
@@ -760,12 +775,12 @@ final class Account {
                     // Loading in or changing character establishes a quiet baseline.
                     shinyGearCharId = cid;
                     shinyGearSnapshot = gear.clone();
+                    for (int item : gear) if (item > 0 && LootBook.isShiny(item)) shinyReported.add(cid + ":" + item); // already wearing it
                 } else {
                     int[] before = shinyGearSnapshot;
                     shinyGearSnapshot = gear.clone();
-                    for (int slot = 0; slot < gear.length; slot++) {
+                    for (int slot : newShinySlots(before, gear, cid, shinyReported, LootBook::isShiny)) {
                         int item = gear[slot];
-                        if (item <= 0 || item == before[slot] || !LootBook.isShiny(item)) continue;
                         try {
                             host.shinyEquipped(this, n, cid, AboutMe.objectName(t.objectType, ""),
                                     item, slot, rarity == null || slot >= rarity.length ? 0 : rarity[slot],
