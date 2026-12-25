@@ -35,23 +35,28 @@ final class WeaponProcXml {
             this.statModNumShots = statModNumShots;
         }
 
+        int min(int statValue) {
+            return Math.max(0, Math.round(minDamage + statModDamage * Math.max(0, statValue - statMin)));
+        }
+
+        int max(int statValue) {
+            return Math.max(0, Math.round(maxDamage + statModDamage * Math.max(0, statValue - statMin)));
+        }
+
+        int shotCount(int statValue) {
+            return Math.max(0, shots + (int) Math.floor(statModNumShots
+                    * Math.max(0, statValue - statMin)));
+        }
+
+        // Compatibility helpers for the earlier ATT/WIS-only API.
+        int min(int attack, int wisdom) { return min(statValue(attack, wisdom)); }
+        int max(int attack, int wisdom) { return max(statValue(attack, wisdom)); }
+        int shotCount(int attack, int wisdom) { return shotCount(statValue(attack, wisdom)); }
+
         private int statValue(int attack, int wisdom) {
             if ("ATT".equals(scalingStat) || "ATTACK".equals(scalingStat)) return attack;
             if ("WIS".equals(scalingStat) || "WISDOM".equals(scalingStat)) return wisdom;
             return 0;
-        }
-
-        int min(int attack, int wisdom) {
-            return Math.max(0, Math.round(minDamage + statModDamage * Math.max(0, statValue(attack, wisdom) - statMin)));
-        }
-
-        int max(int attack, int wisdom) {
-            return Math.max(0, Math.round(maxDamage + statModDamage * Math.max(0, statValue(attack, wisdom) - statMin)));
-        }
-
-        int shotCount(int attack, int wisdom) {
-            return Math.max(0, shots + (int) Math.floor(statModNumShots
-                    * Math.max(0, statValue(attack, wisdom) - statMin)));
         }
 
         double dps(double attackMultiplier, float masteryMultiplier, double shotsPerSecond, int def) {
@@ -60,11 +65,16 @@ final class WeaponProcXml {
 
         double dps(double attackMultiplier, float masteryMultiplier, double shotsPerSecond, int def,
                    int attack, int wisdom) {
+            return dps(attackMultiplier, masteryMultiplier, shotsPerSecond, def, statValue(attack, wisdom));
+        }
+
+        double dps(double attackMultiplier, float masteryMultiplier, double shotsPerSecond, int def,
+                   int statValue) {
             double rate = activationRate(chance, cooldown, shotsPerSecond);
-            int min = Math.max(0, (int) (min(attack, wisdom) * masteryMultiplier));
-            int max = Math.max(0, (int) (max(attack, wisdom) * masteryMultiplier));
+            int min = Math.max(0, (int) (min(statValue) * masteryMultiplier));
+            int max = Math.max(0, (int) (max(statValue) * masteryMultiplier));
             WeaponDps.Shot shot = new WeaponDps.Shot(min, max, armorPiercing);
-            return WeaponDps.avgHit(shot, attackMultiplier, def) * shotCount(attack, wisdom) * rate;
+            return WeaponDps.avgHit(shot, attackMultiplier, def) * shotCount(statValue) * rate;
         }
     }
 
@@ -218,6 +228,19 @@ final class WeaponProcXml {
         return parsed;
     }
 
+    private static boolean supportedScalingStat(String stat) {
+        switch (stat) {
+            case "": case "ATT": case "ATTACK": case "DEX": case "DEXTERITY":
+            case "WIS": case "WISDOM": case "DEF": case "DEFENSE":
+            case "SPD": case "SPEED": case "VIT": case "VITALITY":
+            case "MAXMP": case "MAXMANA": case "MP": case "MAHMP":
+            case "MAXHP": case "MAX_HP": case "HP":
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private static void parseBulletCreates(Element trigger, java.util.function.IntFunction<String> objectLookup,
                                            java.util.List<Burst> out) {
         if (!trigger.getAttribute("requiredConditions").trim().isEmpty()
@@ -234,8 +257,7 @@ final class WeaponProcXml {
             // never silently treat them as fixed damage.
             if (activate.hasAttribute("requiredConditions") || activate.hasAttribute("mustWear")) continue;
             String scalingStat = activate.getAttribute("scalingStat").trim().toUpperCase(java.util.Locale.ROOT);
-            if (!scalingStat.isEmpty() && !"ATT".equals(scalingStat) && !"ATTACK".equals(scalingStat)
-                    && !"WIS".equals(scalingStat) && !"WISDOM".equals(scalingStat)) continue;
+            if (!supportedScalingStat(scalingStat)) continue;
             String type = activate.getAttribute("type").trim();
             if (type.isEmpty()) continue;
             int objectId;
