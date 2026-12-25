@@ -3,6 +3,25 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.76
+
+- **DPS calculator, much more complete:** it now works out damage the same way as the live DPS tracker, and counts:
+  - Exaltation Mastery, in the calculator and the live tracker
+  - your weapon's damage and fire-rate enchants
+  - weapon procs: poison, stacking bleed, and the extra projectiles some weapons and abilities fire
+  - your ability's damage per use (projectiles, lightning, shurikens, traps, Kensei's dash, summons, damage novas and vampire blasts)
+  - procs that set off from shooting, using your ability, getting hit or hitting enemies, shown apart from the damage you can count on every time
+  - Procs that only apply a status (like slowing or weakening) aren't counted as damage. Nothing is guessed: what the game files don't say isn't added.
+  - The live DPS tracker now works out each shot's damage exactly like the game does when your weapon has damage enchants or Exaltation Mastery, so it no longer comes out 1 too high on some shots.
+  - Poison procs that grow with DEX, DEF, VIT, SPD or max MP now count (they were left out; only ATT and WIS worked).
+  - The damage maths follows RealmHound's (MIT licensed, credited in licenses/RealmHound-LICENSE.md).
+- **Share a fight as a picture:** open a fight in Fights > History and press **Copy picture** (paste it straight into Discord) or **Save picture** (a PNG in the pup's pictures folder). It's the whole board, banner to last player, nothing cut off, with the dungeon, date and pup version along the bottom.
+- **Guildmates' shinies:** your pup now also notices shiny gear on Femcore guildmates around you and tells Biscuit, so members who don't run the pup get their new shinies posted too. Only people in your own guild count, and only their four equipped items. Biscuit posts each shiny once per player, and skips it if it's already in their shiny collection.
+- **Fixed:** shiny gear notes could post twice, and again every time you swapped the item off and back on. Now each shiny is reported once per character.
+- **Fixed:** the Vault page could suddenly show an empty vault. While you're in the vault, the game sometimes sends an update that leaves some chests out, and the pup read those chests as empty. Now it keeps what they held until the game sends them again.
+- **Fixed:** the dungeon callout could say USE (or another old server) when you were on a different server. The pup remembered which server each dungeon address belonged to, but the game shares dungeon addresses between servers. Now a dungeon always takes the server you came from, and the callout leaves the server out when it isn't sure rather than guessing wrong.
+- **Updates now come from femcore.gay:** the pup asks femcore.gay for new versions first, and only installs a download whose checksum matches the one femcore.gay gives, so a broken or swapped file is never installed. If femcore.gay can't be reached it asks GitHub like before.
+
 ## 2.34.75
 
 - **New — shiny gear sniffing:** when a Femcore member's pup sees them equip a shiny item, it sends Biscuit a little note with the player, character, item, slot, rarity and time. The first gear snapshot after loading is quiet, so the pup won't bark about shiny gear they were already wearing. Only equipment changes are sent — no chat, drops or general inventory. Biscuit keeps these notes in their own history, separate from your shiny collection history.

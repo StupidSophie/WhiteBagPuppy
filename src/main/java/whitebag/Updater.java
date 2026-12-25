@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -46,16 +47,22 @@ final class Updater {
             c.disconnect();
             c = open(next);
         }
-        if (c.getResponseCode() != 200) throw new IOException("GitHub answered HTTP " + c.getResponseCode());
+        if (c.getResponseCode() != 200) throw new IOException(host(url) + " answered HTTP " + c.getResponseCode());
+        MessageDigest sha = sha256();
         try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(out)) {
             byte[] buf = new byte[65536];
             int r;
             long total = 0;
             while ((r = in.read(buf)) > 0) {
                 o.write(buf, 0, r);
+                sha.update(buf, 0, r);
                 total += r;
                 if (total > 100L * 1024 * 1024) throw new IOException("the download is far too big");
             }
+        }
+        if (!matches(UpdateCheck.sha256For(url), sha)) {
+            out.delete();
+            throw new IOException("the download didn't match its checksum, so it wasn't installed");
         }
         try (ZipFile z = new ZipFile(out)) {
             if (z.getEntry("whitebag/WhiteBagNotifier.class") == null) throw new IOException("that file isn't White Bag Puppy");
@@ -91,17 +98,19 @@ final class Updater {
                 c = open(next);
             }
             if (c.getResponseCode() != 200) return null;   // an older release without it
+            MessageDigest sha = sha256();
             try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(out)) {
                 byte[] buf = new byte[65536];
                 int r;
                 long total = 0;
                 while ((r = in.read(buf)) > 0) {
                     o.write(buf, 0, r);
+                    sha.update(buf, 0, r);
                     total += r;
                     if (total > 5L * 1024 * 1024) throw new IOException("too big for the launcher");
                 }
             }
-            if (!looksLikeLauncher(Files.readAllBytes(out.toPath()))) {
+            if (!matches(UpdateCheck.sha256For(url), sha) || !looksLikeLauncher(Files.readAllBytes(out.toPath()))) {
                 out.delete();
                 return null;
             }
@@ -127,7 +136,9 @@ final class Updater {
             try {
                 File exe = new File(dir, LAUNCHER);
                 if (!exe.isFile()) {
-                    File got = downloadLauncher("https://github.com/" + repo + "/releases/download/" + UpdateCheck.VERSION + "/x.jar", jar);
+                    File got = UpdateCheck.DEFAULT_REPO.equalsIgnoreCase(repo)
+                            ? downloadLauncher(UpdateCheck.FEED_DOWNLOADS + UpdateCheck.VERSION + "/x.jar", jar) : null;
+                    if (got == null) got = downloadLauncher("https://github.com/" + repo + "/releases/download/" + UpdateCheck.VERSION + "/x.jar", jar);
                     if (got == null || !got.renameTo(exe)) return;
                 }
                 File script = new File(dir, "adopt-launcher.ps1");
@@ -178,6 +189,30 @@ final class Updater {
         s.append("  }\r\n");
         s.append("}\r\n");
         return s.toString();
+    }
+
+    private static MessageDigest sha256() throws IOException {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** True when no checksum is expected (a GitHub download), or the file's matches it. */
+    static boolean matches(String want, MessageDigest got) {
+        if (want == null) return true;
+        StringBuilder hex = new StringBuilder();
+        for (byte b : got.digest()) hex.append(String.format("%02x", b & 0xff));
+        return want.equalsIgnoreCase(hex.toString());
+    }
+
+    private static String host(String url) {
+        try {
+            return new URL(url).getHost().replace("api.", "").replace("www.", "");
+        } catch (Exception e) {
+            return "the server";
+        }
     }
 
     private static HttpURLConnection open(String url) throws IOException {

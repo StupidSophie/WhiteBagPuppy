@@ -452,7 +452,6 @@ public class DpsTracker {
 
     // ---- working out your own damage (like RealmShark)
     private static final int ATTACK_STAT = 20, DEFENSE_STAT = 21, CONDITION_STAT = 29, NEW_CON_STAT = 96, EXALT_DMG_STAT = 113;
-    private static final int WEAK = 0x4, DAMAGING = 0x40000;
     /** The game's damage dice, seeded per map. */
     static final class Rng {
         private long seed;
@@ -476,6 +475,8 @@ public class DpsTracker {
 
     private Rng rng;
     private int myAttack = -1, myCond = 0, myExalt = 0;
+    private float myMasteryMultiplier = 1.0f;
+    private EnchantXml.Bonus myWeaponEnchantBonus = new EnchantXml.Bonus();
     /** Enemy id -> {defense, condition, new condition}. */
     private final Map<Integer, int[]> enemyDef = new HashMap<>();
     /** Your shots by bullet id -> {damage before defense, armor piercing}. */
@@ -972,6 +973,16 @@ public class DpsTracker {
         }
     }
 
+    /** Updates the current character's Exaltation Mastery multiplier (neutral when unknown). */
+    synchronized void masteryMultiplier(float multiplier) {
+        myMasteryMultiplier = Float.isFinite(multiplier) && multiplier >= 1.0f ? multiplier : 1.0f;
+    }
+
+    /** Updates the current weapon's enchantment effects; unknown item data stays neutral. */
+    synchronized void weaponEnchantData(String itemData) {
+        myWeaponEnchantBonus = EnchantXml.of(itemData);
+    }
+
     /** One of your weapon's shots: roll its damage the way the game does. */
     synchronized void onPlayerShoot(Packet packet) {
         packets.outgoing.PlayerShootPacket p = (packets.outgoing.PlayerShootPacket) packet;
@@ -988,7 +999,15 @@ public class DpsTracker {
             return; // weapon not in the game files: fall back to health loss
         }
         if (min < 0 || max < 0) return;
-        int dmg = min != max ? (int) (min + (rng.next() % (max - min))) : min;
+        // Mastery scales the weapon's damage range before the seeded roll. Keep the RNG
+        // step decision tied to the original range so later shots stay in sync.
+        float enchantMin = myWeaponEnchantBonus.min(proj);
+        float enchantMax = myWeaponEnchantBonus.max(proj);
+        int scaledMin = EnchantXml.scaleShotDamage(min, enchantMin, myMasteryMultiplier);
+        int scaledMax = EnchantXml.scaleShotDamage(max, enchantMax, myMasteryMultiplier);
+        int dmg = min != max && scaledMax > scaledMin
+                ? (int) (scaledMin + (rng.next() % (scaledMax - scaledMin))) : scaledMin;
+        if (min != max && scaledMax <= scaledMin) rng.next();
         if (isMainWeapon(slot)) dmg = (int) (dmg * attackMultiplier());
         shots.put(p.bulletId & 0xFFFF, new int[]{dmg, ap ? 1 : 0});
     }
@@ -1011,24 +1030,15 @@ public class DpsTracker {
 
     /** (Attack + 25) x 0.02, x1.25 when Damaging, x0.5 when Weak, times the exaltation damage bonus. */
     private float attackMultiplier() {
-        if ((myCond & WEAK) != 0) return 0.5f;
-        float m = (Math.max(0, myAttack) + 25) * 0.02f;
-        if ((myCond & DAMAGING) != 0) m *= 1.25f;
-        if (myExalt > 0) m *= myExalt / 1000f;
-        return m;
+        // Packet stat 113 is the full per-mille multiplier (1000 = neutral).
+        // The shared formula accepts a bonus over 1000 (0 = neutral).
+        int exaltBonus = myExalt > 0 ? myExalt - 1000 : 0;
+        return DpsDamage.attackMultiplier(myAttack, exaltBonus, myCond);
     }
 
     /** The game's defence rule: at least 10% of the damage gets through. */
     static int damageWithDefense(int damage, boolean armorPiercing, int defence, int cond, int cond2) {
-        if (damage == 0) return 0;
-        if (armorPiercing || (cond & 0x4000000) != 0) defence = 0;          // armor broken
-        else if ((cond & 0x2000000) != 0) defence = (int) (defence * 1.5);  // armored
-        if ((cond2 & 0x20000) != 0) defence -= 20;                          // exposed
-        int dmg = Math.max((damage * 2) / 20, damage - defence);
-        if ((cond & 0x1000000) != 0) dmg = 0;                               // invulnerable
-        if ((cond2 & 0x8) != 0) dmg = (int) (dmg * 0.9);
-        if ((cond2 & 0x40) != 0) dmg = (int) (dmg * 1.25);                 // cursed
-        return dmg;
+        return DpsDamage.damageWithDefense(damage, armorPiercing, defence, cond, cond2);
     }
 
     private void readMyStats(StatData[] stats) {

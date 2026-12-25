@@ -417,11 +417,27 @@ public class WhiteBagNotifier {
                         + "&character=" + charId
                         + "&class=" + java.net.URLEncoder.encode(characterClass == null ? "" : characterClass, "UTF-8")
                         + "&item=" + itemId + "&slot=" + slot + "&rarity=" + rarity
-                        + "&at=" + at + "&event=" + java.util.UUID.randomUUID();
+                        + "&at=" + at + "&event=" + java.net.URLEncoder.encode("shiny-" + charId + "-" + itemId, "UTF-8"); // the same event every time, so Biscuit posts it once
                 webhook.sendJson(url, "{\"content\":\"A guild member equipped a shiny item.\"}",
                         java.util.Collections.emptyMap(), "shiny equipment");
             } catch (Exception e) {
                 log("*whimper* couldn't queue the shiny equipment note: " + e.getMessage());
+            }
+        }
+        @Override public void guildShinySeen(Account a, String player, String characterClass, int itemId, int slot, int rarity, long at) {
+            String link = BiscuitLinks.biscuitLinkIn(settings);
+            if (link == null) return; // only for Femcore pups with a Biscuit link
+            try {
+                String url = DiscordWebhook.forKind(link, "shiny_equips")
+                        + "&seen=1&player=" + java.net.URLEncoder.encode(player, "UTF-8")
+                        + "&character=-1"
+                        + "&class=" + java.net.URLEncoder.encode(characterClass == null ? "" : characterClass, "UTF-8")
+                        + "&item=" + itemId + "&slot=" + slot + "&rarity=" + rarity
+                        + "&at=" + at + "&event=" + java.net.URLEncoder.encode("seen-" + player.toLowerCase(java.util.Locale.ROOT) + "-" + itemId, "UTF-8");
+                webhook.sendJson(url, "{\"content\":\"A guild member is wearing a shiny item.\"}",
+                        java.util.Collections.emptyMap(), "guildmate shiny");
+            } catch (Exception e) {
+                log("*whimper* couldn't queue the guildmate shiny note: " + e.getMessage());
             }
         }
     };
@@ -2282,7 +2298,7 @@ public class WhiteBagNotifier {
             return;
         }
         int ok = CuteDialog.showConfirmDialog(frame,
-                "Update to " + AppName.get() + " " + updateTag + "?\n\nThe pup backs up your files, downloads the update from GitHub,\n"
+                "Update to " + AppName.get() + " " + updateTag + "?\n\nThe pup backs up your files, downloads the update,\n"
                         + "then closes and opens again on the new version (your old one is kept as " + jar.getName() + ".old).",
                 "Update", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
@@ -2365,7 +2381,7 @@ public class WhiteBagNotifier {
                 problem -> {
                     System.out.println("Update check: " + problem);
                     // say so in the diary, so a stuck update isn't a mystery
-                    SwingUtilities.invokeLater(() -> log("*tilts head* couldn't check GitHub for updates: " + problem
+                    SwingUtilities.invokeLater(() -> log("*tilts head* couldn't check for updates: " + problem
                             + (byHand ? "" : ". I'll try again later, or press Check for updates on Settings.")));
                 });
     }

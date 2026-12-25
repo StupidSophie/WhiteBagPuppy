@@ -164,7 +164,8 @@ final class FightHistoryPage extends MoreTabs.Page {
             String where = (f.map.isEmpty() ? "" : RunLog.label(f.map) + " · ") + time.format(new Date(f.at));
             String key = f.at + "|" + f.board.title;
             Boolean o = opened.get(key);
-            list.add(new LogTabs.FightCard(f.board, where, o != null ? o : i == 0, v -> opened.put(key, v)));
+            list.add(new LogTabs.FightCard(f.board, where, o != null ? o : i == 0, v -> opened.put(key, v),
+                    f.map.isEmpty() ? "" : RunLog.label(f.map), f.at));
             gap(8);
         }
         if (found.size() > SHOW) {

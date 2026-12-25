@@ -83,9 +83,14 @@ final class ServerNames {
      */
     static synchronized String arrived(String ip, String prevIp, String prevServer, boolean recent, boolean nexus, String realmName) {
         if (ip == null || ip.isEmpty()) return "";
-        String server = known().get(ip);
         if (realmName != null) realmName = DeathNotice.clean(realmName); // "{s.ogre}" -> "Ogre"
         boolean realm = realmName != null && !letters(realmName).isEmpty();
+        if (!realm && !nexus) {
+            // a dungeon (or the vault, guild hall...) is on the server you came from. Its address isn't looked up or
+            // remembered: dungeon addresses are shared between servers, so a remembered one said USEast on EUWest.
+            return recent && prevServer != null ? prevServer : "";
+        }
+        String server = known().get(ip);
         if (realm) {
             AttiFeed.start();
             Set<String> could = serversWithRealm(realmName);
@@ -94,6 +99,8 @@ final class ServerNames {
                     known.remove(ip); // the address moved to another server
                     server = null;
                 }
+                if (server != null && recent && prevServer != null && !prevServer.isEmpty() && !server.equals(prevServer)
+                        && could.contains(prevServer)) server = prevServer; // walked in from that server's Nexus
                 if (server == null) {
                     Set<String> was = maybe.get(ip);
                     if (was != null) {
@@ -112,10 +119,6 @@ final class ServerNames {
             }
             // the Nexus you walked in from is on the same server
             if (server != null && recent && prevIp != null && !prevIp.isEmpty() && !known.containsKey(prevIp)) learn(prevIp, server);
-        } else if (server == null && !nexus && recent && prevServer != null && !prevServer.isEmpty()) {
-            // a dungeon (or the vault, guild hall...) is on the server you came from
-            server = prevServer;
-            learn(ip, server);
         }
         return server == null ? "" : server;
     }

@@ -11,10 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.BiConsumer;
 
 /**
- * Checks GitHub once when the app opens for a newer release of White Bag Puppy.
+ * Checks for a newer release of White Bag Puppy: femcore.gay first (its feed has each file's SHA-256), then GitHub.
  * <p>
- * It only reads the repository's public "latest release" (its tag, like v53, and its page link) and never downloads
- * or runs anything: if there's a newer version, the app says so and offers a button that opens the release page.
+ * It only reads the newest release's tag, page and download address; the download itself is done by Updater.
  */
 final class UpdateCheck {
     private UpdateCheck() {
@@ -24,10 +23,95 @@ final class UpdateCheck {
      * This build's version (never shown to users). Bump it for every release, and tag the GitHub release
      * the same: 1.0, 1.1, 1.2...
      */
-    static final String VERSION = "2.34.75";
+    static final String VERSION = "2.34.76";
 
     /** The GitHub repository releases come from, as "owner/name". Can be changed in the settings file (update.repo). */
     static final String DEFAULT_REPO = "StupidSophie/WhiteBagPuppy";
+
+    /**
+     * Where updates come from first: femcore.gay keeps the newest release's files, with each one's SHA-256, so the
+     * GitHub repo can be private. GitHub is the fallback (and the only place for a custom update.repo).
+     */
+    static final String FEED = "https://femcore.gay/pup/latest";
+    static final String FEED_DOWNLOADS = "https://femcore.gay/pup/download/";
+
+    /** The SHA-256 each update file must have, by its address (from the femcore.gay feed). */
+    private static final java.util.Map<String, String> SHA = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The SHA-256 the file at this address must have, or null when the feed didn't say (a GitHub download). */
+    static String sha256For(String url) {
+        return url == null ? null : SHA.get(url);
+    }
+
+    /** The newest release as femcore.gay describes it. */
+    static final class Feed {
+        final String tag, page, jar;
+        final java.util.Map<String, String> sha = new java.util.LinkedHashMap<>();
+
+        Feed(String tag, String page, String jar) {
+            this.tag = tag;
+            this.page = page;
+            this.jar = jar;
+        }
+    }
+
+    /** Reads femcore.gay/pup/latest; null if it isn't a usable answer (no tag, or the jar isn't on femcore.gay). */
+    static Feed parseFeed(String body) {
+        try {
+            JsonObject o = JsonParser.parseString(body).getAsJsonObject();
+            String tag = str(o, "tag"), jar = str(o, "jar"), sha = str(o, "sha256");
+            if (tag.isEmpty() || !jar.startsWith(FEED_DOWNLOADS) || !sha.matches("[0-9a-fA-F]{64}")) return null;
+            String page = str(o, "page");
+            Feed f = new Feed(tag, page.startsWith("https://") ? page : "https://femcore.gay/download", jar);
+            f.sha.put(jar, sha.toLowerCase(java.util.Locale.ROOT));
+            if (o.has("files") && o.get("files").isJsonObject()) {
+                for (java.util.Map.Entry<String, com.google.gson.JsonElement> e : o.getAsJsonObject("files").entrySet()) {
+                    if (!e.getValue().isJsonObject()) continue;
+                    String u = str(e.getValue().getAsJsonObject(), "url"), h = str(e.getValue().getAsJsonObject(), "sha256");
+                    if (u.startsWith(FEED_DOWNLOADS) && h.matches("[0-9a-fA-F]{64}")) f.sha.put(u, h.toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            return f;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String str(JsonObject o, String k) {
+        try {
+            return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString().trim() : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** femcore.gay's answer, or null when it can't be reached or doesn't know yet (then GitHub is asked). */
+    private static Feed fetchFeed() {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(FEED).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("User-Agent", "WhiteBagPuppy");
+            if (c.getResponseCode() != 200) return null;
+            try (InputStream in = c.getInputStream()) {
+                return parseFeed(readAll(in));
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String readAll(InputStream in) throws java.io.IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            out.write(buf, 0, n);
+            if (out.size() > 4 * 1024 * 1024) throw new java.io.IOException("too big");
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
 
     /** The repo to check: the update.repo setting, else the default. */
     static String repo(String setting) {
@@ -49,6 +133,15 @@ final class UpdateCheck {
     static void check(String repo, Found newer, Runnable upToDate, java.util.function.Consumer<String> problem) {
         if (repo == null || !repo.trim().matches("[\\w.-]+/[\\w.-]+")) return;
         Thread t = new Thread(() -> {
+            if (DEFAULT_REPO.equalsIgnoreCase(repo.trim())) {
+                Feed f = fetchFeed();
+                if (f != null) {
+                    SHA.putAll(f.sha);
+                    if (isNewer(f.tag, VERSION)) newer.found(f.tag, f.page, f.jar);
+                    else upToDate.run();
+                    return;
+                }
+            }
             try {
                 // every recent release, not just the one marked "Latest": the newest version with a WhiteBagPuppy.jar wins
                 HttpURLConnection c = (HttpURLConnection) new URL("https://api.github.com/repos/" + repo.trim() + "/releases?per_page=20").openConnection();
@@ -72,11 +165,7 @@ final class UpdateCheck {
                 }
                 String body;
                 try (InputStream in = c.getInputStream()) {
-                    ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    body = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                    body = readAll(in);
                 }
                 String bestTag = null, bestPage = null, bestJar = null;
                 for (com.google.gson.JsonElement re : JsonParser.parseString(body).getAsJsonArray()) {

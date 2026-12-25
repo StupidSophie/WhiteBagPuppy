@@ -841,9 +841,19 @@ final class LogTabs {
         private final String when;
         private boolean open;
         private BoardView board;
+        private JComponent shareRow;
         private final java.util.function.Consumer<Boolean> remember;
+        /** For the shared picture's footer (2.34.76): the dungeon and when the fight ended. */
+        private String map = "";
+        private long at;
 
         FightCard(DpsTracker.Board b, String when, boolean open, java.util.function.Consumer<Boolean> remember) {
+            this(b, when, open, remember, "", 0);
+        }
+
+        FightCard(DpsTracker.Board b, String when, boolean open, java.util.function.Consumer<Boolean> remember, String map, long at) {
+            this.map = map == null ? "" : map;
+            this.at = at;
             this.b = b;
             this.when = when == null ? "" : when;
             this.remember = remember;
@@ -861,9 +871,15 @@ final class LogTabs {
                 remove(board);
                 board = null;
             }
+            if (shareRow != null) {
+                remove(shareRow);
+                shareRow = null;
+            }
             if (open) {
                 board = new BoardView(b, false).withoutBanner();
                 add(board);
+                shareRow = shareButtons();
+                add(shareRow);
             }
             revalidate();
             repaint();
@@ -872,6 +888,46 @@ final class LogTabs {
         @Override
         public Dimension getMaximumSize() {
             return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        /** "Copy picture" and "Save picture": the whole board as one image, nothing cut off (2.34.76). */
+        private JComponent shareButtons() {
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6)) {
+                @Override
+                public Dimension getMaximumSize() {
+                    return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                }
+            };
+            row.setOpaque(false);
+            row.setAlignmentX(LEFT_ALIGNMENT);
+            Pixel.Button copy = new Pixel.Button("Copy picture", false), save = new Pixel.Button("Save picture", false);
+            copy.setToolTipText("The whole board as a picture, ready to paste into Discord");
+            save.setToolTipText("Saves the whole board as a PNG in the pup's pictures folder");
+            copy.addActionListener(e -> {
+                boolean ok = ShareImage.copy(ShareImage.render(b, map, at));
+                flash(copy, ok ? "Copied!" : "Couldn't copy", "Copy picture");
+            });
+            save.addActionListener(e -> {
+                java.io.File f = ShareImage.save(ShareImage.render(b, map, at), b.title, at);
+                flash(save, f == null ? "Couldn't save" : "Saved!", "Save picture");
+                if (f != null) {
+                    save.setToolTipText("Saved to " + f.getAbsolutePath());
+                    try {
+                        if (Desktop.isDesktopSupported()) Desktop.getDesktop().open(f.getParentFile());
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+            row.add(copy);
+            row.add(save);
+            return row;
+        }
+
+        private static void flash(Pixel.Button b, String text, String back) {
+            b.setText(text);
+            Timer t = new Timer(1400, e -> b.setText(back));
+            t.setRepeats(false);
+            t.start();
         }
 
         private final class Head extends JComponent {

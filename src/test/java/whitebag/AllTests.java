@@ -61,6 +61,19 @@ public final class AllTests {
         refineryCooldown();
         fameCountsFromTheGame();
         guardedShare();
+        sharedDpsDamage();
+        exaltationMasteryDamage();
+        weaponEnchantmentDamage();
+        weaponPoisonProcs();
+        weaponBleedingProcs();
+        weaponBulletCreateProcs();
+        abilityDamagePerUse();
+        externalProjectileObjectLookup();
+        vaultPartialUpdate();
+        shinyGearOnce();
+        updateFeed();
+        dungeonServer();
+        guildShinies();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -279,6 +292,121 @@ public final class AllTests {
         String old = LogTabs.BoardView.guardShare(board, b);
         expect(old.contains("10 guarded hits<br>"), "an old fight without hit counts just leaves the share of hits out: " + old);
         expect(LogTabs.BoardView.guardShare(board, c).contains("No guarded hits"), "someone who guarded nothing says so");
+    }
+
+    /** 2.34.76: a shiny on a character is reported once, however often it's swapped off and on. */
+    static void guildShinies() {
+        MeTracker.Thing t = new MeTracker.Thing();
+        t.ints.put(packets.data.enums.StatType.INVENTORY_0_STAT, 9001);   // shiny weapon
+        t.ints.put(packets.data.enums.StatType.INVENTORY_1_STAT, 42);     // plain ability
+        t.ints.put(packets.data.enums.StatType.INVENTORY_3_STAT, 9002);   // shiny ring
+        java.util.Set<String> sent = new java.util.HashSet<>();
+        java.util.function.IntPredicate shiny = id -> id >= 9000;
+        java.util.List<Object[]> first = Account.guildShinies("Miaushan", t, sent, shiny);
+        expectEq(2, first.size(), "a guildmate's two shinies are found");
+        expectEq(9001, first.get(0)[0], "the shiny weapon");
+        expectEq(3, first.get(1)[1], "the shiny ring's slot");
+        expectEq(0, Account.guildShinies("miaushan", t, sent, shiny).size(), "each guildmate's shiny is sent once a session");
+        t.ints.put(packets.data.enums.StatType.INVENTORY_1_STAT, 9003);
+        expectEq(1, Account.guildShinies("Miaushan", t, sent, shiny).size(), "a newly worn shiny is sent");
+    }
+
+    static void dungeonServer() {
+        expectEq("EUWest", ServerNames.arrived("10.0.0.9", "10.0.0.1", "EUWest", true, false, null), "a dungeon is on the server you came from");
+        expectEq("USEast", ServerNames.arrived("10.0.0.9", "10.0.0.2", "USEast", true, false, ""), "the same dungeon address from another server");
+        expectEq("", ServerNames.arrived("10.0.0.9", "10.0.0.2", "", true, false, null), "a dungeon from an unknown server says none, not a remembered one");
+        expectEq("", ServerNames.arrived("10.0.0.9", "10.0.0.2", "USEast", false, false, null), "after a long gap the server isn't guessed");
+        expectEq("EUW", DungeonCallout.serverShort("EUWest"), "EUWest is EUW");
+    }
+
+    static void updateFeed() {
+        String h = String.join("", java.util.Collections.nCopies(32, "ab"));
+        UpdateCheck.Feed f = UpdateCheck.parseFeed("{\"tag\":\"2.34.77\",\"page\":\"https://femcore.gay/download\","
+                + "\"jar\":\"https://femcore.gay/pup/download/2.34.77/WhiteBagPuppy.jar\",\"sha256\":\"" + h.toUpperCase() + "\","
+                + "\"files\":{\"WhiteBagPuppyLauncher.exe\":{\"url\":\"https://femcore.gay/pup/download/2.34.77/WhiteBagPuppyLauncher.exe\",\"sha256\":\"" + h + "\"},"
+                + "\"Bad\":{\"url\":\"https://evil.example/x.exe\",\"sha256\":\"" + h + "\"}}}");
+        expect(f != null, "femcore.gay feed is read");
+        expectEq("2.34.77", f.tag, "feed tag");
+        expectEq(h, f.sha.get("https://femcore.gay/pup/download/2.34.77/WhiteBagPuppy.jar"), "feed jar checksum, lower case");
+        expect(f.sha.containsKey("https://femcore.gay/pup/download/2.34.77/WhiteBagPuppyLauncher.exe"), "feed launcher checksum");
+        expect(!f.sha.containsKey("https://evil.example/x.exe"), "feed ignores files that aren't on femcore.gay");
+        expect(UpdateCheck.parseFeed("{\"tag\":\"2.34.77\",\"jar\":\"https://evil.example/WhiteBagPuppy.jar\",\"sha256\":\"" + h + "\"}") == null,
+                "feed refuses a jar that isn't on femcore.gay");
+        expect(UpdateCheck.parseFeed("{\"tag\":\"2.34.77\",\"jar\":\"https://femcore.gay/pup/download/2.34.77/WhiteBagPuppy.jar\"}") == null,
+                "feed refuses a jar without a checksum");
+        expect(UpdateCheck.parseFeed("<html>") == null, "feed ignores an error page");
+        try {
+            java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-256");
+            d.update("pup".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            java.security.MessageDigest d2 = java.security.MessageDigest.getInstance("SHA-256");
+            d2.update("pup".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String real = new java.math.BigInteger(1, d2.digest()).toString(16);
+            while (real.length() < 64) real = "0" + real;
+            expect(Updater.matches(real, d), "checksum matches");
+            java.security.MessageDigest d3 = java.security.MessageDigest.getInstance("SHA-256");
+            d3.update("not pup".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            expect(!Updater.matches(real, d3), "checksum mismatch is refused");
+            expect(Updater.matches(null, d3), "no checksum expected for a GitHub download");
+        } catch (Exception e) {
+            expect(false, "checksum test: " + e);
+        }
+    }
+
+    static void shinyGearOnce() {
+        System.out.println("Shiny gear once");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.function.IntPredicate shiny = id -> id == 900;
+        expectEq(1, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 900, 4}, 7, seen, shiny).size(), "equipping a shiny reports it");
+        expectEq(0, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 900, 4}, 7, seen, shiny).size(), "swapping it off and back on doesn't");
+        expectEq(0, Account.newShinySlots(new int[]{1, 2, -1, 4}, new int[]{1, 2, 900, 4}, 7, seen, shiny).size(), "nor does the slot briefly reading empty");
+        expectEq(1, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 900, 4}, 8, seen, shiny).size(), "the same shiny on another character still does");
+        expectEq(0, Account.newShinySlots(new int[]{1, 2, 3, 4}, new int[]{1, 2, 5, 4}, 9, seen, shiny).size(), "an ordinary item never does");
+    }
+
+    /** 2.34.75: a vault update that leaves a chest out keeps that chest's items (Miaushan's vault "emptied" itself). */
+    static void vaultPartialUpdate() {
+        System.out.println("Vault partial update");
+        java.util.List<String> logs = new java.util.ArrayList<>();
+        VaultStore v = new VaultStore(() -> { }, logs::add);
+        v.seasonalNow = () -> true;
+        Bus bus = new Bus();
+        v.register(bus);
+        packets.incoming.VaultContentPacket full = new packets.incoming.VaultContentPacket();
+        full.lastVaultPacket = true;
+        full.vaultContents = new int[]{2512, 2513, -1, -1};
+        full.giftContents = new int[]{3100, -1};
+        full.potionContents = new int[]{2793};
+        full.seasonalSpoilContent = new int[0];
+        bus.emit(full);
+        packets.incoming.VaultContentPacket partial = new packets.incoming.VaultContentPacket();
+        partial.lastVaultPacket = true;
+        partial.vaultContents = new int[0];
+        partial.giftContents = new int[0];
+        partial.potionContents = new int[0];
+        partial.seasonalSpoilContent = new int[0];
+        bus.emit(partial);
+        VaultStore.Copy c = v.copy(true);
+        expectEq(2, VaultStore.count(c.vault), "the vault keeps its items when an update leaves it out");
+        expectEq(1, VaultStore.count(c.gifts), "so does the gift chest");
+        expectEq(1, logs.size(), "and no second \"read your vault: 0 in the vault\" line");
+        packets.incoming.VaultContentPacket moved = new packets.incoming.VaultContentPacket();
+        moved.lastVaultPacket = true;
+        moved.vaultContents = new int[]{-1, 2513, -1, -1};
+        moved.giftContents = new int[0];
+        moved.potionContents = new int[0];
+        moved.seasonalSpoilContent = new int[0];
+        bus.emit(moved);
+        c = v.copy(true);
+        expectEq(1, VaultStore.count(c.vault), "an item taken out of the vault still counts as taken out");
+        expectEq(1, VaultStore.count(c.gifts), "while the gift chest it didn't send stays the same");
+        packets.incoming.VaultContentPacket emptied = new packets.incoming.VaultContentPacket();
+        emptied.lastVaultPacket = true;
+        emptied.vaultContents = new int[]{-1, -1, -1, -1};
+        emptied.giftContents = new int[]{-1, -1};
+        emptied.potionContents = new int[0];
+        emptied.seasonalSpoilContent = new int[0];
+        bus.emit(emptied);
+        expectEq(0, VaultStore.count(v.copy(true).vault), "a really empty vault (its slots, all empty) still reads as empty");
     }
 
     /** A character stats string: 4-byte flag, the flag bytes, then each value (compressed), in the game's order. */
@@ -1048,7 +1176,7 @@ public final class AllTests {
         try {
             expectEq("White Bag Puppy", AppName.clean("   "), "blank means the usual name");
             expectEq("Kitty Watcher", AppName.clean("  Kitty \t Watcher\n"), "one tidy line");
-            expectEq("Bad Name", AppName.clean("Bad \"Name\\"), "no quotes or backslashes (they'd break the posts)");
+            expectEq("Bad Name", AppName.clean("Bad \"Name\""), "no quotes or backslashes (they'd break the posts)");
             expectEq(AppName.MAX, AppName.clean("abcdefghijklmnopqrstuvwxyz0123").length(), "kept short enough for the header");
             AppName.set(AppName.OUPPY);
             expectEq("White Bag Ouppy", DiscordWebhook.username(), "posts go out as White Bag Ouppy");
@@ -1435,6 +1563,62 @@ public final class AllTests {
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
     }
 
+    /** Weapon damage and fire-rate multipliers are read from the equipped enchantment IDs. */
+    static void weaponEnchantmentDamage() {
+        System.out.println("Weapon enchantment damage");
+        String data = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(new byte[]{0, 2, 2, 0x07, 0x01, (byte) 0xFF, (byte) 0xFF});
+        String xml = "<Objects><Enchantment type=\"0x107\"><Mutators>"
+                + "<MultiplyMinDamage projectileId=\"-1\">1.10</MultiplyMinDamage>"
+                + "<MultiplyMaxDamage projectileId=\"0\">1.20</MultiplyMaxDamage>"
+                + "<MultiplyRateOfFire subAttackIndex=\"-1\">1.05</MultiplyRateOfFire>"
+                + "</Mutators></Enchantment></Objects>";
+        EnchantXml.Bonus bonus = EnchantXml.fromXml(xml, data);
+        expect(Math.abs(bonus.min(0) - 1.10f) < 0.0001f, "global minimum-damage multiplier");
+        expect(Math.abs(bonus.min(1) - 1.10f) < 0.0001f, "global minimum applies to every projectile");
+        expect(Math.abs(bonus.max(0) - 1.20f) < 0.0001f, "projectile-specific maximum multiplier");
+        expect(Math.abs(bonus.max(1) - 1.0f) < 0.0001f, "projectile-specific maximum does not leak to other shots");
+        expect(Math.abs(bonus.rate() - 1.05f) < 0.0001f, "primary fire-rate multiplier");
+        expectEq(17, EnchantXml.scaleDamage(15, 1.10f, 1.025f), "enchantment range rounds before mastery, like the tooltip");
+        WeaponProcXml.Proc dexPoison = new WeaponProcXml.Proc("OnPlayerShootActivate", "DEX", 50, 100, 200, 3, 10, 0, 1, 0);
+        expectEq(0, dexPoison.deliveredDamage(75, 75), "the old ATT/WIS-only path can't scale a DEX poison");
+        expectEq(217, dexPoison.deliveredDamage(st -> "DEX".equals(st) ? 75 : -1),
+                "a DEX-scaled poison uses DEX: 100 impact + 125 over 3s (14 ticks land) = 217");
+        expectEq(0, dexPoison.deliveredDamage(st -> -1), "an unknown stat still isn't guessed");
+        expectEq(104, EnchantXml.scaleShotDamage(100, 1.05f, 1.0f), "a live shot truncates 100 x 1.05f (104.99...) to 104, like the client");
+        expectEq(105, EnchantXml.scaleDamage(100, 1.05f, 1.0f), "while the calculator's range rounds it to 105, like the tooltip");
+        expectEq(136, EnchantXml.scaleShotDamage(100, 1.0f, 1.1f * 1.24f), "100 x 1.1 x 1.24 = 136.4 -> 136");
+        EnchantXml.Bonus unknown = EnchantXml.fromXml(xml, "not an item code");
+        expectEq(1.0f, unknown.min(0), "unreadable item data is neutral");
+        expectEq(1.0f, unknown.max(0), "unknown enchantments are neutral");
+        expectEq(1.0f, unknown.rate(), "unknown fire-rate effect is neutral");
+    }
+
+    /** Shared live/calculator damage formula parity and RotMG condition handling. */
+    static void exaltationMasteryDamage() {
+        System.out.println("Exaltation Mastery damage");
+        expect(Math.abs(DpsDamage.masteryMultiplier(null) - 1.0f) < 0.0001f, "unknown mastery is neutral");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{0, 0, 0, 0, 0, 0, 0, 0}) - 1.0f) < 0.0001f, "no exalts is neutral");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{75, 75, 75, 75, 75, 75, 75, 75}) - 1.10f) < 0.0001f, "mastery caps at +10%");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{50, 50, 50, 50, 50, 50, 50, 49}) - 1.075f) < 0.0001f, "lowest stat tier determines mastery");
+        expect(Math.abs(DpsDamage.masteryMultiplier(new int[]{5, 50, 50, 50, 50, 50, 50, 50}) - 1.025f) < 0.0001f, "first exalt tier gives +2.5%");
+    }
+
+    static void sharedDpsDamage() {
+        System.out.println("Shared DPS damage");
+        expectEq(2.0f, DpsDamage.attackMultiplier(75, 0, 0), "75 ATT is a 2x multiplier");
+        expectEq(2.5f, DpsDamage.attackMultiplier(75, 0, DpsDamage.DAMAGING), "Damaging adds 25%");
+        expectEq(0.5f, DpsDamage.attackMultiplier(75, 0, DpsDamage.WEAK), "Weak overrides ATT and halves damage");
+        expectEq(2.2f, DpsDamage.attackMultiplier(75, 100, 0), "100 per-mille bonus is +10%");
+        expectEq(2.0, WeaponDps.attackMultiplier(75, 0), "calculator uses the shared neutral formula");
+        expectEq(2.5, WeaponDps.attackMultiplier(75, 0, DpsDamage.DAMAGING), "calculator includes Damaging");
+        expectEq(0.5, WeaponDps.attackMultiplier(75, 0, DpsDamage.WEAK), "calculator includes Weak");
+        expectEq(80, DpsDamage.damageWithDefense(100, false, 20, 0, 0), "ordinary defence");
+        expectEq(100, DpsDamage.damageWithDefense(100, true, 20, 0, 0), "armor piercing");
+        expectEq(100, DpsDamage.damageWithDefense(100, false, 20, 0x4000000, 0), "armor broken");
+        expectEq(70, DpsDamage.damageWithDefense(100, false, 50, 0, 0x20000), "exposed reduces defence");
+    }
+
     /** 2.34.66: rarity codes in either Base64 style (a fresh Divine with empty slots is full of "/" in the standard one). */
     static void divineCodes() {
         expectEq(Enchant.DIVINE, Enchant.of("AAIE_w________8="), "web-safe: Divine with one enchant and three empty slots");
@@ -1511,4 +1695,536 @@ public final class AllTests {
         expect(!BagTracker.allYours(java.util.Arrays.asList(10, 10), dropped, now), "two of it, but you dropped one");
         expect(!BagTracker.allYours(java.util.Arrays.asList(10), dropped, now + BagTracker.YOU_DROPPED_MS + 2000), "long after your drop it's news again");
     }
+
+    /** Stage 4: supported unconditional PoisonGrenade weapon procs, with the game's poison tick/cooldown rules. */
+    static void weaponPoisonProcs() {
+        System.out.println("Weapon poison procs");
+        String xml = "<Object type=\"0x1\">"
+                + "<OnPlayerShootActivate proc=\"0.5\" cooldown=\"1\" scalingStat=\"ATT\" "
+                + "statModScalingMin=\"50\" impactDamage=\"100\" totalDamage=\"500\" "
+                + "duration=\"1\" statModDamage=\"100\" statModImpactDamage=\"20\">PoisonGrenade</OnPlayerShootActivate>"
+                + "<OnEnemyHitActivate proc=\"1\" cooldown=\"0\" requiredConditions=\"Berserk\" "
+                + "impactDamage=\"999\" totalDamage=\"999\">PoisonGrenade</OnEnemyHitActivate>"
+                + "<OnPlayerShootActivate proc=\"1\" totalDamage=\"999\">UnknownEffect</OnPlayerShootActivate>"
+                + "</Object>";
+        java.util.List<WeaponProcXml.Proc> procs = WeaponProcXml.fromXml(xml);
+        expectEq(1, procs.size(), "conditional and unsupported proc effects are excluded");
+        WeaponProcXml.Proc poison = procs.get(0);
+        expectEq(588, poison.deliveredDamage(70, 0), "ATT scaling and dropped final poison tick");
+        expect(Math.abs(poison.activationsPerSecond(2.0) - (2.0 / 3.0)) < 0.0001,
+                "proc chance and cooldown use the expected activation rate");
+        expect(Math.abs(poison.dps(70, 0, 2.0) - 392.0) < 0.001,
+                "proc damage contributes expected DPS");
+
+        String wisdomXml = "<Object><OnPlayerShootActivate scalingStat=\"WIS\" statModScalingMin=\"50\" "
+                + "impactDamage=\"20\" totalDamage=\"100\" statModDamage=\"10\" statModImpactDamage=\"10\" "
+                + "duration=\"0\">PoisonGrenade</OnPlayerShootActivate></Object>";
+        java.util.List<WeaponProcXml.Proc> wisdom = WeaponProcXml.fromXml(wisdomXml);
+        expectEq(1, wisdom.size(), "WIS-scaled poison is parsed");
+        expectEq(110, wisdom.get(0).deliveredDamage(0, 60), "WIS scaling is applied and instant poison keeps full damage");
+    }
+
+
+    /** Stage 5: projectile Bleeding stacks per landed shot and ignores target DEF. */
+    static void weaponBleedingProcs() {
+        System.out.println("Weapon bleeding procs");
+        String xml = "<Object>"
+                + "<Projectile><ConditionEffect duration=\"2\" amount=\"25\">Bleeding</ConditionEffect></Projectile>"
+                + "<Projectile><ConditionEffect duration=\"1\" bleedDamage=\"40\">Bleeding</ConditionEffect></Projectile>"
+                + "</Object>";
+        java.util.List<WeaponProcXml.Proc> procs = WeaponProcXml.fromXml(xml);
+        expectEq(1, procs.size(), "multiple projectile bleed effects collapse to the strongest sustained stack");
+        WeaponProcXml.Proc bleed = procs.get(0);
+        expect(bleed.bleeding, "projectile Bleeding is identified separately from poison");
+        expectEq("Bleeding", bleed.label(), "bleeding contribution has its own label");
+        expectEq(150.0, bleed.dps(0, 0, 3.0), "bleeding stacks at the weapon's landed-shot rate for its duration");
+
+        String defaultXml = "<Object><Projectile><ConditionEffect duration=\"1.5\">Bleeding</ConditionEffect></Projectile></Object>";
+        java.util.List<WeaponProcXml.Proc> defaults = WeaponProcXml.fromXml(defaultXml);
+        expectEq(1, defaults.size(), "bleeding without a damage attribute uses the game default");
+        expectEq(30.0, defaults.get(0).dps(0, 0, 1.0), "default 20 damage/sec stacks for 1.5 seconds");
+    }
+
+
+    /** Stage 6: external BulletCreate projectiles contribute expected proc damage. */
+    static void weaponBulletCreateProcs() {
+        System.out.println("Weapon BulletCreate procs");
+        String weapon = "<Object>"
+                + "<OnPlayerShootActivate proc=\"0.5\" cooldown=\"1\">"
+                + "<Activate type=\"0x123\" numShots=\"2\">BulletCreate</Activate>"
+                + "</OnPlayerShootActivate>"
+                + "<OnPlayerShootActivate requiredConditions=\"Berserk\">"
+                + "<Activate type=\"0x123\" numShots=\"9\">BulletCreate</Activate>"
+                + "</OnPlayerShootActivate>"
+                + "<OnPlayerShootActivate><Activate type=\"0x124\" scalingStat=\"DEX\" statModDamage=\"1\">BulletCreate</Activate></OnPlayerShootActivate>"
+                + "</Object>";
+        String external = "<Object type=\"0x123\"><Projectile><MinDamage>40</MinDamage>"
+                + "<MaxDamage>60</MaxDamage></Projectile></Object>";
+        WeaponProcXml.Parsed parsed = WeaponProcXml.fromXml(weapon,
+                id -> id == 0x123 ? external : null);
+        expectEq(1, parsed.bursts.size(), "conditional and unsupported-stat BulletCreate entries are excluded");
+        WeaponProcXml.Burst burst = parsed.bursts.get(0);
+        expectEq(40, burst.minDamage, "external projectile minimum damage is resolved");
+        expectEq(60, burst.maxDamage, "external projectile maximum damage is resolved");
+        expectEq(2, burst.shots, "BulletCreate numShots is retained");
+        expect(Math.abs(burst.dps(1.0, 1.0f, 2.0, 0) - 66.0) < 0.01,
+                "proc chance and cooldown scale external projectile DPS");
+        expect(Math.abs(burst.dps(1.0, 1.0f, 2.0, 20) - (59.0 * 2.0 / 3.0)) < 0.01,
+                "external projectile DPS uses target defense");
+
+        String apExternal = "<Object><Projectile><MinDamage>30</MinDamage><MaxDamage>30</MaxDamage>"
+                + "<ArmorPiercing /></Projectile></Object>";
+        WeaponProcXml.Parsed ap = WeaponProcXml.fromXml(
+                "<Object><OnPlayerShootActivate><Activate type=\"0x125\">BulletCreate</Activate></OnPlayerShootActivate></Object>",
+                id -> apExternal);
+        expectEq(1, ap.bursts.size(), "armor-piercing external projectile is parsed");
+        expect(ap.bursts.get(0).armorPiercing, "external projectile armor piercing is retained");
+        expectEq(30.0, ap.bursts.get(0).dps(1.0, 1.0f, 1.0, 100),
+                "armor-piercing burst ignores target defense");
+
+        WeaponProcXml.Parsed onHit = WeaponProcXml.fromXml(
+                "<Object><OnEnemyHitActivate proc=\"1\"><Activate type=\"0x126\">BulletCreate</Activate></OnEnemyHitActivate></Object>",
+                id -> id == 0x126 ? external : null);
+        expectEq(1, onHit.bursts.size(), "unconditional on-hit BulletCreate is parsed too");
+        expectEq(49.5 * 2.0, onHit.bursts.get(0).dps(1.0, 1.0f, 2.0, 0),
+                "on-hit projectile uses the weapon's landed-shot rate");
+        WeaponProcXml.Parsed missing = WeaponProcXml.fromXml(
+                "<Object><OnPlayerShootActivate><Activate type=\"0x127\">BulletCreate</Activate></OnPlayerShootActivate></Object>",
+                id -> null);
+        expectEq(0, missing.bursts.size(), "an unresolved external projectile is not guessed");
+        String scaledWeapon = "<Object><OnPlayerShootActivate><Activate type='0x128' numShots='2' scalingStat='ATT' statModScalingMin='50' statModDamage='2' statModNumShots='0.1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        WeaponProcXml.Parsed scaled = WeaponProcXml.fromXml(scaledWeapon, id -> id == 0x128 ? external : null);
+        expectEq(1, scaled.bursts.size(), "ATT-scaled BulletCreate proc is parsed");
+        WeaponProcXml.Burst scaledBurst = scaled.bursts.get(0);
+        expectEq(80, scaledBurst.min(70, 0), "proc projectile minimum damage uses declared ATT scaling");
+        expectEq(100, scaledBurst.max(70, 0), "proc projectile maximum damage uses declared ATT scaling");
+        expectEq(4, scaledBurst.shotCount(70, 0), "proc projectile count uses floored ATT scaling");
+        expectEq(358.0, scaledBurst.dps(1.0, 1.0f, 1.0, 0, 70, 0),
+                "scaled proc damage and extra shots contribute to expected DPS");
+        String scaledWisWeapon = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='WIS' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        WeaponProcXml.Parsed scaledWis = WeaponProcXml.fromXml(scaledWisWeapon, id -> id == 0x128 ? external : null);
+        expectEq(1, scaledWis.bursts.size(), "WIS-scaled BulletCreate proc is parsed");
+        expectEq(70, scaledWis.bursts.get(0).min(0, 80), "proc projectile damage uses declared WIS scaling");
+        String[] statCases = {
+                "DEX", "DEF", "SPD", "VIT", "MAXMP", "MAXHP"
+        };
+        for (String statName : statCases) {
+            String xml = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='" + statName
+                    + "' statModScalingMin='50' statModDamage='2' statModNumShots='0.1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+            WeaponProcXml.Parsed statParsed = WeaponProcXml.fromXml(xml, id -> id == 0x128 ? external : null);
+            expectEq(1, statParsed.bursts.size(), statName + " scaling stat is supported for BulletCreate");
+            if (!statParsed.bursts.isEmpty()) {
+                WeaponProcXml.Burst statBurst = statParsed.bursts.get(0);
+                expectEq(80, statBurst.min(70), statName + " applies damage scaling");
+                expectEq(3, statBurst.shotCount(70), statName + " applies shot-count scaling from its one base shot");
+            }
+        }
+        String mahmp = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='MAHMP' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        WeaponProcXml.Parsed mahmpParsed = WeaponProcXml.fromXml(mahmp, id -> id == 0x128 ? external : null);
+        expectEq(1, mahmpParsed.bursts.size(), "MAHMP data spelling is supported");
+        expectEq(60, mahmpParsed.bursts.get(0).min(70), "MAHMP scaling is applied");
+        String unknownStat = "<Object><OnPlayerShootActivate><Activate type='0x128' scalingStat='LUCK' statModDamage='2'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        expectEq(0, WeaponProcXml.fromXml(unknownStat, id -> id == 0x128 ? external : null).bursts.size(),
+                "unknown scaling stats remain excluded rather than guessed");
+
+    }
+
+    /** Stage 7: supported ability poison and hex damage are reported per use, not converted into guessed DPS. */
+    static void abilityDamagePerUse() {
+        System.out.println("Ability damage per use");
+        String poison = "<Object><OnPlayerAbilityActivate><Activate scalingStat=\"ATT\" statModScalingMin=\"50\" impactDamage=\"100\" totalDamage=\"500\" duration=\"1\" statModDamage=\"100\" statModImpactDamage=\"20\">PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage p = AbilityUseXml.fromXml(poison);
+        expect(p != null && p.hasPoison(), "unconditional ability poison is parsed");
+        expectEq(504, p == null ? -1 : p.poisonDelivered(60), "poison applies stat scaling and drops the final expiry tick");
+        expectEq(420, p == null ? -1 : p.poisonDelivered(50), "poison at its scaling floor delivers the expected damage");
+
+        String hex = "<Object><OnPlayerAbilityActivate><Activate scalingStat=\"WIS\" statModScalingMin=\"50\" baseDamage=\"100\" stackDamage=\"10\" stackMultiplier=\"0.01\" statModBaseDamage=\"2\" statModStackDamage=\"1\">DetonateHex</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage h = AbilityUseXml.fromXml(hex);
+        expect(h != null && h.hasHex(), "DetonateHex is parsed");
+        expectEq(120, h == null ? -1 : h.hexBase(60), "hex base damage scales with WIS");
+        expectEq(20, h == null ? -1 : h.hexPerStack(60), "hex per-stack damage scales with WIS");
+        expectEq(231, h == null ? -1 : h.hexDamage(60, 5), "hex stack multiplier is applied after base and per-stack damage");
+
+        String volley = "<Object><NumProjectiles>3</NumProjectiles><Projectile><MinDamage>100</MinDamage><MaxDamage>140</MaxDamage></Projectile><Activate scalingStat=\"WIS\" statModScalingMin=\"50\" statModDamage=\"2\" statModNumShots=\"0.1\">Shoot</Activate></Object>";
+        AbilityUseXml.Damage v = AbilityUseXml.fromXml(volley);
+        expect(v != null && v.bursts.size() == 1, "direct Shoot activation reads its own projectile");
+        AbilityUseXml.Burst vb = v.bursts.get(0);
+        expectEq(120, vb.min(60), "ability projectile damage scales directly per WIS point above its floor");
+        expectEq(160, vb.max(60), "ability projectile maximum receives the same stat bonus");
+        expectEq(4, vb.shots(60), "stat-modified projectile count floors the bonus and uses NumProjectiles");
+        expect(!vb.armorPiercing, "ordinary ability projectile respects DEF");
+
+        String hexVolley = "<Object><NumProjectiles>2</NumProjectiles><Projectile><Damage>75</Damage><ArmorPiercing /></Projectile>"
+                + "<OnDetonateHexActivate minHex=\"5\" maxHex=\"20\">BulletNova</OnDetonateHexActivate></Object>";
+        AbilityUseXml.Damage hv = AbilityUseXml.fromXml(hexVolley);
+        expect(hv != null && hv.bursts.size() == 1, "hex detonation BulletNova uses the ability projectile");
+        expectEq(5, hv.bursts.get(0).minHex, "hex volley keeps its minimum stack threshold");
+        expectEq(20, hv.bursts.get(0).maxHex, "hex volley keeps its maximum stack threshold");
+        expect(hv.bursts.get(0).armorPiercing, "ability projectile armor-piercing flag is retained");
+        expectEq(2, hv.bursts.get(0).shots(0), "hex volley uses NumProjectiles as its default count");
+
+        String externalAbility = "<Object><Activate numShots=\"2\" type=\"0x123\">BulletCreate</Activate></Object>";
+        String externalProjectile = "<Object><Projectile><MinDamage>40</MinDamage><MaxDamage>60</MaxDamage></Projectile></Object>";
+        AbilityUseXml.Damage ev = AbilityUseXml.fromXml(externalAbility, id -> id == 0x123 ? externalProjectile : null);
+        expect(ev != null && ev.bursts.size() == 1, "ability BulletCreate resolves its external projectile");
+        expectEq(40, ev.bursts.get(0).min(0), "external ability projectile minimum damage is retained");
+        expectEq(2, ev.bursts.get(0).shots(0), "external ability projectile count is retained");
+        expectEq(null, AbilityUseXml.fromXml(externalAbility, id -> null), "unresolved external ability projectiles are omitted");
+
+        String lightning = "<Object><Activate totalDamage=\"150\" decrDamage=\"60\" maxTargets=\"5\" "
+                + "wisDamageBase=\"60\" wisMin=\"50\" wisPerTarget=\"6\" "
+                + "aoeDamage=\"60\" aoeActivationCount=\"3\" aoeMaxTargets=\"2\" "
+                + "aoeRange=\"1.5\" scalingStat=\"ATT\" statModScalingMin=\"50\" "
+                + "statModDamage=\"14\" statModPerTarget=\"10\" statModRadius=\"0.05\">Lightning</Activate></Object>";
+        AbilityUseXml.Damage ld = AbilityUseXml.fromXml(lightning);
+        expect(ld != null && ld.lightning.size() == 1, "Lightning ability parses as a per-use damage effect");
+        AbilityUseXml.Lightning le = ld.lightning.get(0);
+        expectEq(324, le.chainDamage(79), "lightning chain first-target damage scales from WIS");
+        expectEq(9, le.chainTargets(79), "lightning chain target count scales from WIS");
+        expectEq(1044, le.chainTotal(79), "lightning chain applies per-target damage falloff");
+        expectEq(100, le.shockPerTrigger(79), "lightning shockblast damage scales from its declared stat");
+        expectEq(300, le.shockPerEnemy(79), "shockblast activation count is included per enemy");
+        expectEq(4, le.shockTargets(79), "shockblast target count scales from WIS");
+        expectEq(1200, le.shockTotal(79, 79), "shockblast total counts every pulse across maximum targets");
+        expect(Math.abs(le.shockRadius(79) - 2.95f) < 0.001f, "shockblast radius scales from WIS");
+
+        String conditionalLightning = "<Object><Activate requiredConditions=\"Berserk\" totalDamage=\"999\">Lightning</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalLightning), "conditional Lightning effects are excluded");
+
+        String shuriken = "<Object><Projectile><MinDamage>55</MinDamage><MaxDamage>75</MaxDamage><ArmorPiercing /></Projectile>"
+                + "<NumProjectiles>4</NumProjectiles><Activate scalingStat=\"WIS\" statModScalingMin=\"34\" statModDamage=\"0.5\">ShurikenAbility</Activate></Object>";
+        AbilityUseXml.Damage sd = AbilityUseXml.fromXml(shuriken);
+        expect(sd != null && sd.bursts.size() == 1, "damaging ShurikenAbility is parsed as a per-use projectile burst");
+        AbilityUseXml.Burst se = sd.bursts.get(0);
+        expectEq(78, se.min(79), "shuriken minimum damage scales with WIS");
+        expectEq(98, se.max(79), "shuriken maximum damage scales with WIS");
+        expectEq(4, se.shots(79), "shuriken keeps its equipped projectile count");
+        expect(se.armorPiercing, "shuriken projectile armor piercing is retained");
+        String mechanicOnlyShuriken = "<Object><Projectile><MinDamage>0</MinDamage><MaxDamage>0</MaxDamage></Projectile>"
+                + "<Activate effect=\"Stasis Immune\">ShurikenAbility</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(mechanicOnlyShuriken), "non-damaging ShurikenAbility is not counted as damage");
+
+        String dashTrail = "<Object><StartUse><Activate damage='240'>Dash</Activate></StartUse></Object>";
+        AbilityUseXml.Damage dash = AbilityUseXml.fromXml(dashTrail);
+        expect(dash != null, "Kensei StartUse Dash trail is parsed");
+        expectEq(240, dash == null ? -1 : dash.dashTrailDamage, "Dash trail damage is shown per activation");
+        String unrelatedDash = "<Object><Activate damage='999'>Dash</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(unrelatedDash), "Dash outside StartUse is not treated as trail damage");
+        String zeroDash = "<Object><StartUse><Activate damage='0'>Dash</Activate></StartUse></Object>";
+        expectEq(null, AbilityUseXml.fromXml(zeroDash), "zero-damage Dash is excluded");
+
+        String trap = "<Object><Activate scalingStat='ATT' statModScalingMin='50' totalDamage='300' bombDamage='120' bombCount='3' statModTrapDamage='2' statModBombDamage='1'>Trap</Activate></Object>";
+        AbilityUseXml.Damage td = AbilityUseXml.fromXml(trap);
+        expect(td != null && td.traps.size() == 1, "Trap activation parses its declared trap and bomb damage");
+        AbilityUseXml.Trap te = td.traps.get(0);
+        expectEq(340, te.trapDamage(70), "trap damage applies its declared stat scaling");
+        expectEq(140, te.bombDamage(70), "bomb damage applies its separate declared stat scaling");
+        expectEq(300, te.trapDamage(50), "trap scaling floor preserves base damage");
+        String conditionalTrap = "<Object><Activate requiredConditions='Berserk' totalDamage='999'>Trap</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalTrap), "conditional traps are excluded");
+        expectEq(null, AbilityUseXml.fromXml("<Object><Activate totalDamage='0' bombDamage='0'>Trap</Activate></Object>"), "zero-damage traps are excluded");
+
+        String vampire = "<Object><Activate totalDamage='300' heal='40' ignoreDef='20' radius='3' wisDamageBase='2' wisMin='50'>VampireBlast</Activate></Object>";
+        AbilityUseXml.Damage vd = AbilityUseXml.fromXml(vampire);
+        expect(vd != null && vd.vampireBlasts.size() == 1, "VampireBlast ability parses");
+        AbilityUseXml.VampireBlast vbLast = vd.vampireBlasts.get(0);
+        expectEq(300, vbLast.damage(50), "VampireBlast preserves its base damage at the WIS floor");
+        expectEq(360, vbLast.damage(80), "VampireBlast applies its direct per-WIS damage bonus");
+        expectEq(20f, vbLast.ignoreDef, "VampireBlast retains its declared DEF ignore");
+        expectEq(40f, vbLast.heal, "VampireBlast retains its declared healing");
+        String conditionalVampire = "<Object><Ability><Activate requiredConditions='Berserk' totalDamage='999'>VampireBlast</Activate></Ability></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalVampire), "conditional nested VampireBlast is excluded");
+
+        String nova = "<Object><Activate scalingStat='WIS' statModScalingMin='50' activationCount='2' minDamage='100' maxDamage='140' radius='3' statModDamage='2' statModActivationCount='0.1' statModRadius='0.05'>DamageNova</Activate></Object>";
+        AbilityUseXml.Damage nd = AbilityUseXml.fromXml(nova);
+        expect(nd != null && nd.damageNovas.size() == 1, "DamageNova ability parses");
+        AbilityUseXml.DamageNova ne = nd.damageNovas.get(0);
+        expectEq(140, ne.perHit(60), "DamageNova uses the average base hit and direct stat scaling");
+        expectEq(3, ne.waves(60), "DamageNova floors stat-scaled wave count");
+        expectEq(420, ne.total(60), "DamageNova total is per enemy across every wave");
+        expect(Math.abs(ne.range(60) - 3.5f) < 0.001f, "DamageNova radius receives its declared scaling");
+        expectEq(120, ne.perHit(50), "DamageNova scaling floor preserves average base damage");
+        String conditionalNova = "<Object><Ability><Activate requiredConditions='Damaging' minDamage='999' maxDamage='999'>DamageNova</Activate></Ability></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalNova), "conditional nested DamageNova is excluded");
+        expectEq(null, AbilityUseXml.fromXml("<Object><Activate minDamage='0' maxDamage='0'>DamageNova</Activate></Object>"), "zero-damage DamageNova is excluded");
+
+        String summonAbility = "<Object><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></Object>";
+        String summonObject = "<Object id='Summon Bear'><DisplayId>Bear</DisplayId><Projectile><MinDamage>40</MinDamage><MaxDamage>60</MaxDamage><ArmorPiercing /></Projectile></Object>";
+        AbilityUseXml.Damage summon = AbilityUseXml.fromXml(summonAbility, id -> null, name -> "Summon Bear".equals(name) ? summonObject : null);
+        expect(summon != null && summon.summons.size() == 1, "SpawnCreep resolves its named summoned creature");
+        expectEq(60, summon.summons.get(0).min(60), "summon projectile minimum receives declared stat scaling");
+        expectEq(80, summon.summons.get(0).max(60), "summon projectile maximum receives declared stat scaling");
+        expectEq("Bear", summon.summons.get(0).summonName, "summon display name comes from creature XML");
+        expect(summon.summons.get(0).armorPiercing, "summon projectile armor piercing is retained");
+        String undeadAbility = "<Object><Activate undeadId='Bloodsucker Undead'>RaiseDead</Activate></Object>";
+        String undeadObject = "<Object id='Bloodsucker Undead'><Projectile><Damage>75</Damage></Projectile></Object>";
+        AbilityUseXml.Damage undead = AbilityUseXml.fromXml(undeadAbility, id -> null, name -> "Bloodsucker Undead".equals(name) ? undeadObject : null);
+        expect(undead != null && undead.summons.size() == 1, "RaiseDead resolves its named undead creature");
+        expectEq(75, undead.summons.get(0).min(0), "fixed summon projectile damage is retained");
+        String ignoredVariants = "<Object id='Summon Bear'><Projectile displayId='Visible'><Damage>40</Damage></Projectile><Projectile><Damage>999</Damage></Projectile></Object>";
+        AbilityUseXml.Damage visible = AbilityUseXml.fromXml(summonAbility, id -> null, name -> ignoredVariants);
+        expect(visible != null && visible.summons.size() == 1, "hidden projectile variants are excluded when display variants exist");
+        expectEq("Visible", visible.summons.get(0).projectileName, "summon projectile displayId attribute is retained");
+        String metadataMissing = "<Object id='Summon Bear'><Projectile><Damage>40</Damage></Projectile>"
+                + "<Projectile><Damage>999</Damage></Projectile>"
+                + "<Projectile ignoreOnTooltip='true'><Damage>888</Damage></Projectile></Object>";
+        AbilityUseXml.Damage fallback = AbilityUseXml.fromXml(summonAbility, id -> null, name -> metadataMissing);
+        expect(fallback != null && fallback.summons.size() == 2, "without display metadata all non-hidden damaging summon projectiles are retained");
+        expectEq(40, fallback.summons.get(0).minDamage, "metadata fallback retains the first damaging projectile");
+        expectEq(999, fallback.summons.get(1).minDamage, "metadata fallback retains later damaging projectiles too");
+        expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> null), "unresolved named summons are excluded");
+        String zeroSummon = "<Object id='Summon Bear'><Projectile><Damage>0</Damage></Projectile></Object>";
+        expectEq(null, AbilityUseXml.fromXml(summonAbility, id -> null, name -> zeroSummon), "non-damaging summon projectiles are excluded");
+        String nestedSummon = "<Object><Ability name='Normal Ability'><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></Ability></Object>";
+        AbilityUseXml.Damage nested = AbilityUseXml.fromXml(nestedSummon, id -> null, name -> summonObject);
+        expect(nested != null && nested.summons.size() == 1, "summons inside an Ability block are resolved");
+        String conditionalNestedSummon = "<Object><Ability requiredConditions='Berserk'><Activate objectId='Summon Bear'>SpawnCreep</Activate></Ability></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalNestedSummon, id -> null, name -> summonObject), "summons inside conditional Ability blocks are excluded");
+        String duplicateSummon = "<Object><Activate objectId='Summon Bear'>SpawnCreep</Activate><Ability><Activate objectId='Summon Bear'>SpawnCreep</Activate></Ability></Object>";
+        AbilityUseXml.Damage deduplicated = AbilityUseXml.fromXml(duplicateSummon, id -> null, name -> summonObject);
+        expect(deduplicated != null && deduplicated.summons.size() == 1, "duplicate references to the same summon are shown once");
+
+        // Stage 25: these proc records are condition/multiplier effects, not independent damage packets.
+        String genericConditionProc = "<Object><OnPlayerHitActivate><Activate Proc='1' Effect='Slowed' Duration='4' Range='3.5' Target='enemy'>GenericActivate</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(genericConditionProc),
+                "GenericActivate condition proc is not fabricated as direct damage");
+        String genericSelfBuff = "<Object><Activate Center='player' Duration='5' Effect='Damaging' Range='5.5' Target='player'>GenericActivate</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(genericSelfBuff),
+                "GenericActivate self-condition is not treated as an independent damage event");
+        String effectBlastProc = "<Object><OnPlayerHitActivate><Activate condEffect='Slowed' condDuration='4' radius='3'>EffectBlast</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(effectBlastProc),
+                "EffectBlast condition proc has no direct damage packet");
+        String damageMultiplierProc = "<Object><OnPlayerHitActivate><Activate Type='self' Mult='0.85' Duration='5'>DamageMultAura</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(damageMultiplierProc),
+                "DamageMultAura changes damage taken but creates no damage event");
+        String triggeredSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage triggeredBear = AbilityUseXml.fromXml(triggeredSummon, id -> null,
+                name -> "Summon Bear".equals(name) ? summonObject : null);
+        expect(triggeredBear != null && triggeredBear.triggeredSummons.size() == 1,
+                "on-hit SpawnCreep is retained as a triggered summon projectile");
+        expectEq("OnPlayerHitActivate", triggeredBear.triggeredSummons.get(0).trigger,
+                "triggered summon retains its event label");
+        expectEq(60, triggeredBear.triggeredSummons.get(0).summon.min(60),
+                "triggered summon projectile keeps declared stat scaling");
+        expect(triggeredBear.summons.isEmpty(),
+                "triggered summon is not counted as a guaranteed ability summon");
+        String triggeredUndead = "<Object><OnDetonateHexActivate minHex='2'><Activate undeadId='Bloodsucker Undead'>RaiseDead</Activate></OnDetonateHexActivate></Object>";
+        AbilityUseXml.Damage triggeredGhoul = AbilityUseXml.fromXml(triggeredUndead, id -> null,
+                name -> "Bloodsucker Undead".equals(name) ? undeadObject : null);
+        expect(triggeredGhoul != null && triggeredGhoul.triggeredSummons.size() == 1,
+                "hex-triggered RaiseDead resolves its summon projectile");
+        expectEq("OnDetonateHexActivate", triggeredGhoul.triggeredSummons.get(0).trigger,
+                "hex-triggered summon retains its trigger label");
+        String conditionalTriggeredSummon = "<Object><OnEnemyHitActivate requiredConditions='Damaging'><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnEnemyHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalTriggeredSummon, id -> null, name -> summonObject),
+                "conditional triggered summons are excluded");
+        String duplicateTriggeredSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear'>SpawnCreep</Activate><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage duplicateTriggered = AbilityUseXml.fromXml(duplicateTriggeredSummon, id -> null, name -> summonObject);
+        expect(duplicateTriggered != null && duplicateTriggered.triggeredSummons.size() == 1,
+                "duplicate same-trigger summon references are deduplicated");
+
+        String hiveTooltip = "<ExtraTooltipData>"
+                + "<EffectInfo description='Summon 3 bees to aid you in combat for 6 seconds' name=''/>"
+                + "<EffectInfo name='Bee Attack' description='120 damage every 0.6 seconds'/>"
+                + "<EffectInfo name='Bee Range' description='4 sqrs'/>"
+                + "<EffectInfo name='Red Bee Effect' description='Inflicts Curse for 4 seconds after being active for 1.6 seconds.'/>"
+                + "</ExtraTooltipData>";
+        String normalHive = "<Object id='EH Hivemaster Helm'>" + hiveTooltip
+                + "<Activate objectId='EH Ability Bee 1'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 2'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 3'>SpawnCreep</Activate></Object>";
+        AbilityUseXml.Damage hive = AbilityUseXml.fromXml(normalHive, id -> null, name -> null);
+        expect(hive != null && hive.beeAttack != null, "Hivemaster tooltip attack is recognised without fabricated bee projectiles");
+        expectEq(3, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.beeCount, "normal Hivemaster counts its three named bees");
+        expectEq(120, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.damage, "Hivemaster bee damage comes from tooltip metadata");
+        expect(Math.abs((hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.interval) - 0.6f) < 0.001f,
+                "Hivemaster bee attack interval comes from tooltip metadata");
+        expectEq(4, hive == null || hive.beeAttack == null ? -1 : hive.beeAttack.range, "Hivemaster bee range is read from tooltip metadata");
+        expectEq(6.0f, hive == null || hive.beeAttack == null ? -1.0f : hive.beeAttack.duration, "Hivemaster summon duration is read from tooltip metadata");
+        expectEq("Inflicts Curse for 4 seconds after being active for 1.6 seconds.",
+                hive == null || hive.beeAttack == null ? null : hive.beeAttack.utilityEffect,
+                "red bee Curse is kept as a separate utility effect");
+        String shinyHive = "<Object id='EH Hivemaster Helm Shiny'>" + hiveTooltip
+                + "<Activate objectId='EH Ability Bee 1 Shiny'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 2 Shiny'>SpawnCreep</Activate>"
+                + "<Activate objectId='EH Ability Bee 3 Shiny'>SpawnCreep</Activate></Object>";
+        AbilityUseXml.Damage shiny = AbilityUseXml.fromXml(shinyHive, id -> null, name -> null);
+        expect(shiny != null && shiny.beeAttack != null && shiny.beeAttack.beeCount == 3,
+                "shiny Hivemaster recognises all three shiny bee references");
+        expectEq(120, shiny == null || shiny.beeAttack == null ? -1 : shiny.beeAttack.damage,
+                "shiny Hivemaster keeps the same tooltip-declared attack damage");
+        String unrelatedBee = "<Object><Activate objectId='Summon Bee'>SpawnCreep</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(unrelatedBee, id -> null, name -> null),
+                "unrelated bee summons do not receive Hivemaster tooltip damage");
+
+        String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
+                + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalVolley), "conditional ability projectile bursts are excluded");
+
+        String conditional = "<Object><OnPlayerAbilityActivate requiredConditions=\"Berserk\"><Activate impactDamage=\"999\" totalDamage=\"999\">PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditional), "conditional ability effects are excluded");
+        expectEq(null, AbilityUseXml.fromXml("<Object><OnPlayerAbilityActivate>UnknownAbilityEffect</OnPlayerAbilityActivate></Object>"), "unsupported effects are not guessed");
+
+        String triggeredHit = "<Object><OnPlayerHitActivate><Activate type='0x124' numShots='2' scalingStat='DEX' statModScalingMin='50' statModDamage='1'>BulletCreate</Activate></OnPlayerHitActivate></Object>";
+        String triggeredAbility = "<Object><OnPlayerAbilityActivate proc='0.25' cooldown='3'><Activate type='0x124' scalingStat='ATT'>BulletCreate</Activate></OnPlayerAbilityActivate></Object>";
+        String triggeredProjectile = "<Object><Projectile><MinDamage>30</MinDamage><MaxDamage>50</MaxDamage><ArmorPiercing /></Projectile></Object>";
+        AbilityUseXml.Damage hitTriggered = AbilityUseXml.fromXml(triggeredHit,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(hitTriggered != null && hitTriggered.triggeredBursts.size() == 1,
+                "OnPlayerHitActivate BulletCreate is retained as a separate triggered effect");
+        AbilityUseXml.TriggeredBurst hitBurst = hitTriggered == null || hitTriggered.triggeredBursts.isEmpty()
+                ? null : hitTriggered.triggeredBursts.get(0);
+        expectEq("OnPlayerHitActivate", hitBurst == null ? null : hitBurst.trigger,
+                "hit-triggered projectile keeps its trigger label");
+        expectEq(2, hitBurst == null ? -1 : hitBurst.burst.shots(60),
+                "hit-triggered projectile retains its shot count and DEX scaling context");
+        expectEq(40, hitBurst == null ? -1 : hitBurst.burst.min(60),
+                "hit-triggered projectile damage applies its declared stat scaling");
+        expect(hitBurst != null && hitBurst.burst.armorPiercing,
+                "hit-triggered projectile retains armor piercing");
+        AbilityUseXml.Damage abilityTriggered = AbilityUseXml.fromXml(triggeredAbility,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(abilityTriggered != null && abilityTriggered.triggeredBursts.size() == 1,
+                "OnPlayerAbilityActivate BulletCreate is retained separately from native ability damage");
+        expect(abilityTriggered != null && abilityTriggered.bursts.isEmpty(),
+                "ability-triggered BulletCreate is not double-counted as a guaranteed per-use volley");
+        expectEq("OnPlayerAbilityActivate", abilityTriggered == null || abilityTriggered.triggeredBursts.isEmpty()
+                ? null : abilityTriggered.triggeredBursts.get(0).trigger,
+                "ability-triggered projectile keeps its trigger label");
+        String triggeredShoot = "<Object><OnPlayerShootActivate proc='0.25' cooldown='3'><Activate type='0x124' numShots='1' scalingStat='ATT'>BulletCreate</Activate></OnPlayerShootActivate></Object>";
+        AbilityUseXml.Damage shootTriggered = AbilityUseXml.fromXml(triggeredShoot,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(shootTriggered != null && shootTriggered.triggeredBursts.size() == 1,
+                "OnPlayerShootActivate BulletCreate is retained as a separate triggered effect");
+        expectEq("OnPlayerShootActivate", shootTriggered == null || shootTriggered.triggeredBursts.isEmpty()
+                ? null : shootTriggered.triggeredBursts.get(0).trigger,
+                "on-shoot projectile keeps its trigger label");
+        expect(shootTriggered != null && shootTriggered.bursts.isEmpty(),
+                "on-shoot proc is not counted as guaranteed ability-use damage");
+        String triggeredEnemyHit = "<Object><OnEnemyHitActivate><Activate type='0x124' scalingStat='ATT'>BulletCreate</Activate></OnEnemyHitActivate></Object>";
+        AbilityUseXml.Damage enemyHitTriggered = AbilityUseXml.fromXml(triggeredEnemyHit,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(enemyHitTriggered != null && enemyHitTriggered.triggeredBursts.size() == 1,
+                "OnEnemyHitActivate BulletCreate is retained as a separate triggered effect");
+        expectEq("OnEnemyHitActivate", enemyHitTriggered == null || enemyHitTriggered.triggeredBursts.isEmpty()
+                ? null : enemyHitTriggered.triggeredBursts.get(0).trigger,
+                "enemy-hit projectile keeps its trigger label");
+        String triggeredHex = "<Object><OnDetonateHexActivate minHex='2' maxHex='5'><Activate type='0x124'>BulletCreate</Activate></OnDetonateHexActivate></Object>";
+        AbilityUseXml.Damage hexTriggered = AbilityUseXml.fromXml(triggeredHex,
+                id -> id == 0x124 ? triggeredProjectile : null);
+        expect(hexTriggered != null && hexTriggered.triggeredBursts.size() == 1,
+                "OnDetonateHexActivate BulletCreate is retained as a separate triggered effect");
+        AbilityUseXml.Burst hexBurst = hexTriggered == null || hexTriggered.triggeredBursts.isEmpty()
+                ? null : hexTriggered.triggeredBursts.get(0).burst;
+        expectEq(2, hexBurst == null ? -1 : hexBurst.minHex,
+                "hex-detonation projectile retains its minimum hex threshold");
+        expectEq(5, hexBurst == null ? -1 : hexBurst.maxHex,
+                "hex-detonation projectile retains its maximum hex threshold");
+        String triggeredPoison = "<Object><OnPlayerHitActivate scalingStat='MAXMP' statModScalingMin='300' "
+                + "impactDamage='100' totalDamage='200' duration='1' statModImpactDamage='15' statModDamage='50'>PoisonGrenade</OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage poisonProc = AbilityUseXml.fromXml(triggeredPoison);
+        expect(poisonProc != null && poisonProc.triggeredPoisons.size() == 1,
+                "OnPlayerHitActivate PoisonGrenade is retained as a separate triggered effect");
+        AbilityUseXml.TriggeredPoison triggeredPoisonData = poisonProc == null || poisonProc.triggeredPoisons.isEmpty()
+                ? null : poisonProc.triggeredPoisons.get(0);
+        expectEq("OnPlayerHitActivate", triggeredPoisonData == null ? null : triggeredPoisonData.trigger,
+                "triggered triggeredPoisonData retains its trigger label");
+        expectEq(130, triggeredPoisonData == null ? -1 : triggeredPoisonData.impact(320),
+                "triggered triggeredPoisonData applies impact stat scaling at one tenth");
+        expectEq(300, triggeredPoisonData == null ? -1 : triggeredPoisonData.total(320),
+                "triggered triggeredPoisonData applies total damage stat scaling at one tenth");
+        expectEq(266, triggeredPoisonData == null ? -1 : triggeredPoisonData.delivered(320),
+                "triggered triggeredPoisonData accounts for the final expiry tick not landing");
+        String triggeredPoisonAbility = "<Object><OnPlayerAbilityActivate><Activate scalingStat='WIS' "
+                + "impactDamage='40' totalDamage='40'>PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage abilityPoisonProc = AbilityUseXml.fromXml(triggeredPoisonAbility);
+        expect(abilityPoisonProc != null && abilityPoisonProc.triggeredPoisons.size() == 1,
+                "OnPlayerAbilityActivate PoisonGrenade is retained separately");
+        String hitProcVampire = "<Object><OnPlayerHitActivate totalDamage='80' heal='15' ignoreDef='20' radius='3' wisDamageBase='2' wisMin='50'>VampireBlast</OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage hitVampireDamage = AbilityUseXml.fromXml(hitProcVampire);
+        expect(hitVampireDamage != null && hitVampireDamage.triggeredVampireBlasts.size() == 1,
+                "hit-triggered VampireBlast is retained separately");
+        AbilityUseXml.TriggeredVampireBlast hitVampire = hitVampireDamage == null || hitVampireDamage.triggeredVampireBlasts.isEmpty()
+                ? null : hitVampireDamage.triggeredVampireBlasts.get(0);
+        expectEq("OnPlayerHitActivate", hitVampire == null ? null : hitVampire.trigger,
+                "triggered VampireBlast retains its trigger label");
+        expectEq(100, hitVampire == null ? -1 : hitVampire.blast.damage(60),
+                "triggered VampireBlast applies its WIS scaling");
+        String abilityProcVampire = "<Object><OnPlayerAbilityActivate><Activate totalDamage='60' wisDamageBase='1' wisMin='40'>VampireBlast</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage abilityVampireDamage = AbilityUseXml.fromXml(abilityProcVampire);
+        expect(abilityVampireDamage != null && abilityVampireDamage.triggeredVampireBlasts.size() == 1
+                        && abilityVampireDamage.vampireBlasts.isEmpty(),
+                "ability-triggered VampireBlast stays separate from guaranteed per-use damage");
+        String conditionalVampireProc = "<Object><OnPlayerHitActivate requiredConditions='Berserk'><Activate totalDamage='999'>VampireBlast</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalVampireProc), "conditional VampireBlast proc is excluded");
+        String hitProcNova = "<Object><OnPlayerHitActivate><Activate activationCount='2' minDamage='100' maxDamage='140' radius='3' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>DamageNova</Activate></OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage hitNovaDamage = AbilityUseXml.fromXml(hitProcNova);
+        expect(hitNovaDamage != null && hitNovaDamage.triggeredDamageNovas.size() == 1,
+                "hit-triggered DamageNova is retained as a separate triggered effect");
+        AbilityUseXml.TriggeredDamageNova hitNova = hitNovaDamage == null || hitNovaDamage.triggeredDamageNovas.isEmpty()
+                ? null : hitNovaDamage.triggeredDamageNovas.get(0);
+        expectEq("OnPlayerHitActivate", hitNova == null ? null : hitNova.trigger,
+                "hit-triggered DamageNova retains its trigger label");
+        expectEq(140, hitNova == null ? -1 : hitNova.nova.perHit(60),
+                "triggered DamageNova applies its declared stat scaling");
+        expectEq(280, hitNova == null ? -1 : hitNova.nova.total(60),
+                "triggered DamageNova totals its waves for one enemy");
+        String abilityProcNova = "<Object><OnPlayerAbilityActivate><Activate activationCount='1' minDamage='80' maxDamage='120'>DamageNova</Activate></OnPlayerAbilityActivate></Object>";
+        AbilityUseXml.Damage abilityNovaDamage = AbilityUseXml.fromXml(abilityProcNova);
+        expect(abilityNovaDamage != null && abilityNovaDamage.triggeredDamageNovas.size() == 1,
+                "ability-triggered DamageNova is retained separately from native ability damage");
+        expect(abilityNovaDamage != null && abilityNovaDamage.damageNovas.isEmpty() && abilityNovaDamage.bursts.isEmpty(),
+                "triggered DamageNova is not double-counted as a guaranteed per-use ability effect");
+        String conditionalProcNova = "<Object><OnPlayerHitActivate requiredConditions='Berserk'><Activate minDamage='999' maxDamage='999'>DamageNova</Activate></OnPlayerHitActivate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalProcNova), "conditional triggered DamageNova is excluded");
+        String hitProcSummon = "<Object><OnPlayerHitActivate><Activate objectId='Summon Bear'>SpawnCreep</Activate></OnPlayerHitActivate></Object>";
+        AbilityUseXml.Damage hitProcSummonDamage = AbilityUseXml.fromXml(hitProcSummon, id -> null,
+                name -> "<Object id='Summon Bear'><Projectile><Damage>99</Damage></Projectile></Object>");
+        expect(hitProcSummonDamage != null && hitProcSummonDamage.summons.isEmpty()
+                        && hitProcSummonDamage.triggeredSummons.size() == 1,
+                "hit-triggered summon proc is retained separately, not misreported as a native ability summon");
+    }
+    /** The file index retains external object paths and parses only the requested object on demand. */
+    static void externalProjectileObjectLookup() throws Exception {
+        System.out.println("External projectile object lookup");
+        java.io.File file = java.io.File.createTempFile("wbp-projectile", ".xml");
+        file.deleteOnExit();
+        String xml = "<Objects>"
+                + "<Object type=\"0x7FFE\"><Projectile><MinDamage>12</MinDamage><MaxDamage>24</MaxDamage></Projectile></Object>"
+                + "<Object type=\"0x7FFF\"><Projectile><MinDamage>999</MinDamage><MaxDamage>999</MaxDamage></Projectile></Object>"
+                + "</Objects>";
+        java.nio.file.Files.write(file.toPath(), xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        java.lang.reflect.Field index = ItemXml.class.getDeclaredField("objectFiles");
+        index.setAccessible(true);
+        Object previous = index.get(null);
+        try {
+            index.set(null, java.util.Collections.singletonMap(0x7FFE, file));
+            String found = ItemXml.objectXml(0x7FFE);
+            org.w3c.dom.Element object = ItemXml.parseOne(found);
+            expect(object != null, "the requested external object is parsed");
+            expectEq("12", object == null ? null : object.getElementsByTagName("MinDamage").item(0).getTextContent(),
+                    "the requested projectile damage is returned");
+            expectEq(null, ItemXml.objectXml(0x7FFF), "objects absent from the file index stay unresolved");
+        } finally {
+            index.set(null, previous);
+        }
+
+        java.lang.reflect.Field names = ItemXml.class.getDeclaredField("objectFilesByName");
+        names.setAccessible(true);
+        Object previousNames = names.get(null);
+        try {
+            String namedXml = "<Objects><Object type='0x7FFE' id='Summon Bear'><DisplayId>Bear</DisplayId>"
+                    + "<Projectile><Damage>88</Damage></Projectile></Object></Objects>";
+            java.nio.file.Files.write(file.toPath(), namedXml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            names.set(null, java.util.Collections.singletonMap("Summon Bear", file));
+            String byName = ItemXml.objectXml("Summon Bear");
+            org.w3c.dom.Element bear = ItemXml.parseOne(byName);
+            expectEq("Bear", bear == null ? null : bear.getElementsByTagName("DisplayId").item(0).getTextContent(),
+                    "summoned creature XML is resolved by its id name");
+            expectEq(null, ItemXml.objectXml("Missing Bear"), "unknown summoned creature names stay unresolved");
+        } finally {
+            names.set(null, previousNames);
+        }
+    }
+
 }

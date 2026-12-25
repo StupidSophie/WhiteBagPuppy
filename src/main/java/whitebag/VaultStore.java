@@ -112,6 +112,14 @@ final class VaultStore {
                 into.spoils = toArray(inSpoils);
                 into.potionMax = collectingMax > 0 ? collectingMax : (s ? seasonal : regular).potionMax;
                 Copy previous = s ? seasonal : regular;
+                // 2.34.75: an update while you're in the vault can leave a chest out (no slots at all, not even empty
+                // ones): that chest didn't change, so keep what it held. A chest that really is empty still has slots.
+                if (previous.at > 0) {
+                    if (into.vault.length == 0) into.vault = previous.vault.clone();
+                    if (into.potions.length == 0) into.potions = previous.potions.clone();
+                    if (into.gifts.length == 0) into.gifts = previous.gifts.clone();
+                    if (into.spoils.length == 0) into.spoils = previous.spoils.clone();
+                }
                 // The server can repeat the completed vault packet batch several times.
                 // Only publish a new snapshot when its contents actually changed.
                 boolean changed = previous.at == 0
