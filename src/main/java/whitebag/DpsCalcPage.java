@@ -218,6 +218,26 @@ final class DpsCalcPage extends MoreTabs.Page {
                     if (burst.hexGated()) value += " · when consuming " + burst.minHex + "–" + burst.maxHex + " hex stacks";
                     list.add(note(value + ". Damage is shown before enemy DEF."));
                 }
+                if (!abilityDamage.triggeredBursts.isEmpty()) {
+                    list.add(note("Triggered projectile effects (not included in DPS; proc frequency is not established):"));
+                    for (AbilityUseXml.TriggeredBurst triggered : abilityDamage.triggeredBursts) {
+                        AbilityUseXml.Burst burst = triggered.burst;
+                        int stat = abilityStat(c, burst.scalingStat);
+                        if (stat < 0) {
+                            list.add(note(triggered.trigger + ": projectile damage has an unsupported scaling stat, so its value is omitted."));
+                            continue;
+                        }
+                        int shots = burst.shots(stat);
+                        if (shots <= 0) continue;
+                        int min = burst.min(stat), max = burst.max(stat);
+                        String range = min == max ? fmt(min) : fmt(min) + "–" + fmt(max);
+                        String value = triggered.trigger + ": " + range + " per projectile ×" + shots
+                                + " (" + fmt((long) min * shots) + "–" + fmt((long) max * shots)
+                                + " total if every projectile hits one enemy)";
+                        if (burst.armorPiercing) value += " · armor piercing";
+                        list.add(note(value + ". Damage per trigger, before enemy DEF."));
+                    }
+                }
                 for (AbilityUseXml.Trap trap : abilityDamage.traps) {
                     int stat = abilityStat(c, trap.scalingStat);
                     if (stat < 0) {
@@ -305,7 +325,7 @@ final class DpsCalcPage extends MoreTabs.Page {
         gap(6);
         list.add(note("Damage per second if every shot hits, at ATT " + a + " and DEX " + d
                 + (exalt > 0 ? " with your exaltation damage bonus" : "") + (mastery > 1.0f ? String.format(Locale.ROOT, " and %.1f%% Exaltation Mastery", (mastery - 1.0f) * 100.0f) : "")
-                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning, Trap, Vampire Blast, Damage Nova and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; summoned creature projectile damage is shown per hit only, not converted into DPS; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
+                + ". Weak and Damaging are included when active. Your equipped weapon's damage and fire-rate enchantments are included when game data is available. Supported unconditional PoisonGrenade, projectile Bleeding and external BulletCreate weapon procs are estimated from item XML; equipped ability PoisonGrenade, hex, projectile volleys, Lightning, Trap, Vampire Blast, Damage Nova and Kensei Dash trail damage are shown separately per use, without guessed cooldowns; summoned creature projectile damage is shown per hit only, not converted into DPS; triggered projectile effects are shown per trigger without assuming their frequency; conditional and unsupported effects are excluded. Other-weapon comparisons use their own item proc data but no enchantment data. "
                 + "Type your own ATT, DEX or enemy DEF above to try other numbers."));
 
         // ---- your other weapons (vault and characters), best first for this enemy
