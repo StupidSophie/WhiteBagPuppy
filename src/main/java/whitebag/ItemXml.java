@@ -59,6 +59,8 @@ final class ItemXml {
     private static volatile Map<Integer, File> objectFiles;
     private static volatile Map<String, File> objectFilesByName;
     private static final Map<Integer, String> externalObjectXml = new HashMap<>();
+    private static final Map<String, String> externalSummonXml = new HashMap<>();
+    private static final Set<String> missingSummonObjects = new HashSet<>();
     private static final Set<Integer> missingExternalObjects = new HashSet<>();
     private static final Set<Integer> logged = new HashSet<>();
 
@@ -69,7 +71,9 @@ final class ItemXml {
         objectFilesByName = null;
         synchronized (externalObjectXml) {
             externalObjectXml.clear();
+            externalSummonXml.clear();
             missingExternalObjects.clear();
+            missingSummonObjects.clear();
         }
         loading.set(false);
         EnchantXml.reset();
@@ -183,12 +187,13 @@ final class ItemXml {
         }
         String key = name.trim();
         synchronized (externalObjectXml) {
-            String cacheKey = "name:" + key;
-            if (externalObjectXml.containsKey(cacheKey.hashCode())) return externalObjectXml.get(cacheKey.hashCode());
+            if (externalSummonXml.containsKey(key)) return externalSummonXml.get(key);
+            if (missingSummonObjects.contains(key)) return null;
             File file = files == null ? null : files.get(key);
-            if (file == null) return null;
+            if (file == null) { missingSummonObjects.add(key); return null; }
             String found = findObjectXml(file, key);
-            if (found != null) externalObjectXml.put(cacheKey.hashCode(), found);
+            if (found == null) missingSummonObjects.add(key);
+            else externalSummonXml.put(key, found);
             return found;
         }
     }
