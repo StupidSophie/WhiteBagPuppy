@@ -1750,16 +1750,16 @@ public final class AllTests {
         String zeroDash = "<Object><StartUse><Activate damage='0'>Dash</Activate></StartUse></Object>";
         expectEq(null, AbilityUseXml.fromXml(zeroDash), "zero-damage Dash is excluded");
 
-        String trap = "<Object><Activate scalingStat=\\\"ATT\\\" statModScalingMin=\\\"50\\\" totalDamage=\\\"300\\\" bombDamage=\\\"120\\\" bombCount=\\\"3\\\" statModTrapDamage=\\\"2\\\" statModBombDamage=\\\"1\\\">Trap</Activate></Object>";
+        String trap = "<Object><Activate scalingStat='ATT' statModScalingMin='50' totalDamage='300' bombDamage='120' bombCount='3' statModTrapDamage='2' statModBombDamage='1'>Trap</Activate></Object>";
         AbilityUseXml.Damage td = AbilityUseXml.fromXml(trap);
         expect(td != null && td.traps.size() == 1, "Trap activation parses its declared trap and bomb damage");
         AbilityUseXml.Trap te = td.traps.get(0);
         expectEq(340, te.trapDamage(70), "trap damage applies its declared stat scaling");
         expectEq(140, te.bombDamage(70), "bomb damage applies its separate declared stat scaling");
         expectEq(300, te.trapDamage(50), "trap scaling floor preserves base damage");
-        String conditionalTrap = "<Object><Activate requiredConditions=\\\"Berserk\\\" totalDamage=\\\"999\\\">Trap</Activate></Object>";
+        String conditionalTrap = "<Object><Activate requiredConditions='Berserk' totalDamage='999'>Trap</Activate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditionalTrap), "conditional traps are excluded");
-        expectEq(null, AbilityUseXml.fromXml("<Object><Activate totalDamage=\\\"0\\\" bombDamage=\\\"0\\\">Trap</Activate></Object>"), "zero-damage traps are excluded");
+        expectEq(null, AbilityUseXml.fromXml("<Object><Activate totalDamage='0' bombDamage='0'>Trap</Activate></Object>"), "zero-damage traps are excluded");
 
         String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
                 + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
