@@ -257,7 +257,7 @@ final class AbilityUseXml {
                                             java.util.List<Burst> out) {
         if (conditional(effect)) return;
         String kind = effect.getTextContent().trim();
-        if (!"Shoot".equals(kind) && !"BulletNova".equals(kind) && !"BulletCreate".equals(kind)) return;
+        if (!"Shoot".equals(kind) && !"BulletNova".equals(kind) && !"BulletCreate".equals(kind) && !"ShurikenAbility".equals(kind)) return;
         Element projectile = ownProjectile;
         if ("BulletCreate".equals(kind) && !effect.getAttribute("type").trim().isEmpty()) {
             try {
@@ -274,6 +274,9 @@ final class AbilityUseXml {
             if (fixed < 0) return;
             min = max = fixed;
         }
+        // ShurikenAbility can also be a hold-state/condition mechanic with no
+        // damaging projectile. Do not invent a zero-damage DPS entry for those.
+        if ("ShurikenAbility".equals(kind) && max <= 0) return;
         String stat = attr(effect, "scalingStat", "");
         float statMin = number(effect, "statModScalingMin", 0);
         int shots = (int) number(effect, "numShots", defaultShots);
