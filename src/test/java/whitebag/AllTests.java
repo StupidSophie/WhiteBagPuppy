@@ -1682,6 +1682,36 @@ public final class AllTests {
         expectEq(20, h == null ? -1 : h.hexPerStack(60), "hex per-stack damage scales with WIS");
         expectEq(231, h == null ? -1 : h.hexDamage(60, 5), "hex stack multiplier is applied after base and per-stack damage");
 
+        String volley = "<Object><NumProjectiles>3</NumProjectiles><Projectile><MinDamage>100</MinDamage><MaxDamage>140</MaxDamage></Projectile><Activate scalingStat=\"WIS\" statModScalingMin=\"50\" statModDamage=\"2\" statModNumShots=\"0.1\">Shoot</Activate></Object>";
+        AbilityUseXml.Damage v = AbilityUseXml.fromXml(volley);
+        expect(v != null && v.bursts.size() == 1, "direct Shoot activation reads its own projectile");
+        AbilityUseXml.Burst vb = v.bursts.get(0);
+        expectEq(120, vb.min(60), "ability projectile damage scales directly per WIS point above its floor");
+        expectEq(160, vb.max(60), "ability projectile maximum receives the same stat bonus");
+        expectEq(4, vb.shots(60), "stat-modified projectile count floors the bonus and uses NumProjectiles");
+        expect(!vb.armorPiercing, "ordinary ability projectile respects DEF");
+
+        String hexVolley = "<Object><NumProjectiles>2</NumProjectiles><Projectile><Damage>75</Damage><ArmorPiercing /></Projectile>"
+                + "<OnDetonateHexActivate minHex=\"5\" maxHex=\"20\">BulletNova</OnDetonateHexActivate></Object>";
+        AbilityUseXml.Damage hv = AbilityUseXml.fromXml(hexVolley);
+        expect(hv != null && hv.bursts.size() == 1, "hex detonation BulletNova uses the ability projectile");
+        expectEq(5, hv.bursts.get(0).minHex, "hex volley keeps its minimum stack threshold");
+        expectEq(20, hv.bursts.get(0).maxHex, "hex volley keeps its maximum stack threshold");
+        expect(hv.bursts.get(0).armorPiercing, "ability projectile armor-piercing flag is retained");
+        expectEq(2, hv.bursts.get(0).shots(0), "hex volley uses NumProjectiles as its default count");
+
+        String externalAbility = "<Object><Activate numShots=\"2\" type=\"0x123\">BulletCreate</Activate></Object>";
+        String externalProjectile = "<Object><Projectile><MinDamage>40</MinDamage><MaxDamage>60</MaxDamage></Projectile></Object>";
+        AbilityUseXml.Damage ev = AbilityUseXml.fromXml(externalAbility, id -> id == 0x123 ? externalProjectile : null);
+        expect(ev != null && ev.bursts.size() == 1, "ability BulletCreate resolves its external projectile");
+        expectEq(40, ev.bursts.get(0).min(0), "external ability projectile minimum damage is retained");
+        expectEq(2, ev.bursts.get(0).shots(0), "external ability projectile count is retained");
+        expectEq(null, AbilityUseXml.fromXml(externalAbility, id -> null), "unresolved external ability projectiles are omitted");
+
+        String conditionalVolley = "<Object><Projectile><Damage>999</Damage></Projectile>"
+                + "<Activate requiredConditions=\"Berserk\">Shoot</Activate></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalVolley), "conditional ability projectile bursts are excluded");
+
         String conditional = "<Object><OnPlayerAbilityActivate requiredConditions=\"Berserk\"><Activate impactDamage=\"999\" totalDamage=\"999\">PoisonGrenade</Activate></OnPlayerAbilityActivate></Object>";
         expectEq(null, AbilityUseXml.fromXml(conditional), "conditional ability effects are excluded");
         expectEq(null, AbilityUseXml.fromXml("<Object><OnPlayerAbilityActivate>UnknownAbilityEffect</OnPlayerAbilityActivate></Object>"), "unsupported effects are not guessed");
