@@ -667,7 +667,7 @@ final class AbilityUseXml {
                         duration, mod, modImpact));
             }
         }
-                // DamageNova and VampireBlast have explicit damage values and are parsed as separate procs.
+        // DamageNova and VampireBlast have explicit damage values and are parsed as separate procs.
         // EffectBlast only applies a condition; GenericActivate in the audited proc records
         // applies status effects; DamageMultAura modifies damage taken. None is a standalone
         // damage packet, so do not manufacture a damage row from these activation tags.
