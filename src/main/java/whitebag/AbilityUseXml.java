@@ -76,7 +76,8 @@ final class AbilityUseXml {
             if (!(n instanceof Element)) continue;
             Element trigger = (Element) n;
             String tag = trigger.getTagName();
-            if (!"OnPlayerAbilityActivate".equals(tag) && !"OnDetonateHexActivate".equals(tag)) continue;
+            if (!"OnPlayerAbilityActivate".equals(tag) && !"OnDetonateHexActivate".equals(tag)) continue;            if (!trigger.getAttribute("requiredConditions").trim().isEmpty()
+                    || !trigger.getAttribute("mustWear").trim().isEmpty()) continue;
             java.util.List<Element> effects = new java.util.ArrayList<>();
             if ("PoisonGrenade".equals(trigger.getTextContent().trim()) || "DetonateHex".equals(trigger.getTextContent().trim())) effects.add(trigger);
             org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
@@ -85,6 +86,8 @@ final class AbilityUseXml {
                 if (a instanceof Element) effects.add((Element) a);
             }
             for (Element effect : effects) {
+                if (!effect.getAttribute("requiredConditions").trim().isEmpty()
+                        || !effect.getAttribute("mustWear").trim().isEmpty()) continue;
                 String kind = effect.getTextContent().trim();
                 String stat = attr(effect, "scalingStat", attr(trigger, "scalingStat", ""));
                 int floor = (int) number(effect, "statModScalingMin", number(trigger, "statModScalingMin", 0));
