@@ -132,6 +132,18 @@ final class AttiFeed {
         return realms;
     }
 
+    /** For tests: the open realms, as {server, name} pairs. */
+    static void setRealmsForTest(String[][] pairs) {
+        List<Realm> out = new ArrayList<>();
+        for (String[] p : pairs) {
+            Realm r = new Realm();
+            r.server = p[0];
+            r.name = p[1];
+            out.add(r);
+        }
+        realms = out;
+    }
+
     static List<Boss> bosses(String realmKey) {
         List<Boss> b = bosses.get(realmKey);
         return b == null ? new ArrayList<>() : b;

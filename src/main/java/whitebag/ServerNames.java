@@ -22,10 +22,21 @@ final class ServerNames {
     private ServerNames() {
     }
 
-    private static final Path FILE = Paths.get("server-ips.txt");
+    /**
+     * 2.34.78: a new file. Up to 2.34.77 a realm whose name was open on several servers took the server you came from,
+     * so one wrong guess stuck to every realm and Nexus after it (one pup had 42 addresses all filed as EUWest while
+     * playing on USEast2). The old server-ips.txt is left alone and not read.
+     */
+    static Path FILE = Paths.get("server-ips-v2.txt");
     private static Map<String, String> known;
     /** Servers a not-yet-known address could still be (narrowed with each realm seen through it). */
     private static final Map<String, Set<String>> maybe = new HashMap<>();
+
+    /** Forgets what was read (tests point {@link #FILE} somewhere else). */
+    static synchronized void reset() {
+        known = null;
+        maybe.clear();
+    }
 
     private static synchronized Map<String, String> known() {
         if (known == null) {
@@ -99,8 +110,9 @@ final class ServerNames {
                     known.remove(ip); // the address moved to another server
                     server = null;
                 }
-                if (server != null && recent && prevServer != null && !prevServer.isEmpty() && !server.equals(prevServer)
-                        && could.contains(prevServer)) server = prevServer; // walked in from that server's Nexus
+                // the Nexus you walked in from can't be on a server that has no realm by this name: forget that guess
+                if (recent && prevIp != null && !prevIp.isEmpty() && prevServer != null && !prevServer.isEmpty()
+                        && !could.contains(prevServer) && prevServer.equals(known.get(prevIp))) known.remove(prevIp);
                 if (server == null) {
                     Set<String> was = maybe.get(ip);
                     if (was != null) {
@@ -108,7 +120,9 @@ final class ServerNames {
                         both.retainAll(could);
                         if (!both.isEmpty()) could = both;
                     }
-                    if (recent && prevServer != null && could.contains(prevServer)) could = java.util.Collections.singleton(prevServer);
+                    // 2.34.78: no "it's probably the server you came from" here. Realm names repeat across servers, and
+                    // that guess was then remembered for this address and the Nexus, so one wrong one never went away.
+                    // Only a name open on one server (or narrowed down over several visits to this address) counts.
                     if (could.size() == 1) {
                         server = could.iterator().next();
                         learn(ip, server);

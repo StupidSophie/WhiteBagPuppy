@@ -167,6 +167,12 @@ final class DungeonCallout {
             {"SHATTERSACCEL", "lingering magi"}, {"GENEROUS", "generous"}, {"FOOUNDTREASURE", "troom"}, {"SOUVENIR", "souv"},
             {"EXALTEDBANNER", "banner"}, {"KEYFAIRY", "keyf"}, {"SKINHUNTER", "skinhunt"}, {"MYSTERYSKIN", "skin token"}};
 
+    /** "Work it out", then the servers to pick from in the callout settings (any other name can be typed). */
+    static final String WORK_IT_OUT = "Work it out";
+    static final String[] SERVERS = {"USEast", "USEast2", "USEast3", "USWest", "USWest3", "USWest4", "USSouth", "USSouth3",
+            "USSouthWest", "USMidWest", "USMidWest2", "USNorthWest", "EUWest", "EUWest2", "EUNorth", "EUEast", "EUSouthWest",
+            "EUSouth", "Asia", "Australia"};
+
     /** The server as players write it: USEast is USE, EUWest2 is EUW2, USSouthWest is USSW; Asia and Australia stay. */
     static String serverShort(String server) {
         if (server == null || server.isEmpty()) return "";
@@ -255,7 +261,9 @@ final class DungeonCallout {
         // 2.34.69: "/p Join USE Snake Pit": says what the call is for (on by default)
         if (!"false".equals(s.getProperty("callout.join", "true"))) parts.add("Join");
         if ("true".equals(s.getProperty("callout.server", "false"))) {
-            String sv = serverShort(server);
+            // 2.34.78: the server you picked, else the one the pup worked out (which needs the realm list, off for now)
+            String picked = s.getProperty("callout.serverName", "").trim();
+            String sv = serverShort(picked.isEmpty() ? server : picked);
             if (!sv.isEmpty()) parts.add(sv);
         }
         String nameStyle = s.getProperty("callout.name", "short");
