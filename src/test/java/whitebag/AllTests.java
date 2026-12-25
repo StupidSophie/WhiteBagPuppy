@@ -1761,6 +1761,30 @@ public final class AllTests {
         expectEq(null, AbilityUseXml.fromXml(conditionalTrap), "conditional traps are excluded");
         expectEq(null, AbilityUseXml.fromXml("<Object><Activate totalDamage='0' bombDamage='0'>Trap</Activate></Object>"), "zero-damage traps are excluded");
 
+        String vampire = "<Object><Activate totalDamage='300' heal='40' ignoreDef='20' radius='3' wisDamageBase='2' wisMin='50'>VampireBlast</Activate></Object>";
+        AbilityUseXml.Damage vd = AbilityUseXml.fromXml(vampire);
+        expect(vd != null && vd.vampireBlasts.size() == 1, "VampireBlast ability parses");
+        AbilityUseXml.VampireBlast vbLast = vd.vampireBlasts.get(0);
+        expectEq(300, vbLast.damage(50), "VampireBlast preserves its base damage at the WIS floor");
+        expectEq(360, vbLast.damage(80), "VampireBlast applies its direct per-WIS damage bonus");
+        expectEq(20f, vbLast.ignoreDef, "VampireBlast retains its declared DEF ignore");
+        expectEq(40f, vbLast.heal, "VampireBlast retains its declared healing");
+        String conditionalVampire = "<Object><Ability><Activate requiredConditions='Berserk' totalDamage='999'>VampireBlast</Activate></Ability></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalVampire), "conditional nested VampireBlast is excluded");
+
+        String nova = "<Object><Activate scalingStat='WIS' statModScalingMin='50' activationCount='2' minDamage='100' maxDamage='140' radius='3' statModDamage='2' statModActivationCount='0.1' statModRadius='0.05'>DamageNova</Activate></Object>";
+        AbilityUseXml.Damage nd = AbilityUseXml.fromXml(nova);
+        expect(nd != null && nd.damageNovas.size() == 1, "DamageNova ability parses");
+        AbilityUseXml.DamageNova ne = nd.damageNovas.get(0);
+        expectEq(140, ne.perHit(60), "DamageNova uses the average base hit and direct stat scaling");
+        expectEq(3, ne.waves(60), "DamageNova floors stat-scaled wave count");
+        expectEq(420, ne.total(60), "DamageNova total is per enemy across every wave");
+        expect(Math.abs(ne.range(60) - 3.5f) < 0.001f, "DamageNova radius receives its declared scaling");
+        expectEq(120, ne.perHit(50), "DamageNova scaling floor preserves average base damage");
+        String conditionalNova = "<Object><Ability><Activate requiredConditions='Damaging' minDamage='999' maxDamage='999'>DamageNova</Activate></Ability></Object>";
+        expectEq(null, AbilityUseXml.fromXml(conditionalNova), "conditional nested DamageNova is excluded");
+        expectEq(null, AbilityUseXml.fromXml("<Object><Activate minDamage='0' maxDamage='0'>DamageNova</Activate></Object>"), "zero-damage DamageNova is excluded");
+
         String summonAbility = "<Object><Activate objectId='Summon Bear' scalingStat='WIS' statModScalingMin='50' statModDamage='2'>SpawnCreep</Activate></Object>";
         String summonObject = "<Object id='Summon Bear'><DisplayId>Bear</DisplayId><Projectile><MinDamage>40</MinDamage><MaxDamage>60</MaxDamage><ArmorPiercing /></Projectile></Object>";
         AbilityUseXml.Damage summon = AbilityUseXml.fromXml(summonAbility, id -> null, name -> "Summon Bear".equals(name) ? summonObject : null);
