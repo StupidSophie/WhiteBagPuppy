@@ -148,7 +148,7 @@ final class AbilityUseXml {
         }
 
         Element ownProjectile = firstChild(item, "Projectile");
-        int defaultShots = Math.max(1, (int) number(item, "NumProjectiles", 1));
+        int defaultShots = Math.max(1, childNumber(item, "NumProjectiles", 1));
         java.util.List<Burst> bursts = new java.util.ArrayList<>();
         for (Node n = item.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (!(n instanceof Element)) continue;
@@ -157,6 +157,9 @@ final class AbilityUseXml {
                 addProjectileEffect(e, 0, 100, ownProjectile, defaultShots, objectLookup, bursts);
             } else if ("OnDetonateHexActivate".equals(e.getTagName())) {
                 if (conditional(e)) continue;
+                if ("BulletNova".equals(e.getTextContent().trim()))
+                    addProjectileEffect(e, (int) number(e, "minHex", 0), (int) number(e, "maxHex", 100),
+                            ownProjectile, defaultShots, objectLookup, bursts);
                 org.w3c.dom.NodeList activates = e.getElementsByTagName("Activate");
                 for (int i = 0; i < activates.getLength(); i++) {
                     Node an = activates.item(i);
