@@ -3,6 +3,17 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.76
+
+- **DPS calculator, much more complete:** it now works out damage the same way as the live DPS tracker, and counts:
+  - Exaltation Mastery, in the calculator and the live tracker
+  - your weapon's damage and fire-rate enchants
+  - weapon procs: poison, stacking bleed, and the extra projectiles some weapons and abilities fire
+  - your ability's damage per use (projectiles, lightning, shurikens, traps, Kensei's dash, summons, damage novas and vampire blasts)
+  - procs that set off from shooting, using your ability, getting hit or hitting enemies, shown apart from the damage you can count on every time
+  - Procs that only apply a status (like slowing or weakening) aren't counted as damage. Nothing is guessed: what the game files don't say isn't added.
+- **Fixed:** the Vault page could suddenly show an empty vault. While you're in the vault, the game sometimes sends an update that leaves some chests out, and the pup read those chests as empty. Now it keeps what they held until the game sends them again.
+
 ## 2.34.75
 
 - **New — shiny gear sniffing:** when a Femcore member's pup sees them equip a shiny item, it sends Biscuit a little note with the player, character, item, slot, rarity and time. The first gear snapshot after loading is quiet, so the pup won't bark about shiny gear they were already wearing. Only equipment changes are sent — no chat, drops or general inventory. Biscuit keeps these notes in their own history, separate from your shiny collection history.

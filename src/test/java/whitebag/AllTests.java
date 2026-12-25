@@ -69,6 +69,7 @@ public final class AllTests {
         weaponBulletCreateProcs();
         abilityDamagePerUse();
         externalProjectileObjectLookup();
+        vaultPartialUpdate();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -287,6 +288,52 @@ public final class AllTests {
         String old = LogTabs.BoardView.guardShare(board, b);
         expect(old.contains("10 guarded hits<br>"), "an old fight without hit counts just leaves the share of hits out: " + old);
         expect(LogTabs.BoardView.guardShare(board, c).contains("No guarded hits"), "someone who guarded nothing says so");
+    }
+
+    /** 2.34.75: a vault update that leaves a chest out keeps that chest's items (Miaushan's vault "emptied" itself). */
+    static void vaultPartialUpdate() {
+        System.out.println("Vault partial update");
+        java.util.List<String> logs = new java.util.ArrayList<>();
+        VaultStore v = new VaultStore(() -> { }, logs::add);
+        v.seasonalNow = () -> true;
+        Bus bus = new Bus();
+        v.register(bus);
+        packets.incoming.VaultContentPacket full = new packets.incoming.VaultContentPacket();
+        full.lastVaultPacket = true;
+        full.vaultContents = new int[]{2512, 2513, -1, -1};
+        full.giftContents = new int[]{3100, -1};
+        full.potionContents = new int[]{2793};
+        full.seasonalSpoilContent = new int[0];
+        bus.emit(full);
+        packets.incoming.VaultContentPacket partial = new packets.incoming.VaultContentPacket();
+        partial.lastVaultPacket = true;
+        partial.vaultContents = new int[0];
+        partial.giftContents = new int[0];
+        partial.potionContents = new int[0];
+        partial.seasonalSpoilContent = new int[0];
+        bus.emit(partial);
+        VaultStore.Copy c = v.copy(true);
+        expectEq(2, VaultStore.count(c.vault), "the vault keeps its items when an update leaves it out");
+        expectEq(1, VaultStore.count(c.gifts), "so does the gift chest");
+        expectEq(1, logs.size(), "and no second \"read your vault: 0 in the vault\" line");
+        packets.incoming.VaultContentPacket moved = new packets.incoming.VaultContentPacket();
+        moved.lastVaultPacket = true;
+        moved.vaultContents = new int[]{-1, 2513, -1, -1};
+        moved.giftContents = new int[0];
+        moved.potionContents = new int[0];
+        moved.seasonalSpoilContent = new int[0];
+        bus.emit(moved);
+        c = v.copy(true);
+        expectEq(1, VaultStore.count(c.vault), "an item taken out of the vault still counts as taken out");
+        expectEq(1, VaultStore.count(c.gifts), "while the gift chest it didn't send stays the same");
+        packets.incoming.VaultContentPacket emptied = new packets.incoming.VaultContentPacket();
+        emptied.lastVaultPacket = true;
+        emptied.vaultContents = new int[]{-1, -1, -1, -1};
+        emptied.giftContents = new int[]{-1, -1};
+        emptied.potionContents = new int[0];
+        emptied.seasonalSpoilContent = new int[0];
+        bus.emit(emptied);
+        expectEq(0, VaultStore.count(v.copy(true).vault), "a really empty vault (its slots, all empty) still reads as empty");
     }
 
     /** A character stats string: 4-byte flag, the flag bytes, then each value (compressed), in the game's order. */
