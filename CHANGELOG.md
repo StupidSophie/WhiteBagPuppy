@@ -18,6 +18,7 @@ Download the latest from [Releases](../../releases/latest).
 - **Share a fight as a picture:** open a fight in Fights > History and press **Copy picture** (paste it straight into Discord) or **Save picture** (a PNG in the pup's pictures folder). It's the whole board, banner to last player, nothing cut off, with the dungeon, date and pup version along the bottom.
 - **Fixed:** shiny gear notes could post twice, and again every time you swapped the item off and back on. Now each shiny is reported once per character.
 - **Fixed:** the Vault page could suddenly show an empty vault. While you're in the vault, the game sometimes sends an update that leaves some chests out, and the pup read those chests as empty. Now it keeps what they held until the game sends them again.
+- **Fixed:** the dungeon callout could say USE (or another old server) when you were on a different server. The pup remembered which server each dungeon address belonged to, but the game shares dungeon addresses between servers. Now a dungeon always takes the server you came from, and the callout leaves the server out when it isn't sure rather than guessing wrong.
 - **Updates now come from femcore.gay:** the pup asks femcore.gay for new versions first, and only installs a download whose checksum matches the one femcore.gay gives, so a broken or swapped file is never installed. If femcore.gay can't be reached it asks GitHub like before.
 
 ## 2.34.75

@@ -72,6 +72,7 @@ public final class AllTests {
         vaultPartialUpdate();
         shinyGearOnce();
         updateFeed();
+        dungeonServer();
         System.out.println(failures == 0 ? "\nAll tests passed." : "\n" + failures + " FAILED.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -293,6 +294,14 @@ public final class AllTests {
     }
 
     /** 2.34.76: a shiny on a character is reported once, however often it's swapped off and on. */
+    static void dungeonServer() {
+        expectEq("EUWest", ServerNames.arrived("10.0.0.9", "10.0.0.1", "EUWest", true, false, null), "a dungeon is on the server you came from");
+        expectEq("USEast", ServerNames.arrived("10.0.0.9", "10.0.0.2", "USEast", true, false, ""), "the same dungeon address from another server");
+        expectEq("", ServerNames.arrived("10.0.0.9", "10.0.0.2", "", true, false, null), "a dungeon from an unknown server says none, not a remembered one");
+        expectEq("", ServerNames.arrived("10.0.0.9", "10.0.0.2", "USEast", false, false, null), "after a long gap the server isn't guessed");
+        expectEq("EUW", DungeonCallout.serverShort("EUWest"), "EUWest is EUW");
+    }
+
     static void updateFeed() {
         String h = String.join("", java.util.Collections.nCopies(32, "ab"));
         UpdateCheck.Feed f = UpdateCheck.parseFeed("{\"tag\":\"2.34.77\",\"page\":\"https://femcore.gay/download\","
