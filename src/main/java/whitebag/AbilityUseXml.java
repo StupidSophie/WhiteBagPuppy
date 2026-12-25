@@ -549,14 +549,17 @@ final class AbilityUseXml {
             Element trigger = (Element) n;
             String tag = trigger.getTagName();
             if (!"OnPlayerHitActivate".equals(tag) && !"OnPlayerAbilityActivate".equals(tag)
-                    && !"OnPlayerShootActivate".equals(tag)) continue;
+                    && !"OnPlayerShootActivate".equals(tag) && !"OnEnemyHitActivate".equals(tag)
+                    && !"OnDetonateHexActivate".equals(tag)) continue;
             if (conditionalInTree(trigger)) continue;
             org.w3c.dom.NodeList activates = trigger.getElementsByTagName("Activate");
             for (int i = 0; i < activates.getLength(); i++) {
                 Node an = activates.item(i);
                 if (!(an instanceof Element)) continue;
                 java.util.List<Burst> triggered = new java.util.ArrayList<>();
-                addProjectileEffect((Element) an, 0, 100, ownProjectile, defaultShots, objectLookup, triggered);
+                int minHex = "OnDetonateHexActivate".equals(tag) ? (int) number(trigger, "minHex", 0) : 0;
+                int maxHex = "OnDetonateHexActivate".equals(tag) ? (int) number(trigger, "maxHex", 100) : 100;
+                addProjectileEffect((Element) an, minHex, maxHex, ownProjectile, defaultShots, objectLookup, triggered);
                 for (Burst burst : triggered) {
                     if (found == null) found = new Damage("", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
                     found.triggeredBursts.add(new TriggeredBurst(tag, burst));
