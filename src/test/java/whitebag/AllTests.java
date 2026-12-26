@@ -27,6 +27,7 @@ public final class AllTests {
         totalLoot();
         soundVolume();
         badgeFixes();
+        linkGate();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -2467,6 +2468,34 @@ public final class AllTests {
         expectEq(EasyBadges.key("Mad God Mayhem"), EasyBadges.key("mgm2 Dungeon"), "mgm2 Dungeon is Mad God Mayhem");
         expect(LootBook.samePlace("mgm2 Dungeon", "Mad God Mayhem"), "and the collection agrees");
         expect(!LootBook.samePlace("Snake Pit", "Mad God Mayhem"), "other places don't match");
+    }
+
+
+    /** 2.34.80: the pup only works with a /pup link Biscuit knows. */
+    static void linkGate() {
+        String link = "https://femcore.gay/pup/post?code=WBP-test";
+        expectEq(LinkGate.Answer.OK, LinkGate.of(200), "200: the link is on");
+        expectEq(LinkGate.Answer.DEAD, LinkGate.of(403), "403: turned off");
+        expectEq(LinkGate.Answer.DEAD, LinkGate.of(401), "401: turned off");
+        expectEq(LinkGate.Answer.NO_ANSWER, LinkGate.of(-1), "no connection says nothing");
+        expectEq(LinkGate.Answer.NO_ANSWER, LinkGate.of(429), "too many checks says nothing");
+        expectEq(LinkGate.Answer.NO_ANSWER, LinkGate.of(502), "Biscuit down says nothing");
+        expectEq(LinkGate.Why.NONE, LinkGate.decide(null, LinkGate.Answer.OK, true), "no link: locked");
+        expectEq(null, LinkGate.decide(link, LinkGate.Answer.OK, false), "a working link: open");
+        expectEq(LinkGate.Why.DEAD, LinkGate.decide(link, LinkGate.Answer.DEAD, true), "turned off: locked, even if it worked lately");
+        expectEq(null, LinkGate.decide(link, LinkGate.Answer.NO_ANSWER, true), "Biscuit can't be reached, worked lately: open");
+        expectEq(LinkGate.Why.OFFLINE, LinkGate.decide(link, LinkGate.Answer.NO_ANSWER, false), "can't be reached, never worked: locked");
+        java.util.Properties p = new java.util.Properties();
+        long now = 2_000_000_000L;
+        expect(!LinkGate.recentlyOk(p, link, now), "never checked: not recently ok");
+        LinkGate.worked(p, link, now);
+        expect(LinkGate.recentlyOk(p, link, now + 2 * 86400), "two days later: still ok");
+        expect(!LinkGate.recentlyOk(p, link, now + 4 * 86400), "four days later: too long ago");
+        expect(!LinkGate.recentlyOk(p, link + "x", now), "only for the link that worked");
+        expect(!p.getProperty("link.okFor").contains("WBP"), "the saved mark isn't the link itself");
+        LinkGate.forget(p);
+        expect(!LinkGate.recentlyOk(p, link, now), "a turned-off link is forgotten");
+        expect(LinkGate.message(LinkGate.Why.NONE).contains("/pup link"), "the lock says how to get a link");
     }
 
 }

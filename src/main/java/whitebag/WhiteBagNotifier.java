@@ -550,11 +550,194 @@ public class WhiteBagNotifier {
         };
     }
 
+    // ---------------------------------------------------------------- 2.34.80: the /pup link lock
+
+    /** The window's real contents, shown again when the pup unlocks. */
+    private JComponent mainContent;
+    private JPanel lockPanel;
+    private JLabel lockText;
+    private JTextField lockField;
+    private Pixel.Button lockButton;
+    private javax.swing.Timer recheck;
+
+    /** At start: no link locks it now; a link that worked lately opens and is checked quietly; else it waits for Biscuit. */
+    private void gateAtStart() {
+        String link = biscuitLink();
+        long now = System.currentTimeMillis() / 1000;
+        if (link == null) {
+            lockPup(LinkGate.Why.NONE);
+        } else if (LinkGate.recentlyOk(settings, link, now)) {
+            askBiscuit(link, false);
+        } else {
+            lockPup(LinkGate.Why.CHECKING);
+            askBiscuit(link, true);
+        }
+        recheck = new javax.swing.Timer(LinkGate.RECHECK_MS, e -> {
+            String l = biscuitLink();
+            if (l != null && !LinkGate.locked) askBiscuit(l, false);
+        });
+        recheck.start();
+    }
+
+    /** Asks Biscuit about a link in the background, then locks or unlocks. fromLock: the lock screen is waiting on it. */
+    private void askBiscuit(String link, boolean fromLock) {
+        Thread t = new Thread(() -> {
+            int code = LinkGate.ask(link);
+            SwingUtilities.invokeLater(() -> answered(link, code, fromLock));
+        }, "link-check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void answered(String link, int code, boolean fromLock) {
+        long now = System.currentTimeMillis() / 1000;
+        LinkGate.Answer a = LinkGate.of(code);
+        if (a == LinkGate.Answer.OK) {
+            LinkGate.worked(settings, link, now);
+            saveSettings();
+        } else if (a == LinkGate.Answer.DEAD) {
+            LinkGate.forget(settings);
+            saveSettings();
+        }
+        LinkGate.Why why = LinkGate.decide(link, a, LinkGate.recentlyOk(settings, link, now));
+        if (why == null) {
+            if (a == LinkGate.Answer.NO_ANSWER) log("*tilts head* couldn't reach Biscuit to check your /pup link, but it worked lately, so carrying on.");
+            if (LinkGate.locked) unlockPup();
+        } else {
+            log(why == LinkGate.Why.DEAD ? "*whimper* Biscuit isn't taking your /pup link any more: paste a new one to carry on."
+                    : "*whimper* couldn't reach Biscuit to check your /pup link" + (code > 0 ? " (it answered " + code + ")" : "") + ".");
+            lockPup(why);
+        }
+    }
+
+    /** Covers the whole window with the lock screen, and stops watching. */
+    private void lockPup(LinkGate.Why why) {
+        LinkGate.locked = true;
+        if (processor != null) stopSniffer();
+        if (lockPanel == null) lockPanel = buildLockPanel();
+        lockText.setText("<html><div style='width:380px'>" + LinkGate.message(why).replace("&", "&amp;").replace("<", "&lt;") + "</div></html>");
+        boolean checking = why == LinkGate.Why.CHECKING;
+        lockButton.setEnabled(!checking);
+        lockButton.setText(why == LinkGate.Why.OFFLINE ? "Try again" : "Unlock");
+        if (frame.getContentPane() != lockPanel) {
+            frame.setContentPane(lockPanel);
+            frame.revalidate();
+            frame.repaint();
+        }
+        if (!frame.isVisible() && !checking) showWindow();
+    }
+
+    private void unlockPup() {
+        LinkGate.locked = false;
+        if (mainContent != null && frame.getContentPane() != mainContent) {
+            frame.setContentPane(mainContent);
+            frame.revalidate();
+            frame.repaint();
+        }
+        log("*happy wiggle* Biscuit knows your /pup link. All unlocked!");
+        boolean firstRun = !"true".equals(settings.getProperty("setup.done"));
+        if (autoStartBox != null && autoStartBox.isSelected() && processor == null) startSniffer();
+        else if (firstRun) showSetup();
+    }
+
+    /** The lock screen: what to do, a box for the link, Unlock and Quit. */
+    private JPanel buildLockPanel() {
+        JPanel outer = new JPanel(new GridBagLayout());
+        outer.setBackground(Pixel.PAGE);
+        JPanel card = new JPanel();
+        card.setOpaque(false);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.add(new Pixel.Heading("pup link needed", 2));
+        card.add(Box.createVerticalStrut(10));
+        lockText = new JLabel();
+        lockText.setFont(Cute.font(Font.PLAIN, 13));
+        lockText.setForeground(Pixel.INK);
+        lockText.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(lockText);
+        card.add(Box.createVerticalStrut(12));
+        JLabel steps = new JLabel("<html><div style='width:380px'>1. In the Femcore Discord, type <b>/pup link</b><br>"
+                + "2. Copy the link Biscuit gives you (only you can see it)<br>3. Paste it here and press <b>Unlock</b></div></html>");
+        steps.setFont(Cute.font(Font.PLAIN, 13));
+        steps.setForeground(Pixel.INK);
+        steps.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(steps);
+        card.add(Box.createVerticalStrut(12));
+        String now = biscuitLink();
+        lockField = Pixel.field(now == null ? "" : now, 34, "https://femcore.gay/pup/post?code=...");
+        lockField.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lockField.setMaximumSize(new Dimension(420, lockField.getPreferredSize().height));
+        card.add(lockField);
+        card.add(Box.createVerticalStrut(10));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.setOpaque(false);
+        buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lockButton = new Pixel.Button("Unlock", true);
+        lockButton.addActionListener(e -> tryUnlock());
+        lockField.addActionListener(e -> tryUnlock());
+        Pixel.Button paste = new Pixel.Button("Paste", false);
+        paste.addActionListener(e -> {
+            try {
+                Object c = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+                if (c != null) lockField.setText(c.toString().trim());
+            } catch (Exception ignored) {
+            }
+        });
+        Pixel.Button quit = new Pixel.Button("Quit", false);
+        quit.addActionListener(e -> quitPup());
+        buttons.add(lockButton);
+        buttons.add(Box.createHorizontalStrut(8));
+        buttons.add(paste);
+        buttons.add(Box.createHorizontalStrut(8));
+        buttons.add(quit);
+        card.add(buttons);
+        outer.add(card);
+        return outer;
+    }
+
+    /** Unlock (or Try again): checks the pasted link with Biscuit, saves it if it works. */
+    private void tryUnlock() {
+        String u = lockField.getText().trim();
+        if (u.isEmpty() && biscuitLink() != null) u = biscuitLink();
+        if (!DiscordWebhook.isBiscuitLink(u)) {
+            lockText.setText("<html><div style='width:380px'>That isn't a /pup link. It looks like https://femcore.gay/pup/post?code=WBP-... "
+                    + "Type /pup link in the Femcore Discord and copy the whole link.</div></html>");
+            return;
+        }
+        lockButton.setEnabled(false);
+        lockText.setText("<html><div style='width:380px'>" + LinkGate.message(LinkGate.Why.CHECKING) + "</div></html>");
+        final String link = u;
+        Thread t = new Thread(() -> {
+            int code = LinkGate.ask(link);
+            SwingUtilities.invokeLater(() -> {
+                LinkGate.Answer a = LinkGate.of(code);
+                if (a == LinkGate.Answer.OK) {
+                    if (!link.equals(biscuitLink())) {
+                        BiscuitLinks.preparePastedLink(settings, link, value -> {
+                            if (urlField != null) urlField.setText(value);
+                        });
+                        if (DiscordWebhook.isDiscordWebhook(settings.getProperty("badges.url", ""))) settings.remove("badges.url");
+                        LinkHealth.newLink();
+                    }
+                    LinkGate.worked(settings, link, System.currentTimeMillis() / 1000);
+                    saveSettings();
+                    unlockPup();
+                } else {
+                    lockPup(a == LinkGate.Answer.DEAD ? LinkGate.Why.DEAD : LinkGate.Why.OFFLINE);
+                    if (a == LinkGate.Answer.DEAD) lockText.setText("<html><div style='width:380px'>Biscuit doesn't know that link "
+                            + "(it may be an old one). Type /pup link again and paste the newest link.</div></html>");
+                }
+            });
+        }, "link-unlock");
+        t.setDaemon(true);
+        t.start();
+    }
+
     // ---------------------------------------------------------------- Biscuit link
 
     /** Once at start: asks anyone without a Biscuit link to get one with /pup link (unless they said not to). */
     private void askForBiscuitLink() {
         if (Boolean.getBoolean("puppy.noAsk")) return;
+        if (LinkGate.locked) return;   // 2.34.80: the lock screen asks for it
         if (biscuitLink() != null) {
             boolean oldHook = false;
             for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
@@ -2853,6 +3036,12 @@ public class WhiteBagNotifier {
             home.revalidate();
             home.repaint();
             if (!LinkHealth.dead()) return;
+            if (!LinkGate.locked) {   // 2.34.80: a link Biscuit turned off locks the pup until a new one is pasted
+                LinkGate.forget(settings);
+                saveSettings();
+                lockPup(LinkGate.Why.DEAD);
+            }
+            if (LinkGate.locked) return;
             log("*whimper* Biscuit isn't taking your link any more (a newer /pup link turns the old one off). "
                     + "Type /pup link in Discord and paste it into Home > Settings.");
             // a popup once each time it stops working (it only changes back after a post gets through or a new link)
@@ -3261,12 +3450,15 @@ public class WhiteBagNotifier {
             tabs.select(lastTab);
             showPage();
         }
+        mainContent = backdrop;
+        // 2.34.80: only with a working /pup link (locks the whole window until there is one)
+        gateAtStart();
         // a fresh install starts with the first-time setup
         boolean firstRun = !"true".equals(settings.getProperty("setup.done")) && settings.getProperty("webhook.url", "").trim().isEmpty();
-        if (firstRun) showSetup();
+        if (firstRun && !LinkGate.locked) showSetup();
         // started by Windows (Start with Windows) or "Start in the tray": straight to the tray, watching
         boolean fromStartup = java.util.Arrays.asList(Updater.launchArgs == null ? new String[0] : Updater.launchArgs).contains("--startup");
-        startedInTray = !firstRun && (fromStartup || "true".equals(settings.getProperty("tray.start"))) && Tray.show(trayHost, trayImage());
+        startedInTray = !firstRun && !LinkGate.locked && (fromStartup || "true".equals(settings.getProperty("tray.start"))) && Tray.show(trayHost, trayImage());
         if (!startedInTray) frame.setVisible(true);
         SingleInstance.ready(this::showWindow); // opening the pup again brings this one to the front
         if (overlay != null) overlay.start();
@@ -3279,7 +3471,7 @@ public class WhiteBagNotifier {
             log("*tilts head* no background.png in " + new File("").getAbsolutePath() + ", so using the plain colour.");
         }
         log("*wags tail* " + AppName.get() + " " + UpdateCheck.VERSION + " is awake!");
-        log("*wags tail* hi! paste your Biscuit link or webhook on Settings (bottom left), send a test post, then press Start watching.");
+        log("*wags tail* hi! press Start watching when you're ready (Settings > Connection check tests your /pup link).");
         packets.packetcapture.PacketProcessor.onBadDeath = () -> log("*tilts head* a death message came in that I couldn't fully read (the game may have changed it). Checking it anyway...");
         packets.packetcapture.PacketProcessor.onBadDeathBytes = (bytes, stoppedAt) -> {
             java.io.File f = DeathBytes.save(bytes, stoppedAt);
@@ -3454,6 +3646,10 @@ public class WhiteBagNotifier {
 
     private void startSniffer() {
         if (processor != null) return;
+        if (LinkGate.locked) {   // 2.34.80: no watching without a working /pup link
+            showWindow();
+            return;
+        }
         saveSettings();
         if (!DiscordWebhook.isValidUrl(urlField.getText().trim())) {
             log("*tilts head* no webhook URL yet, so i'll only bark in here, not in Discord.");

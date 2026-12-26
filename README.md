@@ -18,7 +18,7 @@ She only **reads** the game's network traffic, the same way RealmShark and Tomat
 
 1. Install **Java** (https://www.java.com/download) and **Npcap** (https://npcap.com/#download). If you use Tomato or RealmShark, you already have both.
 2. Download **WhiteBagPuppy.jar** from the [latest release](../../releases/latest) and put it in a plain folder like `C:\WhiteBagPuppy`.
-3. Double-click it. Femcore members: type `/pup link` in the Femcore Discord and press **Paste my link**. Everyone else: paste a Discord webhook URL on Settings.
+3. Double-click it. In the Femcore Discord, type `/pup link`, then paste the link Biscuit gives you and press **Unlock**. The pup only works with a `/pup link` (from 2.34.80).
 4. Press **Start watching**. If you're already in game, change area once so she can sync.
 
 Need more? Every setting has a hint in the app, and [CHANGELOG.md](CHANGELOG.md) lists what changed in each version.
