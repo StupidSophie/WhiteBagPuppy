@@ -108,6 +108,8 @@ public class DpsTracker {
 
         /** 2.34.74: every hit each player landed (guarded or not), for "N% of their hits were guarded". */
         final Map<String, Long> hitCount = new LinkedHashMap<>();
+        /** 2.34.80: each player's damage by what they had on when it landed: name -> kit key -> damage. */
+        final Map<String, Map<String, Long>> kitDamage = new LinkedHashMap<>();
 
         void add(String who, long dmg, long now) {
             fromPackets.merge(who, dmg, Long::sum);
@@ -265,6 +267,41 @@ public class DpsTracker {
         final Map<String, int[]> dyes = new HashMap<>();
         /** Each player's item data (enchantments) per gear slot, by name. */
         final Map<String, String[]> gearData = new HashMap<>();
+        /** 2.34.80: the gear (and item data) behind each kit key in {@link Fight#kitDamage}. */
+        final Map<String, int[]> kitGear = new HashMap<>();
+        final Map<String, String[]> kitData = new HashMap<>();
+
+        /** The key for what this player has on right now (null if not seen yet), remembering the gear behind it. */
+        String kitNow(String who) {
+            int[] g = gear.get(who);
+            if (g == null) return null;
+            String[] d = gearData.get(who);
+            String key = java.util.Arrays.toString(g) + (d == null ? "" : "|" + String.join(",", d));
+            kitGear.putIfAbsent(key, g.clone());
+            if (d != null) kitData.putIfAbsent(key, d.clone());
+            return key;
+        }
+
+        /**
+         * 2.34.80: the kit this player did the most damage with in these fights (null if their gear was never seen),
+         * so a leaderboard shows what did the work, not what they had on at the end.
+         */
+        String bestKit(String who, Iterable<Fight> fights) {
+            Map<String, Long> sum = new HashMap<>();
+            for (Fight f : fights) {
+                Map<String, Long> k = f.kitDamage.get(who);
+                if (k != null) for (Map.Entry<String, Long> e : k.entrySet()) sum.merge(e.getKey(), e.getValue(), Long::sum);
+            }
+            String best = null;
+            long most = 0;
+            for (Map.Entry<String, Long> e : sum.entrySet()) {
+                if (e.getValue() > most) {
+                    most = e.getValue();
+                    best = e.getKey();
+                }
+            }
+            return best;
+        }
         /**
          * Who used a Wine Cellar Incantation or an Oryx rune here ("Inc", "Shield", "Sword", "Helm" -> player), and
          * the ones that opened this place from the run before (the Chamber's inc for the Wine Cellar, the Cellar's runes
@@ -333,7 +370,7 @@ public class DpsTracker {
             if (!any && kind == Kind.OTHER && f.maxHp < BOSS_HP) return null;
             Map<String, Long> by = f.byName();
             Map<String, long[]> guard = f.guardedByName();
-            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs, f.killed));
+            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs, f.killed, java.util.Collections.singletonList(f)));
             b.enemyType = f.enemyType;
             b.map = mapName == null ? "" : mapName;
             b.kind = kind;
@@ -389,7 +426,7 @@ public class DpsTracker {
             }
             if (allTotal > 0) {
                 double secs = Math.max(1, (last - first) / 1000.0);
-                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, Long.MIN_VALUE, Long.MAX_VALUE, false));
+                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, Long.MIN_VALUE, Long.MAX_VALUE, false, fights));
                 whole.kind = Kind.WHOLE_RUN;
                 whole.hasGuard = !allGuard.isEmpty();
                 long[] tk = takenBetween(Long.MIN_VALUE, Long.MAX_VALUE);
@@ -400,7 +437,7 @@ public class DpsTracker {
             return out;
         }
 
-        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, long from, long to, boolean killed) {
+        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, long from, long to, boolean killed, Iterable<Fight> in) {
             List<Row> rows = new ArrayList<>();
             for (Map.Entry<String, Long> e : byName.entrySet()) {
                 if (e.getValue() <= 0) continue;
@@ -425,9 +462,11 @@ public class DpsTracker {
                         r.tex1 = dy[0];
                         r.tex2 = dy[1];
                     }
-                    int[] gr = gear.get(e.getKey());
+                    // 2.34.80: the gear they did the most damage in here; what they had on last if that's not known
+                    String kit = bestKit(e.getKey(), in);
+                    int[] gr = kit != null ? kitGear.get(kit) : gear.get(e.getKey());
                     if (gr != null) r.gear = gr.clone();
-                    String[] gdat = gearData.get(e.getKey());
+                    String[] gdat = kit != null ? kitData.get(kit) : gearData.get(e.getKey());
                     if (gdat != null) r.gearData = gdat.clone();
                     long[] gn = gone.get(e.getKey());
                     // during the fight. After a kill everyone heads for the portal or nexus, so leaving then isn't
@@ -747,6 +786,13 @@ public class DpsTracker {
     private static final packets.data.enums.StatType[] GEAR = {packets.data.enums.StatType.INVENTORY_0_STAT,
             packets.data.enums.StatType.INVENTORY_1_STAT, packets.data.enums.StatType.INVENTORY_2_STAT, packets.data.enums.StatType.INVENTORY_3_STAT};
 
+    /** 2.34.80: damage this player did, filed under what they have on right now. */
+    private void creditKit(Fight f, String who, long dmg) {
+        if (current == null || dmg <= 0) return;
+        String kit = current.kitNow(who);
+        if (kit != null) f.kitDamage.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(kit, dmg, Long::sum);
+    }
+
     /** Notes what a player has equipped, for the leaderboards. */
     private void readGear(int id, StatData[] stats) {
         if (current == null || stats == null) return;
@@ -936,6 +982,7 @@ public class DpsTracker {
         else if (playerNames.containsKey(attacker)) who = playerNames.get(attacker);
         else return; // damage from something that isn't a player (or a pet/minion of one we know): not on the board
         f.add(who, p.damageAmount, now);
+        creditKit(f, who, p.damageAmount);
         if (guarded(p.targetId)) {
             long[] g = f.guarded.computeIfAbsent(who, k -> new long[2]);
             g[0]++;
@@ -957,9 +1004,11 @@ public class DpsTracker {
             int dmg = damageWithDefense(shot[0], shot[1] != 0, d[0], d[1], d[2]);
             f.myCalc += dmg;
             f.myCalcHits++;
+            creditKit(f, YOU, dmg);
             if (guard) f.myGuardCalc += dmg;
             notifyListener();
         }
+        else creditKit(f, YOU, 1);   // a shot that couldn't be worked out still says what you hit with
         f.touch(clock.getAsLong());
         if (p.kill) f.killed = true;
     }
