@@ -58,7 +58,7 @@ final class ShareImage {
         StringBuilder s = new StringBuilder();
         if (where != null && !where.trim().isEmpty()) s.append(where.trim()).append(" · ");
         if (at > 0) s.append(new SimpleDateFormat("d MMM yyyy, h:mm a", Locale.ENGLISH).format(new Date(at))).append(" · ");
-        return s.append("White Bag Puppy ").append(UpdateCheck.VERSION).toString();
+        return s.append("White Bag Puppy ").append(UpdateCheck.name()).toString();
     }
 
     /** Puts the picture on the clipboard, ready to paste into Discord. False if the system wouldn't take it. */

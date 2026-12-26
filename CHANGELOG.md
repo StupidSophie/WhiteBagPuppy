@@ -3,6 +3,12 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## V1
+
+- **New version names:** White Bag Puppy now goes by **V1**, **V2** and so on. (Behind the scenes V1 is 3.1, so pups on 2.34.80 still update to it by themselves.)
+
+- **Fight leaderboards show the gear that did the damage:** the DPS boards and fight history now show the items each player did the most damage in during that fight (or the whole run), not what they happened to have on at the end. Swapping to a utility weapon or a different ability after the boss no longer changes what's shown. Fights saved before V1 keep the gear they were saved with.
+
 ## 2.34.80
 
 - **The pup now needs a /pup link:** White Bag Puppy is for Femcore members, so it opens to a "Pup link needed" screen until you paste a link from **/pup link** in the Femcore Discord. Biscuit checks the link when the pup opens and every few hours. A link Biscuit has turned off (each new /pup link turns the old one off) locks it again until you paste the new one. If Biscuit can't be reached, a link that worked in the last 3 days keeps working.

@@ -2428,10 +2428,10 @@ public class WhiteBagNotifier {
                 pendingUpdate = got;
                 pendingTag = tag;
                 SwingUtilities.invokeLater(() -> {
-                    log("*wags* " + AppName.get() + " " + tag + " is downloaded! It installs by itself next time you close the pup "
+                    log("*wags* " + AppName.get() + " " + UpdateCheck.name(tag) + " is downloaded! It installs by itself next time you close the pup "
                             + "(or press the button at the top of Home to restart onto it now).");
                     if (updateButton != null) {
-                        updateButton.setText(AppName.get() + " " + tag + " is ready! Restart to update");
+                        updateButton.setText(AppName.get() + " " + UpdateCheck.name(tag) + " is ready! Restart to update");
                         updateButton.setEnabled(true);
                         updateButton.setVisible(true);
                         updateButton.revalidate();
@@ -2439,9 +2439,9 @@ public class WhiteBagNotifier {
                 });
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
-                    log("*whimper* couldn't download " + AppName.get() + " " + tag + " by itself: " + ex.getMessage() + ". Press the button at the top of Home to try again.");
+                    log("*whimper* couldn't download " + AppName.get() + " " + UpdateCheck.name(tag) + " by itself: " + ex.getMessage() + ". Press the button at the top of Home to try again.");
                     if (updateButton != null) {
-                        updateButton.setText(AppName.get() + " " + tag + " is out! Update now");
+                        updateButton.setText(AppName.get() + " " + UpdateCheck.name(tag) + " is out! Update now");
                         updateButton.setVisible(true);
                         updateButton.revalidate();
                     }
@@ -2553,10 +2553,10 @@ public class WhiteBagNotifier {
                 downloadInBackground(tag, jar);
                 return;
             }
-            log("*ears perk up* " + AppName.get() + " " + tag + " is out! Press the button at the top of Home to "
+            log("*ears perk up* " + AppName.get() + " " + UpdateCheck.name(tag) + " is out! Press the button at the top of Home to "
                     + (auto ? "update (the pup backs up your files and restarts by itself)." : "get it."));
             if (updateButton != null) {
-                updateButton.setText(auto ? AppName.get() + " " + tag + " is out! Update now" : "A new version is out! Get the update");
+                updateButton.setText(auto ? AppName.get() + " " + UpdateCheck.name(tag) + " is out! Update now" : "A new version is out! Get the update");
                 updateButton.setVisible(true);
                 updateButton.revalidate();
             }
@@ -2564,7 +2564,7 @@ public class WhiteBagNotifier {
         String fake = System.getProperty("whitebag.fakeUpdate"); // for testing the notice
         if (fake != null) found.found(fake, "https://github.com/", System.getProperty("whitebag.fakeUpdateJar"));
         else UpdateCheck.check(repo, found,
-                () -> { if (byHand) SwingUtilities.invokeLater(() -> log("*wags tail* you're on the newest " + AppName.get() + " (" + UpdateCheck.VERSION + ").")); },
+                () -> { if (byHand) SwingUtilities.invokeLater(() -> log("*wags tail* you're on the newest " + AppName.get() + " (" + UpdateCheck.name() + ").")); },
                 problem -> {
                     System.out.println("Update check: " + problem);
                     // say so in the diary, so a stuck update isn't a mystery
@@ -3470,7 +3470,7 @@ public class WhiteBagNotifier {
         } else {
             log("*tilts head* no background.png in " + new File("").getAbsolutePath() + ", so using the plain colour.");
         }
-        log("*wags tail* " + AppName.get() + " " + UpdateCheck.VERSION + " is awake!");
+        log("*wags tail* " + AppName.get() + " " + UpdateCheck.name() + " is awake!");
         log("*wags tail* hi! press Start watching when you're ready (Settings > Connection check tests your /pup link).");
         packets.packetcapture.PacketProcessor.onBadDeath = () -> log("*tilts head* a death message came in that I couldn't fully read (the game may have changed it). Checking it anyway...");
         packets.packetcapture.PacketProcessor.onBadDeathBytes = (bytes, stoppedAt) -> {

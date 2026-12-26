@@ -141,7 +141,7 @@ final class SleekNav extends JComponent {
         g.fill(Pixel.round(22, 22, 26, 26, 7));
         pup(g, 22, 22, 26);
         g.setFont(Cute.font(Font.PLAIN, 11));
-        String v = UpdateCheck.VERSION;
+        String v = UpdateCheck.name();
         int vw = g.getFontMetrics().stringWidth(v);
         g.setFont(Cute.font(Font.BOLD, 14));
         String name = AppName.get();
