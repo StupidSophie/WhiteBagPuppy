@@ -22,10 +22,12 @@ import static whitebag.AboutMe.note;
 final class TotalLootPage extends MoreTabs.Page {
     static final String[] WHEN = {"All time", "Today", "This week", "This month"};
     static final String[] BAGS = {"Any bag", "White", "Red", "Orange", "Gold", "Other"};
-    static final String[] SORT = {"Most first", "Shinies first", "A to Z", "Rarity"};
+    static final String[] SORT = {"Most first", "Shinies first", "A to Z"};
+    /** 2.34.80: only drops of one rarity (by enchantment slots). */
+    static final String[] RARITY = {"Any rarity", "Divine", "Legendary", "Rare", "Uncommon", "No slots"};
 
     private final Predicate<String> mine;
-    private int when = 0, bag = 0, sort = 1;
+    private int when = 0, bag = 0, sort = 1, rarity = 0;
     private final JTextField search = Pixel.field("", 16, "Find an item");
     /** Clicking an item: shows those bags (set by the window: Loot > Bags > History, searched). */
     Consumer<String> showBags = n -> { };
@@ -108,6 +110,24 @@ final class TotalLootPage extends MoreTabs.Page {
      */
     static List<Total> totals(List<LootStats.Entry> bags, long since, int bagFilter, int sortBy, String find,
                               java.util.function.IntFunction<String> names, java.util.function.IntPredicate shiny) {
+        return totals(bags, since, bagFilter, 0, sortBy, find, names, shiny);
+    }
+
+    /** The slot count a rarity filter wants (Divine 4 .. Uncommon 1, No slots 0); -1 for any. */
+    static int slotsFor(int rarityFilter) {
+        return rarityFilter <= 0 || rarityFilter > 5 ? -1 : rarityFilter == 5 ? 0 : 5 - rarityFilter;
+    }
+
+    /** The rarity (slot count) of item k of a bag; 0 if not saved. */
+    static int rarityOf(LootStats.Entry e, int k) {
+        int r = k < e.rarity.size() ? e.rarity.get(k) : 0;
+        return r >= 0 && r <= 4 ? r : 0;
+    }
+
+    /** As above, counting only drops of one rarity (a {@link #RARITY} index; 0 any). */
+    static List<Total> totals(List<LootStats.Entry> bags, long since, int bagFilter, int rarityFilter, int sortBy, String find,
+                              java.util.function.IntFunction<String> names, java.util.function.IntPredicate shiny) {
+        int want = slotsFor(rarityFilter);
         Map<String, Total> by = new LinkedHashMap<>();
         String q = find == null ? "" : find.trim().toLowerCase(Locale.ROOT);
         for (LootStats.Entry e : bags) {
@@ -115,29 +135,21 @@ final class TotalLootPage extends MoreTabs.Page {
             for (int k = 0; k < e.items.size(); k++) {
                 int id = e.items.get(k);
                 if (id <= 0) continue;
+                if (want >= 0 && rarityOf(e, k) != want) continue;
                 String got = names.apply(id);
                 final String name = got == null || got.isEmpty() ? "Item " + id : got;
                 if (!q.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(q)) continue;
                 boolean sh = shiny.test(id);
                 Total t = by.computeIfAbsent(LootBook.norm(name) + (sh ? "*" : ""), key -> new Total(name, id, sh));
                 t.count++;
-                int r = k < e.rarity.size() ? e.rarity.get(k) : 0;
-                t.byRarity[r >= 0 && r <= 4 ? r : 0]++;
+                t.byRarity[rarityOf(e, k)]++;
                 t.first = Math.min(t.first, e.at);
                 t.last = Math.max(t.last, e.at);
             }
         }
         List<Total> out = new ArrayList<>(by.values());
         Comparator<Total> most = (a, b) -> a.count != b.count ? b.count - a.count : a.name.compareToIgnoreCase(b.name);
-        if (sortBy == 3) {
-            // 2.34.80: Divine first, then Legendary, Rare, Uncommon, Common; then how many of that rarity, then most
-            out.sort((a, b) -> {
-                int ra = a.best(), rb = b.best();
-                if (ra != rb) return rb - ra;
-                if (a.byRarity[ra] != b.byRarity[rb]) return b.byRarity[rb] - a.byRarity[ra];
-                return most.compare(a, b);
-            });
-        } else if (sortBy == 2) out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+        if (sortBy == 2) out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         else if (sortBy == 1) out.sort((a, b) -> a.shiny != b.shiny ? (a.shiny ? -1 : 1) : most.compare(a, b));
         else out.sort(most);
         return out;
@@ -148,10 +160,16 @@ final class TotalLootPage extends MoreTabs.Page {
         List<LootStats.Entry> bags = new ArrayList<>();
         for (LootStats.Entry e : LootStats.all()) if (mine == null || mine.test(e.account)) bags.add(e);
         long now = System.currentTimeMillis() / 1000;
-        List<Total> all = totals(bags, since(when, now), bag, sort, search.getText(), id -> ItemInfo.of(id).name, LootBook::isShiny);
+        List<Total> all = totals(bags, since(when, now), bag, rarity, sort, search.getText(), id -> ItemInfo.of(id).name, LootBook::isShiny);
+        int want = slotsFor(rarity);
         int items = 0, shinies = 0, bagCount = 0;
         long from = since(when, now);
-        for (LootStats.Entry e : bags) if (e.at >= from && bagIn(bag, e.type)) bagCount++;
+        for (LootStats.Entry e : bags) {
+            if (e.at < from || !bagIn(bag, e.type)) continue;
+            boolean has = want < 0;
+            for (int k = 0; !has && k < e.items.size(); k++) has = e.items.get(k) > 0 && rarityOf(e, k) == want;
+            if (has) bagCount++;
+        }
         for (Total t : all) {
             items += t.count;
             if (t.shiny) shinies += t.count;
@@ -170,12 +188,18 @@ final class TotalLootPage extends MoreTabs.Page {
             bag = i;
             changed();
         }));
+        JPanel rar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        rar.setOpaque(false);
+        rar.add(new LogTabs.Segments(RARITY, rarity, i -> {
+            rarity = i;
+            changed();
+        }));
         under.add(new LogTabs.Segments(SORT, sort, i -> {
             sort = i;
             changed();
         }));
         under.add(search);
-        for (JPanel row : new JPanel[]{top, under}) {
+        for (JPanel row : new JPanel[]{top, rar, under}) {
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
             list.add(left(row));
             gap(6);
@@ -184,7 +208,7 @@ final class TotalLootPage extends MoreTabs.Page {
         if (all.isEmpty()) {
             list.add(note(bags.isEmpty()
                     ? "Nothing yet. Every bag the pup sees you loot is counted here, with how many of each item you've had."
-                    : search.getText().trim().isEmpty() ? "No bags in this time or bag colour." : "No items with \"" + search.getText().trim() + "\" in them."));
+                    : search.getText().trim().isEmpty() ? rarity > 0 ? "No " + (rarity == 5 ? "items without slots" : RARITY[rarity] + " items") + " in this time or bag colour." : "No bags in this time or bag colour." : "No items with \"" + search.getText().trim() + "\" in them."));
             return;
         }
         list.add(left(new JLabel(String.format(Locale.ROOT, "From %,d bags. Hover an item for when you got it; click it to see those bags.", bagCount)) {{
@@ -193,6 +217,7 @@ final class TotalLootPage extends MoreTabs.Page {
         }}));
         gap(8);
         Grid g = new Grid(all, showBags);
+        g.dots = Math.max(0, want);
         list.add(left(g));
     }
 
@@ -200,6 +225,8 @@ final class TotalLootPage extends MoreTabs.Page {
     static final class Grid extends JComponent {
         static final int W = 58, H = 70, GAP = 6;
         private final List<Total> items;
+        /** 2.34.80: slot dots to draw on every tile (the rarity picked), 0 for none. */
+        int dots;
         private final Map<Integer, BufferedImage> pics = new HashMap<>();
         private int over = -1;
 
@@ -308,9 +335,9 @@ final class TotalLootPage extends MoreTabs.Page {
                     g.fill(Pixel.round(x + 11, y + 6, 36, 36, 8));
                 }
                 if (t.shiny) sparkle(g, x + 9, y + 9);
-                int best = t.best();
+                int best = dots;
                 if (best > 0) {
-                    // 2.34.80: the best rarity you've had it in, as the game's slot dots, top right
+                    // 2.34.80: with a rarity picked, its slot dots, top right (every count on the page is that rarity)
                     Color c = Enchant.values()[best].color;
                     for (int k = 0; k < best; k++) {
                         int px = x + W - 9 - k * 7;

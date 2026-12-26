@@ -9,7 +9,7 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Enchantments in your bags:** hover an item in Loot > Bags to see its enchantments (and empty slots). Bags > History now shows each item's rarity frame and slot dots too, like This session. The pup saves the enchantments with each bag from now on, so bags from before 2.34.80 show their rarity but not which enchantments they had.
 
-- **Rarity sort in Total loot:** a new **Rarity** sort puts Divine first, then Legendary, Rare and Uncommon (then how many). Each item shows the best rarity you've had it in as slot dots, and hovering shows how many of each.
+- **Rarity filter in Total loot:** pick **Divine**, **Legendary**, **Rare**, **Uncommon** or **No slots** to count only drops of that rarity (so "×3" with Divine means 3 Divine drops). Each tile then shows that rarity's slot dots, and hovering any item shows how many of each rarity you've had.
 
 - **A sound when you load into a dungeon:** turn on "Play a sound when you load into a dungeon" in Dungeon callouts. It plays once you're in (not while the loading screen is still up), and works with the call off too. It has its own volume slider there, from silent up to twice as loud as your other sounds. Pick the sound in Alerts > Sounds ("Loading into a dungeon"), or put dungeon.wav in the sounds folder.
 

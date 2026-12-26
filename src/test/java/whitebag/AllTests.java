@@ -1724,12 +1724,22 @@ public final class AllTests {
         expectEq(4, month, "the bag from 40 days ago isn't in this month");
         expectEq(2, TotalLootPage.totals(bags, 0, 0, 0, "doom", names, shiny).size(), "search by name");
         expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
-        java.util.List<TotalLootPage.Total> byRarity = TotalLootPage.totals(bags, 0, 0, 3, "", names, shiny);
-        expectEq("Potion of Life", byRarity.get(0).name, "rarity: the Legendary first");
-        expectEq("Doom Bow", byRarity.get(1).name, "then the Uncommon");
-        expectEq(1, byRarity.get(1).byRarity[1], "one Uncommon bow");
-        expectEq(1, byRarity.get(1).best(), "its best is Uncommon");
-        expectEq(0, byRarity.get(2).best(), "the shiny has no slots");
+        // 2.34.80: the rarity filter counts only drops of that rarity
+        java.util.List<TotalLootPage.Total> leg = TotalLootPage.totals(bags, 0, 0, 2, 0, "", names, shiny);
+        expectEq(1, leg.size(), "Legendary: just the potion");
+        expectEq("Potion of Life", leg.get(0).name, "the Legendary potion");
+        java.util.List<TotalLootPage.Total> unc = TotalLootPage.totals(bags, 0, 0, 4, 0, "", names, shiny);
+        expectEq(1, unc.size(), "Uncommon: just the bow");
+        expectEq(1, unc.get(0).count, "one Uncommon bow, not all three bows");
+        java.util.List<TotalLootPage.Total> none = TotalLootPage.totals(bags, 0, 0, 5, 0, "", names, shiny);
+        int noSlotBows = 0;
+        for (TotalLootPage.Total t : none) if (t.name.equals("Doom Bow")) noSlotBows = t.count;
+        expectEq(2, noSlotBows, "no slots: the other two bows");
+        expectEq(0, TotalLootPage.totals(bags, 0, 0, 1, 0, "", names, shiny).size(), "no Divines");
+        expectEq(3, TotalLootPage.totals(bags, 0, 0, 0, 0, "", names, shiny).size(), "any rarity: everything");
+        expectEq(4, TotalLootPage.slotsFor(1), "Divine is 4 slots");
+        expectEq(0, TotalLootPage.slotsFor(5), "No slots is 0");
+        expectEq(-1, TotalLootPage.slotsFor(0), "any");
         // 2.34.80: the enchantments are saved with the bag and read back
         LootStats.Entry back = LootStats.Entry.parse("100|WHITE|Lost Halls|5,6|me|3,0|-1||-1|-1|12.-1.7;");
         expectEq(2, back.enchants.size(), "two items' slots");
