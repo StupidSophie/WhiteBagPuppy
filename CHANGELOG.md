@@ -11,7 +11,7 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Rarity sort in Total loot:** a new **Rarity** sort puts Divine first, then Legendary, Rare and Uncommon (then how many). Each item shows the best rarity you've had it in as slot dots, and hovering shows how many of each.
 
-- **A sound when you load into a dungeon:** turn on "Play a sound when you load into a dungeon" in Dungeon callouts. It works with the call off too. Pick the sound in Alerts > Sounds ("Loading into a dungeon"), or put dungeon.wav in the sounds folder.
+- **A sound when you load into a dungeon:** turn on "Play a sound when you load into a dungeon" in Dungeon callouts. It plays once you're in (not while the loading screen is still up), and works with the call off too. Pick the sound in Alerts > Sounds ("Loading into a dungeon"), or put dungeon.wav in the sounds folder.
 
 ## 2.34.79
 

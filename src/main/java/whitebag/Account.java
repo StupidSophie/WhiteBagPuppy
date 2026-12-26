@@ -57,7 +57,10 @@ final class Account {
         }
 
         /** 2.34.63: you loaded into a map (for the dungeon callout). */
-        /** 2.34.80: you loaded into a map (once per load; entered can come again for the same dungeon after /server). */
+        /**
+         * 2.34.80: you're in a map you just loaded: called once per load, a moment after its first tick (entered comes
+         * mid-load, and again for the same dungeon after /server).
+         */
         default void loadedIn(Account a, String map) {
         }
 
@@ -180,6 +183,10 @@ final class Account {
     volatile DungeonMods.Here mods;
     /** When the game last ticked (ms), 0 if never. */
     volatile long lastTick;
+    /** 2.34.80: the map you just loaded, until its first tick says you're in (then the dungeon sound plays). */
+    private volatile String pendingLoad;
+    /** How long after that first tick, for the loading screen to clear. */
+    static final int LOADED_DELAY_MS = 600;
 
 
     LogTabs.BagLogPanel bagLog;
@@ -330,6 +337,19 @@ final class Account {
         // the game ticks several times a second while you're in: how the Discord status knows you're playing
         bus.register(packets.PacketType.NEWTICK, p -> {
             lastTick = System.currentTimeMillis();
+            String loaded = pendingLoad;
+            if (loaded != null) {
+                // the first tick in a new map: you're in. A moment more for the loading screen to fade out.
+                pendingLoad = null;
+                javax.swing.Timer t = new javax.swing.Timer(LOADED_DELAY_MS, e -> {
+                    try {
+                        host.loadedIn(this, loaded);
+                    } catch (Throwable ignored) {
+                    }
+                });
+                t.setRepeats(false);
+                t.start();
+            }
             if (lastTick - guildShinyAt >= 3000) {   // guildmates' shiny gear, a few times a minute
                 guildShinyAt = lastTick;
                 try {
@@ -409,10 +429,8 @@ final class Account {
             } catch (Throwable e) {
                 mods = null;
             }
-            try {
-                host.loadedIn(this, BagTracker.cleanName(m.name, m.displayName));
-            } catch (Throwable ignored) {
-            }
+            // 2.34.80: "loaded in" waits for the map's first tick (you're in the world), not this, which comes mid-load
+            pendingLoad = BagTracker.cleanName(m.name, m.displayName);
             try {
                 host.entered(this, BagTracker.cleanName(m.name, m.displayName), server, mods);
             } catch (Throwable e) {
