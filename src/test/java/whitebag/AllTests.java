@@ -26,6 +26,7 @@ public final class AllTests {
         alertSounds();
         totalLoot();
         soundVolume();
+        badgeFixes();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -2441,6 +2442,31 @@ public final class AllTests {
         Squeak.volume = 80;
         expectEq(80, Squeak.loudness(), "other sounds: the main volume");
         Squeak.volume = was;
+    }
+
+
+    /** 2.34.80: badges that couldn't be earned. */
+    static void badgeFixes() {
+        // play is saved in 10-minute pieces: three hours is many pieces joined up
+        java.util.List<History.Play> pieces = new java.util.ArrayList<>();
+        for (int k = 0; k < 18; k++) pieces.add(History.Play.parse((1000 + k * 600) + "|" + (1000 + (k + 1) * 600) + "|me|Wizard"));
+        pieces.add(History.Play.parse("11920|12220|me|Priest"));           // a character change 2 minutes later: same sitting
+        expectEq(3 * 3600L + 420, History.longestSitting(pieces), "pieces join into one sitting, through a character change");
+        java.util.List<History.Play> apart = new java.util.ArrayList<>();
+        apart.add(History.Play.parse("0|3000|me|Wizard"));
+        apart.add(History.Play.parse("10000|12000|me|Wizard"));            // two hours later: a new sitting
+        expectEq(3000L, History.longestSitting(apart), "a long break starts a new sitting");
+        expectEq(0L, History.longestSitting(java.util.Collections.<History.Play>emptyList()), "no play");
+        // Court of Oryx is a walk-through: no run, no badges for it
+        expect(RunLog.isHub("Court of Oryx"), "Court of Oryx isn't a run");
+        boolean court = false;
+        for (Badges.Badge b : EasyBadges.all()) if (b.name.contains("Court of Oryx")) court = true;
+        expect(!court, "no Court of Oryx badges");
+        // the game's names for two dungeons the dungeon list calls something else
+        expectEq(EasyBadges.key("Oryxmania"), EasyBadges.key("Oryx Mania Sanctuary"), "Oryx Mania Sanctuary is Oryxmania");
+        expectEq(EasyBadges.key("Mad God Mayhem"), EasyBadges.key("mgm2 Dungeon"), "mgm2 Dungeon is Mad God Mayhem");
+        expect(LootBook.samePlace("mgm2 Dungeon", "Mad God Mayhem"), "and the collection agrees");
+        expect(!LootBook.samePlace("Snake Pit", "Mad God Mayhem"), "other places don't match");
     }
 
 }

@@ -49,7 +49,7 @@ final class RunLog {
     static final Set<String> HUBS = new HashSet<>(Arrays.asList(
             "nexus", "guild hall", "pet yard", "daily quest room", "daily login room", "cloth bazaar",
             "nexus explanation", "vault explanation", "guild explanation", "kitchen", "exalted kitchen", "random realm",
-            "interregnum daily quest room", ""));
+            "interregnum daily quest room", "court of oryx", ""));   // 2.34.80: Court of Oryx is a few seconds' walk-through
     private static final int MIN_SECONDS = 20;
     private static final String FILE = "runs-log.txt";
     private static List<Run> runs;

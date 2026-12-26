@@ -284,13 +284,25 @@ final class EasyBadges {
     static String key(String name) {
         String k = name == null ? "" : name.toLowerCase(Locale.ROOT).replace("’", "'");
         if (k.startsWith("the ")) k = k.substring(4);
-        return k.replaceAll("[^a-z0-9]+", "");
+        k = k.replaceAll("[^a-z0-9]+", "");
+        // 2.34.80: the game's name for a place where it differs from the dungeon list's
+        String same = SAME_PLACE.get(k);
+        return same != null ? same : k;
+    }
+
+    /** The game's map name (as a key) for dungeons the dungeon list calls something else. */
+    private static final java.util.Map<String, String> SAME_PLACE = new java.util.HashMap<>();
+
+    static {
+        SAME_PLACE.put("oryxmaniasanctuary", "oryxmania");
+        SAME_PLACE.put("mgm2dungeon", "madgodmayhem");
     }
 
     private static void dungeons(List<Badge> out) {
         Set<String> done = new LinkedHashSet<>();
         for (DungeonPage.Dungeon d : DungeonPage.dungeons()) {
             String k = key(d.name);
+            if (RunLog.isHub(d.name)) continue;   // 2.34.80: a place you only walk through has no run or bag badges
             if (k.isEmpty() || !done.add(k)) continue;
             add(out, "e-visit-" + k, "Hello, " + d.name, "Finish a run in " + d.name, "paw", Tier.BRONZE, 1, s -> s.runsIn(k));
             add(out, "e-bag-" + k, "Treats from " + d.name, "Loot a bag in " + d.name, "bone", Tier.BRONZE, 1, s -> s.bagsIn(k));

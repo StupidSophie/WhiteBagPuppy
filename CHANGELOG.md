@@ -9,6 +9,12 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Fixed:** Loot stats "By place" listed a place called "Unknown". Those are bags from places the pup didn't see you go into (it was started, or listening again, partway through a dungeon), so it couldn't tell where they dropped. They're now left out of the table, with a note saying how many there are.
 
+- **Fixed badges:**
+  - **Long Walk, Marathon Pup and No Sleep Pup** (play 3, 6 or 12 hours in one go) could never be earned. The pup saves your play in 10-minute pieces, and these badges looked at one piece at a time. Now the pieces are joined into one sitting (a break of up to 5 minutes, like switching characters, doesn't end it), so the hours you've already played count.
+  - **Court of Oryx** had "Hello", "Treats from" and "Regular" badges, but it's a few seconds' walk-through with nothing to loot. It no longer counts as a dungeon run and its badges are gone.
+  - **Oryxmania and Mad God Mayhem** badges never counted, because the game calls them "Oryx Mania Sanctuary" and "mgm2 Dungeon". Now they match.
+  - **White Out and Snow Globe Trotter** (white bags in 10 or 25 dungeons) counted the realm and your vault as dungeons. Now only dungeons count.
+
 - **Enchantments in your bags:** hover an item in Loot > Bags to see its enchantments (and empty slots). Bags > History now shows each item's rarity frame and slot dots too, like This session. The pup saves the enchantments with each bag from now on, so bags from before 2.34.80 show their rarity but not which enchantments they had.
 
 - **Rarity filter in Total loot:** pick **Divine**, **Legendary**, **Rare**, **Uncommon** or **No slots** to count only drops of that rarity (so "×3" with Divine means 3 Divine drops). Each tile then shows that rarity's slot dots, and hovering any item shows how many of each rarity you've had.

@@ -124,6 +124,26 @@ final class History {
         return Collections.unmodifiableList(new ArrayList<>(play));
     }
 
+    /** A break of up to this long (seconds: character select, a reconnect, a loading screen) doesn't end a sitting. */
+    static final long SITTING_GAP = 5 * 60;
+
+    /** 2.34.80: the longest sitting in seconds: the play pieces joined up when one starts within a few minutes of the last. */
+    static long longestSitting(List<Play> plays) {
+        List<Play> sorted = new ArrayList<>(plays);
+        sorted.sort((a, b) -> Long.compare(a.start, b.start));
+        long best = 0, from = -1, to = -1;
+        for (Play p : sorted) {
+            if (from < 0 || p.start - to > SITTING_GAP) {
+                from = p.start;
+                to = p.end;
+            } else {
+                to = Math.max(to, p.end);
+            }
+            best = Math.max(best, to - from);
+        }
+        return best;
+    }
+
     static synchronized void addPlay(String account, String cls, long startMs, long endMs) {
         if (endMs - startMs < 1000) return;
         play();
