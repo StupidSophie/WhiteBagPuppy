@@ -113,7 +113,7 @@ final class VolumeSlider extends JComponent {
             g.fillRect(x0 + 3, y + 3, fill, BAR_H - 6);
         }
         // knob
-        int kx = x0 + (int) Math.round((x1 - x0) * value / 100.0) - KNOB / 2;
+        int kx = x0 + (int) Math.round((x1 - x0) * value / (double) max) - KNOB / 2;
         Pixel.frame(g, kx, mid - KNOB / 2, KNOB, KNOB, Pixel.SHEET, isFocusOwner() ? Pixel.PINK : Pixel.INK, 2);
         // percent
         g.setFont(Cute.font(Font.BOLD, 13));
