@@ -290,6 +290,9 @@ final class EasyBadges {
         return same != null ? same : k;
     }
 
+    /** 2.34.80: dungeons with no Hello / Treats from / Regular badges (Sophie took Mad God Mayhem's out). */
+    private static final java.util.Set<String> NO_BADGES = new java.util.HashSet<>(java.util.Arrays.asList("madgodmayhem"));
+
     /** The game's map name (as a key) for dungeons the dungeon list calls something else. */
     private static final java.util.Map<String, String> SAME_PLACE = new java.util.HashMap<>();
 
@@ -303,6 +306,7 @@ final class EasyBadges {
         for (DungeonPage.Dungeon d : DungeonPage.dungeons()) {
             String k = key(d.name);
             if (RunLog.isHub(d.name)) continue;   // 2.34.80: a place you only walk through has no run or bag badges
+            if (NO_BADGES.contains(key(d.name))) continue;
             if (k.isEmpty() || !done.add(k)) continue;
             add(out, "e-visit-" + k, "Hello, " + d.name, "Finish a run in " + d.name, "paw", Tier.BRONZE, 1, s -> s.runsIn(k));
             add(out, "e-bag-" + k, "Treats from " + d.name, "Loot a bag in " + d.name, "bone", Tier.BRONZE, 1, s -> s.bagsIn(k));

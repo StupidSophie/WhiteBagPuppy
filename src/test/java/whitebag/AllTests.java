@@ -2468,6 +2468,9 @@ public final class AllTests {
         expectEq(EasyBadges.key("Mad God Mayhem"), EasyBadges.key("mgm2 Dungeon"), "mgm2 Dungeon is Mad God Mayhem");
         expect(LootBook.samePlace("mgm2 Dungeon", "Mad God Mayhem"), "and the collection agrees");
         expect(!LootBook.samePlace("Snake Pit", "Mad God Mayhem"), "other places don't match");
+        boolean mgm = false;
+        for (Badges.Badge b : EasyBadges.all()) if (b.name.contains("Mad God Mayhem")) mgm = true;
+        expect(!mgm, "no Mad God Mayhem badges");
     }
 
 
