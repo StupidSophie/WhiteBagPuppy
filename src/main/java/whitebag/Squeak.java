@@ -43,6 +43,16 @@ final class Squeak {
     static volatile Pack pack = Pack.SQUEAKY;
     /** 0 to 100: how loud every sound is (the volume slider on Home). */
     static volatile int volume = 100;
+    /** 2.34.80: the dungeon sound's own volume, 0 to 200 (% of the main volume). */
+    static volatile int dungeonVolume = 100;
+    /** For one sound: its own volume (% of the main one), while it's started; null for the main volume. */
+    private static final ThreadLocal<Integer> ONE = new ThreadLocal<>();
+
+    /** How loud the sound being started is: the main volume, times its own if it has one (can go past 100). */
+    static int loudness() {
+        Integer own = ONE.get();
+        return own == null ? volume : (int) Math.round(volume * own / 100.0);
+    }
 
     /** The pup's own sounds you can pick for any alert, besides "Pup's own" and your files. */
     static final String[] BUILT_IN = {"Squeak", "Sparkle", "Chime", "Ding", "Bark", "Fanfare", "Howl", "Warning"};
@@ -141,9 +151,14 @@ final class Squeak {
     /** 2.34.80: you loaded into a dungeon: the sound picked in Alerts > Sounds, else sounds/dungeon.wav, else a soft chime. */
     static void playDungeon() {
         if (!enabled) return;
-        if (playChosen("dungeon")) return;
-        if (playFileNamed("dungeon")) return;
-        playAsync(pcm(bell(1047, 0.1), bell(1568, 0.34)), true);
+        ONE.set(dungeonVolume);   // its own volume slider, in Dungeon callouts
+        try {
+            if (playChosen("dungeon")) return;
+            if (playFileNamed("dungeon")) return;
+            playAsync(pcm(bell(1047, 0.1), bell(1568, 0.34)), true);
+        } finally {
+            ONE.remove();
+        }
     }
 
     /** Someone said your name or one of your words in chat: sounds/chat-ping.wav, else a quick two-note ding. */
@@ -349,14 +364,15 @@ final class Squeak {
                 if (e.getType() == javax.sound.sampled.LineEvent.Type.STOP) clip.close();
             });
             clip.open(in);
-            if (volume <= 0) {
+            int vol = loudness();
+            if (vol <= 0) {
                 clip.close();
                 return true;
             }
-            if (volume < 100 && clip.isControlSupported(javax.sound.sampled.FloatControl.Type.MASTER_GAIN)) {
+            if (vol != 100 && clip.isControlSupported(javax.sound.sampled.FloatControl.Type.MASTER_GAIN)) {
                 javax.sound.sampled.FloatControl gain = (javax.sound.sampled.FloatControl) clip.getControl(javax.sound.sampled.FloatControl.Type.MASTER_GAIN);
-                double k = Math.pow(volume / 100.0, 2);
-                gain.setValue((float) Math.max(gain.getMinimum(), 20 * Math.log10(k)));
+                double k = Math.pow(vol / 100.0, 2);
+                gain.setValue((float) Math.min(gain.getMaximum(), Math.max(gain.getMinimum(), 20 * Math.log10(k))));
             }
             clip.start();
             return true;
@@ -737,12 +753,12 @@ final class Squeak {
 
     /** These 16-bit samples at the volume slider's level. */
     static byte[] atVolume(byte[] data, int vol) {
-        if (vol >= 100) return data;
+        if (vol == 100) return data;
         double k = Math.pow(Math.max(0, vol) / 100.0, 2); // feels more even than a straight line
         byte[] out = new byte[data.length];
         for (int i = 0; i + 1 < data.length; i += 2) {
             int v = (short) ((data[i] & 255) | (data[i + 1] << 8));
-            v = (int) Math.round(v * k);
+            v = (int) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(v * k)));   // louder than 100: no wrap-around
             out[i] = (byte) v;
             out[i + 1] = (byte) (v >> 8);
         }
@@ -760,8 +776,9 @@ final class Squeak {
     });
 
     private static void playAsync(byte[] raw, boolean beepIfNoAudio) {
-        if (volume <= 0) return;
-        byte[] data = atVolume(raw, volume);
+        int vol = loudness();
+        if (vol <= 0) return;
+        byte[] data = atVolume(raw, vol);
         PLAYER.execute(() -> {
             for (int attempt = 0; attempt < 2; attempt++) {
                 try {

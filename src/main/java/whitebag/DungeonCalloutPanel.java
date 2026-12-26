@@ -16,6 +16,15 @@ final class DungeonCalloutPanel extends JPanel {
     private static final String EXAMPLE_MAP = "Snake Pit", EXAMPLE_SERVER = "USEast";
     private static final List<String> EXAMPLE_MODS = Arrays.asList("MERCA", "RESILIENT_4", "VIGOROUS_1");
 
+    /** 2.34.80: the dungeon sound's saved volume, 0 to 200 (% of the main volume). */
+    static int savedDungeonVolume(Properties settings) {
+        try {
+            return Math.max(0, Math.min(200, Integer.parseInt(settings.getProperty("dungeon.volume", "100").trim())));
+        } catch (NumberFormatException e) {
+            return 100;
+        }
+    }
+
     DungeonCalloutPanel(Properties settings, Runnable save) {
         this.settings = settings;
         this.save = save;
@@ -35,6 +44,18 @@ final class DungeonCalloutPanel extends JPanel {
         sound.setOpaque(false);
         sound.add(check("Play a sound when you load into a dungeon", "dungeon.sound", false));
         add(row(sound));
+        // 2.34.80: its own volume, from silent to twice as loud as your other sounds (the main volume is on Home)
+        JPanel vol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        vol.setOpaque(false);
+        JLabel volLabel = Pixel.label("Its volume  ");
+        VolumeSlider slider = new VolumeSlider(Squeak.dungeonVolume, 200, v -> Squeak.dungeonVolume = v, v -> {
+            set("dungeon.volume", String.valueOf(v));
+            Squeak.playDungeon();   // a preview
+        });
+        slider.setToolTipText("How loud the dungeon sound is: 100% is the same as your other sounds, up to twice as loud");
+        vol.add(volLabel);
+        vol.add(slider);
+        add(row(vol));
         add(left(Pixel.note("Pick which sound in Alerts > Sounds (\"Loading into a dungeon\"), or add dungeon.wav to the sounds folder.")));
         add(Box.createVerticalStrut(4));
         add(left(Pixel.note("The pup copies the call: paste it in game with Ctrl+V and press Enter yourself.")));

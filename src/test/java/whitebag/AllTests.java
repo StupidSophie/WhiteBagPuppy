@@ -25,6 +25,7 @@ public final class AllTests {
         settingsSearch();
         alertSounds();
         totalLoot();
+        soundVolume();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -2406,6 +2407,27 @@ public final class AllTests {
         } finally {
             names.set(null, previousNames);
         }
+    }
+
+
+    /** 2.34.80: a sound's own volume can go past the main one without wrapping round into noise. */
+    static void soundVolume() {
+        byte[] loud = {(byte) 0x30, (byte) 0x75};   // 30000
+        byte[] up = Squeak.atVolume(loud, 200);
+        expectEq(32767, (int) (short) ((up[0] & 255) | (up[1] << 8)), "twice as loud stops at the top, no wrap-around");
+        byte[] down = Squeak.atVolume(loud, 50);
+        expectEq(7500, (int) (short) ((down[0] & 255) | (down[1] << 8)), "half on the slider is a quarter of the power");
+        expect(Squeak.atVolume(loud, 100) == loud, "100% leaves it alone");
+        java.util.Properties p = new java.util.Properties();
+        expectEq(100, DungeonCalloutPanel.savedDungeonVolume(p), "the dungeon sound starts at 100%");
+        p.setProperty("dungeon.volume", "350");
+        expectEq(200, DungeonCalloutPanel.savedDungeonVolume(p), "no more than 200%");
+        p.setProperty("dungeon.volume", "loud");
+        expectEq(100, DungeonCalloutPanel.savedDungeonVolume(p), "a broken setting goes back to 100%");
+        int was = Squeak.volume;
+        Squeak.volume = 80;
+        expectEq(80, Squeak.loudness(), "other sounds: the main volume");
+        Squeak.volume = was;
     }
 
 }

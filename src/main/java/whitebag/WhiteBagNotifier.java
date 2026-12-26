@@ -3011,6 +3011,7 @@ public class WhiteBagNotifier {
         } catch (NumberFormatException e) {
             Squeak.volume = 100;
         }
+        Squeak.dungeonVolume = DungeonCalloutPanel.savedDungeonVolume(settings);
         soundBox = new Pixel.Check("Squeaks and boops", Squeak.enabled);
         soundBox.addActionListener(e -> { Squeak.enabled = soundBox.isSelected(); saveSettings(); if (Squeak.enabled) Squeak.boop(); });
         JPanel options = new JPanel();
