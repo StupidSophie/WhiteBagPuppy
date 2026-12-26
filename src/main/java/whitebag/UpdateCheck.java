@@ -23,7 +23,24 @@ final class UpdateCheck {
      * This build's version (never shown to users). Bump it for every release, and tag the GitHub release
      * the same: 1.0, 1.1, 1.2...
      */
-    static final String VERSION = "2.34.80.1";
+    static final String VERSION = "3.1";
+
+    /**
+     * What a version is called: from 3.1 on, "V1", "V2" ... (3.1 is V1, 3.2 is V2, a test build 3.1.4 is V1.4). The
+     * tag behind it keeps counting up, so older pups (which compare tags as numbers) still see each one as newer.
+     * Older versions keep their own numbers (2.34.80).
+     */
+    static String name(String v) {
+        String s = v == null ? "" : v.trim();
+        if (s.startsWith("v") || s.startsWith("V")) s = s.substring(1);
+        if (s.startsWith("3.") && s.length() > 2) return "V" + s.substring(2);
+        return s;
+    }
+
+    /** This pup's version, as it's shown ("V1"). */
+    static String name() {
+        return name(VERSION);
+    }
 
     /** The GitHub repository releases come from, as "owner/name". Can be changed in the settings file (update.repo). */
     static final String DEFAULT_REPO = "StupidSophie/WhiteBagPuppy";

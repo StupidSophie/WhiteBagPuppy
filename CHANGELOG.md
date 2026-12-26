@@ -3,9 +3,11 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
-## 2.34.80.1
+## V1
 
-- **Fight leaderboards show the gear that did the damage:** the DPS boards and fight history now show the items each player did the most damage in during that fight (or the whole run), not what they happened to have on at the end. Swapping to a utility weapon or a different ability after the boss no longer changes what's shown. Fights saved before 2.34.80.1 keep the gear they were saved with.
+- **New version names:** White Bag Puppy now goes by **V1**, **V2** and so on. (Behind the scenes V1 is 3.1, so pups on 2.34.80 still update to it by themselves.)
+
+- **Fight leaderboards show the gear that did the damage:** the DPS boards and fight history now show the items each player did the most damage in during that fight (or the whole run), not what they happened to have on at the end. Swapping to a utility weapon or a different ability after the boss no longer changes what's shown. Fights saved before V1 keep the gear they were saved with.
 
 ## 2.34.80
 

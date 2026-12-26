@@ -29,6 +29,7 @@ public final class AllTests {
         badgeFixes();
         linkGate();
         fightKit();
+        versionNames();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -2523,6 +2524,23 @@ public final class AllTests {
         expectEq(swap, run.bestKit("Bob", java.util.Arrays.asList(boss, minion)), "the whole run adds every fight up");
         expectEq(null, run.bestKit("Sue", java.util.Collections.singletonList(boss)), "gear never seen: none (the last seen is used)");
         expectEq(null, run.kitNow("Sue"), "no gear yet: no kit");
+    }
+
+
+    /** V1: shown as V1, V2 ...; the tag underneath still counts up so older pups update to it. */
+    static void versionNames() {
+        expectEq("V1", UpdateCheck.name("3.1"), "3.1 is V1");
+        expectEq("V2", UpdateCheck.name("3.2"), "3.2 is V2");
+        expectEq("V12", UpdateCheck.name("3.12"), "3.12 is V12");
+        expectEq("V1.4", UpdateCheck.name("3.1.4"), "a test build");
+        expectEq("V1", UpdateCheck.name("v3.1"), "with a v in front");
+        expectEq("2.34.80", UpdateCheck.name("2.34.80"), "older versions keep their numbers");
+        expect(UpdateCheck.isNewer("3.1", "2.34.80"), "pups on 2.34.80 see V1 as newer");
+        expect(UpdateCheck.isNewer("3.1", "2.34.80.11"), "and so do the test builds");
+        expect(UpdateCheck.isNewer("3.2", "3.1"), "V2 is newer than V1");
+        expect(UpdateCheck.isNewer("3.10", "3.9"), "V10 is newer than V9");
+        expect(!UpdateCheck.isNewer("3.1", "3.1"), "not newer than itself");
+        expect(UpdateCheck.name().startsWith("V"), "this pup is shown as a V version");
     }
 
 }
