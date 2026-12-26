@@ -7,6 +7,8 @@ Download the latest from [Releases](../../releases/latest).
 
 - **Every place in Loot stats:** "By place" only showed your top 12 places, and "Drop rates" your top 15. Each now has **Show all … places** under it (and **Show fewer** to go back).
 
+- **Fixed:** Loot stats "By place" listed a place called "Unknown". Those are bags from places the pup didn't see you go into (it was started, or listening again, partway through a dungeon), so it couldn't tell where they dropped. They're now left out of the table, with a note saying how many there are.
+
 - **Enchantments in your bags:** hover an item in Loot > Bags to see its enchantments (and empty slots). Bags > History now shows each item's rarity frame and slot dots too, like This session. The pup saves the enchantments with each bag from now on, so bags from before 2.34.80 show their rarity but not which enchantments they had.
 
 - **Rarity filter in Total loot:** pick **Divine**, **Legendary**, **Rare**, **Uncommon** or **No slots** to count only drops of that rarity (so "×3" with Divine means 3 Divine drops). Each tile then shows that rarity's slot dots, and hovering any item shows how many of each rarity you've had.

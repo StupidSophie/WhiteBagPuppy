@@ -260,6 +260,13 @@ final class MoreTabs {
         private boolean allPlaces, allRates;
 
         /** "Show all 37 places" / "Show fewer" under a table that has more places than it shows. */
+        /** 2.34.80: "Not counted here: 100 bags (7 white) from places the pup didn't see you go into ..." */
+        static String unplacedNote(int bags, int whites) {
+            return String.format(Locale.ROOT, "Not in this table: %,d %s%s from places the pup didn't see you go into "
+                    + "(it was started, or listening again, partway through), so it couldn't tell where they dropped.",
+                    bags, bags == 1 ? "bag" : "bags", whites == 0 ? "" : String.format(Locale.ROOT, " (%,d white)", whites));
+        }
+
         private JComponent showAll(int total, boolean showing, Runnable flip) {
             Pixel.Button b = new Pixel.Button(showing ? "Show fewer" : "Show all " + total + " places", false);
             b.addActionListener(e -> {
@@ -371,9 +378,11 @@ final class MoreTabs {
 
             // ---- by dungeon
             Map<String, int[]> byMap = new LinkedHashMap<>(); // {bags, whites}
+            // 2.34.80: bags with no place (the pup didn't see you go in, so it couldn't tell where) aren't a place
+            // called "Unknown": they're left out of the table, with a note saying how many
+            int[] unplaced = new int[2];
             for (LootStats.Entry e : all) {
-                String m = e.map.isEmpty() ? "Unknown" : e.map;
-                int[] n = byMap.computeIfAbsent(m, k -> new int[2]);
+                int[] n = e.map.trim().isEmpty() ? unplaced : byMap.computeIfAbsent(e.map, k -> new int[2]);
                 n[0]++;
                 if (LootStats.colour(e.type) == BagType.WHITE) n[1]++;
             }
@@ -390,6 +399,10 @@ final class MoreTabs {
             }
             list.add(table(mrows));
             if (maps.size() > 12) list.add(showAll(maps.size(), allPlaces, () -> allPlaces = !allPlaces));
+            if (unplaced[0] > 0) {
+                gap(4);
+                list.add(note(unplacedNote(unplaced[0], unplaced[1])));
+            }
 
             // ---- drop rates: white bags per run, from the runs the pup has seen
             List<RunLog.Run> runs = new ArrayList<>();

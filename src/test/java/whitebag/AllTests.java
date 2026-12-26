@@ -1751,6 +1751,9 @@ public final class AllTests {
         expect(old.enchants.isEmpty() && !old.line().contains("|;"), "an old bag has none, and its line doesn't grow");
         expectEq("(empty slot)\n(empty slot)", AboutMe.ItemStrip.enchantLines(java.util.Arrays.asList(-1, -1)), "empty slots");
         expectEq("", AboutMe.ItemStrip.enchantLines(java.util.Collections.<Integer>emptyList()), "no slots: no lines");
+        expectEq("Not in this table: 100 bags (7 white) from places the pup didn't see you go into (it was started, or listening again, partway through), so it couldn't tell where they dropped.",
+                MoreTabs.LootPage.unplacedNote(100, 7), "the no-place note");
+        expect(!MoreTabs.LootPage.unplacedNote(1, 0).contains("white"), "one bag, no whites: no white count");
         expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
     }
