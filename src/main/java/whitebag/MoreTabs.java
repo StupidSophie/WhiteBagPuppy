@@ -81,7 +81,7 @@ final class MoreTabs {
          * window's thread as Swing expects, from what's already in memory. One at a time, with any asked for meanwhile
          * done once after.
          */
-        private void rebuild() {
+        void rebuild() {
             if (building) {
                 again = true;
                 return;
@@ -256,6 +256,23 @@ final class MoreTabs {
     // ================================================================== Loot stats
 
     static class LootPage extends Page {
+        /** 2.34.80: "By place" and "Drop rates" show the top 12 and 15; these show every place. */
+        private boolean allPlaces, allRates;
+
+        /** "Show all 37 places" / "Show fewer" under a table that has more places than it shows. */
+        private JComponent showAll(int total, boolean showing, Runnable flip) {
+            Pixel.Button b = new Pixel.Button(showing ? "Show fewer" : "Show all " + total + " places", false);
+            b.addActionListener(e -> {
+                flip.run();
+                rebuild();
+            });
+            JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 4));
+            p.setOpaque(false);
+            p.add(b);
+            p.setMaximumSize(new Dimension(Integer.MAX_VALUE, p.getPreferredSize().height));
+            return left(p);
+        }
+
         private static final BagType[] COLOURS = {BagType.WHITE, BagType.RED, BagType.ORANGE, BagType.GOLD, BagType.EGG, BagType.BLUE, BagType.CYAN};
         /** Which bags belong to this page's account (null = every bag). */
         private final java.util.function.Predicate<LootStats.Entry> mine;
@@ -367,11 +384,12 @@ final class MoreTabs {
             gap(8);
             List<String[]> mrows = new ArrayList<>();
             mrows.add(new String[]{"Where", "Bags", "White bags"});
-            for (int i = 0; i < Math.min(12, maps.size()); i++) {
+            for (int i = 0; i < (allPlaces ? maps.size() : Math.min(12, maps.size())); i++) {
                 Map.Entry<String, int[]> m = maps.get(i);
                 mrows.add(new String[]{RunLog.label(m.getKey()), String.valueOf(m.getValue()[0]), String.valueOf(m.getValue()[1])});
             }
             list.add(table(mrows));
+            if (maps.size() > 12) list.add(showAll(maps.size(), allPlaces, () -> allPlaces = !allPlaces));
 
             // ---- drop rates: white bags per run, from the runs the pup has seen
             List<RunLog.Run> runs = new ArrayList<>();
@@ -403,7 +421,7 @@ final class MoreTabs {
                 rs.sort((a, b) -> Long.compare(b.getValue()[0], a.getValue()[0]));
                 List<String[]> rr = new ArrayList<>();
                 rr.add(new String[]{"Where", "Runs", "White bags", "1 white per", "Runs since last"});
-                for (int i = 0; i < Math.min(15, rs.size()); i++) {
+                for (int i = 0; i < (allRates ? rs.size() : Math.min(15, rs.size())); i++) {
                     long[] n = rs.get(i).getValue();
                     String per = n[1] == 0 ? "-" : String.format(Locale.ROOT, "%.1f runs", n[0] / (double) n[1]);
                     String sinceLast = !streaks.containsKey(rs.get(i).getKey()) ? "-" // the realm and vault: no dry streak
@@ -411,6 +429,7 @@ final class MoreTabs {
                     rr.add(new String[]{RunLog.label(rs.get(i).getKey()), String.valueOf(n[0]), String.valueOf(n[1]), per, sinceLast});
                 }
                 list.add(table(rr));
+                if (rs.size() > 15) list.add(showAll(rs.size(), allRates, () -> allRates = !allRates));
                 gap(4);
                 list.add(note("Counted since " + when(since * 1000L) + ". White bags count when they drop in that dungeon."));
             }
