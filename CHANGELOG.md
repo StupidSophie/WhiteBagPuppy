@@ -3,13 +3,15 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.81
+
+- **Fight leaderboards show the gear that did the damage:** the DPS boards and fight history now show the items each player did the most damage in during that fight (or the whole run), not what they happened to have on at the end. Swapping to a utility weapon or a different ability after the boss no longer changes what's shown. Fights saved before 2.34.81 keep the gear they were saved with.
+
 ## 2.34.80
 
 - **The pup now needs a /pup link:** White Bag Puppy is for Femcore members, so it opens to a "Pup link needed" screen until you paste a link from **/pup link** in the Femcore Discord. Biscuit checks the link when the pup opens and every few hours. A link Biscuit has turned off (each new /pup link turns the old one off) locks it again until you paste the new one. If Biscuit can't be reached, a link that worked in the last 3 days keeps working.
 
 - **Every place in Loot stats:** "By place" only showed your top 12 places, and "Drop rates" your top 15. Each now has **Show all … places** under it (and **Show fewer** to go back).
-
-- **Fight leaderboards show the gear that did the damage:** the DPS boards and fight history now show the items each player did the most damage in during that fight (or the whole run), not what they happened to have on at the end. Swapping to a utility weapon or a different ability after the boss no longer changes what's shown. Fights saved before 2.34.80 keep the gear they were saved with.
 
 - **Fixed:** Loot stats "By place" listed a place called "Unknown". Those are bags from places the pup didn't see you go into (it was started, or listening again, partway through a dungeon), so it couldn't tell where they dropped. They're now left out of the table, with a note saying how many there are.
 
