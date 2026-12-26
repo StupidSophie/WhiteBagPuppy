@@ -188,6 +188,21 @@ public class BagDrop {
         return out;
     }
 
+    /** 2.34.80: each item's slots in order (an enchantment's number, or -1 for an empty slot); empty if not known. */
+    List<List<Integer>> itemSlots() {
+        List<List<Integer>> out = new ArrayList<>();
+        for (int i = 0; i < SLOTS; i++) if (slots[i] > 0) out.add(slotsOf(uniqueData[i]));
+        for (int i = 0; i < extra.size(); i++) out.add(slotsOf(i < extraData.size() ? extraData.get(i) : null));
+        return out;
+    }
+
+    private static List<Integer> slotsOf(String entry) {
+        List<Integer> sl = Enchant.slots(entry);
+        List<Integer> out = new ArrayList<>();
+        if (sl != null) for (int id : sl) if (id >= -1) out.add(id);
+        return out;
+    }
+
     private static List<Integer> enchantTypes(String entry) {
         List<Integer> sl = Enchant.slots(entry);
         List<Integer> out = new ArrayList<>();

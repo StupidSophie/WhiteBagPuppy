@@ -138,6 +138,14 @@ final class Squeak {
         playAsync(pcm(bell(1318, 0.28), bell(1760, 0.32), silence(0.04), squeakPcm(1.05)), true);
     }
 
+    /** 2.34.80: you loaded into a dungeon: the sound picked in Alerts > Sounds, else sounds/dungeon.wav, else a soft chime. */
+    static void playDungeon() {
+        if (!enabled) return;
+        if (playChosen("dungeon")) return;
+        if (playFileNamed("dungeon")) return;
+        playAsync(pcm(bell(1047, 0.1), bell(1568, 0.34)), true);
+    }
+
     /** Someone said your name or one of your words in chat: sounds/chat-ping.wav, else a quick two-note ding. */
     static void playPing() {
         if (!enabled) return;

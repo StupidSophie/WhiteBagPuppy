@@ -246,7 +246,8 @@ final class LootHistoryPage extends MoreTabs.Page {
             }
             l.setPreferredSize(new Dimension(260, textH));
             row.add(l);
-            if (!e.items.isEmpty()) row.add(new AboutMe.ItemStrip(e.items.subList(0, Math.min(8, e.items.size())), null));
+            // 2.34.80: with each item's rarity frame and slot dots, and its enchantments when you hover it
+            if (!e.items.isEmpty()) row.add(AboutMe.ItemStrip.withEnchants(e.items.subList(0, Math.min(8, e.items.size())), e.rarity, e::slotsOf));
             list.add(left(row));
             gap(6);
         }

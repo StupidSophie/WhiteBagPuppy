@@ -30,6 +30,12 @@ final class DungeonCalloutPanel extends JPanel {
         switches.add(on);
         switches.add(check("Show a pop-up when it's copied", "callout.toast", true));
         add(row(switches));
+        // 2.34.80: a sound as you load into a dungeon (works with the call off too)
+        JPanel sound = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        sound.setOpaque(false);
+        sound.add(check("Play a sound when you load into a dungeon", "dungeon.sound", false));
+        add(row(sound));
+        add(left(Pixel.note("Pick which sound in Alerts > Sounds (\"Loading into a dungeon\"), or add dungeon.wav to the sounds folder.")));
         add(Box.createVerticalStrut(4));
         add(left(Pixel.note("The pup copies the call: paste it in game with Ctrl+V and press Enter yourself.")));
         add(left(Pixel.note("It replaces whatever you had copied, so it's off until you turn it on.")));

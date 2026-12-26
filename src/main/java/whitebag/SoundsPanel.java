@@ -17,6 +17,7 @@ final class SoundsPanel extends JPanel {
     static final Object[][] OTHERS = {
             {"divine", "Divine item", 0}, {"shiny", "Shiny item", 0}, {"chat-ping", "Your name in chat", 0},
             {"danger", "Danger (something that's killed you)", 0},
+            {"dungeon", "Loading into a dungeon", 0},
             {"proc-matrix", "Protective Matrix procs", 0}, {"proc-ready-matrix", "Protective Matrix ready again", 0},
             {"proc-amulet", "Amulet of Restoration procs", 0}, {"proc-ready-amulet", "Amulet of Restoration ready again", 0},
             {"proc-ready-refinery", "Coral Juice Refinery ready again", 0}};

@@ -22,7 +22,7 @@ import static whitebag.AboutMe.note;
 final class TotalLootPage extends MoreTabs.Page {
     static final String[] WHEN = {"All time", "Today", "This week", "This month"};
     static final String[] BAGS = {"Any bag", "White", "Red", "Orange", "Gold", "Other"};
-    static final String[] SORT = {"Most first", "Shinies first", "A to Z"};
+    static final String[] SORT = {"Most first", "Shinies first", "A to Z", "Rarity"};
 
     private final Predicate<String> mine;
     private int when = 0, bag = 0, sort = 1;
@@ -59,6 +59,14 @@ final class TotalLootPage extends MoreTabs.Page {
         final boolean shiny;
         int count;
         long first = Long.MAX_VALUE, last;
+        /** 2.34.80: how many of each rarity (enchantment slots 0-4; 0 also for bags from before rarity was saved). */
+        final int[] byRarity = new int[5];
+
+        /** The best rarity you've had it in (0 none). */
+        int best() {
+            for (int r = 4; r >= 1; r--) if (byRarity[r] > 0) return r;
+            return 0;
+        }
 
         Total(String name, int id, boolean shiny) {
             this.name = name;
@@ -104,21 +112,32 @@ final class TotalLootPage extends MoreTabs.Page {
         String q = find == null ? "" : find.trim().toLowerCase(Locale.ROOT);
         for (LootStats.Entry e : bags) {
             if (e.at < since || !bagIn(bagFilter, e.type)) continue;
-            for (int id : e.items) {
+            for (int k = 0; k < e.items.size(); k++) {
+                int id = e.items.get(k);
                 if (id <= 0) continue;
                 String got = names.apply(id);
                 final String name = got == null || got.isEmpty() ? "Item " + id : got;
                 if (!q.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(q)) continue;
                 boolean sh = shiny.test(id);
-                Total t = by.computeIfAbsent(LootBook.norm(name) + (sh ? "*" : ""), k -> new Total(name, id, sh));
+                Total t = by.computeIfAbsent(LootBook.norm(name) + (sh ? "*" : ""), key -> new Total(name, id, sh));
                 t.count++;
+                int r = k < e.rarity.size() ? e.rarity.get(k) : 0;
+                t.byRarity[r >= 0 && r <= 4 ? r : 0]++;
                 t.first = Math.min(t.first, e.at);
                 t.last = Math.max(t.last, e.at);
             }
         }
         List<Total> out = new ArrayList<>(by.values());
         Comparator<Total> most = (a, b) -> a.count != b.count ? b.count - a.count : a.name.compareToIgnoreCase(b.name);
-        if (sortBy == 2) out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+        if (sortBy == 3) {
+            // 2.34.80: Divine first, then Legendary, Rare, Uncommon, Common; then how many of that rarity, then most
+            out.sort((a, b) -> {
+                int ra = a.best(), rb = b.best();
+                if (ra != rb) return rb - ra;
+                if (a.byRarity[ra] != b.byRarity[rb]) return b.byRarity[rb] - a.byRarity[ra];
+                return most.compare(a, b);
+            });
+        } else if (sortBy == 2) out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         else if (sortBy == 1) out.sort((a, b) -> a.shiny != b.shiny ? (a.shiny ? -1 : 1) : most.compare(a, b));
         else out.sort(most);
         return out;
@@ -245,8 +264,13 @@ final class TotalLootPage extends MoreTabs.Page {
             SimpleDateFormat d = new SimpleDateFormat("d MMM yyyy", Locale.ROOT);
             String when = t.count == 1 ? "on " + d.format(new Date(t.last * 1000L))
                     : "first " + d.format(new Date(t.first * 1000L)) + ", last " + d.format(new Date(t.last * 1000L));
+            StringBuilder rar = new StringBuilder();
+            for (int r = 4; r >= 1; r--) {
+                if (t.byRarity[r] == 0) continue;
+                rar.append(rar.length() == 0 ? "<br>" : ", ").append(String.format(Locale.ROOT, "%,d ", t.byRarity[r])).append(Enchant.values()[r].label);
+            }
             return "<html><b>" + esc(t.name) + "</b>" + (t.shiny ? " \u2728" : "") + "<br>" + String.format(Locale.ROOT, "%,d", t.count)
-                    + (t.count == 1 ? " drop, " : " drops, ") + when + "</html>";
+                    + (t.count == 1 ? " drop, " : " drops, ") + when + rar + "</html>";
         }
 
         @Override
@@ -284,6 +308,18 @@ final class TotalLootPage extends MoreTabs.Page {
                     g.fill(Pixel.round(x + 11, y + 6, 36, 36, 8));
                 }
                 if (t.shiny) sparkle(g, x + 9, y + 9);
+                int best = t.best();
+                if (best > 0) {
+                    // 2.34.80: the best rarity you've had it in, as the game's slot dots, top right
+                    Color c = Enchant.values()[best].color;
+                    for (int k = 0; k < best; k++) {
+                        int px = x + W - 9 - k * 7;
+                        g.setColor(Theme.WHITE);
+                        g.fillRect(px, y + 4, 6, 6);
+                        g.setColor(c);
+                        g.fillRect(px + 1, y + 5, 4, 4);
+                    }
+                }
                 String n = count(t.count);
                 g.setFont(Cute.font(Font.BOLD, 12));
                 FontMetrics f = g.getFontMetrics();

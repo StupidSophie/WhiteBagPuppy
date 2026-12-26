@@ -1704,6 +1704,7 @@ public final class AllTests {
                 e.at = d[1] == 3 ? now - 40 * 86400L : now - 3600;
                 e.type = d[1] == 2 ? BagType.RED : BagType.WHITE;
                 e.items.add(d[0] == 3 ? 30 : d[0] == 2 ? 20 : (bags.size() % 2 == 0 ? 10 : 11));   // 10 and 11: two ids, one item
+                e.rarity.add(d[0] == 3 ? 3 : d[1] == 2 ? 1 : 0);   // the potion Legendary, the red bow Uncommon
                 bags.add(e);
             } catch (Exception ex) {
                 throw new RuntimeException(ex);
@@ -1722,6 +1723,23 @@ public final class AllTests {
         expectEq(4, month, "the bag from 40 days ago isn't in this month");
         expectEq(2, TotalLootPage.totals(bags, 0, 0, 0, "doom", names, shiny).size(), "search by name");
         expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
+        java.util.List<TotalLootPage.Total> byRarity = TotalLootPage.totals(bags, 0, 0, 3, "", names, shiny);
+        expectEq("Potion of Life", byRarity.get(0).name, "rarity: the Legendary first");
+        expectEq("Doom Bow", byRarity.get(1).name, "then the Uncommon");
+        expectEq(1, byRarity.get(1).byRarity[1], "one Uncommon bow");
+        expectEq(1, byRarity.get(1).best(), "its best is Uncommon");
+        expectEq(0, byRarity.get(2).best(), "the shiny has no slots");
+        // 2.34.80: the enchantments are saved with the bag and read back
+        LootStats.Entry back = LootStats.Entry.parse("100|WHITE|Lost Halls|5,6|me|3,0|-1||-1|-1|12.-1.7;");
+        expectEq(2, back.enchants.size(), "two items' slots");
+        expectEq(java.util.Arrays.asList(12, -1, 7), back.slotsOf(0), "the first item's slots, an empty one in the middle");
+        expectEq(0, back.slotsOf(1).size(), "the second has none");
+        expectEq(0, back.slotsOf(5).size(), "past the end: none");
+        expect(back.line().endsWith("|12.-1.7;"), "written back the same: " + back.line());
+        LootStats.Entry old = LootStats.Entry.parse("100|WHITE|Lost Halls|5|me|0|-1||-1|-1");
+        expect(old.enchants.isEmpty() && !old.line().contains("|;"), "an old bag has none, and its line doesn't grow");
+        expectEq("(empty slot)\n(empty slot)", AboutMe.ItemStrip.enchantLines(java.util.Arrays.asList(-1, -1)), "empty slots");
+        expectEq("", AboutMe.ItemStrip.enchantLines(java.util.Collections.<Integer>emptyList()), "no slots: no lines");
         expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
     }

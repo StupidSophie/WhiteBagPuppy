@@ -57,6 +57,10 @@ final class Account {
         }
 
         /** 2.34.63: you loaded into a map (for the dungeon callout). */
+        /** 2.34.80: you loaded into a map (once per load; entered can come again for the same dungeon after /server). */
+        default void loadedIn(Account a, String map) {
+        }
+
         default void entered(Account a, String map, String server, DungeonMods.Here mods) {
         }
 
@@ -404,6 +408,10 @@ final class Account {
                 if (!here.isEmpty()) host.log(prefix() + "*sniff sniff* " + here.map + " mods: " + here.diary());
             } catch (Throwable e) {
                 mods = null;
+            }
+            try {
+                host.loadedIn(this, BagTracker.cleanName(m.name, m.displayName));
+            } catch (Throwable ignored) {
             }
             try {
                 host.entered(this, BagTracker.cleanName(m.name, m.displayName), server, mods);

@@ -360,6 +360,10 @@ public class WhiteBagNotifier {
             postContestTotal(true);
             refreshContest();
         }
+        @Override public void loadedIn(Account a, String map) {
+            // 2.34.80: a sound as you load into a dungeon
+            if (RunLog.isDungeon(map) && "true".equals(settings.getProperty("dungeon.sound", "false"))) Squeak.playDungeon();
+        }
         @Override public void entered(Account a, String map, String server, DungeonMods.Here mods) {
             if (!"true".equals(settings.getProperty("callout.on", "false")) || !RunLog.isDungeon(map)) return;
             String text = DungeonCallout.build(settings, map, server, mods);
