@@ -3,6 +3,27 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## 2.34.80
+
+- **The pup now needs a /pup link:** White Bag Puppy is for Femcore members, so it opens to a "Pup link needed" screen until you paste a link from **/pup link** in the Femcore Discord. Biscuit checks the link when the pup opens and every few hours. A link Biscuit has turned off (each new /pup link turns the old one off) locks it again until you paste the new one. If Biscuit can't be reached, a link that worked in the last 3 days keeps working.
+
+- **Every place in Loot stats:** "By place" only showed your top 12 places, and "Drop rates" your top 15. Each now has **Show all … places** under it (and **Show fewer** to go back).
+
+- **Fixed:** Loot stats "By place" listed a place called "Unknown". Those are bags from places the pup didn't see you go into (it was started, or listening again, partway through a dungeon), so it couldn't tell where they dropped. They're now left out of the table, with a note saying how many there are.
+
+- **Fixed badges:**
+  - **Long Walk, Marathon Pup and No Sleep Pup** (play 3, 6 or 12 hours in one go) could never be earned. The pup saves your play in 10-minute pieces, and these badges looked at one piece at a time. Now the pieces are joined into one sitting (a break of up to 5 minutes, like switching characters, doesn't end it), so the hours you've already played count.
+  - **Court of Oryx** had "Hello", "Treats from" and "Regular" badges, but it's a few seconds' walk-through with nothing to loot. It no longer counts as a dungeon run and its badges are gone.
+  - **Oryxmania** badges never counted, because the game calls it "Oryx Mania Sanctuary". Now they match.
+  - **Mad God Mayhem** badges are gone.
+  - **White Out and Snow Globe Trotter** (white bags in 10 or 25 dungeons) counted the realm and your vault as dungeons. Now only dungeons count.
+
+- **Enchantments in your bags:** hover an item in Loot > Bags to see its enchantments (and empty slots). Bags > History now shows each item's rarity frame and slot dots too, like This session. The pup saves the enchantments with each bag from now on, so bags from before 2.34.80 show their rarity but not which enchantments they had.
+
+- **Rarity filter in Total loot:** pick **Divine**, **Legendary**, **Rare**, **Uncommon** or **No slots** to count only drops of that rarity (so "×3" with Divine means 3 Divine drops). Each tile then shows that rarity's slot dots, and hovering any item shows how many of each rarity you've had.
+
+- **A sound when you load into a dungeon:** turn on "Play a sound when you load into a dungeon" in Dungeon callouts. It plays once you're in (not while the loading screen is still up), and works with the call off too. It has its own volume slider there, from silent up to twice as loud as your other sounds. Pick the sound in Alerts > Sounds ("Loading into a dungeon"), or put dungeon.wav in the sounds folder.
+
 ## 2.34.79
 
 - **Fixed:** the dungeon callout could name the wrong server (like USMW2 while you were on USWest4). The pup knows each server by its Nexus's address, but 2.34.78 also used that list for dungeons, and dungeons run on shared machines: one hosted on USMidWest2's machine made it say USMW2. Now only the Nexus is looked up, and the realms and dungeons you go to from it keep its server.

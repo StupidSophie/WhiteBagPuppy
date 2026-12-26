@@ -16,6 +16,15 @@ final class DungeonCalloutPanel extends JPanel {
     private static final String EXAMPLE_MAP = "Snake Pit", EXAMPLE_SERVER = "USEast";
     private static final List<String> EXAMPLE_MODS = Arrays.asList("MERCA", "RESILIENT_4", "VIGOROUS_1");
 
+    /** 2.34.80: the dungeon sound's saved volume, 0 to 200 (% of the main volume). */
+    static int savedDungeonVolume(Properties settings) {
+        try {
+            return Math.max(0, Math.min(200, Integer.parseInt(settings.getProperty("dungeon.volume", "100").trim())));
+        } catch (NumberFormatException e) {
+            return 100;
+        }
+    }
+
     DungeonCalloutPanel(Properties settings, Runnable save) {
         this.settings = settings;
         this.save = save;
@@ -28,8 +37,30 @@ final class DungeonCalloutPanel extends JPanel {
         JPanel switches = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         switches.setOpaque(false);
         switches.add(on);
-        switches.add(check("Show a pop-up when it's copied", "callout.toast", true));
         add(row(switches));
+        // 2.34.80: one switch a line (side by side, the pop-up one was cut off in a narrow window)
+        JPanel toast = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        toast.setOpaque(false);
+        toast.add(check("Show a pop-up when it's copied", "callout.toast", true));
+        add(row(toast));
+        // 2.34.80: a sound as you load into a dungeon (works with the call off too)
+        JPanel sound = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        sound.setOpaque(false);
+        sound.add(check("Play a sound when you load into a dungeon", "dungeon.sound", false));
+        add(row(sound));
+        // 2.34.80: its own volume, from silent to twice as loud as your other sounds (the main volume is on Home)
+        JPanel vol = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        vol.setOpaque(false);
+        JLabel volLabel = Pixel.label("Its volume  ");
+        VolumeSlider slider = new VolumeSlider(Squeak.dungeonVolume, 200, v -> Squeak.dungeonVolume = v, v -> {
+            set("dungeon.volume", String.valueOf(v));
+            Squeak.playDungeon();   // a preview
+        });
+        slider.setToolTipText("How loud the dungeon sound is: 100% is the same as your other sounds, up to twice as loud");
+        vol.add(volLabel);
+        vol.add(slider);
+        add(row(vol));
+        add(left(Pixel.note("Pick the sound in Alerts > Sounds, or add dungeon.wav to the sounds folder.")));
         add(Box.createVerticalStrut(4));
         add(left(Pixel.note("The pup copies the call: paste it in game with Ctrl+V and press Enter yourself.")));
         add(left(Pixel.note("It replaces whatever you had copied, so it's off until you turn it on.")));

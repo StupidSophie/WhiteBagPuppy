@@ -265,8 +265,13 @@ final class LogTabs {
             int i = boxAt(e.getPoint());
             if (i < 0 || i >= items.size()) return null;
             ItemInfo it = items.get(i);
+            // 2.34.80: the enchantments themselves, one a line
+            List<List<Integer>> slots = drop.itemSlots();
+            String ench = i < slots.size() ? AboutMe.ItemStrip.enchantLines(slots.get(i)) : "";
             return "<html><b>" + it.name.replace("<", "&lt;") + "</b>" + (it.rarity.isEmpty() ? "" : " (" + it.rarity + ")")
-                    + (it.enchant != Enchant.NONE ? " &middot; " + it.enchant.label : "") + "<br><i>" + RealmEye.HINT + "</i></html>";
+                    + (it.enchant != Enchant.NONE ? " &middot; " + it.enchant.label : "")
+                    + (ench.isEmpty() ? "" : "<br>" + ench.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>"))
+                    + "<br><i>" + RealmEye.HINT + "</i></html>";
         }
 
         BagRow(BagDrop drop, boolean unused) {

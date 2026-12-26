@@ -25,6 +25,9 @@ public final class AllTests {
         settingsSearch();
         alertSounds();
         totalLoot();
+        soundVolume();
+        badgeFixes();
+        linkGate();
         everythingIncluded();
         dungeonCallout();
         alienEvents();
@@ -1704,6 +1707,7 @@ public final class AllTests {
                 e.at = d[1] == 3 ? now - 40 * 86400L : now - 3600;
                 e.type = d[1] == 2 ? BagType.RED : BagType.WHITE;
                 e.items.add(d[0] == 3 ? 30 : d[0] == 2 ? 20 : (bags.size() % 2 == 0 ? 10 : 11));   // 10 and 11: two ids, one item
+                e.rarity.add(d[0] == 3 ? 3 : d[1] == 2 ? 1 : 0);   // the potion Legendary, the red bow Uncommon
                 bags.add(e);
             } catch (Exception ex) {
                 throw new RuntimeException(ex);
@@ -1722,6 +1726,36 @@ public final class AllTests {
         expectEq(4, month, "the bag from 40 days ago isn't in this month");
         expectEq(2, TotalLootPage.totals(bags, 0, 0, 0, "doom", names, shiny).size(), "search by name");
         expectEq("Doom Bow", TotalLootPage.totals(bags, 0, 0, 2, "", names, shiny).get(0).name, "A to Z");
+        // 2.34.80: the rarity filter counts only drops of that rarity
+        java.util.List<TotalLootPage.Total> leg = TotalLootPage.totals(bags, 0, 0, 2, 0, "", names, shiny);
+        expectEq(1, leg.size(), "Legendary: just the potion");
+        expectEq("Potion of Life", leg.get(0).name, "the Legendary potion");
+        java.util.List<TotalLootPage.Total> unc = TotalLootPage.totals(bags, 0, 0, 4, 0, "", names, shiny);
+        expectEq(1, unc.size(), "Uncommon: just the bow");
+        expectEq(1, unc.get(0).count, "one Uncommon bow, not all three bows");
+        java.util.List<TotalLootPage.Total> none = TotalLootPage.totals(bags, 0, 0, 5, 0, "", names, shiny);
+        int noSlotBows = 0;
+        for (TotalLootPage.Total t : none) if (t.name.equals("Doom Bow")) noSlotBows = t.count;
+        expectEq(2, noSlotBows, "no slots: the other two bows");
+        expectEq(0, TotalLootPage.totals(bags, 0, 0, 1, 0, "", names, shiny).size(), "no Divines");
+        expectEq(3, TotalLootPage.totals(bags, 0, 0, 0, 0, "", names, shiny).size(), "any rarity: everything");
+        expectEq(4, TotalLootPage.slotsFor(1), "Divine is 4 slots");
+        expectEq(0, TotalLootPage.slotsFor(5), "No slots is 0");
+        expectEq(-1, TotalLootPage.slotsFor(0), "any");
+        // 2.34.80: the enchantments are saved with the bag and read back
+        LootStats.Entry back = LootStats.Entry.parse("100|WHITE|Lost Halls|5,6|me|3,0|-1||-1|-1|12.-1.7;");
+        expectEq(2, back.enchants.size(), "two items' slots");
+        expectEq(java.util.Arrays.asList(12, -1, 7), back.slotsOf(0), "the first item's slots, an empty one in the middle");
+        expectEq(0, back.slotsOf(1).size(), "the second has none");
+        expectEq(0, back.slotsOf(5).size(), "past the end: none");
+        expect(back.line().endsWith("|12.-1.7;"), "written back the same: " + back.line());
+        LootStats.Entry old = LootStats.Entry.parse("100|WHITE|Lost Halls|5|me|0|-1||-1|-1");
+        expect(old.enchants.isEmpty() && !old.line().contains("|;"), "an old bag has none, and its line doesn't grow");
+        expectEq("(empty slot)\n(empty slot)", AboutMe.ItemStrip.enchantLines(java.util.Arrays.asList(-1, -1)), "empty slots");
+        expectEq("", AboutMe.ItemStrip.enchantLines(java.util.Collections.<Integer>emptyList()), "no slots: no lines");
+        expectEq("Not in this table: 100 bags (7 white) from places the pup didn't see you go into (it was started, or listening again, partway through), so it couldn't tell where they dropped.",
+                MoreTabs.LootPage.unplacedNote(100, 7), "the no-place note");
+        expect(!MoreTabs.LootPage.unplacedNote(1, 0).contains("white"), "one bag, no whites: no white count");
         expectEq("\u00D758", TotalLootPage.Grid.count(58), "x58");
         expectEq("\u00D71.2k", TotalLootPage.Grid.count(1234), "x1.2k");
     }
@@ -2388,6 +2422,83 @@ public final class AllTests {
         } finally {
             names.set(null, previousNames);
         }
+    }
+
+
+    /** 2.34.80: a sound's own volume can go past the main one without wrapping round into noise. */
+    static void soundVolume() {
+        byte[] loud = {(byte) 0x30, (byte) 0x75};   // 30000
+        byte[] up = Squeak.atVolume(loud, 200);
+        expectEq(32767, (int) (short) ((up[0] & 255) | (up[1] << 8)), "twice as loud stops at the top, no wrap-around");
+        byte[] down = Squeak.atVolume(loud, 50);
+        expectEq(7500, (int) (short) ((down[0] & 255) | (down[1] << 8)), "half on the slider is a quarter of the power");
+        expect(Squeak.atVolume(loud, 100) == loud, "100% leaves it alone");
+        java.util.Properties p = new java.util.Properties();
+        expectEq(100, DungeonCalloutPanel.savedDungeonVolume(p), "the dungeon sound starts at 100%");
+        p.setProperty("dungeon.volume", "350");
+        expectEq(200, DungeonCalloutPanel.savedDungeonVolume(p), "no more than 200%");
+        p.setProperty("dungeon.volume", "loud");
+        expectEq(100, DungeonCalloutPanel.savedDungeonVolume(p), "a broken setting goes back to 100%");
+        int was = Squeak.volume;
+        Squeak.volume = 80;
+        expectEq(80, Squeak.loudness(), "other sounds: the main volume");
+        Squeak.volume = was;
+    }
+
+
+    /** 2.34.80: badges that couldn't be earned. */
+    static void badgeFixes() {
+        // play is saved in 10-minute pieces: three hours is many pieces joined up
+        java.util.List<History.Play> pieces = new java.util.ArrayList<>();
+        for (int k = 0; k < 18; k++) pieces.add(History.Play.parse((1000 + k * 600) + "|" + (1000 + (k + 1) * 600) + "|me|Wizard"));
+        pieces.add(History.Play.parse("11920|12220|me|Priest"));           // a character change 2 minutes later: same sitting
+        expectEq(3 * 3600L + 420, History.longestSitting(pieces), "pieces join into one sitting, through a character change");
+        java.util.List<History.Play> apart = new java.util.ArrayList<>();
+        apart.add(History.Play.parse("0|3000|me|Wizard"));
+        apart.add(History.Play.parse("10000|12000|me|Wizard"));            // two hours later: a new sitting
+        expectEq(3000L, History.longestSitting(apart), "a long break starts a new sitting");
+        expectEq(0L, History.longestSitting(java.util.Collections.<History.Play>emptyList()), "no play");
+        // Court of Oryx is a walk-through: no run, no badges for it
+        expect(RunLog.isHub("Court of Oryx"), "Court of Oryx isn't a run");
+        boolean court = false;
+        for (Badges.Badge b : EasyBadges.all()) if (b.name.contains("Court of Oryx")) court = true;
+        expect(!court, "no Court of Oryx badges");
+        // the game's names for two dungeons the dungeon list calls something else
+        expectEq(EasyBadges.key("Oryxmania"), EasyBadges.key("Oryx Mania Sanctuary"), "Oryx Mania Sanctuary is Oryxmania");
+        expectEq(EasyBadges.key("Mad God Mayhem"), EasyBadges.key("mgm2 Dungeon"), "mgm2 Dungeon is Mad God Mayhem");
+        expect(LootBook.samePlace("mgm2 Dungeon", "Mad God Mayhem"), "and the collection agrees");
+        expect(!LootBook.samePlace("Snake Pit", "Mad God Mayhem"), "other places don't match");
+        boolean mgm = false;
+        for (Badges.Badge b : EasyBadges.all()) if (b.name.contains("Mad God Mayhem")) mgm = true;
+        expect(!mgm, "no Mad God Mayhem badges");
+    }
+
+
+    /** 2.34.80: the pup only works with a /pup link Biscuit knows. */
+    static void linkGate() {
+        String link = "https://femcore.gay/pup/post?code=WBP-test";
+        expectEq(LinkGate.Answer.OK, LinkGate.of(200), "200: the link is on");
+        expectEq(LinkGate.Answer.DEAD, LinkGate.of(403), "403: turned off");
+        expectEq(LinkGate.Answer.DEAD, LinkGate.of(401), "401: turned off");
+        expectEq(LinkGate.Answer.NO_ANSWER, LinkGate.of(-1), "no connection says nothing");
+        expectEq(LinkGate.Answer.NO_ANSWER, LinkGate.of(429), "too many checks says nothing");
+        expectEq(LinkGate.Answer.NO_ANSWER, LinkGate.of(502), "Biscuit down says nothing");
+        expectEq(LinkGate.Why.NONE, LinkGate.decide(null, LinkGate.Answer.OK, true), "no link: locked");
+        expectEq(null, LinkGate.decide(link, LinkGate.Answer.OK, false), "a working link: open");
+        expectEq(LinkGate.Why.DEAD, LinkGate.decide(link, LinkGate.Answer.DEAD, true), "turned off: locked, even if it worked lately");
+        expectEq(null, LinkGate.decide(link, LinkGate.Answer.NO_ANSWER, true), "Biscuit can't be reached, worked lately: open");
+        expectEq(LinkGate.Why.OFFLINE, LinkGate.decide(link, LinkGate.Answer.NO_ANSWER, false), "can't be reached, never worked: locked");
+        java.util.Properties p = new java.util.Properties();
+        long now = 2_000_000_000L;
+        expect(!LinkGate.recentlyOk(p, link, now), "never checked: not recently ok");
+        LinkGate.worked(p, link, now);
+        expect(LinkGate.recentlyOk(p, link, now + 2 * 86400), "two days later: still ok");
+        expect(!LinkGate.recentlyOk(p, link, now + 4 * 86400), "four days later: too long ago");
+        expect(!LinkGate.recentlyOk(p, link + "x", now), "only for the link that worked");
+        expect(!p.getProperty("link.okFor").contains("WBP"), "the saved mark isn't the link itself");
+        LinkGate.forget(p);
+        expect(!LinkGate.recentlyOk(p, link, now), "a turned-off link is forgotten");
+        expect(LinkGate.message(LinkGate.Why.NONE).contains("/pup link"), "the lock says how to get a link");
     }
 
 }

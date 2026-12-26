@@ -1258,6 +1258,33 @@ final class AboutMe {
         /** Tooltip lines for each item's enchantments (optional). */
         String[] enchantText;
 
+        /**
+         * 2.34.80: a strip with each item's rarity and enchantments (Loot > Bags > History). rarity is the slot count
+         * (0-4) per item and slots each item's enchantments (-1 empty); either can be shorter, for older bags.
+         */
+        static ItemStrip withEnchants(List<Integer> ids, List<Integer> rarity, java.util.function.IntFunction<List<Integer>> slots) {
+            ItemStrip s = new ItemStrip(ids, null);
+            s.enchants = new Enchant[ids.size()];
+            s.enchantText = new String[ids.size()];
+            for (int i = 0; i < ids.size(); i++) {
+                int r = i < rarity.size() ? rarity.get(i) : 0;
+                s.enchants[i] = r >= 1 && r <= 4 ? Enchant.values()[r] : Enchant.NONE;
+                s.enchantText[i] = enchantLines(slots.apply(i));
+            }
+            return s;
+        }
+
+        /** "Life Boost III\n(empty slot)" for an item's slots; "" if it has none or they weren't saved. */
+        static String enchantLines(List<Integer> slots) {
+            if (slots == null || slots.isEmpty()) return "";
+            StringBuilder t = new StringBuilder();
+            for (int id : slots) {
+                if (t.length() > 0) t.append("\n");
+                t.append(id < 0 ? "(empty slot)" : EnchantNames.line(id));
+            }
+            return t.toString();
+        }
+
         ItemStrip(List<Integer> ids, boolean[] have) {
             this.ids = ids;
             this.have = have;
