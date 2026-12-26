@@ -34,7 +34,12 @@ jobs:
             echo "::error::UpdateCheck.VERSION ($v) doesn't match the tag ($TAG). Fix one, then run this workflow again."
             exit 1
           fi
-          grep -q "^## ${TAG#v}$" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## ${TAG#v}' section (Biscuit reads it)."; exit 1; }
+          # from 3.1 on a version is called V1, V2... (3.1 is V1): its changelog section can be "## V1" or "## 3.1"
+          t="${TAG#v}"
+          name="$t"
+          case "$t" in 3.?*) name="V${t#3.}" ;; esac
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          grep -qx "## $t" CHANGELOG.md || grep -qx "## $name" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## $name' (or '## $t') section (Biscuit reads it)."; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -45,7 +50,7 @@ jobs:
       - name: Build and test
         run: ./run-tests.sh
       - name: Build the exe
-        run: installer/build-exe.sh "$PWD/build/WhiteBagPuppy.jar" "$PWD/build" "${TAG#v}"   # full paths (older build-exe.sh needs them)
+        run: installer/build-exe.sh "$PWD/build/WhiteBagPuppy.jar" "$PWD/build" "$NAME"   # full paths (older build-exe.sh needs them)
       - name: Attach to the release
         # the exe goes up as WhiteBagPuppy.exe (GitHub would turn the spaces in "White Bag Puppy.exe" into dots)
         run: |
