@@ -1,7 +1,8 @@
-# Rust Puppy (White Bag Puppy in Rust)
+# Rust Puppy
 
-The pup is being rewritten in Rust to make it faster, smaller and lighter on memory. This is the first part: the
-game-traffic core, and a small program that uses it to log bags.
+White Bag Puppy rewritten in Rust: the same pup (it watches Realm of the Mad God's traffic, posts your bags, runs the
+UPE contest and keeps your logs), faster to start, smaller and lighter on memory. It shares its settings and every
+log file with the Java pup, so you can switch between them, or run both (only one posts: see below).
 
 | Crate | What it does |
 |---|---|
@@ -12,7 +13,7 @@ game-traffic core, and a small program that uses it to log bags.
 | `wbp-upe` | The UPE contest: one character's run, scoring UT and ST drops (dismantling tier, modification, shiny, dungeon and Neo bonuses, reskins, class checks), Forge crafts and upgrades, in the same run file as the Java pup (`upe-contest.txt`), repairs of older runs included; and what a run does with each bag, craft, upgrade and death. |
 | `wbp-post` | Posts: the message for a loot bag (Discord's webhook format, which Biscuit takes too), the link rules (Biscuit links, `&kind=`, Biscuit's moves), the pictures (the items' card, the bag and its icon, with sprites from the game files), and sending: one retry, Discord's "slow down", and an outbox for when Biscuit is restarting. |
 | `wbp-app` | The engine the window and the logger share: captured frames in, what happened out as events (areas, characters, bags with their items, upgrades, deaths, the UPE), with posting on its own thread and the game files read in the background. |
-| `wbp-gui` | The window (`rust-puppy`), in egui with the Java pup's Plushie look: Nunito and Fredoka from the pup's jar, the colours from `Pixel.java` (dark mode and the five main colours too), the sidebar, the pixel pup (in the month's hat), and the pages: Home (the bags to sniff for, the pup's card, the diary), Loot, UPE and Settings. |
+| `wbp-gui` | Rust Puppy's window (`rust-puppy`), in egui with the Java pup's looks (Plushie, Midnight, Mono, Glass; dark mode and the main colours), every page, the overlays, the tray and the updater. |
 | `wbp-sniff` | Logs the area you enter, your character, every loot bag with its items by name and rarity, UPE upgrades and deaths, for each game account. It can also record a session or replay one. |
 
 ## The Java version is the reference
@@ -67,6 +68,13 @@ armours and unknown ids. With `WBP_GAME_XML` set to the Java pup's `assets/xml`,
 `wbp-sniff --items list.txt --compare-xml <pup folder>/assets/xml` checks on a real PC that the Unity reader gives
 the same XML files as the Java extracted, and the same item list.
 
+## And the rest
+
+Also compared with the Java's own output: the collection book (`LootBook`), badges (all 675, counted from made-up
+logs), dry streaks, recaps (46 daily and weekly posts) and the friends leaderboard's numbers, the dungeon
+completions read from characters' stats (`RealmCharacterStats`, 67 strings), the pixel pup's 259 outfits, the
+looks' colours, and Copy debug info's hiding of links and ids.
+
 ## Recordings are safe to share
 
 The first packet of every game connection (HELLO) carries the account's login token. `--record` holds a new
@@ -94,46 +102,48 @@ escaped in two parts (`\uD83D` alone) reads as U+FFFD, as Rust's text can't hold
 
 ## The window
 
-`rust-puppy` opens the window. It shares `whitebag-notifier.properties` with the Java pup (the folder it's
-started in, or `--settings <file>`), so the bags you sniff for, the rarity filter, the links, dark mode, the main
-colour, "Start watching when the app opens" and the last page all carry over both ways. It reads the UPE run from the
-same settings and `upe-contest.txt`, and runs the contest itself once **Post from this pup** is on: the UPE page has
-contest mode, "Contest only", the UPE link, "Use the character I'm on now" (asking first before it resets a run with
-points) and "Post my contest total". The engine keeps the contest's settings in the window's shared settings (it
-reports the `contest.*` keys it changes, and the window saves them), so the window is the only one writing the file.
-
-Bags, deaths and UPE posts find their way as the Java's `postUrl`: the `/pup` link in any box (bags, deaths, badges,
-UPE) wins, with `&kind=` naming Biscuit's channel (bags go to your loot channels), unless `biscuit.preferWebhooks`
-is on. It doesn't post until **Post from this pup** is on (Settings; `rust.posting=true`), so it and the Java pup don't both
-post the same bags while both are around. Changing where or what it posts restarts watching, as the engine takes its
-posting settings when it starts.
+`rust-puppy` opens the window. It shares `whitebag-notifier.properties` with the Java pup (the folder it's started
+in, or `--settings <file>`), and writes every file beside it in the Java pup's formats, so either pup reads the
+other's.
 
 ```
 cargo run --release -p wbp-gui                                   # the window (Npcap on Windows; run as administrator)
 cargo run --release -p wbp-gui -- --replay play.pcap             # show a recording instead
 cargo run --release -p wbp-gui -- --page loot --screenshot a.png # a picture of a page once it has settled, then close
+cargo run --release -p wbp-gui -- --startup                      # straight to the tray, watching (Start with Windows)
 ```
 
-Fights, Me and Chat sit in the sidebar in the Java's order. **Fights** has the DPS boards of each run (a banner with
-the team's numbers, a podium for the top three with their gear, every player's damage, share, DPS and damage taken,
-Oryx 3's guarded hits, who used the incantation and runes), History (`fights-log.txt`, searchable, each fight opens
-into its board) and Boss Kills (`dps-log.txt`). **Me** has This character (stats against the class's caps, gear,
-inventory) and All characters (`character-items.txt`, and the Graveyard from `deaths.txt`). **Chat** has the chat
-(filtered and searchable) and Players (your party, who left or died near you, everyone in view with their gear).
-Settings has the Java pup's built-in backgrounds (Plain, Paw prints, Hearts, Stars, Clouds, Gingham, Confetti,
-Sunset and Glow, in the app's own colours so they follow dark mode), saved as `background.preset`. Your own picture is
-`background.png` beside the settings (PNG, JPEG, BMP or GIF), behind the whole window with the cards see-through over it
-(`background.fit`, `background.position`, `card.opacity`, all on Settings). The app icon is picked there too (`app.icon`: the Java's twelve, the badge
-ones opening with their badges from `badges.txt`), and changes the window's and taskbar's icon at once;
-`rust-puppy.exe` itself carries the installer's pup (`installer/pup.ico`). Those files are written beside the settings in the Java pup's formats, so both pups share them. Not ported yet:
-Boss Kills' realm-event merging, Close calls and the last hits before a death.
+- **Home:** the bags to sniff for and their sounds, the pup's card (start watching, the mini overlay), the diary.
+  A fresh install opens on the first-time setup (Npcap, the Biscuit link, bags, start).
+- **Loot:** this session's bags and History, Stats (colours, dry streaks, drop rates, best drops), the Collection
+  (items, shinies, dungeons, holidays, quest chests; shareable to Discord), the Item finder and Total loot.
+- **Fights:** DPS boards per run, History, Boss Kills, the DPS calculator and the Shatters puzzle solver.
+- **Me:** Characters (this one and all, the graveyard), the Tinkerer's quests, Fame and Fame Bonuses (dungeon
+  completions read from the game), the Vault, and Badges, Titles and the Wardrobe.
+- **Chat:** the chat, trades and players. **Alerts:** enchant alerts, the dungeon callout, realm events.
+  **UPE:** the contest.
+- **Settings:** Discord links, the look, proc cooldowns, recaps and the friends leaderboard, This app (updates,
+  closing to the tray, Start with Windows, backups) and Something not working? (the Connection check and Copy debug
+  info).
+- **Overlays:** the proc cooldowns and the mini overlay (run timer, live DPS, last white, dry streak, fame per hour,
+  quests, next badge), each its own always-on-top window.
 
-`wbp-core` holds their logic: `dps` (the Java's `DpsTracker`: your damage rolled shot by shot with the map's dice,
-checked against the Java's own `Rng`), `roster` (`PlayersTracker`), `chat` (`ChatLog`), `characters` and
-`fightlog` (the files), with scenario tests in `tests/dps.rs` and `tests/roster.rs`. Weapons' projectiles come from
-the game files (`wbp-items`).
+### With the Java pup
 
-`--screenshot` runs fine headless (`xvfb-run`), which is how the look was checked against the Java pup's.
+Both pups can run at once. Only the one with **Post from this pup** on (`rust.posting=true` for this one) posts,
+and only that one writes the logs that count things (loot, runs, fights, fame, play time, trades, badges, quest
+chests, dungeon completions), sends recaps and the leaderboard, and unlocks badges, so nothing is posted or counted
+twice. Files that only keep the latest state (characters, the vault, names, owned items) are written by both.
+
+### Updates and releases
+
+Rust Puppy checks GitHub a minute after it opens and every 6 hours for a release tagged `rust-<version>` with
+`rust-puppy.exe` on it, newer than its own (`wbp-gui`'s Cargo version). **Update now** (Settings > This app) backs up,
+downloads, checks the SHA-256 GitHub lists, swaps the exe and reopens. Releases are made by hand with the
+`rust-release` workflow (it checks the version, tests, builds and publishes a pre-release that's never "latest", so the
+Java pup's own check doesn't see it).
+
+`--screenshot` runs fine headless (`xvfb-run`), which is how the looks were checked against the Java pup's.
 
 ## Changes from the Java version
 
@@ -169,9 +179,8 @@ and posts.
 GitHub Actions runs the tests on Linux and Windows, and builds `wbp-sniff.exe` and the window's
 `rust-puppy.exe` (the `wbp-sniff-windows` and `rust-puppy-windows` artifacts).
 
-## What's next
+## Not ported yet
 
-1. The rest of the Java's pages (Loot's stats and collection, Me's quests, fame, vault and badges, Chat's trades, events
-   and realms), with recaps.
-2. The UPE page's mini window, undo and test post.
-3. The pup's sounds, the tray, and starting with Windows.
+- The mini overlay's Shinies, Loot boosts, Dust and Guild pats rows, and its flash when a white bag drops.
+- Boss Kills' realm-event merging, and Close calls (the last hits before a death).
+- The Connection check's PC memory line, and moving badges from one account to another.

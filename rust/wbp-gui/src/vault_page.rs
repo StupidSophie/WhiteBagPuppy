@@ -171,7 +171,17 @@ fn places(
 pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
     let files = app.files.clone();
-    let (store, chars) = load(app);
+    // read again when a file changes (a vault visit, a character seen), or every few seconds
+    let mut cache = std::mem::take(&mut app.ui_state.vault_cache);
+    let key = app.state.here().map(|w| w.key.clone()).unwrap_or_default();
+    let got = cache.get(
+        app.state.files_version,
+        &key,
+        std::time::Duration::from_secs(5),
+        || load(app),
+    );
+    app.ui_state.vault_cache = cache;
+    let (store, chars) = (&got.0, &got.1);
     let st = &mut app.ui_state;
     // the side, the search boxes and the kinds
     ui.horizontal_wrapped(|ui| {
@@ -207,7 +217,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let dq = st.vault_dungeon.trim().to_lowercase();
     let dq_shown = st.vault_dungeon.trim().to_string();
     let q_shown = st.vault_search.trim().to_string();
-    let all = places(&store, &chars, seasonal, &files);
+    let all = places(store, chars, seasonal, &files);
     let w = ui.available_width();
     let g = files.get();
     let item_db = g.map(|g| &g.items);

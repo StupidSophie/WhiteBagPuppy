@@ -1,7 +1,8 @@
 name: rust
 
 # The Rust rewrite (rust/): tests on Linux, including reading thousands of packets with both the Rust code and the
-# pup's Java parser and comparing; and a Windows build of wbp-sniff with its tests run there too.
+# pup's Java parser and comparing; and on Windows the lint (the tray and other Windows-only code), the tests, and
+# the builds of wbp-sniff and Rust Puppy.
 on:
   pull_request:
     paths: ["rust/**", ".github/workflows/rust.yml", "lib/**"]
@@ -35,6 +36,7 @@ jobs:
       - name: Test and build
         working-directory: rust
         run: |
+          cargo clippy --release --all-targets -- -D warnings
           cargo test --release
           cargo build --release -p wbp-sniff -p wbp-gui
       - uses: actions/upload-artifact@v4

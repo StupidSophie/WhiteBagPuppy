@@ -126,6 +126,14 @@ pub struct UiState {
     pub chars_sub: usize,
     pub fame_sub: usize,
     pub badges_sub: usize,
+    /// pages' data read from the files, kept until a file changes
+    pub titles_cache: crate::cache::Cached<crate::titles_page::TitlesData>,
+    pub vault_cache: crate::cache::Cached<(wbp_app::vault::Store, Vec<wbp_core::characters::Char>)>,
+    pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
+    pub overlay_dry: crate::cache::Cached<String>,
+    pub backups_cache: crate::cache::Cached<Vec<std::path::PathBuf>>,
+    pub puzzle_events: crate::cache::Cached<Vec<(String, String)>>,
+    pub unlocked_cache: crate::cache::Cached<Vec<String>>,
     /// a newer Rust Puppy, and the checks for one
     pub updates: crate::updater::Updates,
     /// the mini overlay has been put on screen (its place is saved after it's moved)
@@ -1828,7 +1836,13 @@ fn icon_picker(app: &mut PupApp, ui: &mut egui::Ui) {
     );
     ui.add_space(4.0);
     let chosen = Icon::of(app.settings.get("app.icon"));
-    let badges = unlocked(&crate::live::data_dir(&app.settings));
+    let dir = crate::live::data_dir(&app.settings);
+    let badges = app.ui_state.unlocked_cache.get(
+        app.state.files_version,
+        "",
+        std::time::Duration::from_secs(5),
+        || unlocked(&dir),
+    );
     let month = chrono::Datelike::month(&chrono::Local::now());
     let mut picked = None;
     ui.horizontal_wrapped(|ui| {

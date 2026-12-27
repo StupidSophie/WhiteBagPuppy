@@ -9,47 +9,70 @@ use crate::theme::rgb;
 use crate::widgets;
 use wbp_app::titles::{self, Info};
 
+/// The page's data, as last read.
+pub struct TitlesData {
+    all: Vec<Info>,
+    first: std::collections::HashMap<i32, i64>,
+    wearing: String,
+}
+
 pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
     let files = app.files.clone();
     let w = ui.available_width();
-    let all: Vec<Info> = files
-        .get()
-        .map(|g| titles::all(&g.items))
-        .unwrap_or_default();
     let dir = crate::live::data_dir(&app.settings);
     let key = app.state.here().map(|w| w.key.clone()).unwrap_or_default();
-    // first time each title was worn by this account (titles-worn.txt: account|title hex|seconds)
-    let mut first: std::collections::HashMap<i32, i64> = std::collections::HashMap::new();
-    for l in std::fs::read_to_string(dir.join("titles-worn.txt"))
-        .unwrap_or_default()
-        .lines()
-    {
-        let f: Vec<&str> = l.trim().split('|').collect();
-        if f.len() < 3 || !(key.is_empty() || f[0] == key) {
-            continue;
-        }
-        let Ok(id) = i32::from_str_radix(&f[1].to_lowercase(), 16) else {
-            continue;
-        };
-        let at = f.get(2).and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
-        let e = first.entry(id).or_insert(at);
-        if at > 0 && (*e == 0 || at < *e) {
-            *e = at;
-        }
-    }
+    let v = app.state.files_version;
+    let have_files = files.get().is_some();
+    // the titles, when each was first worn and what's worn now: read again when a file changes, or every few seconds
+    let data = app.ui_state.titles_cache.get(
+        v,
+        &format!("{key}|{have_files}"),
+        std::time::Duration::from_secs(5),
+        || {
+            let all: Vec<Info> = files
+                .get()
+                .map(|g| titles::all(&g.items))
+                .unwrap_or_default();
+            // first time each title was worn by this account (titles-worn.txt: account|title hex|seconds)
+            let mut first: std::collections::HashMap<i32, i64> = std::collections::HashMap::new();
+            for l in std::fs::read_to_string(dir.join("titles-worn.txt"))
+                .unwrap_or_default()
+                .lines()
+            {
+                let f: Vec<&str> = l.trim().split('|').collect();
+                if f.len() < 3 || !(key.is_empty() || f[0] == key) {
+                    continue;
+                }
+                let Ok(id) = i32::from_str_radix(&f[1].to_lowercase(), 16) else {
+                    continue;
+                };
+                let at = f.get(2).and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
+                let e = first.entry(id).or_insert(at);
+                if at > 0 && (*e == 0 || at < *e) {
+                    *e = at;
+                }
+            }
+            // what you're wearing now: names.txt's codes for this account
+            let wearing = wbp_core::history::read_names(&dir.join("names.txt"))
+                .into_iter()
+                .find(|(a, _, _)| *a == key)
+                .and_then(|(_, n, c)| {
+                    files
+                        .get()
+                        .map(|g| titles::titled(&wbp_core::history::clean_name(&n), &c, &g.items))
+                })
+                .unwrap_or_default();
+            TitlesData {
+                all,
+                first,
+                wearing,
+            }
+        },
+    );
+    let (all, first, wearing) = (&data.all, &data.first, data.wearing.clone());
     let mine: std::collections::HashSet<i32> = first.keys().copied().collect();
     let got = all.iter().filter(|t| mine.contains(&t.id)).count();
-    // what you're wearing now: names.txt's codes for this account
-    let wearing = wbp_core::history::read_names(&dir.join("names.txt"))
-        .into_iter()
-        .find(|(a, _, _)| *a == key)
-        .and_then(|(_, n, c)| {
-            files
-                .get()
-                .map(|g| titles::titled(&wbp_core::history::clean_name(&n), &c, &g.items))
-        })
-        .unwrap_or_default();
     widgets::card(ui, &pal, w, true, |ui| {
         ui.horizontal(|ui| {
             widgets::card_title(ui, &pal, &mut app.pics, "heart", "Titles");

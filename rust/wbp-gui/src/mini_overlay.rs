@@ -312,7 +312,17 @@ fn rows(app: &mut PupApp) -> Vec<(String, String, bool)> {
                     ),
                 }
             }
-            "dry" => dry(app, &map),
+            "dry" => {
+                let mut c = std::mem::take(&mut app.ui_state.overlay_dry);
+                let s = c.get(
+                    app.state.files_version,
+                    &map,
+                    std::time::Duration::from_secs(10),
+                    || dry(app, &map),
+                );
+                app.ui_state.overlay_dry = c;
+                (*s).clone()
+            }
             "fame" => match app
                 .state
                 .fame
@@ -366,7 +376,31 @@ fn rows(app: &mut PupApp) -> Vec<(String, String, bool)> {
                 _ => "None here".into(),
             },
             "quests" => {
-                for (l, v) in quests(app) {
+                // what you carry is part of the key: picking an item up ticks it off straight away
+                let carried: Vec<i32> = app
+                    .state
+                    .me
+                    .get(&app.state.playing)
+                    .map(|(_, t)| {
+                        (12u8..=19)
+                            .chain(131..=146)
+                            .filter_map(|s| t.int(s))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let key = format!(
+                    "{}|{carried:?}",
+                    app.state.here().map(|w| w.key.clone()).unwrap_or_default()
+                );
+                let mut c = std::mem::take(&mut app.ui_state.overlay_quests);
+                let q = c.get(
+                    app.state.files_version,
+                    &key,
+                    std::time::Duration::from_secs(5),
+                    || quests(app),
+                );
+                app.ui_state.overlay_quests = c;
+                for (l, v) in q.iter().cloned() {
                     out.push((l, v, false));
                 }
                 continue;

@@ -105,7 +105,13 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let w = ui.available_width();
     let files = app.files.clone();
     let k = key(app);
-    let events = wbp_app::badges::read_events(&events_file(app));
+    let ev = events_file(app);
+    let events = app.ui_state.puzzle_events.get(
+        app.state.files_version,
+        "",
+        std::time::Duration::from_secs(5),
+        || wbp_app::badges::read_events(&ev),
+    );
     let mut practice_done: Option<bool> = None;
     widgets::card(ui, &pal, w, true, |ui| {
         let p = &mut app.ui_state.puzzle;
@@ -353,6 +359,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             wbp_app::badges::note(&f, &k, "practice-perfect", now);
         }
         app.ui_state.badges = None;
+        app.state.files_version += 1; // the puzzle log counts it straight away
     }
 }
 

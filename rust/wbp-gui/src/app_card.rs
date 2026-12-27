@@ -11,12 +11,20 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let w = ui.available_width();
     let dir = crate::live::data_dir(&app.settings);
     let mut said: Option<String> = None;
+    let mut made_one = false;
     let mut restore: Option<std::path::PathBuf> = None;
     let mut weekly = app.settings.get_or("backup.weekly", "true") != "false";
     let weekly_was = weekly;
     let mut startup = crate::startup::is_on();
     let startup_was = startup;
     let close_now = app.settings.get_or("close.action", "ask").to_string();
+    // the backups folder, looked at every few seconds (and after a backup)
+    let list = app.ui_state.backups_cache.get(
+        app.state.files_version,
+        "",
+        std::time::Duration::from_secs(3),
+        || wbp_app::backup::all(&dir),
+    );
     let updates = std::mem::take(&mut app.ui_state.updates);
     let (mut do_update, mut check_now) = (false, false);
     let mut close_to: Option<&str> = None;
@@ -118,6 +126,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if widgets::chips(ui, &pal, &["Back up now"], 1).is_some() {
+                made_one = true;
                 said = Some(match wbp_app::backup::backup_now(&dir, "") {
                     Ok(b) => format!(
                         "*buries a bone* backup saved: backups/{}",
@@ -134,11 +143,10 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         });
         ui.add_space(6.0);
         widgets::switch(ui, &pal, &mut weekly, "Back up by itself once a week");
-        let list = wbp_app::backup::all(&dir);
         if !list.is_empty() {
             ui.add_space(8.0);
             widgets::hint(ui, &pal, "Restoring backs up what's there now first, then closes the pup: open it again to load the restored files.");
-            for b in list {
+            for b in list.iter() {
                 let name = b
                     .file_name()
                     .unwrap_or_default()
@@ -192,6 +200,9 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             Ok(_) => std::process::exit(0),
             Err(e) => said = Some(format!("*whimper* couldn't restore that backup: {e}. Your files were backed up first (see the backups folder).")),
         }
+    }
+    if made_one {
+        app.state.files_version += 1; // the list shows it straight away
     }
     if let Some(s) = said {
         app.note(s);

@@ -365,7 +365,13 @@ fn heading(ui: &mut egui::Ui, pal: &crate::theme::Palette, title: &str, extra: O
 pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
     let w = ui.available_width();
-    let unlocked = crate::app_icon::unlocked(&crate::live::data_dir(&app.settings));
+    let dir = crate::live::data_dir(&app.settings);
+    let unlocked = app.ui_state.unlocked_cache.get(
+        app.state.files_version,
+        "",
+        std::time::Duration::from_secs(5),
+        || crate::app_icon::unlocked(&dir),
+    );
     let wear: Wear = app.pics.wear.clone();
     let month = chrono::Datelike::month(&chrono::Local::now());
     let hat_now = wear.hat_for(month);
