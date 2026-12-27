@@ -519,6 +519,23 @@ impl PupApp {
                 self.state.apply(Msg::Event(wbp_app::Event::Note(note)));
             }
         }
+        // the game files were read: anything new since last time (Java `NewItems`), into the diary and new-items.txt
+        if let Msg::Event(wbp_app::Event::GameFiles { .. }) = &m {
+            if let (None, Some(g)) = (&self.replay, self.files.get()) {
+                let dir = crate::live::data_dir(&self.settings);
+                let ids_file = dir.join(wbp_app::new_items::IDS_FILE);
+                let before = wbp_app::new_items::read_ids(&ids_file);
+                let fresh = wbp_app::new_items::since(&before, &g.items);
+                // only the pup keeping the logs adds to new-items.txt (the Java pup writes its own otherwise)
+                let file =
+                    crate::live::keeps_logs(&self.settings).then(|| dir.join("new-items.txt"));
+                let line = wbp_app::new_items::report(&fresh, file.as_deref());
+                wbp_app::new_items::write_ids(&ids_file, &g.items.item_ids());
+                if let Some(l) = line {
+                    self.state.apply(Msg::Event(wbp_app::Event::Note(l)));
+                }
+            }
+        }
         // you nearly died (Java's `closeCall`)
         if let Msg::Event(wbp_app::Event::CloseCall { account, call: c }) = &m {
             let line =

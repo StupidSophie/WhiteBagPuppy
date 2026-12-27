@@ -15,6 +15,7 @@ pub mod fame_dungeons;
 pub mod gate;
 pub mod info;
 pub mod leaderboard;
+pub mod new_items;
 pub mod online;
 pub mod presence;
 pub mod quests;
