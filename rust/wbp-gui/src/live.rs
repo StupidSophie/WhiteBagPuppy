@@ -36,6 +36,8 @@ pub enum Cmd {
     Settings(Box<(Option<PostConfig>, Option<UpeConfig>)>),
     /// New enchant alerts.
     Alerts(wbp_app::Alerts),
+    /// Whether this pup keeps the counting logs (it does the posting).
+    KeepLogs(bool),
 }
 
 /// The enchant alerts from the shared settings ("enchant.alerts", "enchant.discord"), and the realm events.
@@ -74,6 +76,12 @@ pub fn merge_upe(s: &mut Settings, changed: &std::collections::BTreeMap<String, 
 }
 
 /// The folder the Java pup keeps its files in: the one the settings are in.
+/// This pup keeps the counting logs when it does the posting, as with the UPE: running both pups never counts a
+/// bag, a run or an hour twice.
+pub fn keeps_logs(s: &Settings) -> bool {
+    s.flag("rust.posting", false)
+}
+
 pub fn data_dir(s: &Settings) -> PathBuf {
     match s.path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
@@ -170,6 +178,7 @@ pub fn start(
     let data_dir = data_dir(settings);
     let events = wbp_core::realm_events::EventList::load(&data_dir.join("events.properties"));
     let _ = cmd_tx.send(Cmd::Alerts(alerts(settings, &events))); // the first thing the engine reads
+    let _ = cmd_tx.send(Cmd::KeepLogs(keeps_logs(settings)));
     std::thread::Builder::new()
         .name("engine".into())
         .spawn(move || {
@@ -198,6 +207,7 @@ fn command(engine: &mut Engine, c: Cmd) {
             engine.reconfigure(posting, upe);
         }
         Cmd::Alerts(a) => engine.set_alerts(a),
+        Cmd::KeepLogs(on) => engine.keep_logs(on),
     }
 }
 

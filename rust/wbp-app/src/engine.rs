@@ -95,6 +95,9 @@ struct Pup {
     bags: BagTracker,
     /// the map you're in and when you came in (wall ms), for runs-log.txt
     visit: Option<(String, i64)>,
+    /// fame per visit and play time (fame-log.txt, play-log.txt), and the name last put in names.txt
+    history: wbp_core::history::Tracker,
+    named: String,
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -172,6 +175,8 @@ impl Pup {
             here: None,
             pending_load: None,
             visit: None,
+            history: wbp_core::history::Tracker::new(),
+            named: String::new(),
         };
         let files = files.clone();
         p.players.is_player =
@@ -245,6 +250,11 @@ pub struct Engine {
     last_account: usize,
     /// where the files the Java pup keeps are written (fights, characters, the graveyard); none: not written
     data_dir: Option<PathBuf>,
+    /// this pup keeps the counting logs (loot, runs, fights, fame, play time): only the one that posts does, so
+    /// running both pups doesn't count everything twice
+    keep_logs: bool,
+    /// the app is closing: the history in progress is saved
+    closing: bool,
 }
 
 impl Engine {
@@ -272,6 +282,8 @@ impl Engine {
             upe: None,
             last_account: 0,
             data_dir: None,
+            keep_logs: true,
+            closing: false,
         }
     }
 
@@ -285,6 +297,16 @@ impl Engine {
 
     /// Writes the files the Java pup keeps (`fights-log.txt`, `dps-log.txt`, `character-items.txt`, `deaths.txt`)
     /// in this folder, so both pups share them.
+    /// Whether this pup keeps the counting logs (loot-log, runs-log, dps-log, fame-log, play-log, exalt-log).
+    pub fn keep_logs(&mut self, on: bool) {
+        self.keep_logs = on;
+    }
+
+    /// The folder for the counting logs, when this pup keeps them.
+    fn log_dir(&self) -> Option<PathBuf> {
+        self.data_dir.clone().filter(|_| self.keep_logs)
+    }
+
     pub fn set_data_dir(&mut self, dir: PathBuf) {
         self.servers_known = crate::servers::Servers::new(Some(dir.clone()));
         self.data_dir = Some(dir);
@@ -635,7 +657,105 @@ impl Engine {
         self.track_shiny(a, p, now);
         self.track_events(a, p, now);
         self.track_place(a, p);
+        self.track_history(a, p);
         self.snapshots(a, now, false);
+    }
+
+    /// Fame per visit, play time, exaltations and your name, into the files both pups share (Java `MeTracker` and
+    /// `History`): the badges, the Fame page and the recaps read them.
+    fn track_history(&mut self, a: usize, p: &Packet) {
+        let Some(key) = self.router.accounts[a].key.clone() else {
+            return;
+        };
+        let dir = self.data_dir.clone();
+        let logs = self.log_dir();
+        let now = wall_ms();
+        let files = self.items.clone();
+        let pup = &mut self.pups[a];
+        let me = pup.you.me.clone();
+        let class = me
+            .as_ref()
+            .and_then(|t| files.get().map(|g| g.items.info(t.object_type).name))
+            .unwrap_or_default();
+        let raw_name = me
+            .as_ref()
+            .map(|t| t.text(wbp_core::characters::stat::NAME).to_string())
+            .unwrap_or_default();
+        let name = wbp_core::history::clean_name(&raw_name);
+        let mut out = wbp_core::history::Out::default();
+        match p {
+            Packet::MapInfo(_) => pup.history.new_area(&key, &name, &class, now, &mut out),
+            Packet::NewTick(_) if me.is_some() => {
+                pup.history.tick(&key, &class, now, &mut out);
+                let fame = me
+                    .as_ref()
+                    .and_then(|t| t.int(wbp_core::characters::stat::CURR_FAME))
+                    .map_or(-1, i64::from);
+                let area = pup.bags.map_name().to_string();
+                pup.history.fame(
+                    &key,
+                    &name,
+                    &class,
+                    &area,
+                    pup.you.char_id,
+                    fame,
+                    now,
+                    &mut out,
+                );
+            }
+            Packet::Update(_) if me.is_some() => {
+                let fame = me
+                    .as_ref()
+                    .and_then(|t| t.int(wbp_core::characters::stat::CURR_FAME))
+                    .map_or(-1, i64::from);
+                let area = pup.bags.map_name().to_string();
+                pup.history.fame(
+                    &key,
+                    &name,
+                    &class,
+                    &area,
+                    pup.you.char_id,
+                    fame,
+                    now,
+                    &mut out,
+                );
+            }
+            Packet::ExaltationUpdate(x) => {
+                if let Some(dir) = &logs {
+                    let v = [
+                        x.health_progress,
+                        x.mana_progress,
+                        x.attack_progress,
+                        x.defense_progress,
+                        x.speed_progress,
+                        x.dexterity_progress,
+                        x.vitality_progress,
+                        x.wisdom_progress,
+                    ];
+                    wbp_core::history::add_exalt(
+                        &dir.join("exalt-log.txt"),
+                        &key,
+                        x.obj_type as i32,
+                        v,
+                        now / 1000,
+                    );
+                }
+            }
+            _ if self.closing => pup.history.flush(&key, &name, &class, now, &mut out),
+            _ => {}
+        }
+        // the name (and title codes) once each time they change
+        if !raw_name.is_empty() && raw_name != pup.named {
+            pup.named = raw_name.clone();
+            if let Some(dir) = &dir {
+                wbp_core::history::remember_name(&dir.join("names.txt"), &key, &raw_name);
+            }
+        }
+        if let Some(dir) = &logs {
+            if wbp_core::history::write(dir, &out) {
+                self.emit(Event::Saved("history"));
+            }
+        }
     }
 
     /// Which server you're on, the dungeon's modifiers, and the dungeon callout (Java `Account`'s MapInfo and /server
@@ -667,7 +787,7 @@ impl Engine {
                 pup.pending_load = Some(area.clone());
                 // the visit that just ended, into runs-log.txt (Java `RunLog.add`)
                 let ended = pup.visit.replace((area.clone(), wall));
-                if let (Some((map, at)), Some(dir)) = (ended, &self.data_dir) {
+                if let (Some((map, at)), Some(dir)) = (ended, &self.log_dir()) {
                     let key = self.router.accounts[a].key.clone().unwrap_or_default();
                     if let Some(r) = wbp_core::runlog::visit(&map, &key, at, wall) {
                         wbp_core::runlog::add(&dir.join("runs-log.txt"), &r);
@@ -1114,7 +1234,7 @@ impl Engine {
         // runs that ended, and realm bosses that died: into the Java pup's files
         let saved = std::mem::take(&mut self.pups[a].dps.saved);
         if !saved.is_empty() {
-            if let (Some(dir), Some(key)) = (&self.data_dir, self.router.accounts[a].key.clone()) {
+            if let (Some(dir), Some(key)) = (&self.log_dir(), self.router.accounts[a].key.clone()) {
                 for s in &saved {
                     wbp_core::fightlog::save_run(
                         dir,
@@ -1830,6 +1950,9 @@ impl Engine {
         for a in 0..self.pups.len() {
             self.pups[a].dps.flush(&crate::info::Info(files.get()));
             self.track(a, &Packet::Other(0), 0);
+            self.closing = true;
+            self.track_history(a, &Packet::Other(0));
+            self.closing = false;
             self.snapshots(a, 0, true);
         }
         self.say_offline();
@@ -2471,7 +2594,7 @@ impl Engine {
             }
             // every bag (not the quiet ones) into the Java pup's loot-log.txt, for Total loot
             if d.drop.quiet.is_none() {
-                if let Some(dir) = &self.data_dir {
+                if let Some(dir) = &self.log_dir() {
                     let you = &self.pups[a].you;
                     let codes = d.drop.codes();
                     let e = wbp_core::lootlog::Entry {

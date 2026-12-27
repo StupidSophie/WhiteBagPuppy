@@ -414,6 +414,7 @@ impl PupApp {
 
     pub fn posting_changed(&mut self) {
         self.sync_diary();
+        let _ = self.ask(live::Cmd::KeepLogs(live::keeps_logs(&self.settings)));
         let c = live::Cmd::Settings(Box::new((
             live::post_config(&self.settings),
             live::upe_config(&self.settings),

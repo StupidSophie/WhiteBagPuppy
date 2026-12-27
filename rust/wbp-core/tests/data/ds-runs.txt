@@ -1,0 +1,600 @@
+1765000000|159|Realm of the Mad God|acc1
+1765000207|601|Realm of the Mad God|acc1
+1765001067|43|Pirate Cave|acc1
+1765001332|76|Vault|acc1
+1765001454|439|Wine Cellar|acc1
+1765002182|233|Lost Halls|acc1
+1765002700|301|Oryx's Sanctuary|acc1
+1765003287|190|Cultist Hideout|acc1
+1765003774|659|Snake Pit|acc1
+1765004623|565|Lost Halls|acc1
+1765005348|604|Nexus|acc1
+1765006309|254|Tomb of the Ancients|acc1
+1765006857|542|The Hive|acc1
+1765007436|529|Lost Halls|acc1
+1765008215|45|Vault|acc1
+1765008493|865|Lost Halls|acc1
+1765009496|718|Nexus|acc1
+1765010359|400|the Forest Maze|acc1
+1765011152|137|The Hive|acc1
+1765011431|843|Oryx's Sanctuary|acc1
+1765012457|394|Cultist Hideout|acc1
+1765012928|185|Lost Halls|acc1
+1765013231|243|Cultist Hideout|acc1
+1765013722|191|Snake Pit|acc1
+1765014102|584|Snake Pit|acc1
+1765015032|60|the Forest Maze|acc1
+1765015296|111|Vault|acc1
+1765015513|171|Nexus|acc1
+1765015858|58|Snake Pit|acc1
+1765015916|159|Snake Pit|acc1
+1765016151|263|Cultist Hideout|acc1
+1765016663|496|Nexus|acc1
+1765017334|276|the Forest Maze|acc1
+1765017715|375|Wine Cellar|acc1
+1765018443|32|Wine Cellar|acc1
+1765018560|795|Realm of the Mad God|acc1
+1765019627|802|Wine Cellar|acc1
+1765020551|762|Vault|acc1
+1765021415|509|Wine Cellar|acc1
+1765022165|203|The Hive|acc1
+1765022409|109|Pirate Cave|acc1
+1765022758|350|Pirate Cave|acc1
+1765023355|629|Snake Pit|acc1
+1765024229|357|Cultist Hideout|acc1
+1765024830|449|Oryx's Sanctuary|acc1
+1765025322|167|the Forest Maze|acc1
+1765025554|159|The Shatters|acc1
+1765025892|566|Oryx's Sanctuary|acc1
+1765026529|897|Vault|acc1
+1765027534|262|The Shatters|acc1
+1765027945|251|Wine Cellar|acc1
+1765028535|839|Snake Pit|acc1
+1765029599|192|Tomb of the Ancients|acc1
+1765030075|338|The Shatters|acc1
+1765030510|48|The Hive|acc1
+1765030817|580|Nexus|acc1
+1765031786|458|Lost Halls|acc1
+1765032346|288|the Forest Maze|acc1
+1765032760|540|the Forest Maze|acc1
+1765033370|129|Vault|acc1
+1765033718|222|Lost Halls|acc1
+1765034127|264|Oryx's Sanctuary|acc1
+1765034630|769|Pirate Cave|acc1
+1765035602|171|Nexus|acc1
+1765035873|331|Realm of the Mad God|acc1
+1765036573|24|Realm of the Mad God|acc1
+1765036793|534|Realm of the Mad God|acc1
+1765037370|283|The Hive|acc1
+1765038051|281|Oryx's Sanctuary|acc1
+1765038548|843|Cultist Hideout|acc1
+1765039644|339|the Forest Maze|acc1
+1765040125|823|The Shatters|acc1
+1765040990|881|Snake Pit|acc1
+1765041905|888|The Hive|acc1
+1765043025|352|The Shatters|acc1
+1765043433|273|Oryx's Sanctuary|acc1
+1765043798|324|Pirate Cave|acc1
+1765044131|42|The Hive|acc1
+1765044182|522|the Forest Maze|acc1
+1765045036|677|Vault|acc1
+1765046065|240|Pirate Cave|acc1
+1765046482|862|The Shatters|acc1
+1765047351|645|Lost Halls|acc1
+1765048339|618|The Hive|acc1
+1765049311|51|The Hive|acc1
+1765049496|341|Realm of the Mad God|acc1
+1765050032|491|Lost Halls|acc1
+1765050920|98|The Shatters|acc1
+1765051039|28|Vault|acc1
+1765051337|163|Tomb of the Ancients|acc1
+1765051870|663|Snake Pit|acc1
+1765052555|530|the Forest Maze|acc1
+1765053093|603|Cultist Hideout|acc1
+1765053927|56|Wine Cellar|acc1
+1765054018|520|the Forest Maze|acc1
+1765054673|751|Pirate Cave|acc1
+1765055542|670|the Forest Maze|acc1
+1765056562|790|The Hive|acc1
+1765057667|663|Cultist Hideout|acc1
+1765058369|155|Snake Pit|acc1
+1765058592|498|The Shatters|acc1
+1765059338|693|The Hive|acc1
+1765060385|696|Pirate Cave|acc1
+1765061319|790|Nexus|acc1
+1765062390|324|Pirate Cave|acc1
+1765062956|301|The Shatters|acc1
+1765063394|219|Vault|acc1
+1765063651|97|Snake Pit|acc1
+1765064130|273|Wine Cellar|acc1
+1765064460|378|the Forest Maze|acc1
+1765065092|408|Nexus|acc1
+1765065581|508|The Shatters|acc1
+1765066258|337|The Shatters|acc1
+1765066960|762|The Shatters|acc1
+1765068023|374|Lost Halls|acc1
+1765068423|297|Cultist Hideout|acc1
+1765068939|836|The Shatters|acc1
+1765070005|775|Snake Pit|acc1
+1765071109|502|The Hive|acc1
+1765071892|179|Oryx's Sanctuary|acc1
+1765072449|673|the Forest Maze|acc1
+1765073407|408|Cultist Hideout|acc1
+1765073900|170|Cultist Hideout|acc1
+1765074176|836|Wine Cellar|acc1
+1765075242|147|Vault|acc1
+1765075521|588|Tomb of the Ancients|acc1
+1765076119|896|the Forest Maze|acc1
+1765077207|351|The Hive|acc1
+1765077813|593|The Hive|acc1
+1765078516|282|Lost Halls|acc1
+1765078994|666|Vault|acc1
+1765079671|38|Oryx's Sanctuary|acc1
+1765080009|5|Nexus|acc1
+1765080214|880|Wine Cellar|acc1
+1765081208|160|Oryx's Sanctuary|acc1
+1765081765|6|The Shatters|acc1
+1765081890|43|Snake Pit|acc1
+1765081990|77|Lost Halls|acc1
+1765082200|814|Pirate Cave|acc1
+1765083138|543|Nexus|acc1
+1765083961|34|Pirate Cave|acc1
+1765084094|695|Nexus|acc1
+1765084806|351|the Forest Maze|acc1
+1765085415|215|Lost Halls|acc1
+1765085729|481|Pirate Cave|acc1
+1765086345|307|Tomb of the Ancients|acc1
+1765086971|629|Nexus|acc1
+1765087714|432|Nexus|acc1
+1765088451|430|Oryx's Sanctuary|acc1
+1765089244|193|The Shatters|acc1
+1765089812|86|Lost Halls|acc1
+1765090066|194|Pirate Cave|acc1
+1765090451|458|Realm of the Mad God|acc1
+1765090964|85|The Shatters|acc1
+1765091336|217|Tomb of the Ancients|acc1
+1765091774|55|Lost Halls|acc1
+1765092071|651|The Shatters|acc1
+1765092742|40|Vault|acc1
+1765092881|69|the Forest Maze|acc1
+1765093316|329|the Forest Maze|acc1
+1765093678|850|The Shatters|acc1
+1765094582|737|Nexus|acc1
+1765095539|140|Nexus|acc1
+1765096074|626|Oryx's Sanctuary|acc1
+1765096867|476|Realm of the Mad God|acc1
+1765097444|775|Vault|acc1
+1765098345|71|Vault|acc1
+1765098452|644|The Hive|acc1
+1765099202|436|Lost Halls|acc1
+1765099706|476|Vault|acc1
+1765100581|305|The Hive|acc1
+1765101019|454|Pirate Cave|acc1
+1765101568|246|Pirate Cave|acc1
+1765101958|197|Snake Pit|acc1
+1765102424|670|Pirate Cave|acc1
+1765103428|42|Nexus|acc1
+1765103472|843|Nexus|acc1
+1765104544|46|Realm of the Mad God|acc1
+1765104888|81|Pirate Cave|acc1
+1765105102|801|Tomb of the Ancients|acc1
+1765106091|149|Realm of the Mad God|acc1
+1765106344|44|The Hive|acc1
+1765106482|324|Snake Pit|acc1
+1765106910|819|The Shatters|acc1
+1765107931|568|Cultist Hideout|acc1
+1765108826|98|Wine Cellar|acc1
+1765108950|768|The Hive|acc1
+1765109918|419|the Forest Maze|acc1
+1765110340|165|Vault|acc1
+1765110691|796|Nexus|acc1
+1765111553|57|The Shatters|acc1
+1765111697|361|Oryx's Sanctuary|acc1
+1765112254|776|Nexus|acc1
+1765113184|862|Oryx's Sanctuary|acc1
+1765114293|59|Realm of the Mad God|acc1
+1765114465|419|Snake Pit|acc1
+1765115149|397|Oryx's Sanctuary|acc1
+1765115567|867|Wine Cellar|acc1
+1765116755|318|Tomb of the Ancients|acc1
+1765117297|28|Oryx's Sanctuary|acc1
+1765117641|481|Nexus|acc1
+1765118350|638|Tomb of the Ancients|acc1
+1765119022|372|Oryx's Sanctuary|acc1
+1765119730|46|The Shatters|acc1
+1765119969|808|Cultist Hideout|acc1
+1765120790|633|Lost Halls|acc1
+1765121507|812|Cultist Hideout|acc1
+1765122633|840|The Hive|acc1
+1765123579|274|Snake Pit|acc1
+1765123995|340|Cultist Hideout|acc1
+1765124606|656|The Shatters|acc1
+1765125558|112|the Forest Maze|acc1
+1765125860|389|The Hive|acc1
+1765126290|240|Nexus|acc1
+1765126845|54|the Forest Maze|acc1
+1765127198|325|Cultist Hideout|acc1
+1765127785|53|Realm of the Mad God|acc1
+1765128088|632|Pirate Cave|acc1
+1765128993|428|Pirate Cave|acc1
+1765129428|254|Tomb of the Ancients|acc1
+1765129817|62|The Shatters|acc1
+1765130131|174|Pirate Cave|acc1
+1765130327|549|The Shatters|acc1
+1765131083|248|Oryx's Sanctuary|acc1
+1765131360|112|Tomb of the Ancients|acc1
+1765131785|677|Wine Cellar|acc1
+1765132534|209|Vault|acc1
+1765132901|312|Lost Halls|acc1
+1765133451|764|Lost Halls|acc1
+1765134598|870|the Forest Maze|acc1
+1765135815|707|Vault|acc1
+1765136781|178|The Shatters|acc1
+1765137040|339|the Forest Maze|acc1
+1765137578|620|Realm of the Mad God|acc1
+1765138392|714|Cultist Hideout|acc1
+1765139119|747|Vault|acc1
+1765140158|813|The Hive|acc1
+1765141171|604|Snake Pit|acc1
+1765142064|153|Oryx's Sanctuary|acc1
+1765142230|114|Lost Halls|acc1
+1765142673|48|Cultist Hideout|acc1
+1765142994|72|Cultist Hideout|acc1
+1765143451|94|Cultist Hideout|acc1
+1765143695|349|Realm of the Mad God|acc1
+1765144188|737|The Shatters|acc1
+1765145072|768|Snake Pit|acc1
+1765146051|451|The Shatters|acc1
+1765146548|844|Snake Pit|acc1
+1765147539|773|Tomb of the Ancients|acc1
+1765148314|507|Realm of the Mad God|acc1
+1765149072|820|the Forest Maze|acc1
+1765150145|360|Snake Pit|acc1
+1765150589|656|Lost Halls|acc1
+1765151496|718|Tomb of the Ancients|acc1
+1765152595|437|Lost Halls|acc1
+1765153226|244|Cultist Hideout|acc1
+1765153637|164|Wine Cellar|acc1
+1765154025|796|the Forest Maze|acc1
+1765155150|248|the Forest Maze|acc1
+1765155524|339|the Forest Maze|acc1
+1765155915|678|Oryx's Sanctuary|acc1
+1765156693|159|Vault|acc1
+1765157006|309|the Forest Maze|acc1
+1765157369|216|The Hive|acc1
+1765157808|232|the Forest Maze|acc1
+1765158042|253|the Forest Maze|acc1
+1765158636|673|the Forest Maze|acc1
+1765159442|722|Cultist Hideout|acc1
+1765160378|806|Pirate Cave|acc1
+1765161400|471|Nexus|acc1
+1765162189|535|Vault|acc1
+1765162974|44|Lost Halls|acc1
+1765163120|361|Wine Cellar|acc1
+1765163775|559|Nexus|acc1
+1765164701|529|Nexus|acc1
+1765165557|853|Tomb of the Ancients|acc1
+1765166643|705|Pirate Cave|acc1
+1765167548|786|Wine Cellar|acc1
+1765168707|369|Snake Pit|acc1
+1765169291|720|Cultist Hideout|acc1
+1765170123|406|Tomb of the Ancients|acc1
+1765170853|485|Pirate Cave|acc1
+1765171549|306|Nexus|acc1
+1765172206|441|The Hive|acc1
+1765172801|496|Realm of the Mad God|acc1
+1765173482|315|Oryx's Sanctuary|acc1
+1765173868|856|Wine Cellar|acc1
+1765174831|676|Lost Halls|acc1
+1765175626|799|Oryx's Sanctuary|acc1
+1765176631|552|Tomb of the Ancients|acc1
+1765177495|627|the Forest Maze|acc1
+1765178464|811|Wine Cellar|acc1
+1765179499|124|Cultist Hideout|acc1
+1765179870|152|Nexus|acc1
+1765180186|717|Nexus|acc1
+1765180941|657|Oryx's Sanctuary|acc1
+1765181621|759|Cultist Hideout|acc1
+1765182628|152|Tomb of the Ancients|acc1
+1765182889|430|the Forest Maze|acc1
+1765183602|220|Tomb of the Ancients|acc1
+1765183848|304|The Hive|acc1
+1765184291|358|Wine Cellar|acc1
+1765184984|815|Nexus|acc1
+1765185968|329|Pirate Cave|acc1
+1765186580|563|Vault|acc1
+1765187479|812|The Shatters|acc1
+1765188596|89|Cultist Hideout|acc1
+1765188705|653|Cultist Hideout|acc1
+1765189450|436|The Shatters|acc1
+1765190221|382|The Shatters|acc1
+1765190761|732|Wine Cellar|acc1
+1765191656|446|The Shatters|acc1
+1765192317|717|Snake Pit|acc1
+1765193338|680|Snake Pit|acc1
+1765194261|427|Tomb of the Ancients|acc1
+1765194690|705|The Shatters|acc1
+1765195763|253|Snake Pit|acc1
+1765196412|735|the Forest Maze|acc1
+1765197382|265|Cultist Hideout|acc1
+1765198014|16|The Shatters|acc1
+1765198037|708|Cultist Hideout|acc1
+1765198906|593|Realm of the Mad God|acc1
+1765199821|432|Tomb of the Ancients|acc1
+1765200392|777|Tomb of the Ancients|acc1
+1765201476|895|Realm of the Mad God|acc1
+1765202497|401|Vault|acc1
+1765203062|279|The Hive|acc1
+1765203413|893|Tomb of the Ancients|acc1
+1765204579|557|Lost Halls|acc1
+1765205165|409|Cultist Hideout|acc1
+1765205578|399|Tomb of the Ancients|acc1
+1765206372|243|Lost Halls|acc1
+1765206882|493|Realm of the Mad God|acc1
+1765207663|417|Realm of the Mad God|acc1
+1765208270|479|Cultist Hideout|acc1
+1765208828|616|Realm of the Mad God|acc1
+1765209620|536|The Hive|acc1
+1765210265|802|The Hive|acc1
+1765211378|265|Oryx's Sanctuary|acc1
+1765211816|190|Pirate Cave|acc1
+1765212195|474|the Forest Maze|acc1
+1765212975|411|Cultist Hideout|acc1
+1765213747|268|Lost Halls|acc1
+1765214274|192|Vault|acc1
+1765214579|44|Oryx's Sanctuary|acc1
+1765214647|810|The Hive|acc1
+1765215843|208|The Shatters|acc1
+1765216241|404|The Hive|acc1
+1765216836|393|Nexus|acc1
+1765217454|831|Pirate Cave|acc1
+1765218631|484|The Shatters|acc1
+1765219431|772|Realm of the Mad God|acc1
+1765220601|104|Nexus|acc1
+1765220878|847|Realm of the Mad God|acc1
+1765221969|648|Lost Halls|acc1
+1765222709|467|the Forest Maze|acc1
+1765223189|589|The Hive|acc1
+1765223833|472|Realm of the Mad God|acc1
+1765224647|578|Pirate Cave|acc1
+1765225328|447|Realm of the Mad God|acc1
+1765225923|171|Vault|acc1
+1765226465|152|The Hive|acc1
+1765226886|195|The Hive|acc1
+1765227373|146|Oryx's Sanctuary|acc1
+1765227786|240|Tomb of the Ancients|acc1
+1765228115|145|Pirate Cave|acc1
+1765228614|537|the Forest Maze|acc1
+1765229328|293|Realm of the Mad God|acc1
+1765229961|259|The Hive|acc1
+1765230508|42|Realm of the Mad God|acc1
+1765230909|593|Realm of the Mad God|acc1
+1765231684|255|the Forest Maze|acc1
+1765231970|898|The Hive|acc1
+1765233242|462|Nexus|acc1
+1765233797|110|Oryx's Sanctuary|acc1
+1765234264|204|the Forest Maze|acc1
+1765234705|249|Wine Cellar|acc1
+1765235192|604|Nexus|acc1
+1765235912|155|Pirate Cave|acc1
+1765236282|864|Snake Pit|acc1
+1765237317|451|the Forest Maze|acc1
+1765238032|701|Oryx's Sanctuary|acc1
+1765238738|116|Realm of the Mad God|acc1
+1765239069|800|Vault|acc1
+1765240197|277|Snake Pit|acc1
+1765240740|449|The Shatters|acc1
+1765241209|120|The Hive|acc1
+1765241633|279|Wine Cellar|acc1
+1765242150|551|Snake Pit|acc1
+1765242926|528|Lost Halls|acc1
+1765243604|596|Vault|acc1
+1765244347|629|Nexus|acc1
+1765245131|494|Snake Pit|acc1
+1765245738|529|Pirate Cave|acc1
+1765246433|281|Nexus|acc1
+1765247109|167|The Shatters|acc1
+1765247457|786|the Forest Maze|acc1
+1765248509|698|Pirate Cave|acc1
+1765249519|845|The Hive|acc1
+1765250724|427|Oryx's Sanctuary|acc1
+1765251153|789|Vault|acc1
+1765252085|626|Snake Pit|acc1
+1765252905|714|Nexus|acc1
+1765253819|573|Wine Cellar|acc1
+1765254545|554|Oryx's Sanctuary|acc1
+1765255396|95|Pirate Cave|acc1
+1765255615|214|Realm of the Mad God|acc1
+1765255960|514|Snake Pit|acc1
+1765256697|850|Wine Cellar|acc1
+1765257778|697|The Shatters|acc1
+1765258743|106|Pirate Cave|acc1
+1765259142|197|Oryx's Sanctuary|acc1
+1765259639|713|Realm of the Mad God|acc1
+1765260614|118|Oryx's Sanctuary|acc1
+1765261000|840|The Hive|acc1
+1765262020|651|Snake Pit|acc1
+1765262826|867|Vault|acc1
+1765263993|689|The Shatters|acc1
+1765264782|514|Oryx's Sanctuary|acc1
+1765265561|526|Tomb of the Ancients|acc1
+1765266101|82|Lost Halls|acc1
+1765266450|847|Nexus|acc1
+1765267629|705|The Shatters|acc1
+1765268632|362|Lost Halls|acc1
+1765269224|399|Snake Pit|acc1
+1765269650|410|Pirate Cave|acc1
+1765270141|880|Snake Pit|acc1
+1765271182|892|The Shatters|acc1
+1765272327|253|Lost Halls|acc1
+1765272704|182|Lost Halls|acc1
+1765273069|196|Vault|acc1
+1765273413|580|Vault|acc1
+1765274164|671|Vault|acc1
+1765274898|850|Vault|acc1
+1765275893|247|Realm of the Mad God|acc1
+1765276219|727|Pirate Cave|acc1
+1765276993|281|Pirate Cave|acc1
+1765277454|744|Pirate Cave|acc1
+1765278441|214|Wine Cellar|acc1
+1765278886|139|Cultist Hideout|acc1
+1765279231|527|Snake Pit|acc1
+1765279822|130|Tomb of the Ancients|acc1
+1765280319|153|Snake Pit|acc1
+1765280869|333|Pirate Cave|acc1
+1765281541|74|Lost Halls|acc1
+1765281730|134|The Hive|acc1
+1765281879|700|Realm of the Mad God|acc1
+1765282784|648|Realm of the Mad God|acc1
+1765283525|122|The Hive|acc1
+1765283667|45|Vault|acc1
+1765284034|188|Cultist Hideout|acc1
+1765284516|5|Realm of the Mad God|acc1
+1765284912|676|Tomb of the Ancients|acc1
+1765285612|702|Pirate Cave|acc1
+1765286333|331|Tomb of the Ancients|acc1
+1765287061|772|Realm of the Mad God|acc1
+1765288046|766|the Forest Maze|acc1
+1765288955|97|Wine Cellar|acc1
+1765289226|520|the Forest Maze|acc1
+1765290008|135|Tomb of the Ancients|acc1
+1765290429|183|The Hive|acc1
+1765290795|426|Realm of the Mad God|acc1
+1765291324|323|Cultist Hideout|acc1
+1765291716|728|Cultist Hideout|acc1
+1765292447|713|Wine Cellar|acc1
+1765293313|729|Oryx's Sanctuary|acc1
+1765294342|251|Snake Pit|acc1
+1765294982|698|Oryx's Sanctuary|acc1
+1765295828|374|The Shatters|acc1
+1765296357|118|Pirate Cave|acc1
+1765296760|51|Lost Halls|acc1
+1765297050|502|Tomb of the Ancients|acc1
+1765297934|344|the Forest Maze|acc1
+1765298556|13|Realm of the Mad God|acc1
+1765298943|721|Cultist Hideout|acc1
+1765299678|798|The Shatters|acc1
+1765300802|871|Wine Cellar|acc1
+1765301767|850|Cultist Hideout|acc1
+1765302806|250|The Hive|acc1
+1765303077|585|Lost Halls|acc1
+1765303815|600|Snake Pit|acc1
+1765304435|495|Nexus|acc1
+1765305041|386|the Forest Maze|acc1
+1765305443|880|Snake Pit|acc1
+1765306496|454|Lost Halls|acc1
+1765307291|747|Oryx's Sanctuary|acc1
+1765308231|9|The Hive|acc1
+1765308340|92|Nexus|acc1
+1765308637|639|Snake Pit|acc1
+1765309306|697|the Forest Maze|acc1
+1765310218|497|Realm of the Mad God|acc1
+1765310828|762|Cultist Hideout|acc1
+1765311780|599|Wine Cellar|acc1
+1765312581|121|The Hive|acc1
+1765312794|566|Pirate Cave|acc1
+1765313476|474|Wine Cellar|acc1
+1765314227|718|Snake Pit|acc1
+1765315321|607|Wine Cellar|acc1
+1765316209|736|Wine Cellar|acc1
+1765317265|532|the Forest Maze|acc1
+1765318032|406|Cultist Hideout|acc1
+1765318754|419|The Shatters|acc1
+1765319197|47|Realm of the Mad God|acc1
+1765319603|223|Snake Pit|acc1
+1765319870|898|Snake Pit|acc1
+1765321056|750|Lost Halls|acc1
+1765322196|701|the Forest Maze|acc1
+1765323027|250|Lost Halls|acc1
+1765323527|841|The Shatters|acc1
+1765324713|265|Pirate Cave|acc1
+1765325275|121|Nexus|acc1
+1765325645|80|Lost Halls|acc1
+1765326067|861|Vault|acc1
+1765327229|556|The Hive|acc1
+1765328032|824|The Shatters|acc1
+1765328894|640|Oryx's Sanctuary|acc1
+1765329846|82|Wine Cellar|acc1
+1765329995|644|Snake Pit|acc1
+1765330747|843|Oryx's Sanctuary|acc1
+1765331788|326|Realm of the Mad God|acc1
+1765332285|500|Snake Pit|acc1
+1765333096|651|The Shatters|acc1
+1765334119|152|Cultist Hideout|acc1
+1765334405|587|Realm of the Mad God|acc1
+1765335388|653|Vault|acc1
+1765336113|78|Cultist Hideout|acc1
+1765336451|256|Cultist Hideout|acc1
+1765337067|692|Realm of the Mad God|acc1
+1765337883|245|Tomb of the Ancients|acc1
+1765338471|419|Nexus|acc1
+1765338976|72|Snake Pit|acc1
+1765339202|320|the Forest Maze|acc1
+1765339696|199|Lost Halls|acc1
+1765340291|443|the Forest Maze|acc1
+1765340865|28|Wine Cellar|acc1
+1765341213|247|The Hive|acc1
+1765341791|206|Lost Halls|acc1
+1765342372|137|The Shatters|acc1
+1765342511|282|Pirate Cave|acc1
+1765343176|669|The Shatters|acc1
+1765344057|51|Tomb of the Ancients|acc1
+1765344428|347|Snake Pit|acc1
+1765345012|31|The Shatters|acc1
+1765345357|746|the Forest Maze|acc1
+1765346176|790|Wine Cellar|acc1
+1765347149|438|Realm of the Mad God|acc1
+1765347665|621|Cultist Hideout|acc1
+1765348444|796|Cultist Hideout|acc1
+1765349369|576|The Shatters|acc1
+1765350266|415|Pirate Cave|acc1
+1765350695|142|Snake Pit|acc1
+1765350867|518|Wine Cellar|acc1
+1765351669|191|Tomb of the Ancients|acc1
+1765351950|881|the Forest Maze|acc1
+1765353101|364|The Shatters|acc1
+1765353630|32|Tomb of the Ancients|acc1
+1765353999|20|the Forest Maze|acc1
+1765354349|695|Vault|acc1
+1765355236|647|Cultist Hideout|acc1
+1765355898|26|The Hive|acc1
+1765356028|782|Realm of the Mad God|acc1
+1765357065|588|Pirate Cave|acc1
+1765357897|278|Tomb of the Ancients|acc1
+1765358328|95|The Hive|acc1
+1765358505|704|Realm of the Mad God|acc1
+1765359585|52|Realm of the Mad God|acc1
+1765359987|829|The Shatters|acc1
+1765360893|141|The Shatters|acc1
+1765361120|704|Nexus|acc1
+1765362164|411|the Forest Maze|acc1
+1765362678|647|Tomb of the Ancients|acc1
+1765363697|54|The Shatters|acc1
+1765364000|543|Oryx's Sanctuary|acc1
+1765364618|760|Cultist Hideout|acc1
+1765365488|753|Pirate Cave|acc1
+1765366380|186|the Forest Maze|acc1
+1765366701|75|The Hive|acc1
+1765366876|54|Wine Cellar|acc1
+1765367096|47|the Forest Maze|acc1
+1765367305|434|Wine Cellar|acc1
+1765367948|151|Tomb of the Ancients|acc1
+1765368222|684|Pirate Cave|acc1
+1765368950|807|Snake Pit|acc1
+1765370123|420|The Shatters|acc1
+1765370838|489|The Shatters|acc1
+1765371649|766|Tomb of the Ancients|acc1
+1765372684|632|The Hive|acc1
+1765373451|866|The Hive|acc1
+1765374561|231|Snake Pit|acc1
+1765374825|546|Tomb of the Ancients|acc1
+1765375558|694|Pirate Cave|acc1
+1765376330|476|Cultist Hideout|acc1
+1765377133|893|Cultist Hideout|acc1
+1765378190|375|Vault|acc1
+1765378757|378|Lost Halls|acc1
+1765379366|95|Cultist Hideout|acc1
+1765379691|494|Cultist Hideout|acc1
+1765380306|384|Snake Pit|acc1
+1765380719|187|Snake Pit|acc1
+1765381029|859|The Hive|acc1

@@ -151,11 +151,11 @@ mod tests {
 
     #[test]
     fn streaks_match_the_java() {
-        let runs: Vec<Run> = include_str!("../tests/data/ds-runs-log.txt")
+        let runs: Vec<Run> = include_str!("../tests/data/ds-runs.txt")
             .lines()
             .filter_map(Run::parse)
             .collect();
-        let bags: Vec<Entry> = include_str!("../tests/data/ds-loot-log.txt")
+        let bags: Vec<Entry> = include_str!("../tests/data/ds-loot.txt")
             .lines()
             .filter_map(Entry::parse)
             .collect();

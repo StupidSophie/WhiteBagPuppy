@@ -15,6 +15,7 @@ pub mod drystreak;
 pub mod enchant;
 pub mod enchant_alerts;
 pub mod fightlog;
+pub mod history;
 pub mod lootbook;
 pub mod lootlog;
 pub mod players;
