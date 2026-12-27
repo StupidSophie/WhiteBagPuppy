@@ -124,6 +124,9 @@ struct Pup {
     on_time_gap: i64,
     behind_sent: i64,
     behind_said: i64,
+    /// the pets in view (which is yours), the one last sent to the window, and why its abilities aren't known
+    pets: crate::pets::Watch,
+    pet_sent: Option<Option<crate::PetSeen>>,
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -218,6 +221,8 @@ impl Pup {
             on_time_gap: i64::MAX,
             behind_sent: i64::MIN,
             behind_said: i64::MIN,
+            pets: Default::default(),
+            pet_sent: None,
         };
         let files = files.clone();
         p.players.is_player =
@@ -294,6 +299,9 @@ pub struct Engine {
     /// this pup keeps the counting logs (loot, runs, fights, fame, play time): only the one that posts does, so
     /// running both pups doesn't count everything twice
     keep_logs: bool,
+    /// may ask the game's own server for your character list (pets): only when watching the game live, never for a
+    /// recording or a test (the recorded login token isn't sent anywhere)
+    ask_game_server: bool,
     /// the app is closing: the history in progress is saved
     closing: bool,
     /// the pup's first account ("accounts.legacyOwner"), whose vault is vault.txt; none: not known yet
@@ -326,6 +334,7 @@ impl Engine {
             last_account: 0,
             data_dir: None,
             keep_logs: true,
+            ask_game_server: false,
             closing: false,
             legacy_owner: None,
         }
@@ -346,6 +355,11 @@ impl Engine {
     /// [`Event::LegacyOwner`]).
     pub fn legacy_owner(&mut self, key: &str) {
         self.legacy_owner = Some(key.to_string());
+    }
+
+    /// Watching the game live: the pup may ask the game's own server for your character list (your pets).
+    pub fn ask_game_server(&mut self, on: bool) {
+        self.ask_game_server = on;
     }
 
     pub fn keep_logs(&mut self, on: bool) {
@@ -731,7 +745,104 @@ impl Engine {
         self.track_puzzle(a, p, now);
         self.track_close_calls(a, p, now);
         self.track_behind(a, p);
+        self.track_pets(a, p);
         self.snapshots(a, now, false);
+    }
+
+    /// Your pet (Java `MeTracker`'s pets and `PetInfo`): which pet in view is yours, pets with full details in the Pet
+    /// Yard (every pet there is yours) into pet-cache.txt, and your character list from the game's server in the Pet
+    /// Yard or the Daily Quest Room (it has every character's pet with its abilities).
+    fn track_pets(&mut self, a: usize, p: &Packet) {
+        use wbp_core::dps::GameInfo;
+        let files = self.items.clone();
+        let info = crate::info::Info(files.get());
+        let is_pet = |t: i32| info.class(t).eq_ignore_ascii_case("Pet");
+        let map = self.pups[a].bags.map_name().to_string();
+        let cache = self.data_dir.as_ref().map(|d| d.join(crate::pets::CACHE));
+        let pup = &mut self.pups[a];
+        let mut learned = Vec::new();
+        match p {
+            Packet::MapInfo(_) => pup.pets.map_info(),
+            Packet::ActivePet(x) => pup.pets.active_instance = Some(x.instance_id),
+            Packet::Update(u) => {
+                learned = pup
+                    .pets
+                    .update(u, pup.you.my_id, &is_pet, map == "Pet Yard", wall_ms());
+            }
+            Packet::NewTick(t) => {
+                let me = pup.you.me.as_ref().map(|m| (m.x, m.y));
+                pup.pets.new_tick(t, me);
+            }
+            Packet::CreateSuccess(_) if crate::pets::list_place(&map) && self.ask_game_server => {
+                // the game's server only hands out the character list (with your pet's abilities) in these places
+                let (Some(token), Some(key), Some(file)) = (
+                    self.router.token_of(a),
+                    self.router.accounts[a].key.clone(),
+                    cache.clone(),
+                ) else {
+                    return;
+                };
+                let (sink, account) = (self.sink.clone(), self.account(a));
+                std::thread::spawn(move || {
+                    let got = crate::pets::fetch_char_list(&token).map(|xml| {
+                        let mut n = 0;
+                        crate::pets::update_file(&file, |c| {
+                            n = crate::pets::read_char_list(&xml, &key, wall_ms(), c);
+                            n > 0
+                        });
+                        n
+                    });
+                    match got {
+                        Some(n) if n > 0 => {
+                            sink(Event::PetNote {
+                                account,
+                                note: String::new(),
+                            });
+                            sink(Event::Saved("pets"));
+                        }
+                        _ => sink(Event::PetNote {
+                            account,
+                            note:
+                                "Couldn't get your pet's abilities from the game server just now."
+                                    .into(),
+                        }),
+                    }
+                });
+                return;
+            }
+            _ => return,
+        }
+        if !learned.is_empty() {
+            if let Some(file) = &cache {
+                crate::pets::update_file(file, |c| {
+                    learned.into_iter().fold(false, |ch, p| c.remember(p) | ch)
+                });
+                self.emit(Event::Saved("pets"));
+            }
+        }
+        // your pet as seen now, to the window when it changes
+        let pup = &mut self.pups[a];
+        let account_id = pup
+            .you
+            .me
+            .as_ref()
+            .map(|m| m.text(crate::pets::stat::ACCOUNT_ID).to_string())
+            .unwrap_or_default();
+        let seen = pup.pets.pet(&account_id, &is_pet).map(|t| {
+            let i = |s: u8| t.int(s).unwrap_or(-1);
+            crate::PetSeen {
+                instance_id: i(crate::pets::stat::INSTANCE_ID),
+                kind: t.object_type,
+                skin: i(crate::pets::stat::SKIN),
+                rarity: i(crate::pets::stat::RARITY),
+                max_level: i(crate::pets::stat::MAX_ABILITY_POWER),
+            }
+        });
+        if pup.pet_sent.as_ref() != Some(&seen) {
+            pup.pet_sent = Some(seen.clone());
+            let account = self.account(a);
+            self.emit(Event::Pet { account, seen });
+        }
     }
 
     /// How far behind the game the pup is reading: the gap between the PC's clock and the game's own tick time, minus
@@ -2457,7 +2568,81 @@ impl Engine {
                 skins.push((c.skin, c.class_type));
             }
         }
-        o.extras(&mut me, files, &key, &exalts, &skins, wall);
+        // pets this account has had out (at most 10), and which classes had them
+        let mut pets: Vec<Value> = Vec::new();
+        if let Some(d) = &self.data_dir {
+            let cache = crate::pets::Cache::load(&d.join(crate::pets::CACHE));
+            let mut ids: Vec<i32> = Vec::new();
+            for (k, v) in &cache.of_char {
+                if k.starts_with(&format!("{key}:")) && !ids.contains(v) {
+                    ids.push(*v);
+                }
+            }
+            for id in ids {
+                let Some(p) = cache.pets.get(&id) else {
+                    continue;
+                };
+                if pets.len() >= 10 {
+                    break;
+                }
+                let look = if p.skin > 0 && !crate::online::object_name(files, p.skin).is_empty() {
+                    p.skin
+                } else {
+                    p.kind
+                };
+                let mut j = Map::new();
+                j.insert("id".into(), json!(id));
+                let kind = crate::online::object_name(files, look);
+                j.insert(
+                    "kind".into(),
+                    json!(if kind.is_empty() {
+                        "Pet".to_string()
+                    } else {
+                        kind
+                    }),
+                );
+                if look > 0 {
+                    j.insert("look".into(), json!(look));
+                }
+                let r = crate::pets::rarity_name(p.rarity);
+                if !r.is_empty() {
+                    j.insert("rarity".into(), json!(r));
+                }
+                if p.max_level > 0 {
+                    j.insert("max".into(), json!(p.max_level));
+                }
+                let ab: Vec<Value> = (0..3)
+                    .filter(|k| p.ability_level[*k] >= 0)
+                    .map(|k| json!({"name": crate::pets::ability_name(p.ability_type[k], k), "lvl": p.ability_level[k]}))
+                    .collect();
+                if !ab.is_empty() {
+                    j.insert("abilities".into(), json!(ab));
+                }
+                let mut with: Vec<String> = Vec::new();
+                for (k, v) in &cache.of_char {
+                    let Some(cid) = k
+                        .strip_prefix(&format!("{key}:"))
+                        .and_then(|c| c.parse::<i32>().ok())
+                    else {
+                        continue;
+                    };
+                    if *v != id {
+                        continue;
+                    }
+                    if let Some(c) = saved.iter().find(|c| c.char_id == cid) {
+                        let n = crate::online::object_name(files, c.class_type);
+                        if !n.is_empty() && !with.contains(&n) {
+                            with.push(n);
+                        }
+                    }
+                }
+                if !with.is_empty() {
+                    j.insert("with".into(), json!(with.join(", ")));
+                }
+                pets.push(Value::Object(j));
+            }
+        }
+        o.extras(&mut me, files, &key, &exalts, &skins, &pets, wall);
         let info = crate::info::Info(files);
         o.graves(
             &mut me,

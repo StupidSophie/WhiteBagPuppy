@@ -18,6 +18,7 @@ pub mod leaderboard;
 pub mod netcheck;
 pub mod new_items;
 pub mod online;
+pub mod pets;
 pub mod presence;
 pub mod quests;
 pub mod recap;
@@ -30,5 +31,5 @@ pub mod vault;
 pub mod weapon;
 
 pub use engine::{Alerts, Engine, PostConfig, Sink, UpeConfig, SHINY_ONLY};
-pub use event::{Account, Event, FightRun, ItemLine};
+pub use event::{Account, Event, FightRun, ItemLine, PetSeen};
 pub use settings::Settings;

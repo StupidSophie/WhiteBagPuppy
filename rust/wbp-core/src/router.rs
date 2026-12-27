@@ -327,6 +327,15 @@ impl Router {
     }
 
     /// An account nobody has claimed, and no other connection is using.
+    /// The login token the game client sent on one of this account's connections (kept in memory only; the pup
+    /// sends it nowhere but the game's own server, for the character list with your pets).
+    pub fn token_of(&self, account: usize) -> Option<String> {
+        self.conns
+            .values()
+            .filter(|c| c.account == Some(account))
+            .find_map(|c| c.token.clone().filter(|t| !t.is_empty()))
+    }
+
     fn free_account(&self, asking: u32) -> Option<usize> {
         self.accounts.iter().position(|x| {
             x.key.is_none()

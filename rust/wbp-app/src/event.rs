@@ -78,6 +78,16 @@ pub struct FightRun {
     pub boards: Vec<wbp_core::dps::Board>,
 }
 
+/// Your pet as the game shows it in view (its abilities come from pet-cache.txt).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PetSeen {
+    pub instance_id: i32,
+    pub kind: i32,
+    pub skin: i32,
+    pub rarity: i32,
+    pub max_level: i32,
+}
+
 /// Something the engine saw or did.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
@@ -262,6 +272,16 @@ pub enum Event {
         green: u16,
         types: (Option<i32>, Option<i32>),
     },
+    /// Your pet as it's in view now (none: not in view).
+    Pet {
+        account: Account,
+        seen: Option<PetSeen>,
+    },
+    /// Why your pet's abilities couldn't be read ("" once they were).
+    PetNote {
+        account: Account,
+        note: String,
+    },
     /// How far behind the game the pup is reading (ms), about once a second while in game.
     Behind {
         account: Account,
@@ -328,6 +348,8 @@ impl Event {
             | Event::Puzzle { account, .. }
             | Event::CloseCall { account, .. }
             | Event::Behind { account, .. }
+            | Event::Pet { account, .. }
+            | Event::PetNote { account, .. }
             | Event::Danger { account, .. } => Some(account.index),
             _ => None,
         }
@@ -382,6 +404,8 @@ impl Event {
             | Event::CloseCall { .. }
             | Event::Behind { .. }
             | Event::BehindNote(_)
+            | Event::Pet { .. }
+            | Event::PetNote { .. }
             | Event::Danger { .. }
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),

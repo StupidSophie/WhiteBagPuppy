@@ -369,6 +369,7 @@ fn this_character(app: &mut PupApp, ui: &mut egui::Ui) {
             items(ui, &pal, pics, &files, &bag, None);
         }
     });
+    crate::pet_card::show(app, ui);
 }
 
 const MODES: [&str; 3] = ["Characters", "Graveyard", "Close calls"];

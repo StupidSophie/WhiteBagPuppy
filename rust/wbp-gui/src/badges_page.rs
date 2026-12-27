@@ -353,7 +353,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     });
 }
 
-fn bar(ui: &mut egui::Ui, pal: &Palette, label: &str, right: &str, f: f64) {
+pub(crate) fn bar(ui: &mut egui::Ui, pal: &Palette, label: &str, right: &str, f: f64) {
     let w = ui.available_width();
     ui.horizontal(|ui| {
         ui.label(RichText::new(label).font(draw::bold(13.0)).color(pal.ink));

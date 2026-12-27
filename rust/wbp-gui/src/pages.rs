@@ -135,6 +135,9 @@ pub struct UiState {
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
     pub overlay_shiny: crate::cache::Cached<String>,
+    /// pet-cache.txt, and the feed power being typed
+    pub pet_cache: crate::cache::Cached<wbp_app::pets::Cache>,
+    pub feed_text: Option<String>,
     /// when watching started, for the net check 45 seconds later
     pub net_check: Option<std::time::Instant>,
     /// when the PC's memory was last read

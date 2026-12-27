@@ -127,6 +127,9 @@ pub struct State {
     pub behind: Option<(i64, std::time::Instant)>,
     pub late_at: Option<std::time::Instant>,
     pub memory: Option<(i32, String)>,
+    /// each account's pet in view, and why its abilities couldn't be read
+    pub pets: HashMap<usize, Option<wbp_app::PetSeen>>,
+    pub pet_note: HashMap<usize, String>,
     /// the mini overlay's flash: when, and its colour (pink for a white bag, gold for a shiny)
     pub flash: Option<(std::time::Instant, u32)>,
     /// a danger warning on the overlay, for 12 seconds
@@ -524,6 +527,12 @@ impl State {
                     w.server = server;
                 }
                 w.here = Some(here);
+            }
+            Event::Pet { account, seen } => {
+                self.pets.insert(account.index, seen);
+            }
+            Event::PetNote { account, note } => {
+                self.pet_note.insert(account.index, note);
             }
             Event::Behind { ms, .. } => {
                 let now = std::time::Instant::now();

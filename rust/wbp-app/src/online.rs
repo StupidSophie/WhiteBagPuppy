@@ -245,7 +245,8 @@ impl Online {
     }
 
     /// The exaltations and skins (2.34.57), when they changed or every 30 minutes (and their pictures, a few each
-    /// time). The pup doesn't track pets yet, so there are none.
+    /// time), and the pets this account has had out.
+    #[allow(clippy::too_many_arguments)]
     pub fn extras(
         &mut self,
         me: &mut Map<String, Value>,
@@ -253,9 +254,13 @@ impl Online {
         account: &str,
         exalts: &[(i32, [i32; 8])],
         skins: &[(i32, i32)],
+        pets: &[Value],
         now: i64,
     ) {
         let mut x = Map::new();
+        if !pets.is_empty() {
+            x.insert("pets".into(), json!(pets));
+        }
         let mut ex = Map::new();
         for (cls, v) in exalts {
             let name = object_name(files, *cls);

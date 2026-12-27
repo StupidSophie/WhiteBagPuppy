@@ -37,6 +37,7 @@ mod me;
 mod mini_overlay;
 mod pages;
 mod pats;
+mod pet_card;
 mod picture;
 mod presence;
 mod proc_overlay;

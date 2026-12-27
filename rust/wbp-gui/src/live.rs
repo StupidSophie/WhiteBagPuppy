@@ -259,6 +259,7 @@ fn run(
     }
     // the Java pup's files (fights, characters, the graveyard), beside the settings
     engine.set_data_dir(data_dir);
+    engine.ask_game_server(!replay);
     if let Some(u) = upe {
         engine.set_upe(u);
     }
