@@ -25,5 +25,6 @@ pub mod roster;
 pub mod router;
 pub mod runlog;
 pub mod shiny;
+pub mod tradelog;
 pub mod upgrades;
 pub mod version;

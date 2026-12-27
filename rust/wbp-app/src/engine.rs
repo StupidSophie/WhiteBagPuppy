@@ -98,6 +98,8 @@ struct Pup {
     /// fame per visit and play time (fame-log.txt, play-log.txt), and the name last put in names.txt
     history: wbp_core::history::Tracker,
     named: String,
+    /// the trade window (trade-log.txt)
+    trade: wbp_core::tradelog::Window,
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -177,6 +179,7 @@ impl Pup {
             visit: None,
             history: wbp_core::history::Tracker::new(),
             named: String::new(),
+            trade: wbp_core::tradelog::Window::new(),
         };
         let files = files.clone();
         p.players.is_player =
@@ -741,20 +744,49 @@ impl Engine {
                     );
                 }
             }
+            Packet::TradeStart(t) => {
+                let side = |v: &[wbp_proto::game::TradeItem]| {
+                    v.iter().map(|i| (i.item, i.unique_data.clone())).collect()
+                };
+                pup.trade.start(
+                    side(&t.client_items),
+                    side(&t.partner_items),
+                    &t.partner_name,
+                );
+            }
+            Packet::ChangeTrade(c) => pup.trade.mine_changed(c.offer.clone()),
+            Packet::TradeChanged(c) => pup.trade.theirs_changed(c.offer.clone()),
+            Packet::TradeAccepted(t) => pup
+                .trade
+                .accepted(t.client_offer.clone(), t.partner_offer.clone()),
+            Packet::TradeDone(d) => {
+                if let (Some(t), Some(dir)) = (pup.trade.done(d.code, &key, now / 1000), &logs) {
+                    wbp_core::tradelog::add(&dir.join("trade-log.txt"), &t);
+                    self.emit(Event::Saved("trades"));
+                    return self.track_name(a, &key, &raw_name);
+                }
+            }
             _ if self.closing => pup.history.flush(&key, &name, &class, now, &mut out),
             _ => {}
-        }
-        // the name (and title codes) once each time they change
-        if !raw_name.is_empty() && raw_name != pup.named {
-            pup.named = raw_name.clone();
-            if let Some(dir) = &dir {
-                wbp_core::history::remember_name(&dir.join("names.txt"), &key, &raw_name);
-            }
         }
         if let Some(dir) = &logs {
             if wbp_core::history::write(dir, &out) {
                 self.emit(Event::Saved("history"));
             }
+        }
+        let _ = dir;
+        self.track_name(a, &key, &raw_name);
+    }
+
+    /// The name (and title codes) into names.txt, once each time they change.
+    fn track_name(&mut self, a: usize, key: &str, raw: &str) {
+        let pup = &mut self.pups[a];
+        if raw.is_empty() || raw == pup.named {
+            return;
+        }
+        pup.named = raw.to_string();
+        if let Some(dir) = &self.data_dir {
+            wbp_core::history::remember_name(&dir.join("names.txt"), key, raw);
         }
     }
 

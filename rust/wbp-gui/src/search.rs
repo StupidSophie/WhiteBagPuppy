@@ -87,7 +87,7 @@ fn pages() -> Vec<(Page, &'static str, Vec<&'static str>)> {
             "Me",
             vec!["This character", "All characters", "Wardrobe"],
         ),
-        (Page::Chat, "Chat", vec!["Chat", "Players"]),
+        (Page::Chat, "Chat", vec!["Chat", "Trades", "Players"]),
         (Page::Alerts, "Alerts", crate::alerts::TABS.to_vec()),
         (Page::Upe, "UPE", vec![]),
     ]

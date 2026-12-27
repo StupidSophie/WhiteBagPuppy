@@ -18,8 +18,103 @@ const FILTERS: [&str; 5] = ["All", "Guild", "Party", "Whispers", "NPCs"];
 pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     match app.ui_state.chat_tab {
         0 => chat(app, ui),
+        1 => trades(app, ui),
         _ => players(app, ui),
     }
+}
+
+/// Chat > Trades (Java `MoreTabs.TradesPage`): every trade you finished, newest first, from trade-log.txt.
+fn trades(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    let all = wbp_core::tradelog::read(&crate::live::data_dir(&app.settings).join("trade-log.txt"));
+    let files = app.files.clone();
+    let name = |id: i32| {
+        files
+            .get()
+            .map_or(format!("Item #{id}"), |g| g.items.info(id).name)
+    };
+    let w = ui.available_width();
+    widgets::card(ui, &pal, w, true, |ui| {
+        ui.horizontal(|ui| {
+            widgets::card_title(ui, &pal, &mut app.pics, "chat", "Trades");
+            if !all.is_empty() {
+                widgets::hint(
+                    ui,
+                    &pal,
+                    &format!(
+                        "{} {}",
+                        all.len(),
+                        if all.len() == 1 { "trade" } else { "trades" }
+                    ),
+                );
+            }
+        });
+        ui.add_space(8.0);
+        if all.is_empty() {
+            widgets::hint(
+                ui,
+                &pal,
+                "Every trade you finish is written down here: who with, what you gave and what you got (with each item's rarity). It's kept in trade-log.txt next to the app.",
+            );
+            return;
+        }
+        for t in all.iter().rev().take(40) {
+            let when = chrono::DateTime::from_timestamp(t.at, 0)
+                .map(|d| {
+                    d.with_timezone(&chrono::Local)
+                        .format("%-d %b, %-I:%M %p")
+                        .to_string()
+                })
+                .unwrap_or_default();
+            let who = if t.partner.is_empty() {
+                "someone"
+            } else {
+                t.partner.as_str()
+            };
+            ui.label(
+                egui::RichText::new(format!("{when}   with {who}"))
+                    .font(draw::text(12.5))
+                    .color(pal.muted),
+            );
+            ui.add_space(4.0);
+            for (label, side) in [("Gave", &t.gave), ("Got", &t.got)] {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(label)
+                            .font(draw::bold(13.0))
+                            .color(pal.ink),
+                    );
+                    if side.is_empty() {
+                        ui.label(
+                            egui::RichText::new("nothing")
+                                .font(draw::text(13.0))
+                                .color(pal.ink),
+                        );
+                    } else {
+                        let e = wbp_core::lootlog::Entry {
+                            items: side.iter().map(|(id, _)| *id).collect(),
+                            rarity: side.iter().map(|(_, r)| *r as i32).collect(),
+                            ..Default::default()
+                        };
+                        crate::loot_pages::item_strip(app, ui, &e, usize::MAX);
+                    }
+                });
+                if !side.is_empty() {
+                    widgets::hint(
+                        ui,
+                        &pal,
+                        &side
+                            .iter()
+                            .map(|(id, _)| name(*id))
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                    );
+                }
+                ui.add_space(4.0);
+            }
+            ui.add_space(10.0);
+        }
+    });
 }
 
 fn chat(app: &mut PupApp, ui: &mut egui::Ui) {

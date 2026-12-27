@@ -264,7 +264,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             &pal,
             None,
             &[("Chat", false)],
-            Some((&["Chat", "Players"], app.ui_state.chat_tab)),
+            Some((&["Chat", "Trades", "Players"], app.ui_state.chat_tab)),
         ),
         Page::Alerts => widgets::header(
             ui,
