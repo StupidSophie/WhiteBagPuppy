@@ -4,6 +4,8 @@ A little desktop pup for **Realm of the Mad God**. She barks in your Discord whe
 
 <p align="center"><img src="images/app.png" alt="White Bag Puppy" width="640"></p>
 
+The pup rewritten in Rust, Rust Puppy, lives in its own repo: [RustPuppy](https://github.com/StupidSophie/RustPuppy).
+
 ## What she does
 
 - **Bag posts**: pictures and rarity of every white bag (and the other bags you choose), posted to Discord.

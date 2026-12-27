@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   release:
-    # Rust Puppy's own releases (rust-<version>) are built by rust-release.yml
+    # Rust Puppy's releases (rust-<version>) live in StupidSophie/RustPuppy; never build the jar for one
     if: ${{ !startsWith(github.event.release.tag_name || inputs.tag, 'rust-') }}
     runs-on: ubuntu-latest
     env:
