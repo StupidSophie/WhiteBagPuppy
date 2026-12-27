@@ -44,11 +44,6 @@ pub fn look() -> crate::theme::Look {
     crate::theme::Look::ALL.get(n).copied().unwrap_or_default()
 }
 
-/// Midnight or Mono: flat cards, no ears, Outfit.
-pub fn sleek() -> bool {
-    look().sleek()
-}
-
 /// Text is Nunito semibold (as the Java's `Cute.font` plain), bold is Nunito bold, and headings are Fredoka
 /// (`Cute.heavy`); the sleek looks use Outfit for all of them (medium, semibold, bold). egui's own fonts stay behind
 /// them for emoji and symbols.
@@ -78,7 +73,7 @@ pub fn install_fonts(ctx: &egui::Context) {
         v.extend(fallback.iter().cloned());
         v
     };
-    let sleek = sleek();
+    let sleek = look().modern();
     fonts.families.insert(
         FontFamily::Proportional,
         family(if sleek { "outfit" } else { "nunito" }),
@@ -113,7 +108,7 @@ pub fn text(size: f32) -> FontId {
 
 /// Outfit is smaller than Nunito at the same size, so the sleek looks' text is a touch bigger (`Cute.font`).
 fn sized(size: f32) -> f32 {
-    if sleek() {
+    if look().modern() {
         (size * 1.05).round()
     } else {
         size
@@ -172,6 +167,27 @@ pub fn card_shapes(rect: Rect, pal: &Palette) -> Vec<Shape> {
         ];
     }
     let r = (rect.width().min(rect.height()) * 0.22).clamp(10.0, 26.0);
+    if pal.look == crate::theme::Look::Glass {
+        // frosted: see-through white with a white edge, over the glow (`Pixel.card` in the Glass look)
+        let (fill, edge) = if pal.dark {
+            (Color32::from_white_alpha(18), Color32::from_white_alpha(30))
+        } else {
+            (
+                Color32::from_white_alpha(170),
+                Color32::from_white_alpha(215),
+            )
+        };
+        return vec![
+            shadow_shape(rect, r, pal),
+            Shape::rect_filled(rect, rr(r), fill),
+            Shape::rect_stroke(
+                rect.shrink(0.5),
+                rr(r),
+                Stroke::new(1.0, edge),
+                egui::StrokeKind::Middle,
+            ),
+        ];
+    }
     if pal.card_alpha < 255 {
         // over a picture: see-through white, no shadow, a faint white edge
         let fill = Color32::from_rgba_unmultiplied(
@@ -207,7 +223,7 @@ pub const EAR: f32 = 25.0;
 
 /// Two floppy ears peeking out from behind a card's top corners (`Pixel.ears`; drawn before the card).
 pub fn ear_shapes(rect: Rect, pal: &Palette) -> Vec<Shape> {
-    if pal.look.sleek() {
+    if pal.look.modern() {
         return Vec::new();
     }
     [-1.0f32, 1.0]

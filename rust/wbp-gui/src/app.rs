@@ -548,8 +548,13 @@ impl PupApp {
     /// The background on show ("background.preset"; your picture only if there is one).
     pub fn background(&self) -> crate::backgrounds::Preset {
         use crate::backgrounds::Preset;
-        match Preset::of(self.settings.get("background.preset"), self.picture.have()) {
+        let saved = self.settings.get("background.preset");
+        match Preset::of(saved, self.picture.have()) {
             Preset::Picture if !self.picture.have() => Preset::Plain,
+            // the Glass look sits on the glow unless you picked a background
+            Preset::Plain if saved.is_none() && self.pal.look == crate::theme::Look::Glass => {
+                Preset::Glow
+            }
             p => p,
         }
     }

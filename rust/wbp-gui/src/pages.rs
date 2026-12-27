@@ -1647,6 +1647,9 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
             Look::Mono => {
                 "Mono: black and white with one pink accent, big thin numbers and a bar across the top. Always dark."
             }
+            Look::Glass => {
+                "Glass: frosted see-through cards over a soft pink, lilac and peach glow, the Outfit font and pink-to-lilac buttons."
+            }
         },
     );
     ui.add_space(8.0);

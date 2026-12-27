@@ -302,7 +302,19 @@ fn item_look(
     let painter = ui.painter();
     let rad = (r.height() / 2.0).min(22.0);
     let body = Rect::from_min_size(r.min, Vec2::new(r.width(), r.height() - 4.0));
-    if on {
+    if on && pal.look == crate::theme::Look::Glass {
+        // the Glass look: a white tile that lifts off, with the icon in the main colour
+        draw::shadow(painter, body, rad, pal);
+        painter.rect_filled(
+            body,
+            draw::rr(rad),
+            if pal.dark {
+                Color32::from_white_alpha(34)
+            } else {
+                Color32::WHITE
+            },
+        );
+    } else if on {
         // a lavender pillow on a darker ledge
         painter.rect_filled(
             body.translate(Vec2::new(0.0, 4.0)),
@@ -313,7 +325,13 @@ fn item_look(
     } else if over {
         painter.rect_filled(body, draw::rr(rad), pal.primary_soft);
     }
-    let ink = if on { Color32::WHITE } else { pal.muted };
+    let ink = if on && pal.look == crate::theme::Look::Glass {
+        pal.primary
+    } else if on {
+        Color32::WHITE
+    } else {
+        pal.muted
+    };
     let is = 20.0;
     if words {
         let font = draw::heavy(12.5);

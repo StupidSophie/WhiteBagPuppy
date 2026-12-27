@@ -89,15 +89,18 @@ pub enum Look {
     Plushie,
     Midnight,
     Mono,
+    /// frosted see-through cards over a soft pink, lilac and peach glow, Outfit, pink-to-lilac buttons (Java 2.33)
+    Glass,
 }
 
 impl Look {
-    pub const ALL: [Look; 3] = [Look::Plushie, Look::Midnight, Look::Mono];
+    pub const ALL: [Look; 4] = [Look::Plushie, Look::Midnight, Look::Mono, Look::Glass];
 
     pub fn of(name: Option<&str>) -> Look {
         match name.map(|s| s.trim().to_lowercase()).as_deref() {
             Some("midnight") => Look::Midnight,
             Some("mono") => Look::Mono,
+            Some("glass") => Look::Glass,
             _ => Look::Plushie,
         }
     }
@@ -107,6 +110,7 @@ impl Look {
             Look::Plushie => "plushie",
             Look::Midnight => "midnight",
             Look::Mono => "mono",
+            Look::Glass => "glass",
         }
     }
 
@@ -115,11 +119,17 @@ impl Look {
             Look::Plushie => "Plushie (the usual)",
             Look::Midnight => "Midnight",
             Look::Mono => "Mono",
+            Look::Glass => "Glass",
         }
     }
 
     /// Midnight or Mono: flat, dark, with their own navigation and Home page.
     pub fn sleek(self) -> bool {
+        matches!(self, Look::Midnight | Look::Mono)
+    }
+
+    /// Anything but Plushie: the Outfit font, and cards without ears.
+    pub fn modern(self) -> bool {
         self != Look::Plushie
     }
 
@@ -139,6 +149,27 @@ impl Look {
 
 /// A light-mode colour in a sleek look (`Theme.midnight`): its own surfaces, else the night colour with the purple
 /// taken out of the greys.
+/// The Glass look's colours for the main surfaces and text, in light mode (Java `Theme.GLASS_MAP`).
+pub fn glass(c: u32) -> u32 {
+    match c {
+        0xF3EFFF => 0xFBE9F3, // the page
+        0x33294A => 0x2A1F33, // ink
+        0x7C7196 => 0x8A7690, // muted text
+        0xEEE8FB => 0xF1DDEA, // lines
+        0xF7F4FF => 0xFFF3F8, // soft tiles and boxes you type in
+        0xD9CCFF => 0xF6C9DD, // ears, other players' bars
+        0xE7E0FB => 0xF0DCE7, // a switch that's off
+        0xDDD3FB => 0xEFD3E1, // the ledge under a quiet button
+        0xFAF8FF => 0xFFF6FA, // an empty slot
+        x => x,
+    }
+}
+
+/// Where the Glass look's gradients end (lilac).
+pub fn glass_end(dark: bool) -> Color32 {
+    rgb(if dark { 0xA57BFF } else { 0xB58CFF })
+}
+
 pub fn sleek(c: u32, look: Look) -> Color32 {
     let [page, card, raised, line, strong, ink, muted] = look.surfaces();
     let own: &[(&[u32], u32)] = &[
@@ -248,6 +279,8 @@ impl Palette {
                 sleek(x, look)
             } else if dark {
                 night(x)
+            } else if look == Look::Glass {
+                rgb(glass(x))
             } else {
                 rgb(x)
             }
@@ -255,7 +288,7 @@ impl Palette {
         let t = match look {
             Look::Mono => [0xFF6FAE, 0xD94A8A, 0xFF9CC7, 0x2A1520],
             Look::Midnight => [0xE7A3C4, 0xC27699, 0xF2C3D9, 0x2A1E26],
-            Look::Plushie => accent.tints(),
+            Look::Plushie | Look::Glass => accent.tints(),
         };
         let primary = |k: usize| {
             if dark && k == 3 && !look.sleek() {

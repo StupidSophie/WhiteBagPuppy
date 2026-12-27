@@ -20,7 +20,7 @@ pub fn card<R>(
     ears: bool,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> R {
-    let ears = ears && !pal.look.sleek();
+    let ears = ears && !pal.look.modern();
     if ears {
         ui.add_space(draw::EAR);
     }
@@ -182,10 +182,21 @@ pub fn switch(ui: &mut Ui, pal: &Palette, on: &mut bool, label: &str) -> bool {
         let t = ui.ctx().animate_bool(resp.id, *on);
         let track = draw::lerp(pal.switch_off, pal.green, t);
         let p = ui.painter();
-        p.rect_filled(rect, draw::rr(13.0), track);
+        if pal.look == crate::theme::Look::Glass && t > 0.5 {
+            // the Glass look: pink to lilac when on
+            draw::gradient_h(
+                p,
+                rect,
+                13.0,
+                pal.primary_light,
+                crate::theme::glass_end(pal.dark),
+            );
+        } else {
+            p.rect_filled(rect, draw::rr(13.0), track);
+        }
         let x = egui::lerp(rect.left() + 13.0..=rect.right() - 13.0, t);
         p.circle_filled(Pos2::new(x, rect.center().y), 9.5, pal.sheet);
-        if t > 0.5 && !pal.look.sleek() {
+        if t > 0.5 && !pal.look.modern() {
             // a little tick on the knob
             let c = Pos2::new(x, rect.center().y);
             p.line(
@@ -284,6 +295,30 @@ pub fn big_button(ui: &mut Ui, pal: &Palette, text: &str) -> Response {
         Vec2::new(rect.width(), rect.height() - 4.0),
     );
     let p = ui.painter();
+    if pal.look == crate::theme::Look::Glass {
+        // flat and glossy: no ledge, a pink-to-lilac gradient, presses down a little (`Pixel.Button` in Glass)
+        let body = Rect::from_min_size(
+            rect.min + Vec2::new(0.0, if pressed { 1.0 } else { 0.0 }),
+            Vec2::new(rect.width(), rect.height() - 4.0),
+        );
+        let left = if resp.hovered() {
+            pal.primary_light
+        } else {
+            pal.primary
+        };
+        draw::gradient_h(p, body, 16.0, left, crate::theme::glass_end(pal.dark));
+        p.text(
+            body.center(),
+            Align2::CENTER_CENTER,
+            text,
+            font,
+            Color32::WHITE,
+        );
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        return resp;
+    }
     if pal.look.sleek() {
         // flat: a solid accent that presses down a pixel (`Pixel.Button` in the sleek looks)
         let body = Rect::from_min_size(
