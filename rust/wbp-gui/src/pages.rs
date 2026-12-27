@@ -111,6 +111,12 @@ pub struct UiState {
     pub badges_show: usize,
     /// Me > Titles: all, worn, not worn yet
     pub titles_show: usize,
+    /// Me's second row: Characters (this one, all), Fame (fame, fame bonuses), Badges (badges, titles, wardrobe)
+    pub chars_sub: usize,
+    pub fame_sub: usize,
+    pub badges_sub: usize,
+    /// Me > Fame > Fame Bonuses: fame-dungeons.txt as last read (files version, when)
+    pub fame_chars: Option<(u64, std::time::Instant, Vec<wbp_app::fame_dungeons::Char>)>,
     /// Me > Vault: the seasonal side, the searches and the kind of item
     pub vault_seasonal: bool,
     pub vault_search: String,
@@ -272,17 +278,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             &pal,
             None,
             &[("Me", false)],
-            Some((
-                &[
-                    "This character",
-                    "All characters",
-                    "Vault",
-                    "Badges",
-                    "Titles",
-                    "Wardrobe",
-                ],
-                app.ui_state.me_tab,
-            )),
+            Some((&crate::me::TABS, app.ui_state.me_tab)),
         ),
         Page::Chat => widgets::header(
             ui,

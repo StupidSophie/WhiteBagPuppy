@@ -18,6 +18,8 @@ pub mod fightlog;
 pub mod history;
 pub mod lootbook;
 pub mod lootlog;
+pub mod pcstats;
+mod pcstats_tables;
 pub mod players;
 pub mod procs;
 pub mod realm_events;

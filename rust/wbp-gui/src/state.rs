@@ -112,6 +112,124 @@ pub struct State {
     pub fame_start: HashMap<i32, (i64, std::time::Instant)>,
     /// each account's realm events: the map, and what's been seen
     pub realm_events: HashMap<usize, (String, Vec<wbp_core::realm_events::Entry>)>,
+    /// each account's fame this session (Me > Fame)
+    pub fame: HashMap<usize, FameSession>,
+}
+
+/// Fame gained in one visit to an area (Java `MeTracker.FameVisit`).
+#[derive(Debug, Clone)]
+pub struct FameVisit {
+    pub area: String,
+    pub char_id: i32,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub start_fame: i64,
+    pub end_fame: i64,
+}
+
+impl FameVisit {
+    pub fn gained(&self) -> i64 {
+        if self.start_fame < 0 || self.end_fame < 0 {
+            0
+        } else {
+            self.end_fame - self.start_fame
+        }
+    }
+}
+
+/// An account's fame this session: the character's fame over time and each visit (Java `MeTracker`'s fame parts).
+#[derive(Debug, Default)]
+pub struct FameSession {
+    pub char_id: i32,
+    pub now: i64,
+    /// (wall ms, fame) each time it changed, for the character being played
+    pub samples: Vec<(i64, i64)>,
+    pub visits: Vec<FameVisit>,
+    /// the visit going on (an index into `visits`), none once you leave the area
+    open: Option<usize>,
+}
+
+impl FameSession {
+    /// Your fame now, in this area.
+    pub fn note(&mut self, char_id: i32, fame: i64, area: &str, now_ms: i64) {
+        if fame < 0 || char_id < 0 {
+            return;
+        }
+        if self.char_id != char_id {
+            self.samples.clear();
+        }
+        self.char_id = char_id;
+        self.now = fame;
+        let open = self.open.filter(|&i| self.visits[i].char_id == char_id);
+        let i = match open {
+            Some(i) => i,
+            None => {
+                self.visits.push(FameVisit {
+                    area: if area.is_empty() {
+                        "Somewhere".into()
+                    } else {
+                        area.into()
+                    },
+                    char_id,
+                    start_ms: now_ms,
+                    end_ms: now_ms,
+                    start_fame: fame,
+                    end_fame: fame,
+                });
+                if self.visits.len() > 200 {
+                    self.visits.remove(0);
+                }
+                self.visits.len() - 1
+            }
+        };
+        self.open = Some(i);
+        self.visits[i].end_fame = fame;
+        self.visits[i].end_ms = now_ms;
+        if self.samples.last().is_none_or(|s| s.1 != fame) {
+            self.samples.push((now_ms, fame));
+            if self.samples.len() > 5000 {
+                self.samples.remove(1);
+            }
+        }
+    }
+
+    /// A new area: the next fame starts a new visit.
+    pub fn new_area(&mut self) {
+        self.open = None;
+    }
+
+    /// This character's visits, newest first.
+    pub fn visits_now(&self) -> Vec<&FameVisit> {
+        self.visits
+            .iter()
+            .rev()
+            .filter(|v| v.char_id == self.char_id)
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod fame_tests {
+    use super::FameSession;
+
+    #[test]
+    fn visits_and_samples() {
+        let mut s = FameSession::default();
+        s.note(3, 100, "Nexus", 0);
+        s.note(3, 100, "Nexus", 10);
+        s.new_area();
+        s.note(3, 120, "Pirate Cave", 20);
+        s.note(3, 150, "Pirate Cave", 80);
+        let v = s.visits_now();
+        assert_eq!(
+            (v.len(), v[0].area.as_str(), v[0].gained(), v[1].gained()),
+            (2, "Pirate Cave", 30, 0)
+        );
+        assert_eq!(s.samples, [(0, 100), (20, 120), (80, 150)]);
+        // another character starts its own samples
+        s.note(4, 7, "Nexus", 90);
+        assert_eq!((s.samples.len(), s.visits_now().len()), (1, 1));
+    }
 }
 
 /// The players in view on one account's map.
@@ -311,6 +429,7 @@ impl State {
                 w.map = map;
                 w.modifiers = modifiers;
                 w.grade = grade;
+                self.fame.entry(account.index).or_default().new_area();
             }
             Event::Character {
                 account, char_id, ..
@@ -381,6 +500,12 @@ impl State {
                     self.fame_start
                         .entry(char_id)
                         .or_insert((f as i64, std::time::Instant::now()));
+                    let area = self.whereabouts(account.index).map.clone();
+                    let now = chrono::Utc::now().timestamp_millis();
+                    self.fame
+                        .entry(account.index)
+                        .or_default()
+                        .note(char_id, f as i64, &area, now);
                 }
                 self.me.insert(account.index, (char_id, thing));
                 self.mastery.insert(account.index, mastery);

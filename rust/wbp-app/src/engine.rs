@@ -104,6 +104,12 @@ struct Pup {
     vault: crate::vault::Store,
     vault_key: Option<String>,
     chest: (i32, i64),
+    /// a dungeon boss's Mark dropped for you here (it proves the boss died), and the last run ticked for the fame
+    /// bonuses (map, start)
+    mark_map: Option<String>,
+    ticked: Option<(String, i64)>,
+    /// the character label last put in fame-dungeons.txt (character, label)
+    fame_label: (i32, String),
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -187,6 +193,9 @@ impl Pup {
             vault: crate::vault::Store::default(),
             vault_key: None,
             chest: (0, 0),
+            mark_map: None,
+            ticked: None,
+            fame_label: (-1, String::new()),
         };
         let files = files.clone();
         p.players.is_player =
@@ -754,6 +763,17 @@ impl Engine {
                 );
                 self.note(crate::vault::read_note(&c, s));
                 self.emit(Event::Saved("vault"));
+            }
+            // the game's own dungeon completions for this character, sent when you load in
+            Packet::CreateSuccess(c) if !c.text.is_empty() && c.char_id >= 0 => {
+                let f = dir.join("fame-dungeons.txt");
+                let first =
+                    crate::fame_dungeons::get(&f, &key, c.char_id).is_none_or(|x| !x.from_game());
+                let n = crate::fame_dungeons::from_game(&f, &key, c.char_id, &c.text, now / 1000);
+                if first && n > 0 {
+                    self.note(format!("*sniff sniff* read this character's dungeon completions from the game: {n} dungeons so far (Me > Fame > Fame Bonuses)."));
+                }
+                self.emit(Event::Saved("fame dungeons"));
             }
             Packet::ClaimChestReward(c) if c.accepted && c.slot_object_data.object_type > 0 => {
                 self.pups[a].chest = (c.slot_object_data.object_type, now);
@@ -1441,6 +1461,69 @@ impl Engine {
                 self.emit(Event::Saved("fights"));
             }
         }
+        for s in &saved {
+            self.tick_dungeon(a, s);
+        }
+    }
+
+    /// A class's name ("Wizard"), or "Character" before the game files are read (Java `AboutMe.objectName`).
+    fn class_name(&self, t: i32) -> String {
+        self.items
+            .get()
+            .and_then(|g| g.items.object(t))
+            .map(|o| {
+                if o.display.is_empty() || o.display.starts_with('{') {
+                    o.id_name.clone()
+                } else {
+                    o.display.clone()
+                }
+            })
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| "Character".into())
+    }
+
+    /// A dungeon's boss died on this character (or its Mark dropped for you there): ticked for the fame bonuses
+    /// (fame-dungeons.txt, Java `FameDungeons.completed`). Only the pup keeping the logs ticks, so a run counts once.
+    fn tick_dungeon(&mut self, a: usize, s: &wbp_core::dps::Saved) {
+        let boss = s
+            .boards
+            .iter()
+            .any(|b| b.killed && b.kind == wbp_core::dps::Kind::Boss);
+        let pup = &mut self.pups[a];
+        let mark = pup.mark_map.take();
+        let by_mark = !boss
+            && mark
+                .as_deref()
+                .and_then(crate::fame_dungeons::dungeon_of)
+                .is_some_and(|d| {
+                    crate::fame_dungeons::dungeon_of(&s.map).as_deref() == Some(d.as_str())
+                });
+        let char_id = pup.you.char_id;
+        let run = (s.map.clone(), s.start_ms);
+        if !(boss || by_mark) || char_id < 0 || pup.ticked.as_ref() == Some(&run) {
+            return;
+        }
+        let (Some(dir), Some(key)) = (self.log_dir(), self.router.accounts[a].key.clone()) else {
+            return;
+        };
+        self.pups[a].ticked = Some(run);
+        let f = dir.join("fame-dungeons.txt");
+        let now = wall_ms() / 1000;
+        if let Some(t) = self.pups[a].you.me.as_ref().map(|t| t.object_type) {
+            let label = self.class_name(t);
+            crate::fame_dungeons::name(&f, &key, char_id, &label, now);
+        }
+        if let Some(first) = crate::fame_dungeons::completed(&f, &key, char_id, &s.map, now) {
+            self.note(format!(
+                "*proud wag* first {first} on this character!{} (Me > Fame > Fame Bonuses)",
+                if by_mark {
+                    " (I missed the boss dying, but its Mark dropped for you.)"
+                } else {
+                    ""
+                }
+            ));
+        }
+        self.emit(Event::Saved("fame dungeons"));
     }
 
     /// One of your characters died: into the graveyard (`deaths.txt`), and off the characters list.
@@ -1585,6 +1668,18 @@ impl Engine {
         {
             if char_id >= 0 && !t.name().is_empty() {
                 let c = wbp_core::characters::Char::of(&key, char_id, &t, wall_ms() / 1000);
+                // what the character is, for the Fame Bonuses list
+                let label = (char_id, self.class_name(c.class_type));
+                if self.pups[a].fame_label != label {
+                    crate::fame_dungeons::name(
+                        &dir.join("fame-dungeons.txt"),
+                        &key,
+                        char_id,
+                        &label.1,
+                        c.at,
+                    );
+                    self.pups[a].fame_label = label;
+                }
                 let place = if c.seasonal {
                     "seasonal character"
                 } else {
@@ -2713,6 +2808,19 @@ impl Engine {
 
     fn show_bags(&mut self, a: usize, bags: Vec<Delivery>) {
         let account = self.account(a);
+        // a dungeon boss's Mark in your bag proves the boss died (Java 2.34.67)
+        if let Some(g) = self.items.get() {
+            for d in &bags {
+                let pup = &self.pups[a];
+                let mark = d.drop.items().iter().any(|(id, _)| {
+                    g.items.info(*id).name.starts_with("Mark of ")
+                        && !pup.bags.dropped_recently(*id, d.drop.seen_ms)
+                });
+                if mark && crate::fame_dungeons::dungeon_of(&d.drop.map_name).is_some() {
+                    self.pups[a].mark_map = Some(d.drop.map_name.clone());
+                }
+            }
+        }
         for mut d in bags {
             let codes = d.drop.codes();
             let items: Vec<ItemLine> = d

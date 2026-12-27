@@ -498,6 +498,14 @@ fn the_real_session_feeds_the_pages() {
         owned.iter().any(|o| o.place == "character"),
         "owned-items.txt: your character"
     );
+    // the game said how many times each character has done each dungeon, and what the character is
+    let fame = wbp_app::fame_dungeons::read(&dir.join("fame-dungeons.txt"));
+    assert!(
+        fame.iter().any(|c| c.from_game()
+            && c.game.get("Pirate Cave").is_some_and(|n| *n > 0)
+            && !c.label.is_empty()),
+        "fame-dungeons.txt: {fame:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

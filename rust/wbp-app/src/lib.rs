@@ -8,6 +8,7 @@ mod callout_tables;
 pub mod collection;
 pub mod engine;
 pub mod event;
+pub mod fame_dungeons;
 pub mod gate;
 pub mod info;
 pub mod online;

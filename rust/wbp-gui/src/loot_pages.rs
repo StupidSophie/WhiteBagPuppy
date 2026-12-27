@@ -421,7 +421,12 @@ const STAT_COLOURS: [BagKind; 7] = [
     BagKind::Cyan,
 ];
 
-fn table(ui: &mut egui::Ui, pal: &crate::theme::Palette, id: &str, rows: &[Vec<String>]) {
+pub(crate) fn table(
+    ui: &mut egui::Ui,
+    pal: &crate::theme::Palette,
+    id: &str,
+    rows: &[Vec<String>],
+) {
     egui::Grid::new(id)
         .striped(true)
         .spacing(Vec2::new(26.0, 6.0))

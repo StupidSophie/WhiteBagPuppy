@@ -225,14 +225,49 @@ fn label(ui: &mut egui::Ui, pal: &Palette, t: &str) {
     ui.label(RichText::new(t).font(draw::bold(12.5)).color(pal.ink));
 }
 
+/// Me's tabs, as the Java groups them (each with a second row of chips where it has more than one page).
+pub const TABS: [&str; 4] = ["Characters", "Fame", "Vault", "Badges"];
+
+fn sub(ui: &mut egui::Ui, pal: &Palette, names: &[&str], at: &mut usize) -> usize {
+    if let Some(i) = widgets::chips(ui, pal, names, *at) {
+        *at = i;
+    }
+    ui.add_space(10.0);
+    (*at).min(names.len() - 1)
+}
+
 pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
-    match app.ui_state.me_tab {
-        0 => this_character(app, ui),
-        2 => crate::vault_page::show(app, ui),
-        3 => crate::badges_page::show(app, ui),
-        4 => crate::titles_page::show(app, ui),
-        5 => crate::wardrobe::show(app, ui),
-        _ => all_characters(app, ui),
+    let pal = app.pal;
+    match TABS.get(app.ui_state.me_tab).copied() {
+        Some("Fame") => match sub(
+            ui,
+            &pal,
+            &["Fame", "Fame Bonuses"],
+            &mut app.ui_state.fame_sub,
+        ) {
+            0 => crate::fame_page::fame(app, ui),
+            _ => crate::fame_page::bonuses(app, ui),
+        },
+        Some("Vault") => crate::vault_page::show(app, ui),
+        Some("Badges") => match sub(
+            ui,
+            &pal,
+            &["Badges", "Titles", "Wardrobe"],
+            &mut app.ui_state.badges_sub,
+        ) {
+            0 => crate::badges_page::show(app, ui),
+            1 => crate::titles_page::show(app, ui),
+            _ => crate::wardrobe::show(app, ui),
+        },
+        _ => match sub(
+            ui,
+            &pal,
+            &["This character", "All characters"],
+            &mut app.ui_state.chars_sub,
+        ) {
+            0 => this_character(app, ui),
+            _ => all_characters(app, ui),
+        },
     }
 }
 

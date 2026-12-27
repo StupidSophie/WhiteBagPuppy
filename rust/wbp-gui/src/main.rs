@@ -20,6 +20,7 @@ mod chat_page;
 mod collection;
 mod dps_calc;
 mod draw;
+mod fame_page;
 mod fights;
 mod finder;
 mod gate;

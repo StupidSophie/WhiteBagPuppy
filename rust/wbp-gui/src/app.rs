@@ -122,6 +122,9 @@ impl PupApp {
             ui_state.bags_tab = t;
             ui_state.collection_tab = t;
             ui_state.badges_show = t;
+            ui_state.chars_sub = t;
+            ui_state.fame_sub = t;
+            ui_state.badges_sub = t;
         }
         let mut app = PupApp {
             inbox: Default::default(),
