@@ -12,7 +12,7 @@ use wbp_core::fightlog::{Dps, Fight};
 use crate::app::PupApp;
 use crate::draw::{self, Pictures};
 use crate::theme::{rgb, Palette};
-use crate::widgets;
+use crate::widgets::{self, Tone};
 
 type Files = Arc<OnceLock<wbp_items::GameFiles>>;
 
@@ -1269,23 +1269,51 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
     }
 }
 
-const SHOW: [&str; 3] = ["Bosses", "Minibosses", "Everything"];
+const SHOW: [&str; 4] = ["Bosses", "Minibosses", "Realm events", "Everything"];
 
+/// The column names, and what each means (on hover).
+const KILL_COLS: [(&str, &str); 7] = [
+    ("Boss", "The boss, miniboss or event"),
+    ("Kills", "How many you've helped kill"),
+    ("Where", "Where you killed it (+N: and N other places)"),
+    (
+        "Best share",
+        "The most of its damage you've done in one kill",
+    ),
+    (
+        "Top damage",
+        "How often you did the most damage of your group",
+    ),
+    ("Fastest", "The shortest fight, first hit to kill"),
+    ("Last kill", "When you last killed it"),
+];
+
+/// Boss Kills (Java `KillsPage`, 2.34.61/62): every boss you helped kill, with four tiles (all time, this session,
+/// today, the last 7 days), a striped table, and bosses you can hide (boss-filter.txt).
 fn kills(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
     let dir = crate::live::data_dir(&app.settings);
     reload(&mut app.ui_state.kills, app.state.files_version, || {
         wbp_core::fightlog::read_dps(&dir.join("dps-log.txt"))
     });
+    let filter_file = dir.join("boss-filter.txt");
+    if app.ui_state.kills_hidden.is_none() {
+        app.ui_state.kills_hidden = Some(wbp_core::fightlog::read_hidden(&filter_file));
+    }
     let st = &mut app.ui_state;
-    let all: &Vec<Dps> = &st.kills.as_ref().unwrap().2;
+    let all: Vec<Dps> = st.kills.as_ref().unwrap().2.clone();
+    let hidden: Vec<String> = st.kills_hidden.clone().unwrap_or_default();
+    let is_hidden = |b: &str| hidden.iter().any(|h| h.eq_ignore_ascii_case(b));
     let show = st.kills_show;
-    let shows = |d: &Dps| match show {
-        0 => d.kind.is_empty() || d.kind == "BOSS",
-        1 => d.kind == "MINIBOSS",
-        _ => true,
+    let events = wbp_core::fightlog::event_names();
+    let killed: Vec<&Dps> = all.iter().filter(|d| d.killed).collect();
+    let kills = wbp_core::fightlog::one_each(&killed, &events);
+    let shows = |d: &Dps| {
+        let event = !wbp_core::fightlog::event_of(d, &events).is_empty();
+        let boss = d.kind.is_empty() || d.kind == "BOSS" || event;
+        let mini = d.kind == "MINIBOSS" && !event;
+        show == 3 || (show == 0 && boss) || (show == 1 && mini) || (show == 2 && event)
     };
-    let kills: Vec<&Dps> = all.iter().filter(|d| d.killed && shows(d)).collect();
     let now = chrono::Local::now();
     let today = now
         .date_naive()
@@ -1294,11 +1322,6 @@ fn kills(app: &mut PupApp, ui: &mut egui::Ui) {
         .map_or(0, |t| t.timestamp());
     let week = now.timestamp() - 7 * 86_400;
     let session = app.started_secs;
-    let (day, wk, ses) = (
-        kills.iter().filter(|d| d.at >= today).count(),
-        kills.iter().filter(|d| d.at >= week).count(),
-        kills.iter().filter(|d| d.at >= session).count(),
-    );
     struct Tally {
         boss: String,
         kills: usize,
@@ -1309,15 +1332,29 @@ fn kills(app: &mut PupApp, ui: &mut egui::Ui) {
         last: i64,
     }
     let q = st.kills_search.trim().to_lowercase();
+    let (mut total, mut ses, mut day, mut wk) = (0, 0, 0, 0);
+    // every boss in this group, hidden or not, and how many kills
+    let mut every: Vec<(String, usize)> = Vec::new();
     let mut by: Vec<Tally> = Vec::new();
-    for d in &kills {
+    for d in kills.iter().filter(|d| shows(d)) {
+        match every.iter_mut().find(|(b, _)| *b == d.boss) {
+            Some(e) => e.1 += 1,
+            None => every.push((d.boss.clone(), 1)),
+        }
+        if is_hidden(&d.boss) {
+            continue;
+        }
+        total += 1;
+        ses += (d.at >= session) as usize;
+        day += (d.at >= today) as usize;
+        wk += (d.at >= week) as usize;
         if !q.is_empty()
             && !d.boss.to_lowercase().contains(&q)
             && !d.map.to_lowercase().contains(&q)
         {
             continue;
         }
-        let t = match by.iter_mut().position(|t| t.boss == d.boss) {
+        let t = match by.iter().position(|t| t.boss == d.boss) {
             Some(i) => &mut by[i],
             None => {
                 by.push(Tally {
@@ -1350,9 +1387,16 @@ fn kills(app: &mut PupApp, ui: &mut egui::Ui) {
             .cmp(&a.kills)
             .then_with(|| a.boss.to_lowercase().cmp(&b.boss.to_lowercase()))
     });
-    let what = ["boss kills", "miniboss kills", "kills"][show.min(2)];
+    let what = ["boss kills", "miniboss kills", "event kills", "kills"][show.min(3)];
+    let busiest = every
+        .iter()
+        .filter(|(b, _)| !is_hidden(b))
+        .max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+        .map(|(b, _)| b.clone());
+    let hidden_here = every.iter().filter(|(b, _)| is_hidden(b)).count();
     let w = ui.available_width();
     let mut picked = None;
+    let mut toggle: Option<(Vec<String>, bool)> = None;
     widgets::card(ui, &pal, w, true, |ui| {
         widgets::card_title(ui, &pal, &mut app.pics, "upe", "Boss kills");
         ui.add_space(4.0);
@@ -1367,86 +1411,333 @@ fn kills(app: &mut PupApp, ui: &mut egui::Ui) {
             );
             return;
         }
-        ui.label(
-            RichText::new(format!("{} {what}", thousands(kills.len() as i64)))
-                .font(draw::bold(20.0))
-                .color(pal.ink),
-        );
-        widgets::hint(
-            ui,
-            &pal,
-            &format!("{ses} this session  ·  {day} today  ·  {wk} in the last 7 days"),
-        );
-        ui.add_space(8.0);
-        ui.add(
-            egui::TextEdit::singleline(&mut st.kills_search)
-                .hint_text("Find a boss or dungeon")
-                .desired_width(260.0)
-                .margin(egui::Margin::symmetric(10, 7)),
-        );
+        // the numbers at a glance
+        let tile_w = (ui.available_width() - 36.0) / 4.0;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let most = busiest
+                .as_ref()
+                .map_or(what.to_string(), |b| format!("most: {b}"));
+            for (tone, label, n, sub) in [
+                (Tone::Pink, "All time", total, most.as_str()),
+                (Tone::Lavender, "This session", ses, "since the pup opened"),
+                (Tone::Peach, "Today", day, "since midnight"),
+                (Tone::Mint, "Last 7 days", wk, "this week"),
+            ] {
+                stat_tile(ui, &pal, tone, label, &thousands(n as i64), sub, tile_w);
+            }
+        });
+        ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut st.kills_search)
+                    .hint_text("Find a boss or dungeon")
+                    .desired_width(260.0)
+                    .margin(egui::Margin::symmetric(10, 7)),
+            );
+            ui.add_space(10.0);
+            if ui
+                .button(
+                    RichText::new(if st.kills_picking {
+                        "Done"
+                    } else {
+                        "Pick bosses"
+                    })
+                    .font(draw::bold(12.5)),
+                )
+                .clicked()
+            {
+                st.kills_picking = !st.kills_picking;
+            }
+            if hidden_here > 0 && !st.kills_picking {
+                ui.add_space(10.0);
+                ui.label(
+                    RichText::new(format!(
+                        "Hiding {hidden_here} {}",
+                        if hidden_here == 1 { "boss" } else { "bosses" }
+                    ))
+                    .font(draw::bold(12.5))
+                    .color(pal.muted),
+                );
+            }
+        });
         ui.add_space(10.0);
+        if st.kills_picking && !every.is_empty() {
+            let mut names = every.clone();
+            names.sort_by(|a, b| {
+                b.1.cmp(&a.1)
+                    .then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase()))
+            });
+            let all_names: Vec<String> = names.iter().map(|(b, _)| b.clone()).collect();
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Tick the bosses to show.")
+                        .font(draw::bold(12.5))
+                        .color(pal.ink),
+                );
+                if ui.button("Show all").clicked() {
+                    toggle = Some((all_names.clone(), false));
+                }
+                if ui.button("Hide all").clicked() {
+                    toggle = Some((all_names.clone(), true));
+                }
+            });
+            ui.add_space(6.0);
+            egui::Grid::new("pick-bosses")
+                .num_columns(3)
+                .spacing(Vec2::new(12.0, 4.0))
+                .show(ui, |ui| {
+                    for (k, (b, n)) in names.iter().enumerate() {
+                        let mut on = !is_hidden(b);
+                        if ui.checkbox(&mut on, format!("{b} ({n})")).changed() {
+                            toggle = Some((vec![b.clone()], !on));
+                        }
+                        if k % 3 == 2 {
+                            ui.end_row();
+                        }
+                    }
+                });
+            ui.add_space(12.0);
+        }
         if by.is_empty() {
-            widgets::hint(ui, &pal, "Nothing matches.");
+            widgets::hint(
+                ui,
+                &pal,
+                &if !q.is_empty() {
+                    format!("Nothing matches \"{}\".", st.kills_search.trim())
+                } else if hidden_here > 0 {
+                    "Every boss here is hidden. Press Pick bosses to show some.".to_string()
+                } else {
+                    "None of these yet.".to_string()
+                },
+            );
             return;
         }
-        egui::Grid::new("kills")
-            .striped(true)
-            .spacing(Vec2::new(18.0, 8.0))
-            .show(ui, |ui| {
-                for h in [
-                    "Boss", "Kills", "Where", "% damage", "Top dmg", "Fastest", "Last",
-                ] {
-                    ui.label(RichText::new(h).font(draw::bold(11.0)).color(pal.muted));
-                }
-                ui.end_row();
-                for t in by.iter().take(60) {
-                    ui.label(RichText::new(&t.boss).font(draw::bold(13.0)).color(pal.ink));
-                    ui.label(
-                        RichText::new(thousands(t.kills as i64))
-                            .font(draw::heavy(14.0))
-                            .color(pal.primary_deep),
-                    );
-                    ui.label(match t.maps.len() {
+        let rows: Vec<[String; 7]> = by
+            .iter()
+            .take(60)
+            .map(|t| {
+                [
+                    t.boss.clone(),
+                    thousands(t.kills as i64),
+                    match t.maps.len() {
                         0 => "-".to_string(),
                         1 => t.maps[0].clone(),
                         n => format!("{} +{}", t.maps[0], n - 1),
-                    });
-                    ui.label(format!("{:.0}%", t.best));
-                    ui.label(if t.firsts == 0 {
+                    },
+                    format!("{:.0}%", t.best),
+                    if t.firsts == 0 {
                         "-".into()
                     } else {
                         format!("{}×", t.firsts)
-                    });
-                    ui.label(if t.fastest == f64::MAX {
+                    },
+                    if t.fastest == f64::MAX {
                         "-".into()
                     } else {
                         duration(t.fastest)
-                    });
-                    ui.label(
-                        chrono::DateTime::from_timestamp(t.last, 0)
-                            .map(|d| d.with_timezone(&chrono::Local).format("%-d %b").to_string())
-                            .unwrap_or_default(),
-                    );
-                    ui.end_row();
-                }
-            });
+                    },
+                    chrono::DateTime::from_timestamp(t.last, 0)
+                        .map(|d| d.with_timezone(&chrono::Local).format("%-d %b").to_string())
+                        .unwrap_or_default(),
+                ]
+            })
+            .collect();
+        kills_table(ui, &pal, &rows);
         if by.len() > 60 {
+            ui.add_space(6.0);
             widgets::hint(
                 ui,
                 &pal,
                 &format!("And {} more. Search to find one.", by.len() - 60),
             );
         }
-        ui.add_space(8.0);
+        ui.add_space(12.0);
         widgets::hint(
             ui,
             &pal,
-            "\"% damage\" is the most of a boss's damage you've done in one kill, \"Top dmg\" how often you did the most \
-             of the group, and \"Fastest\" the shortest fight from first hit to kill. Saved in dps-log.txt.",
+            "Bosses you hit that died, realm events included. Hover a column name to see what it means. Saved in dps-log.txt.",
         );
     });
     if let Some(i) = picked {
-        st.kills_show = i;
+        app.ui_state.kills_show = i;
+    }
+    if let Some((names, hide)) = toggle {
+        let h = app.ui_state.kills_hidden.get_or_insert_with(Vec::new);
+        h.retain(|x| !names.iter().any(|n| n.eq_ignore_ascii_case(x)));
+        if hide {
+            h.extend(names);
+        }
+        wbp_core::fightlog::write_hidden(&filter_file, h);
+    }
+}
+
+/// A tile: what it counts, the number, and a quieter line under it (Java `Pixel.statTile`).
+#[allow(clippy::too_many_arguments)]
+fn stat_tile(
+    ui: &mut egui::Ui,
+    pal: &Palette,
+    tone: Tone,
+    label: &str,
+    value: &str,
+    sub: &str,
+    width: f32,
+) {
+    let (soft, ink) = match tone {
+        Tone::Pink => (pal.pink_soft, pal.pink_ink),
+        Tone::Lavender => (pal.lav_soft, pal.primary_deep),
+        Tone::Peach => (pal.peach_soft, pal.peach_ink),
+        Tone::Mint => (pal.mint_soft, pal.mint_ink),
+    };
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 92.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, draw::rr(18.0), soft);
+    p.text(
+        rect.min + Vec2::new(16.0, 14.0),
+        Align2::LEFT_TOP,
+        label,
+        draw::bold(12.0),
+        ink,
+    );
+    p.text(
+        rect.min + Vec2::new(16.0, 32.0),
+        Align2::LEFT_TOP,
+        value,
+        draw::heavy(24.0),
+        ink,
+    );
+    let mut sub = sub.to_string();
+    let room = width - 32.0;
+    while sub.chars().count() > 3
+        && p.layout_no_wrap(sub.clone(), draw::text(11.5), pal.muted)
+            .size()
+            .x
+            > room
+    {
+        sub.pop();
+        sub = sub.trim_end_matches('…').to_string() + "…";
+        if sub.chars().count() <= 4 {
+            break;
+        }
+    }
+    p.text(
+        rect.min + Vec2::new(16.0, 66.0),
+        Align2::LEFT_TOP,
+        sub,
+        draw::text(11.5),
+        pal.muted,
+    );
+}
+
+/// The kills table, drawn as one piece (Java 2.34.61): a muted header, soft stripes, the boss in bold, numbers on
+/// the right and the dungeon quieter. Columns are as wide as they need; spare room goes to Where; when it's narrow
+/// the boss and dungeon names are shortened. Column names explain themselves on hover.
+fn kills_table(ui: &mut egui::Ui, pal: &Palette, rows: &[[String; 7]]) {
+    const HEAD: f32 = 30.0;
+    const ROW: f32 = 30.0;
+    const PAD: f32 = 12.0;
+    const GAP: f32 = 18.0;
+    const RIGHT: [bool; 7] = [false, true, false, true, true, true, true];
+    let (bold, plain, head) = (draw::bold(13.0), draw::text(13.0), draw::bold(11.0));
+    let painter = ui.painter().clone();
+    let width = |t: &str, f: &egui::FontId| {
+        painter
+            .layout_no_wrap(t.to_string(), f.clone(), pal.ink)
+            .size()
+            .x
+    };
+    let room = ui.available_width();
+    let mut w = [0f32; 7];
+    for k in 0..7 {
+        w[k] = width(&KILL_COLS[k].0.to_uppercase(), &head);
+        for r in rows {
+            w[k] = w[k].max(width(&r[k], if k <= 1 { &bold } else { &plain }));
+        }
+    }
+    let used = 2.0 * PAD + GAP * 6.0 + w.iter().sum::<f32>();
+    if used < room {
+        w[2] += room - used;
+    } else {
+        let mut over = used - room;
+        let cut = over.min((w[2] - 70.0).max(0.0));
+        w[2] -= cut;
+        over -= cut;
+        w[0] -= over.min((w[0] - 90.0).max(0.0));
+    }
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(room, HEAD + rows.len() as f32 * ROW + 2.0),
+        Sense::hover(),
+    );
+    let fit = |p: &egui::Painter, t: &str, f: &egui::FontId, room: f32| -> String {
+        if p.layout_no_wrap(t.to_string(), f.clone(), pal.ink).size().x <= room {
+            return t.to_string();
+        }
+        let mut s: String = t.to_string();
+        while s.chars().count() > 1
+            && p.layout_no_wrap(format!("{s}…"), f.clone(), pal.ink)
+                .size()
+                .x
+                > room
+        {
+            s.pop();
+        }
+        s + "…"
+    };
+    let p = ui.painter().clone();
+    let mut x = rect.left() + PAD;
+    for k in 0..7 {
+        let t = KILL_COLS[k].0.to_uppercase();
+        let tw = width(&t, &head);
+        let at = if RIGHT[k] { x + w[k] - tw } else { x };
+        p.text(
+            egui::pos2(at, rect.top() + 8.0),
+            Align2::LEFT_TOP,
+            &t,
+            head.clone(),
+            pal.muted,
+        );
+        let cell = Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(w[k] + GAP, HEAD));
+        ui.interact(cell, ui.scope_id().with(("kill-col", k)), Sense::hover())
+            .on_hover_text(KILL_COLS[k].1);
+        x += w[k] + GAP;
+    }
+    p.rect_filled(
+        Rect::from_min_size(
+            egui::pos2(rect.left(), rect.top() + HEAD - 2.0),
+            Vec2::new(room, 2.0),
+        ),
+        0.0,
+        pal.line,
+    );
+    for (i, r) in rows.iter().enumerate() {
+        let y = rect.top() + HEAD + i as f32 * ROW;
+        if i % 2 == 1 {
+            p.rect_filled(
+                Rect::from_min_size(egui::pos2(rect.left(), y + 1.0), Vec2::new(room, ROW - 2.0)),
+                draw::rr(12.0),
+                pal.lav_soft,
+            );
+        }
+        let mut x = rect.left() + PAD;
+        for k in 0..7 {
+            let f = if k <= 1 { &bold } else { &plain };
+            let raw = &r[k];
+            let colour = if raw == "-" || k == 2 || k == 6 {
+                pal.muted
+            } else {
+                pal.ink
+            };
+            let t = fit(&p, raw, f, w[k]);
+            let tw = width(&t, f);
+            let at = if RIGHT[k] { x + w[k] - tw } else { x };
+            p.text(
+                egui::pos2(at, y + ROW / 2.0),
+                Align2::LEFT_CENTER,
+                t,
+                f.clone(),
+                colour,
+            );
+            x += w[k] + GAP;
+        }
     }
 }
 

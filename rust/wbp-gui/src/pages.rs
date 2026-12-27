@@ -65,6 +65,9 @@ pub struct UiState {
     pub kills: Option<(u64, std::time::Instant, Vec<wbp_core::fightlog::Dps>)>,
     pub kills_show: usize,
     pub kills_search: String,
+    /// Boss Kills: picking which bosses show, and the hidden ones (boss-filter.txt)
+    pub kills_picking: bool,
+    pub kills_hidden: Option<Vec<String>>,
     pub chars: Option<(u64, std::time::Instant, Vec<wbp_core::characters::Char>)>,
     pub deaths: Option<(u64, std::time::Instant, Vec<wbp_core::characters::Death>)>,
     pub chars_mode: usize,

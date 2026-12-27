@@ -488,3 +488,135 @@ mod marks_tests {
         let _ = std::fs::remove_file(&file);
     }
 }
+
+/// The realm events Boss Kills knows (Java `KillsPage.eventNames`, with the realm feeds off: the usual event
+/// bosses), tidied for matching.
+pub fn event_names() -> Vec<String> {
+    crate::realm_events::DEFAULT_EVENTS
+        .iter()
+        .map(|n| crate::realm_events::norm(n))
+        .filter(|k| k.len() >= 4 && !k.contains("chest") && !k.contains("gift"))
+        .collect()
+}
+
+/// The realm event this fight was part of (its name on the event list), or "": the boss is on the list, or in the
+/// realm its name has one in it ("Cube God's tentacle").
+pub fn event_of(d: &Dps, events: &[String]) -> String {
+    let n = crate::realm_events::norm(&d.boss);
+    if events.contains(&n) {
+        return n;
+    }
+    if crate::realm_events::norm(&d.map).contains("realm") {
+        if let Some(e) = events
+            .iter()
+            .find(|e| e.len() >= 6 && crate::realm_events::contains_word(&n, e))
+        {
+            return e.clone();
+        }
+    }
+    String::new()
+}
+
+/// One entry per kill (Java `KillsPage.oneEach`): the boss itself always counts; the extra parts of an event (a
+/// god's tentacles, the towers around a boss) only when its main boss wasn't killed around the same time, and then
+/// once per few minutes, so one event isn't counted several times.
+pub fn one_each<'a>(kills: &[&'a Dps], events: &[String]) -> Vec<&'a Dps> {
+    let mut sorted: Vec<&Dps> = kills.to_vec();
+    sorted.sort_by_key(|d| d.at);
+    let mut mains: std::collections::HashMap<String, Vec<i64>> = Default::default();
+    for d in &sorted {
+        let ev = event_of(d, events);
+        if !ev.is_empty() && crate::realm_events::norm(&d.boss) == ev {
+            mains
+                .entry(format!("{}|{ev}", d.account))
+                .or_default()
+                .push(d.at);
+        }
+    }
+    let mut out = Vec::new();
+    let (mut last_part, mut last_main): (
+        std::collections::HashMap<String, i64>,
+        std::collections::HashMap<String, i64>,
+    ) = Default::default();
+    for d in sorted {
+        let ev = event_of(d, events);
+        if ev.is_empty() {
+            out.push(d);
+            continue;
+        }
+        let k = format!("{}|{ev}", d.account);
+        if crate::realm_events::norm(&d.boss) == ev {
+            // several of the same dying within seconds (the Pentaract's towers) are one event
+            if last_main
+                .get(&k)
+                .is_some_and(|p| d.at > *p && d.at - p <= 15)
+            {
+                continue;
+            }
+            last_main.insert(k, d.at);
+            out.push(d);
+            continue;
+        }
+        if mains
+            .get(&k)
+            .is_some_and(|ts| ts.iter().any(|t| (t - d.at).abs() <= 180))
+        {
+            continue; // a part of an event whose boss is already counted
+        }
+        if last_part.get(&k).is_some_and(|p| d.at - p <= 180) {
+            continue; // another part of the same event
+        }
+        last_part.insert(k, d.at);
+        out.push(d);
+    }
+    out
+}
+
+/// Bosses hidden from Boss Kills (boss-filter.txt, one name per line, case ignored).
+pub fn read_hidden(file: &Path) -> Vec<String> {
+    std::fs::read_to_string(file)
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+pub fn write_hidden(file: &Path, hidden: &[String]) {
+    let mut h: Vec<String> = hidden.to_vec();
+    h.sort_by_key(|s| s.to_lowercase());
+    h.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    let _ = std::fs::write(file, h.join("\n") + if h.is_empty() { "" } else { "\n" });
+}
+
+#[cfg(test)]
+mod kills_tests {
+    use super::*;
+
+    #[test]
+    fn one_count_per_event() {
+        let k = |at: i64, boss: &str| Dps {
+            at,
+            account: "a".into(),
+            map: "Realm of the Mad God".into(),
+            boss: boss.into(),
+            killed: true,
+            ..Default::default()
+        };
+        let ev = event_names();
+        let all = [
+            k(100, "Cube God"),
+            k(105, "Cube God"),             // the same one, seconds later
+            k(150, "Cube God Tentacle"),    // a part, its boss counted
+            k(1000, "Pentaract Tower Eye"), // a part with no boss: counts once
+            k(1050, "Pentaract Tower Eye"),
+            k(2000, "Pirate King"),
+        ];
+        let refs: Vec<&Dps> = all.iter().collect();
+        let got: Vec<i64> = one_each(&refs, &ev).iter().map(|d| d.at).collect();
+        assert_eq!(got, [100, 1000, 2000]);
+        assert_eq!(event_of(&all[2], &ev), "cube god");
+        assert_eq!(event_of(&all[5], &ev), "");
+    }
+}

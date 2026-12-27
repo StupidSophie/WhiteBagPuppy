@@ -29,6 +29,8 @@ pub struct Options {
     pub settings: PathBuf,
     /// show the proc overlay with made-up rows (for checking its look without the game)
     pub proc_demo: bool,
+    /// open on this tab of the page (its switch along the top), for checking the look
+    pub tab: Option<usize>,
 }
 
 /// The engine thread while watching.
@@ -94,7 +96,16 @@ impl PupApp {
         let page = opts
             .page
             .unwrap_or_else(|| Page::of(settings.get_or("ui.tab", "home")));
-        let ui_state = pages::UiState::from(&settings);
+        let mut ui_state = pages::UiState::from(&settings);
+        if let Some(t) = opts.tab {
+            match page {
+                Page::Fights => ui_state.fights_tab = t,
+                Page::Me => ui_state.me_tab = t,
+                Page::Chat => ui_state.chat_tab = t,
+                Page::Alerts => ui_state.alerts_tab = t,
+                _ => {}
+            }
+        }
         let mut app = PupApp {
             settings,
             pal,

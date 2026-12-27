@@ -44,7 +44,7 @@ pub fn norm(s: &str) -> String {
 }
 
 /// True if `phrase` is in `text` as whole words (no letter or digit right before or after it).
-fn contains_word(text: &str, phrase: &str) -> bool {
+pub fn contains_word(text: &str, phrase: &str) -> bool {
     if phrase.is_empty() {
         return false;
     }
