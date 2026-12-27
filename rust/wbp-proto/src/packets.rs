@@ -20,6 +20,8 @@ pub mod kind {
     pub const ENEMYHIT: u8 = 25;
     pub const TRADECHANGED: u8 = 28;
     pub const PLAYERSHOOT: u8 = 30;
+    /// your game using an item (outgoing)
+    pub const USEITEM: u8 = 13;
     pub const TRADEDONE: u8 = 34;
     pub const TEXT: u8 = 44;
     pub const DEATH: u8 = 46;
@@ -209,6 +211,7 @@ pub enum Packet {
     EnemyHit(game::EnemyHit),
     TradeChanged(game::TradeChanged),
     PlayerShoot(game::PlayerShoot),
+    UseItem(game::UseItem),
     TradeDone(game::TradeDone),
     Text(game::Text),
     Death(game::Death),
@@ -365,6 +368,7 @@ impl Packet {
             kind::ENEMYHIT => Packet::EnemyHit(game::EnemyHit::read(r)?),
             kind::TRADECHANGED => Packet::TradeChanged(game::TradeChanged::read(r)?),
             kind::PLAYERSHOOT => Packet::PlayerShoot(game::PlayerShoot::read(r)?),
+            kind::USEITEM => Packet::UseItem(game::UseItem::read(r)?),
             kind::TRADEDONE => Packet::TradeDone(game::TradeDone::read(r)?),
             kind::TEXT => Packet::Text(game::Text::read(r)?),
             kind::DEATH => Packet::Death(game::Death::read(r)?),
@@ -415,6 +419,7 @@ impl Packet {
             Packet::EnemyHit(p) => ("EnemyHitPacket", p.show()),
             Packet::TradeChanged(p) => ("TradeChangedPacket", p.show()),
             Packet::PlayerShoot(p) => ("PlayerShootPacket", p.show()),
+            Packet::UseItem(p) => ("UseItemPacket", p.show()),
             Packet::TradeDone(p) => ("TradeDonePacket", p.show()),
             Packet::Text(p) => ("TextPacket", p.show()),
             Packet::Death(p) => ("DeathPacket", p.show()),

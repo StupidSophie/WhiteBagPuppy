@@ -3,6 +3,8 @@
 //!
 //! * Protective Matrix (all of them, Neo and shiny too): below 50% HP you get Invulnerable and Dazed together.
 //! * Amulet of Restoration (Soul Concentration): below 20% HP you get Invulnerable (and 120 HP back).
+//! * Coral Juice Refinery (Java 2.34.70): an endless drink with a 15 second cooldown, started when you drink from it
+//!   (your game says which item you used), carried anywhere, and kept through portals.
 //!
 //! Each version is its own item in the game, so the sprite and the cooldown come from the item you wear; the cooldown
 //! is the longest one its game data lists, with the known numbers as a fallback. Cooldowns are kept per character and
@@ -17,16 +19,23 @@ use wbp_proto::packets::{NewTick, Stat, StatValue, Update};
 pub enum Family {
     Matrix,
     Amulet,
+    Refinery,
 }
 
 impl Family {
-    pub const ALL: [Family; 2] = [Family::Matrix, Family::Amulet];
+    pub const ALL: [Family; 3] = [Family::Matrix, Family::Amulet, Family::Refinery];
+
+    /// Started by using the item (not by a status effect), carried anywhere, and kept through portals.
+    pub fn used(self) -> bool {
+        self == Family::Refinery
+    }
 
     /// What its items' names have in them.
     pub fn name_has(self) -> &'static str {
         match self {
             Family::Matrix => "Protective Matrix",
             Family::Amulet => "Amulet of Restoration",
+            Family::Refinery => "Coral Juice Refinery",
         }
     }
 
@@ -35,6 +44,7 @@ impl Family {
         match self {
             Family::Matrix => 180,
             Family::Amulet => 1800,
+            Family::Refinery => 15,
         }
     }
 
@@ -43,6 +53,7 @@ impl Family {
         match self {
             Family::Matrix => 0.50,
             Family::Amulet => 0.20,
+            Family::Refinery => 0.0,
         }
     }
 
@@ -51,6 +62,7 @@ impl Family {
         match self {
             Family::Matrix => "MATRIX",
             Family::Amulet => "AMULET",
+            Family::Refinery => "REFINERY",
         }
     }
 
@@ -115,6 +127,12 @@ pub const DAZED: i32 = 0x20;
 pub const INVULNERABLE: i32 = 0x0100_0000;
 const CONDITION_STAT: u8 = 29;
 const GEAR: [u8; 4] = [8, 9, 10, 11];
+/// Your inventory and backpack (an item you use, like the refinery, can be anywhere you carry it): INVENTORY_4..11
+/// and BACKPACK_0..15.
+const CARRIED: [u8; 24] = [
+    12, 13, 14, 15, 16, 17, 18, 19, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142,
+    143, 144, 145, 146,
+];
 /// How long without hearing about you before the overlay hides (the game's closed, or you logged out).
 pub const QUIET_MS: i64 = 8000;
 
@@ -137,6 +155,9 @@ pub struct ProcWatch {
     max_hp: i32,
     cond: i32,
     gear: [i32; 4],
+    carried: [i32; 24],
+    /// the last item used of each family started by use, so it shows before the pup has seen your inventory
+    last_used: HashMap<Family, i32>,
     /// recent HP readings (time, hp, max hp): the amulet heals as it procs, so the low point can be a tick earlier
     recent_hp: VecDeque<(i64, i32, i32)>,
     last_seen: i64,
@@ -168,6 +189,8 @@ impl ProcWatch {
             max_hp: -1,
             cond: -1,
             gear: [-1; 4],
+            carried: [-1; 24],
+            last_used: HashMap::new(),
             recent_hp: VecDeque::new(),
             last_seen: 0,
             store: HashMap::new(),
@@ -191,6 +214,9 @@ impl ProcWatch {
         self.my_id = -1;
         self.reset_readings();
         for f in Family::ALL {
+            if f.used() {
+                continue; // a drink's cooldown carries on through portals
+            }
             if let Some(key) = self.key(f) {
                 if self.until(&key) > 0 {
                     self.store.insert(key, (0, 0));
@@ -199,7 +225,27 @@ impl ProcWatch {
         }
     }
 
+    /// You used an item (USEITEM): starts its cooldown if it's one started by use. You pressed it yourself, so no
+    /// proc sound; the ready sound still comes when it's back.
+    pub fn used(&mut self, item_id: i32, now: i64, items: &dyn ItemLookup) {
+        if item_id <= 0 {
+            return;
+        }
+        let Some(f) = Family::of(&items.name(item_id)).filter(|f| f.used()) else {
+            return;
+        };
+        self.last_seen = now;
+        self.last_used.insert(f, item_id);
+        let Some(key) = self.key(f) else { return };
+        if self.until(&key) > now {
+            return;
+        }
+        let secs = items.cooldown(item_id, f).max(1);
+        self.store.insert(key, (now, now + secs as i64 * 1000));
+    }
+
     fn reset_readings(&mut self) {
+        self.carried = [-1; 24];
         self.hp = -1;
         self.max_hp = -1;
         self.cond = -1;
@@ -252,6 +298,11 @@ impl ProcWatch {
             for (k, g) in GEAR.iter().enumerate() {
                 if d.id == *g {
                     self.gear[k] = int(d);
+                }
+            }
+            for (k, c) in CARRIED.iter().enumerate() {
+                if d.id == *c {
+                    self.carried[k] = int(d);
                 }
             }
             if d.id == 0 {
@@ -347,13 +398,21 @@ impl ProcWatch {
         Some(Signal::Proc(f))
     }
 
-    /// The item of this family you have on, or -1.
+    /// The item of this family you have on (or, for one you use, carry), or -1.
     fn worn(&self, f: Family, items: &dyn ItemLookup) -> i32 {
-        self.gear
-            .iter()
-            .copied()
-            .find(|&id| id > 0 && Family::of(&items.name(id)) == Some(f))
-            .unwrap_or(-1)
+        let of = |id: i32| id > 0 && Family::of(&items.name(id)) == Some(f);
+        if let Some(id) = self.gear.iter().copied().find(|&id| of(id)) {
+            return id;
+        }
+        if f.used() {
+            if let Some(id) = self.carried.iter().copied().find(|&id| of(id)) {
+                return id;
+            }
+            if let Some(&id) = self.last_used.get(&f) {
+                return id;
+            }
+        }
+        -1
     }
 
     fn key(&self, f: Family) -> Option<String> {

@@ -107,6 +107,10 @@ public class CoreParity {
             case "M":
                 procBus.emit(new packets.incoming.MapInfoPacket());
                 break;
+            case "X":   // 2.34.70: you used an item
+                procNow = Long.parseLong(p[1]);
+                procs.used(Integer.parseInt(p[2]));
+                break;
             case "U": {
                 procNow = Long.parseLong(p[1]);
                 packets.incoming.UpdatePacket u = new packets.incoming.UpdatePacket();

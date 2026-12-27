@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use wbp_app::Settings;
+use wbp_core::procs::Family;
 
 const RATE: f64 = 44100.0;
 
@@ -55,20 +56,27 @@ pub fn divine_chime() -> Vec<i16> {
     .collect()
 }
 
-/// Your Protective Matrix or Amulet of Restoration procced: a quick rising shield chime (the Java's `Squeak.playProc`).
-pub fn proc_chime() -> Vec<i16> {
-    [(784.0, 0.08), (1175.0, 0.08), (1568.0, 0.3)]
-        .iter()
-        .flat_map(|&(f, s)| bell(f, s))
-        .collect()
+fn bells(notes: &[(f64, f64)]) -> Vec<i16> {
+    notes.iter().flat_map(|&(f, s)| bell(f, s)).collect()
 }
 
-/// It's ready again: a soft two-note "ding-dong" (the Java's `Squeak.playProcReady`).
-pub fn proc_ready_chime() -> Vec<i16> {
-    [(1319.0, 0.14), (1047.0, 0.4)]
-        .iter()
-        .flat_map(|&(f, s)| bell(f, s))
-        .collect()
+/// A proc: each item's own (Java 2.34.70, `Squeak.playProc`): a rising shield chime for the Matrix, four notes up for
+/// the amulet, two quick ones for the refinery.
+pub fn proc_chime(f: Family) -> Vec<i16> {
+    match f {
+        Family::Amulet => bells(&[(523.0, 0.1), (659.0, 0.1), (784.0, 0.1), (1047.0, 0.35)]),
+        Family::Refinery => bells(&[(988.0, 0.06), (1319.0, 0.2)]),
+        Family::Matrix => bells(&[(784.0, 0.08), (1175.0, 0.08), (1568.0, 0.3)]),
+    }
+}
+
+/// Ready again: each item's own (`Squeak.playProcReady`): the soft "ding-dong" for the Matrix.
+pub fn proc_ready_chime(f: Family) -> Vec<i16> {
+    match f {
+        Family::Amulet => bells(&[(880.0, 0.14), (1175.0, 0.14), (880.0, 0.4)]),
+        Family::Refinery => bells(&[(1568.0, 0.08), (1976.0, 0.08), (2349.0, 0.25)]),
+        Family::Matrix => bells(&[(1319.0, 0.14), (1047.0, 0.4)]),
+    }
 }
 
 /// These samples at the volume slider's level (squared, as the Java: it feels more even than a straight line).
@@ -151,26 +159,44 @@ pub fn play_divine(level: Level, dir: &Path) {
     play_named(level, dir, "divine", divine_chime);
 }
 
-/// A proc: sounds/proc.wav, else the shield chime.
-pub fn play_proc(level: Level, dir: &Path) {
-    play_named(level, dir, "proc", proc_chime);
+/// A proc: sounds/proc-matrix.wav (the item's own), else sounds/proc.wav, else the item's chime.
+pub fn play_proc(level: Level, dir: &Path, f: Family) {
+    let own_name = format!("proc-{}", f.key().to_lowercase());
+    play_first(level, dir, &[&own_name, "proc"], || proc_chime(f));
 }
 
-/// Ready again: sounds/proc-ready.wav, else the ding-dong.
-pub fn play_proc_ready(level: Level, dir: &Path) {
-    play_named(level, dir, "proc-ready", proc_ready_chime);
+/// Ready again: sounds/proc-ready-matrix.wav, else sounds/proc-ready.wav, else the item's ding-dong.
+pub fn play_proc_ready(level: Level, dir: &Path, f: Family) {
+    let own_name = format!("proc-ready-{}", f.key().to_lowercase());
+    play_first(level, dir, &[&own_name, "proc-ready"], || {
+        proc_ready_chime(f)
+    });
 }
 
 /// Your own sounds/<name>.wav, else the one made in code, at the volume slider's level.
 fn play_named(level: Level, dir: &Path, name: &str, made: fn() -> Vec<i16>) {
+    play_first(level, dir, &[name], made);
+}
+
+/// The first of your own sounds that's there, else the one made in code.
+fn play_first(level: Level, dir: &Path, names: &[&str], made: impl Fn() -> Vec<i16>) {
     if !level.on || level.volume == 0 {
         return;
     }
-    let file = match own(dir, name) {
+    let file = match names.iter().find_map(|n| own(dir, n)) {
         Some(f) => wav_at_volume(f, level.volume),
         None => wav(&at_volume(&made(), level.volume)),
     };
     play(file);
+}
+
+/// A sound switch for one proc item ("proc.sound.MATRIX"): your choice for that item, else the old shared switch
+/// ("proc.sound"), so nothing changes until you set them one by one (Java 2.34.70, `procSetting`).
+pub fn proc_setting(s: &Settings, key: &str, f: Family) -> bool {
+    match s.get(&format!("{key}.{}", f.key())) {
+        Some(own) => own == "true",
+        None => s.get(key) == Some("true"),
+    }
 }
 
 #[cfg(windows)]

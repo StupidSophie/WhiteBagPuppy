@@ -135,6 +135,11 @@ pub fn show(app: &mut PupApp, ctx: &egui::Context) {
         current(&app.state.procs)
     };
     let compact = app.settings.flag("proc.overlay.compact", false);
+    // only the items switched on to show ("proc.show.MATRIX" and so on, all on unless turned off: Java 2.34.70)
+    let rows: Vec<Row> = rows
+        .into_iter()
+        .filter(|r| app.settings.get(&format!("proc.show.{}", r.family.key())) != Some("false"))
+        .collect();
     let rows = visible(
         rows,
         app.settings.flag("proc.overlay.hideReady", false),
@@ -305,6 +310,7 @@ fn draw_box(app: &mut PupApp, ui: &mut egui::Ui, rows: &[Row], now: i64, compact
             };
             let mut sub = match row.family {
                 Family::Amulet => "Soul Concentration".to_string(),
+                Family::Refinery => "Heals HP and MP".to_string(),
                 Family::Matrix => "Invulnerable when low".to_string(),
             };
             if !ready {

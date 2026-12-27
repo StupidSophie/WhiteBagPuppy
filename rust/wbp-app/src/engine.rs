@@ -633,6 +633,11 @@ impl Engine {
             }
             Packet::Update(u) => pup.procs.update(u, now, &info),
             Packet::NewTick(t) => pup.procs.new_tick(t, now, &info),
+            // 2.34.70: a drink you used (the Coral Juice Refinery)
+            Packet::UseItem(u) => {
+                pup.procs.used(u.slot_object.object_type, now, &info);
+                Vec::new()
+            }
             _ => return,
         };
         let rows = pup.procs.rows(&info);

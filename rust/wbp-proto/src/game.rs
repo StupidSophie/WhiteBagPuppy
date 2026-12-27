@@ -59,6 +59,17 @@ record! {
 }
 
 record! {
+    /// Your game using an item (outgoing): which item in which slot, where, and how.
+    UseItem {
+        time: i32 = "time", |r| r.i32();
+        slot_object: SlotObject = "slotObject", SlotObject::read;
+        use_item_position: Pos = "useItemPosition", |r| Pos::read(r);
+        use_item_type: i8 = "useItemType", |r| r.i8();
+        use_item_flag: i32 = "useItemFlag", |r| r.i32();
+    }
+}
+
+record! {
     /// A fame bonus on the death screen.
     FameBonus {
         achievement: String = "achievement", |r| r.string();

@@ -199,7 +199,7 @@ fn every_packet_reads_whole() {
     let kinds: Vec<u8> = read.keys().copied().collect();
     assert_eq!(
         kinds,
-        [10, 12, 25, 30, 42, 44, 62, 67, 74, 75, 82, 90, 92, 101, 114, 117, 170],
+        [10, 12, 13, 25, 30, 42, 44, 62, 67, 74, 75, 82, 90, 92, 101, 114, 117, 170],
         "the types this session has"
     );
 }

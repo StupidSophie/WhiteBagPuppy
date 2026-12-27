@@ -1129,35 +1129,56 @@ fn discord_card(app: &mut PupApp, ui: &mut egui::Ui) {
     }
 }
 
-/// Proc cooldowns (Java 2.34.50): the overlay and its sounds, shared with the Java pup.
+/// A proc setting changed: its key, on or off, and a sound to preview (the item, ready or not).
+type Picked = (String, bool, Option<(wbp_core::procs::Family, bool)>);
+
+/// Proc cooldowns (Java 2.34.50/70): the overlay, and each item's show switch and sounds, shared with the Java pup.
 fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
+    use wbp_core::procs::Family;
     let pal = app.pal;
     let w = ui.available_width();
     let pics = &mut app.pics;
-    let mut picked: Vec<(&str, bool)> = Vec::new();
+    // (setting, on, a sound to preview)
+    let mut picked: Vec<Picked> = Vec::new();
     let s = &app.settings;
     let mut on = s.flag("proc.overlay", false);
     let mut compact = s.flag("proc.overlay.compact", false);
     let mut hide = s.flag("proc.overlay.hideReady", false);
-    let mut sound = s.flag("proc.sound", false);
-    let mut ready_sound = s.flag("proc.readySound", false);
+    let items = [
+        (Family::Matrix, "Protective Matrix"),
+        (Family::Amulet, "Amulet of Restoration"),
+        (Family::Refinery, "Coral Juice Refinery"),
+    ];
+    let mut each: Vec<(Family, &str, bool, bool, bool)> = items
+        .iter()
+        .map(|&(f, name)| {
+            (
+                f,
+                name,
+                s.get(&format!("proc.show.{}", f.key())) != Some("false"),
+                crate::sound::proc_setting(s, "proc.sound", f),
+                crate::sound::proc_setting(s, "proc.readySound", f),
+            )
+        })
+        .collect();
     widgets::card(ui, &pal, w, false, |ui| {
         widgets::card_title(ui, &pal, pics, "upe", "Proc cooldowns");
         widgets::hint(
             ui,
             &pal,
-            "A small box on top of the game with your Protective Matrix or Amulet of Restoration and the time until it \
-             can proc again. Like the game, the timers reset when you change area or take a portal. Drag it anywhere, \
-             drag its corner to make it bigger or smaller (double-click the corner for normal size); the × turns it off.",
+            "A small box on top of the game with your Protective Matrix, Amulet of Restoration or Coral Juice Refinery \
+             and the time until it's ready again. Like the game, the Matrix and amulet timers reset when you change area \
+             or take a portal; the refinery's starts when you drink from it and carries on. Drag the box anywhere, drag \
+             its corner to make it bigger or smaller (double-click the corner for normal size); the × turns it off.",
         );
         ui.add_space(8.0);
         if widgets::switch(
             ui,
             &pal,
             &mut on,
-            "Show proc cooldowns (Protective Matrix, Amulet of Restoration)",
+            "Show proc cooldowns (Protective Matrix, Amulet of Restoration, Coral Juice Refinery)",
         ) {
-            picked.push(("proc.overlay", on));
+            picked.push(("proc.overlay".into(), on, None));
         }
         if widgets::switch(
             ui,
@@ -1165,7 +1186,7 @@ fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
             &mut compact,
             "Compact layout (icons only, time on the icon)",
         ) {
-            picked.push(("proc.overlay.compact", compact));
+            picked.push(("proc.overlay.compact".into(), compact, None));
         }
         if widgets::switch(
             ui,
@@ -1173,37 +1194,55 @@ fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
             &mut hide,
             "Hide items when they're ready (off: a pink outline shows they're ready)",
         ) {
-            picked.push(("proc.overlay.hideReady", hide));
+            picked.push(("proc.overlay.hideReady".into(), hide, None));
         }
-        if widgets::switch(
+        ui.add_space(6.0);
+        // each item on its own: show it, its proc sound, its ready sound
+        for (f, name, show, proc_sound, ready_sound) in each.iter_mut() {
+            ui.horizontal(|ui| {
+                if widgets::switch(ui, &pal, show, name) {
+                    picked.push((format!("proc.show.{}", f.key()), *show, None));
+                }
+                if !f.used() {
+                    // the refinery has no proc sound: you press it yourself
+                    ui.add_space(14.0);
+                    if widgets::switch(ui, &pal, proc_sound, "Proc sound") {
+                        picked.push((
+                            format!("proc.sound.{}", f.key()),
+                            *proc_sound,
+                            Some((*f, false)),
+                        ));
+                    }
+                }
+                ui.add_space(14.0);
+                if widgets::switch(ui, &pal, ready_sound, "Ready sound") {
+                    picked.push((
+                        format!("proc.readySound.{}", f.key()),
+                        *ready_sound,
+                        Some((*f, true)),
+                    ));
+                }
+            });
+        }
+        widgets::hint(
             ui,
             &pal,
-            &mut sound,
-            "Play a sound when one procs (your own: sounds/proc.wav)",
-        ) {
-            picked.push(("proc.sound", sound));
-        }
-        if widgets::switch(
-            ui,
-            &pal,
-            &mut ready_sound,
-            "Play a sound when it's ready again (not when a new area resets it; your own: sounds/proc-ready.wav)",
-        ) {
-            picked.push(("proc.readySound", ready_sound));
-        }
+            "Your own sounds go in the sounds folder next to the settings, like proc-matrix.wav or \
+             proc-ready-refinery.wav. Ready sounds don't play when a new area resets the Matrix or amulet.",
+        );
     });
     if picked.is_empty() {
         return;
     }
     let dir = crate::sound::folder(&crate::live::data_dir(&app.settings));
-    for (key, v) in picked {
-        app.settings.set(key, v.to_string());
+    for (key, v, preview) in picked {
+        app.settings.set(&key, v.to_string());
         app.save_settings();
         // a little preview
         let level = crate::sound::Level::of(&app.settings);
-        match (key, v) {
-            ("proc.sound", true) => crate::sound::play_proc(level, &dir),
-            ("proc.readySound", true) => crate::sound::play_proc_ready(level, &dir),
+        match (preview, v) {
+            (Some((f, false)), true) => crate::sound::play_proc(level, &dir, f),
+            (Some((f, true)), true) => crate::sound::play_proc_ready(level, &dir, f),
             _ => {}
         }
     }

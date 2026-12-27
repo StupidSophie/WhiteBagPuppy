@@ -177,19 +177,20 @@ impl PupApp {
             return;
         }
         // a proc, or ready again (Java 2.34.50): its sound, when that's on
-        if let Msg::Event(wbp_app::Event::Proc { ready, .. }) = &m {
+        if let Msg::Event(wbp_app::Event::Proc { ready, family, .. }) = &m {
             let key = if *ready {
                 "proc.readySound"
             } else {
                 "proc.sound"
             };
-            if self.settings.flag(key, false) && self.replay.is_none() {
+            // each item's own switch (Java 2.34.70), else the shared one
+            if crate::sound::proc_setting(&self.settings, key, *family) && self.replay.is_none() {
                 let level = crate::sound::Level::of(&self.settings);
                 let dir = crate::sound::folder(&live::data_dir(&self.settings));
                 if *ready {
-                    crate::sound::play_proc_ready(level, &dir);
+                    crate::sound::play_proc_ready(level, &dir, *family);
                 } else {
-                    crate::sound::play_proc(level, &dir);
+                    crate::sound::play_proc(level, &dir, *family);
                 }
             }
         }

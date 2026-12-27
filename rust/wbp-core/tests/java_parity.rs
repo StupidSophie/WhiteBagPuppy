@@ -611,12 +611,14 @@ fn upgrade_watch_matches_java() {
 
 struct ProcItems;
 
-const PROC_ITEMS: [(i32, &str, i32); 5] = [
+const PROC_ITEMS: [(i32, &str, i32); 7] = [
     (100, "Protective Matrix", 0),
     (101, "Neo Heavy Protective Matrix (Shiny)", 150),
     (200, "Amulet of Restoration", 0),
     (201, "Amulet of Restoration (Shiny)", 1500),
     (300, "Ring of Paramount Attack", 0),
+    (400, "Coral Juice Refinery", 0),
+    (401, "Coral Juice Refinery (Shiny)", 20),
 ];
 
 impl wbp_core::procs::ItemLookup for ProcItems {
@@ -739,8 +741,10 @@ fn proc_watch_matches_java() {
                 };
                 stat(29, c, &mut words);
             }
-            if r.chance(5) {
-                stat(12, 5, &mut words);
+            if r.chance(8) {
+                // the inventory and backpack: where a refinery can be
+                let slot = [12u8, 15, 19, 127, 131, 138, 146][r.below(7)];
+                stat(slot, [400, 401, 300, -1, 0][r.below(5)], &mut words);
             }
         }
         let status = ObjectStatus {
@@ -800,6 +804,11 @@ fn proc_watch_matches_java() {
             74..=75 => {
                 w.area_changed();
                 ("M".to_string(), String::new())
+            }
+            77..=79 => {
+                let id = [400, 401, 300, 0][r.below(4)];
+                w.used(id, now, &ProcItems);
+                (format!("X {now} {id}"), String::new())
             }
             76 => {
                 let c = ["acct.1", "acct.1", "acct.2", ""][r.below(4)];
