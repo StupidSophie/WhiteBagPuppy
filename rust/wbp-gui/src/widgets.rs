@@ -63,11 +63,12 @@ pub fn card_title(
             pal.primary_deep,
         );
         ui.add_space(4.0);
-        ui.label(
+        let r = ui.label(
             egui::RichText::new(title)
                 .font(draw::heavy(18.0))
                 .color(pal.ink),
         );
+        crate::search::note(ui, tile.union(r.rect), title, true);
     });
 }
 
@@ -197,6 +198,7 @@ pub fn switch(ui: &mut Ui, pal: &Palette, on: &mut bool, label: &str) -> bool {
         }
         let text = ui
             .add(egui::Label::new(egui::RichText::new(label).color(pal.ink)).sense(Sense::click()));
+        crate::search::note(ui, rect.union(text.rect), label, false);
         if resp.clicked() || text.clicked() {
             *on = !*on;
             changed = true;

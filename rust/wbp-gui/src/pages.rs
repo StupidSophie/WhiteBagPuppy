@@ -65,6 +65,9 @@ pub struct UiState {
     pub kills: Option<(u64, std::time::Instant, Vec<wbp_core::fightlog::Dps>)>,
     pub kills_show: usize,
     pub kills_search: String,
+    /// the search at the top, and the pages' titles and switches as last read
+    pub search: String,
+    pub search_index: Option<(std::time::Instant, Vec<crate::search::Hit>)>,
     /// Loot: This session or Total loot, and Total loot's filters and the log as last read
     pub loot_tab: usize,
     pub total_when: usize,
@@ -227,7 +230,99 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             _ => {}
         }
     }
+    search_box(app, ui);
     ui.add_space(6.0);
+    body(app, ui);
+}
+
+/// The search at the top right (Java 2.34.64): settings by their words, with where each is; a click goes there.
+fn search_box(app: &mut PupApp, ui: &mut egui::Ui) {
+    let pal = app.pal;
+    let top = ui.max_rect();
+    let field = egui::Rect::from_min_size(
+        egui::pos2(top.right() - 250.0, top.top() + 4.0),
+        Vec2::new(246.0, 32.0),
+    );
+    let r = ui.put(
+        field,
+        egui::TextEdit::singleline(&mut app.ui_state.search)
+            .hint_text("Search settings")
+            .margin(egui::Margin::symmetric(10, 7)),
+    );
+    let q = app.ui_state.search.clone();
+    if q.trim().chars().count() < 2 {
+        return;
+    }
+    // the pages, read when you start a search (and again every half minute while you type)
+    let stale = app
+        .ui_state
+        .search_index
+        .as_ref()
+        .is_none_or(|(at, _)| at.elapsed().as_secs() >= 30);
+    if stale {
+        let all = crate::search::index(app, ui);
+        app.ui_state.search_index = Some((std::time::Instant::now(), all));
+    }
+    let hits = crate::search::find(&q, &app.ui_state.search_index.as_ref().unwrap().1, 8);
+    let mut go = None;
+    egui::Area::new(ui.scope_id().with("search results"))
+        .fixed_pos(field.left_bottom() + Vec2::new(-92.0, 4.0))
+        .order(egui::Order::Foreground)
+        .show(ui.ctx(), |ui| {
+            egui::Frame::new()
+                .fill(pal.sheet)
+                .stroke(egui::Stroke::new(1.5, pal.line))
+                .corner_radius(draw::rr(12.0))
+                .inner_margin(egui::Margin::same(6))
+                .show(ui, |ui| {
+                    ui.set_width(field.width() + 80.0);
+                    if hits.is_empty() {
+                        ui.label(
+                            RichText::new("No settings match.")
+                                .font(draw::text(12.5))
+                                .color(pal.muted),
+                        );
+                    }
+                    for h in &hits {
+                        let resp = ui
+                            .vertical(|ui| {
+                                ui.label(
+                                    RichText::new(&h.text).font(draw::bold(13.0)).color(pal.ink),
+                                );
+                                ui.label(
+                                    RichText::new(&h.place)
+                                        .font(draw::text(11.5))
+                                        .color(pal.muted),
+                                );
+                            })
+                            .response
+                            .interact(Sense::click());
+                        if resp.hovered() {
+                            ui.painter().rect_filled(
+                                resp.rect.expand(2.0),
+                                draw::rr(8.0),
+                                pal.primary_soft.gamma_multiply(0.5),
+                            );
+                        }
+                        if resp.clicked() {
+                            go = Some(h.clone());
+                        }
+                        ui.add_space(4.0);
+                    }
+                });
+        });
+    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    if go.is_none() && enter {
+        go = hits.first().cloned();
+    }
+    if let Some(h) = go {
+        app.ui_state.search.clear();
+        crate::search::go(app, &h);
+    }
+}
+
+/// The page itself, under its header.
+pub fn body(app: &mut PupApp, ui: &mut egui::Ui) {
     match app.page {
         Page::Home => home(app, ui),
         Page::Loot if app.ui_state.loot_tab == 1 => crate::total_loot::show(app, ui),

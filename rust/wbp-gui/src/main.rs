@@ -28,6 +28,7 @@ mod picture;
 mod proc_overlay;
 mod pup_art;
 mod realm_events;
+mod search;
 mod sidebar;
 mod sound;
 mod squeak;
@@ -58,6 +59,7 @@ fn main() -> eframe::Result {
             .unwrap_or_else(|| PathBuf::from(wbp_app::settings::FILE)),
         proc_demo: args.iter().any(|a| a == "--proc-demo"),
         tab: opt("--tab").and_then(|t| t.parse().ok()),
+        search: opt("--search"),
     };
     // the window's icon: the one picked on Settings ("app.icon", shared with the Java pup)
     let (settings, _) = wbp_app::Settings::load(&opts.settings);

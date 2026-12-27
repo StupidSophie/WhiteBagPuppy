@@ -31,6 +31,8 @@ pub struct Options {
     pub proc_demo: bool,
     /// open on this tab of the page (its switch along the top), for checking the look
     pub tab: Option<usize>,
+    /// start with this in the search box, for checking the look
+    pub search: Option<String>,
 }
 
 /// The engine thread while watching.
@@ -97,6 +99,9 @@ impl PupApp {
             .page
             .unwrap_or_else(|| Page::of(settings.get_or("ui.tab", "home")));
         let mut ui_state = pages::UiState::from(&settings);
+        if let Some(q) = &opts.search {
+            ui_state.search = q.clone();
+        }
         if let Some(t) = opts.tab {
             match page {
                 Page::Fights => ui_state.fights_tab = t,
