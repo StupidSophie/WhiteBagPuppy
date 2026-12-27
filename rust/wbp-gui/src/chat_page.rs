@@ -130,7 +130,47 @@ fn chat(app: &mut PupApp, ui: &mut egui::Ui) {
             .desired_width(260.0)
             .margin(egui::Margin::symmetric(10, 7)),
     );
+    ui.add_space(8.0);
+    // chat pings: a chime for your name, whispers and your own words
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("Ping me for:")
+                .font(draw::bold(13.0))
+                .color(pal.ink),
+        );
+        let saved = pings(&app.settings).words_text();
+        let text = app.ui_state.ping_words.get_or_insert(saved);
+        let r = ui
+            .add(
+                egui::TextEdit::singleline(text)
+                    .hint_text("words, split by commas (e.g. white bag, oryx)")
+                    .desired_width(300.0)
+                    .margin(egui::Margin::symmetric(10, 7)),
+            )
+            .on_hover_text(
+                "Chime when someone says any of these words in chat. Split them with commas.",
+            );
+        if r.lost_focus() {
+            let words = wbp_core::chat::Pings::parse(text).join(", ");
+            if words != app.settings.get_or("chat.pings", "") {
+                app.settings.set("chat.pings", words.clone());
+                app.save_settings();
+            }
+            app.ui_state.ping_words = Some(words);
+        }
+        for (key, label) in [
+            ("chat.pingName", "My name"),
+            ("chat.pingWhispers", "Whispers"),
+        ] {
+            let mut on = app.settings.get_or(key, "true") == "true";
+            if widgets::switch(ui, &pal, &mut on, label) {
+                app.settings.set(key, on.to_string());
+                app.save_settings();
+            }
+        }
+    });
     ui.add_space(10.0);
+    let pinger = pings(&app.settings);
     let q = app.ui_state.chat_search.trim().to_lowercase();
     let filter = app.ui_state.chat_filter;
     let my_name = app
@@ -175,13 +215,24 @@ fn chat(app: &mut PupApp, ui: &mut egui::Ui) {
             .stick_to_bottom(true)
             .show(ui, |ui| {
                 for l in lines.iter().rev().take(800).rev() {
-                    line(ui, &pal, l, &my_name);
+                    let pinged =
+                        !wbp_core::chat::server_notice(l) && pinger.reason(l, &my_name).is_some();
+                    line(ui, &pal, l, &my_name, pinged);
                 }
             });
     });
 }
 
-fn line(ui: &mut egui::Ui, pal: &Palette, l: &wbp_core::chat::Line, my_name: &str) {
+/// The chat pings set on the Chat tab (Java `ChatPings`, read from the settings).
+pub fn pings(s: &wbp_app::Settings) -> wbp_core::chat::Pings {
+    wbp_core::chat::Pings {
+        words: wbp_core::chat::Pings::parse(s.get_or("chat.pings", "")),
+        name: s.get_or("chat.pingName", "true") == "true",
+        whispers: s.get_or("chat.pingWhispers", "true") == "true",
+    }
+}
+
+fn line(ui: &mut egui::Ui, pal: &Palette, l: &wbp_core::chat::Line, my_name: &str, pinged: bool) {
     let time = chrono::DateTime::from_timestamp_millis(l.time_ms)
         .map(|t| t.with_timezone(&chrono::Local).format("%H:%M").to_string())
         .unwrap_or_default();
@@ -211,7 +262,8 @@ fn line(ui: &mut egui::Ui, pal: &Palette, l: &wbp_core::chat::Line, my_name: &st
             if l.from_me { pal.pink_ink } else { pal.ink },
         ),
     };
-    let mine = l.about_me(my_name);
+    // about you: not your own lines or the game's notices (Java `LogTabs.append`)
+    let mine = (l.about_me(my_name) && !wbp_core::chat::server_notice(l)) || pinged;
     egui::Frame::NONE
         .fill(if mine && !l.from_me {
             pal.pink_soft

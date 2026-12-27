@@ -478,6 +478,47 @@ impl PupApp {
                 crate::sound::Sounds::of(&self.settings).later(600, |s| s.dungeon());
             }
         }
+        // someone said your name, whispered you, or said one of your words (Java's `onChat` and `ChatPings`)
+        if let Msg::Event(wbp_app::Event::Chat { account, line }) = &m {
+            let my_name = self
+                .state
+                .me
+                .get(&account.index)
+                .map(|(_, t)| t.name())
+                .unwrap_or_default();
+            if let Some(why) = crate::chat_page::pings(&self.settings).reason(line, &my_name) {
+                // at most once every couple of seconds, so a busy chat doesn't turn into a song
+                let quiet = self
+                    .ui_state
+                    .last_ping
+                    .is_some_and(|t| t.elapsed().as_millis() < 2500);
+                if self.replay.is_none() && !quiet {
+                    self.ui_state.last_ping = Some(std::time::Instant::now());
+                    crate::sound::Sounds::of(&self.settings).ping();
+                }
+                use wbp_core::chat::Kind;
+                let place = match line.kind {
+                    Kind::Guild => " in guild chat",
+                    Kind::Party => " in party chat",
+                    _ => "",
+                };
+                let who = if line.kind == Kind::Whisper {
+                    &line.other
+                } else {
+                    &line.name
+                };
+                let note = format!(
+                    "{account}*ears perk* {}{}",
+                    if who.is_empty() { "Someone" } else { who },
+                    if why == "a whisper" {
+                        " whispered you".to_string()
+                    } else {
+                        format!(" said {why}{place}")
+                    }
+                );
+                self.state.apply(Msg::Event(wbp_app::Event::Note(note)));
+            }
+        }
         // you nearly died (Java's `closeCall`)
         if let Msg::Event(wbp_app::Event::CloseCall { account, call: c }) = &m {
             let line =

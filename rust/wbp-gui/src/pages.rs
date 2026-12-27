@@ -135,6 +135,9 @@ pub struct UiState {
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
     pub overlay_shiny: crate::cache::Cached<String>,
+    /// the last chat ping's chime, and the words being typed on Chat ("chat.pings")
+    pub last_ping: Option<std::time::Instant>,
+    pub ping_words: Option<String>,
     /// Settings > Accounts: every account ID with data, the accounts seen, and the question being asked
     pub accounts_found: crate::cache::Cached<Vec<wbp_app::accounts::Found>>,
     pub accounts_seen: crate::cache::Cached<Vec<(String, String, usize)>>,
