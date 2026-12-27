@@ -268,7 +268,7 @@ pub fn history(app: &mut PupApp, ui: &mut egui::Ui) {
             found.push(e);
         }
     }
-    found.sort_by(|a, b| b.at.cmp(&a.at));
+    found.sort_by_key(|e| std::cmp::Reverse(e.at));
     let found: Vec<Entry> = found.into_iter().cloned().collect();
     widgets::card(ui, &pal, w, true, |ui| {
         ui.horizontal(|ui| {
