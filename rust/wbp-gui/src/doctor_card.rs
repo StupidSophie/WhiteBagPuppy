@@ -114,8 +114,29 @@ fn local_lines(app: &PupApp) -> Vec<Line> {
         }
     }
     out.push(crate::updater::doctor_line(app));
+    if let Some((total, free)) = memory() {
+        out.push(doctor::memory_line(total, free));
+    }
     out.push(doctor::folder(&crate::live::data_dir(&app.settings)));
     out
+}
+
+/// The PC's memory: total and available bytes, if the system says.
+#[cfg(windows)]
+fn memory() -> Option<(u64, u64)> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: a zeroed MEMORYSTATUSEX with its length set is what the call asks for
+    unsafe {
+        let mut m: MEMORYSTATUSEX = std::mem::zeroed();
+        m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        (GlobalMemoryStatusEx(&mut m) != 0 && m.ullTotalPhys > 0)
+            .then_some((m.ullTotalPhys, m.ullAvailPhys))
+    }
+}
+
+#[cfg(not(windows))]
+fn memory() -> Option<(u64, u64)> {
+    doctor::meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
 }
 
 fn get(url: &str) -> (i32, String) {
@@ -223,6 +244,10 @@ fn debug_info(app: &PupApp) -> String {
         "Posts waiting: {}\n",
         wbp_post::send::Outbox::new(&crate::live::data_dir(&app.settings).join("outbox")).waiting()
     );
+    if let Some((total, free)) = memory() {
+        let (used, text) = doctor::memory_use(total, free);
+        b += &format!("PC memory: {used}% used ({text})\n");
+    }
     if let Some((_, Some((lines, at)))) = &app.ui_state.doctor {
         b += &format!(
             "\nConnection check ({}):\n",

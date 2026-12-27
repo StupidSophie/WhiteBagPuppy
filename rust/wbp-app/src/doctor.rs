@@ -298,9 +298,70 @@ pub fn settings_lines(
     out
 }
 
+/// The PC's memory: total and available bytes (Linux: /proc/meminfo; Windows asks the system, in the window).
+pub fn meminfo(text: &str) -> Option<(u64, u64)> {
+    let kb = |key: &str| -> Option<u64> {
+        let l = text.lines().find(|l| l.starts_with(key))?;
+        l[key.len()..]
+            .split_whitespace()
+            .next()?
+            .parse::<u64>()
+            .ok()
+            .map(|v| v * 1024)
+    };
+    let total = kb("MemTotal:")?;
+    let free = kb("MemAvailable:").or_else(|| kb("MemFree:"))?;
+    (total > 0).then_some((total, free))
+}
+
+/// Memory this full slows everything down (Java `PcHealth.HIGH_PERCENT`).
+pub const MEMORY_HIGH: i32 = 90;
+
+/// How full the memory is, in percent, and "12.4 of 15.7 GB" (Java `PcHealth.memoryPercent` and `memoryText`).
+pub fn memory_use(total: u64, free: u64) -> (i32, String) {
+    let used = total.saturating_sub(free);
+    (
+        (100.0 * used as f64 / total as f64).round() as i32,
+        format!("{:.1} of {:.1} GB", used as f64 / 1e9, total as f64 / 1e9),
+    )
+}
+
+/// The Doctor's line about the PC's memory (Java `Doctor.pc`).
+pub fn memory_line(total: u64, free: u64) -> Line {
+    let (used, text) = memory_use(total, free);
+    if used >= MEMORY_HIGH {
+        Line::new(
+            Mark::Warn,
+            format!("Your PC is low on memory ({used}% used, {text})"),
+            "The game, the pup and everything else slow down when memory is this full. Close Chrome and other apps you're not using while you play, turn off Discord's hardware acceleration, and restart the game every few hours.",
+        )
+    } else {
+        Line::new(
+            Mark::Ok,
+            format!("Your PC has memory to spare ({used}% used)"),
+            "",
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn memory_as_the_java_says_it() {
+        let m =
+            meminfo("MemTotal:       16000000 kB\nMemFree:  100 kB\nMemAvailable:    1000000 kB\n")
+                .unwrap();
+        assert_eq!(m, (16_384_000_000, 1_024_000_000));
+        assert_eq!(memory_use(m.0, m.1), (94, "15.4 of 16.4 GB".to_string()));
+        assert_eq!(memory_line(m.0, m.1).mark, Mark::Warn);
+        assert_eq!(
+            memory_line(16_000_000_000, 8_000_000_000).title,
+            "Your PC has memory to spare (50% used)"
+        );
+        assert!(meminfo("nothing").is_none());
+    }
 
     #[test]
     fn hides_whats_private() {

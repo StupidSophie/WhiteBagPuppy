@@ -24,7 +24,7 @@ wbp-net = { path = "../wbp-net" }
 ureq = { version = "2", default-features = false, features = ["tls"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Media_Audio"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_System_SystemInformation"] }
 tray-icon = { version = "0.29.0", default-features = false }
 
 [build-dependencies]
