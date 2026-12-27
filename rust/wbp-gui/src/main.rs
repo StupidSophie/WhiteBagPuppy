@@ -31,6 +31,7 @@ mod pup_art;
 mod realm_events;
 mod search;
 mod sidebar;
+mod sleek;
 mod sound;
 mod squeak;
 mod state;

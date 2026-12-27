@@ -32,9 +32,35 @@ pub struct BagRow {
     pub at: String,
 }
 
+/// One line of the sleek looks' Activity (Java `ActivityFeed`, 2.34.71): a drop, a Divine item or UPE points.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Activity {
+    /// "HH:MM"
+    pub at: String,
+    pub title: String,
+    pub meta: String,
+    pub kind: ActivityKind,
+    /// the tag on the right ("White", "Divine", "UPE +12", a bag's colour)
+    pub tag: String,
+    /// the dot's colour (RGB)
+    pub dot: u32,
+    /// the bag it came from, so Home can leave out bags you don't watch
+    pub bag: Option<wbp_core::bags::BagKind>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActivityKind {
+    White,
+    Bag,
+    Divine,
+    Upe,
+}
+
 /// Where an account is.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Whereabouts {
+    /// the server (from the last dungeon it entered)
+    pub server: String,
     pub map: String,
     pub modifiers: Vec<String>,
     pub grade: Option<String>,
@@ -76,6 +102,12 @@ pub struct State {
     pub files_version: u64,
     /// each account's Exaltation Mastery for the class being played
     pub mastery: HashMap<usize, f32>,
+    /// the newest drops, Divine items and UPE points, newest first (60 kept)
+    pub activity: VecDeque<Activity>,
+    /// when watching started (for the sleek looks' status line)
+    pub watch_since: Option<std::time::Instant>,
+    /// each character's fame when first seen this session, and when (for fame an hour)
+    pub fame_start: HashMap<i32, (i64, std::time::Instant)>,
     /// each account's realm events: the map, and what's been seen
     pub realm_events: HashMap<usize, (String, Vec<wbp_core::realm_events::Entry>)>,
 }
@@ -138,9 +170,95 @@ impl State {
         std::mem::take(&mut self.fresh)
     }
 
+    fn feed(&mut self, a: Activity) {
+        self.activity.push_front(a);
+        self.activity.truncate(60);
+    }
+
+    /// A bag into the Activity (Java 2.34.71): the bag itself, and its Divine items on a line of their own.
+    fn feed_bag(&mut self, drop: &wbp_core::bags::BagDrop, items: &[wbp_app::ItemLine]) {
+        let name = |i: &wbp_app::ItemLine| i.name.clone().unwrap_or_else(|| format!("#{}", i.id));
+        let map = if drop.map_name.is_empty() {
+            "?"
+        } else {
+            drop.map_name.as_str()
+        };
+        let bag = drop.kind.name();
+        let divine: Vec<String> = items
+            .iter()
+            .filter(|i| i.rarity == wbp_core::enchant::Rarity::Divine)
+            .map(name)
+            .collect();
+        if !divine.is_empty() {
+            self.feed(Activity {
+                at: clock(),
+                title: divine.join(", "),
+                meta: format!("{bag} bag · {map}"),
+                kind: ActivityKind::Divine,
+                tag: "Divine".into(),
+                dot: 0xA784F0,
+                bag: Some(drop.kind),
+            });
+        }
+        let white = drop.kind.colour() == wbp_core::bags::BagKind::White;
+        let names: Vec<String> = items.iter().map(name).collect();
+        self.feed(Activity {
+            at: clock(),
+            title: if names.is_empty() {
+                format!("{bag} bag")
+            } else {
+                names.join(", ")
+            },
+            meta: format!("{bag} bag · {map}"),
+            kind: if white {
+                ActivityKind::White
+            } else {
+                ActivityKind::Bag
+            },
+            tag: if white { "White".into() } else { bag.into() },
+            dot: drop.kind.color(),
+            bag: Some(drop.kind),
+        });
+    }
+
+    /// UPE points into the Activity, with the newest bag's items.
+    fn feed_upe(&mut self, gained: i32, total: i32) {
+        let (title, meta) = match self.bags.front() {
+            Some(b) => {
+                let names: Vec<String> = b
+                    .items
+                    .iter()
+                    .map(|i| i.name.clone().unwrap_or_else(|| format!("#{}", i.id)))
+                    .collect();
+                let map = if b.drop.map_name.is_empty() {
+                    "?"
+                } else {
+                    b.drop.map_name.as_str()
+                };
+                (
+                    names.join(", "),
+                    format!("{} bag · {map} · total {total}", b.drop.kind.name()),
+                )
+            }
+            None => ("UPE points".to_string(), format!("total {total}")),
+        };
+        self.feed(Activity {
+            at: clock(),
+            title,
+            meta,
+            kind: ActivityKind::Upe,
+            tag: format!("UPE +{gained}"),
+            dot: 0xE0A93B,
+            bag: None,
+        });
+    }
+
     pub fn apply(&mut self, m: Msg) {
         match m {
             Msg::Watching(n) => {
+                if !self.watching() {
+                    self.watch_since = Some(std::time::Instant::now());
+                }
                 self.watch = Some(Watch::Watching { interfaces: n });
                 self.note(format!("Watching {n} network interfaces for the game."));
             }
@@ -200,6 +318,7 @@ impl State {
                 drop,
                 items,
             } => {
+                self.feed_bag(&drop, &items);
                 self.bags.push_front(BagRow {
                     account: account.index,
                     drop,
@@ -208,13 +327,23 @@ impl State {
                 });
                 self.bags.truncate(KEEP);
             }
+            Event::Dungeon {
+                account, server, ..
+            } if !server.is_empty() => {
+                self.whereabouts(account.index).server = server;
+            }
             Event::Upgrade { .. } => self.upgrades += 1,
             Event::Died { .. } | Event::GuildDeath { .. } => self.deaths += 1,
             Event::Upe(l) => {
                 self.upe.push_front(l);
                 self.upe.truncate(KEEP);
             }
-            Event::UpeTotal { points } => self.upe_total = Some(points),
+            Event::UpeTotal { points } => {
+                if let Some(was) = self.upe_total.filter(|w| points > *w) {
+                    self.feed_upe(points - was, points);
+                }
+                self.upe_total = Some(points);
+            }
             Event::Fights { account, runs } => {
                 self.fights.insert(account.index, runs);
             }
@@ -241,6 +370,12 @@ impl State {
                 thing,
                 mastery,
             } => {
+                if let Some(f) = thing.int(57) {
+                    // CURR_FAME_STAT: the first seen this session is where fame an hour counts from
+                    self.fame_start
+                        .entry(char_id)
+                        .or_insert((f as i64, std::time::Instant::now()));
+                }
                 self.me.insert(account.index, (char_id, thing));
                 self.mastery.insert(account.index, mastery);
             }

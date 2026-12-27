@@ -21,9 +21,37 @@ const FREDOKA_SEMIBOLD: &[u8] =
     include_bytes!("../../../src/main/resources/whitebag/fonts/Fredoka_600SemiBold.ttf");
 const FREDOKA_BOLD: &[u8] =
     include_bytes!("../../../src/main/resources/whitebag/fonts/Fredoka_700Bold.ttf");
+const OUTFIT_MEDIUM: &[u8] =
+    include_bytes!("../../../src/main/resources/whitebag/fonts/Outfit-Medium.ttf");
+const OUTFIT_SEMIBOLD: &[u8] =
+    include_bytes!("../../../src/main/resources/whitebag/fonts/Outfit-SemiBold.ttf");
+const OUTFIT_BOLD: &[u8] =
+    include_bytes!("../../../src/main/resources/whitebag/fonts/Outfit-Bold.ttf");
+
+/// The look on show (set with the colours): the fonts, cards and buttons follow it.
+static LOOK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_look(l: crate::theme::Look) {
+    let n = crate::theme::Look::ALL
+        .iter()
+        .position(|x| *x == l)
+        .unwrap_or(0) as u8;
+    LOOK.store(n, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn look() -> crate::theme::Look {
+    let n = LOOK.load(std::sync::atomic::Ordering::Relaxed) as usize;
+    crate::theme::Look::ALL.get(n).copied().unwrap_or_default()
+}
+
+/// Midnight or Mono: flat cards, no ears, Outfit.
+pub fn sleek() -> bool {
+    look().sleek()
+}
 
 /// Text is Nunito semibold (as the Java's `Cute.font` plain), bold is Nunito bold, and headings are Fredoka
-/// (`Cute.heavy`). egui's own fonts stay behind them for emoji and symbols.
+/// (`Cute.heavy`); the sleek looks use Outfit for all of them (medium, semibold, bold). egui's own fonts stay behind
+/// them for emoji and symbols.
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
     for (name, data) in [
@@ -32,6 +60,9 @@ pub fn install_fonts(ctx: &egui::Context) {
         ("nunito-extrabold", NUNITO_EXTRABOLD),
         ("fredoka", FREDOKA_SEMIBOLD),
         ("fredoka-bold", FREDOKA_BOLD),
+        ("outfit", OUTFIT_MEDIUM),
+        ("outfit-semibold", OUTFIT_SEMIBOLD),
+        ("outfit-bold", OUTFIT_BOLD),
     ] {
         fonts
             .font_data
@@ -47,15 +78,27 @@ pub fn install_fonts(ctx: &egui::Context) {
         v.extend(fallback.iter().cloned());
         v
     };
-    fonts
-        .families
-        .insert(FontFamily::Proportional, family("nunito"));
-    for (name, first) in [
-        ("bold", "nunito-bold"),
-        ("extrabold", "nunito-extrabold"),
-        ("heavy", "fredoka"),
-        ("heavy-bold", "fredoka-bold"),
-    ] {
+    let sleek = sleek();
+    fonts.families.insert(
+        FontFamily::Proportional,
+        family(if sleek { "outfit" } else { "nunito" }),
+    );
+    let names: [(&str, &str); 4] = if sleek {
+        [
+            ("bold", "outfit-semibold"),
+            ("extrabold", "outfit-bold"),
+            ("heavy", "outfit-semibold"),
+            ("heavy-bold", "outfit-bold"),
+        ]
+    } else {
+        [
+            ("bold", "nunito-bold"),
+            ("extrabold", "nunito-extrabold"),
+            ("heavy", "fredoka"),
+            ("heavy-bold", "fredoka-bold"),
+        ]
+    };
+    for (name, first) in names {
         fonts
             .families
             .insert(FontFamily::Name(name.into()), family(first));
@@ -65,13 +108,22 @@ pub fn install_fonts(ctx: &egui::Context) {
 
 /// Everyday text (Nunito semibold).
 pub fn text(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Proportional)
+    FontId::new(sized(size), FontFamily::Proportional)
+}
+
+/// Outfit is smaller than Nunito at the same size, so the sleek looks' text is a touch bigger (`Cute.font`).
+fn sized(size: f32) -> f32 {
+    if sleek() {
+        (size * 1.05).round()
+    } else {
+        size
+    }
 }
 
 /// Bold text; Nunito's extra bold from 18 px, as the Java's.
 pub fn bold(size: f32) -> FontId {
     FontId::new(
-        size,
+        sized(size),
         FontFamily::Name(if size >= 18.0 { "extrabold" } else { "bold" }.into()),
     )
 }
@@ -79,7 +131,7 @@ pub fn bold(size: f32) -> FontId {
 /// Headings, titles and big numbers: Fredoka, bold from 26 px.
 pub fn heavy(size: f32) -> FontId {
     FontId::new(
-        size,
+        sized(size),
         FontFamily::Name(if size >= 26.0 { "heavy-bold" } else { "heavy" }.into()),
     )
 }
@@ -106,6 +158,19 @@ pub fn shadow(p: &Painter, rect: Rect, r: f32, pal: &Palette) {
 
 /// A white card: rounded, a hairline edge and the glow (`Pixel.card`).
 pub fn card_shapes(rect: Rect, pal: &Palette) -> Vec<Shape> {
+    if pal.look.sleek() {
+        // flat: a hairline, no glow (`Pixel.card` in the sleek looks)
+        let r = (rect.width().min(rect.height()) * 0.12).clamp(8.0, 12.0);
+        return vec![
+            Shape::rect_filled(rect, rr(r), pal.sheet),
+            Shape::rect_stroke(
+                rect.shrink(0.5),
+                rr(r),
+                Stroke::new(1.0, pal.line),
+                egui::StrokeKind::Middle,
+            ),
+        ];
+    }
     let r = (rect.width().min(rect.height()) * 0.22).clamp(10.0, 26.0);
     if pal.card_alpha < 255 {
         // over a picture: see-through white, no shadow, a faint white edge
@@ -142,6 +207,9 @@ pub const EAR: f32 = 25.0;
 
 /// Two floppy ears peeking out from behind a card's top corners (`Pixel.ears`; drawn before the card).
 pub fn ear_shapes(rect: Rect, pal: &Palette) -> Vec<Shape> {
+    if pal.look.sleek() {
+        return Vec::new();
+    }
     [-1.0f32, 1.0]
         .into_iter()
         .map(|side| {

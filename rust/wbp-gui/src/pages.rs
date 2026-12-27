@@ -86,6 +86,12 @@ pub struct UiState {
     pub calc_def: String,
     pub calc_compare: String,
     pub calc_typed: bool,
+    /// the sleek Home: runs-log.txt as read, the Activity filter, and how tall its board drew last time
+    pub runs: Option<(u64, std::time::Instant, Vec<wbp_core::runlog::Run>)>,
+    pub sleek_filter: usize,
+    pub sleek_height: f32,
+    /// the search box should take the keyboard (the sleek looks' search, Ctrl K)
+    pub focus_search: bool,
     /// Boss Kills: picking which bosses show, and the hidden ones (boss-filter.txt)
     pub kills_picking: bool,
     pub kills_hidden: Option<Vec<String>>,
@@ -178,6 +184,9 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let hour = chrono::Timelike::hour(&chrono::Local::now());
     let switch: &[&str] = &["Watch", "Settings"];
     let picked = match app.page {
+        Page::Home if pal.look.sleek() => {
+            widgets::header(ui, &pal, None, &[("Home", false)], Some((switch, 0)))
+        }
         Page::Home => widgets::header(
             ui,
             &pal,
@@ -261,6 +270,9 @@ fn search_box(app: &mut PupApp, ui: &mut egui::Ui) {
             .hint_text("Search settings")
             .margin(egui::Margin::symmetric(10, 7)),
     );
+    if std::mem::take(&mut app.ui_state.focus_search) {
+        r.request_focus();
+    }
     let q = app.ui_state.search.clone();
     if q.trim().chars().count() < 2 {
         return;
@@ -336,6 +348,7 @@ fn search_box(app: &mut PupApp, ui: &mut egui::Ui) {
 /// The page itself, under its header.
 pub fn body(app: &mut PupApp, ui: &mut egui::Ui) {
     match app.page {
+        Page::Home if app.pal.look.sleek() => crate::sleek::home(app, ui),
         Page::Home => home(app, ui),
         Page::Loot if app.ui_state.loot_tab == 1 => crate::total_loot::show(app, ui),
         Page::Loot => loot(app, ui),
@@ -1510,14 +1523,37 @@ fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
 
 fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
+    use crate::theme::Look;
     widgets::card_title(ui, &pal, &mut app.pics, "heart", "The pup's look");
-    widgets::hint(ui, &pal, "The Plushie look, in the main colour you like.");
+    widgets::hint(
+        ui,
+        &pal,
+        match pal.look {
+            Look::Plushie => "The Plushie look, in the main colour you like.",
+            Look::Midnight => {
+                "Midnight: near-black and neutral grey, flat hairline cards and a slim sidebar. Always dark, with its own dusty rose."
+            }
+            Look::Mono => {
+                "Mono: black and white with one pink accent, big thin numbers and a bar across the top. Always dark."
+            }
+        },
+    );
     ui.add_space(8.0);
-    let mut dark = app.settings.flag("theme.dark", false);
-    if widgets::switch(ui, &pal, &mut dark, "Dark mode") {
-        app.settings.set("theme.dark", dark.to_string());
+    let names: Vec<&str> = Look::ALL.iter().map(|l| l.label()).collect();
+    let now = Look::ALL.iter().position(|l| *l == pal.look).unwrap_or(0);
+    if let Some(i) = widgets::chips(ui, &pal, &names, now) {
+        app.settings.set("theme.look", Look::ALL[i].key());
         app.save_settings();
         app.restyle(ui.ctx());
+    }
+    ui.add_space(8.0);
+    if !pal.look.sleek() {
+        let mut dark = app.settings.flag("theme.dark", false);
+        if widgets::switch(ui, &pal, &mut dark, "Dark mode") {
+            app.settings.set("theme.dark", dark.to_string());
+            app.save_settings();
+            app.restyle(ui.ctx());
+        }
     }
     // the name it goes by (Java 2.34.51): the title bar, its pages and the posts it sends to Discord
     let mut ouppy = wbp_core::app_name::get() == wbp_core::app_name::OUPPY;
@@ -1605,6 +1641,13 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
             .font(draw::bold(13.0))
             .color(pal.ink),
     );
+    if pal.look.sleek() {
+        widgets::hint(
+            ui,
+            &pal,
+            "Midnight and Mono have their own pink: the main colour is for the Plushie look.",
+        );
+    }
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
         for a in Accent::ALL {

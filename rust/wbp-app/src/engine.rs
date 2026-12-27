@@ -93,6 +93,8 @@ pub struct UpeConfig {
 /// One of the pup's accounts: its bags, its character's upgrades, and where it is.
 struct Pup {
     bags: BagTracker,
+    /// the map you're in and when you came in (wall ms), for runs-log.txt
+    visit: Option<(String, i64)>,
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -169,6 +171,7 @@ impl Pup {
             area_realm: false,
             here: None,
             pending_load: None,
+            visit: None,
         };
         let files = files.clone();
         p.players.is_player =
@@ -662,6 +665,15 @@ impl Engine {
                 pup.area_realm = realm;
                 pup.last_map = Some((ip, wall));
                 pup.pending_load = Some(area.clone());
+                // the visit that just ended, into runs-log.txt (Java `RunLog.add`)
+                let ended = pup.visit.replace((area.clone(), wall));
+                if let (Some((map, at)), Some(dir)) = (ended, &self.data_dir) {
+                    let key = self.router.accounts[a].key.clone().unwrap_or_default();
+                    if let Some(r) = wbp_core::runlog::visit(&map, &key, at, wall) {
+                        wbp_core::runlog::add(&dir.join("runs-log.txt"), &r);
+                        self.emit(Event::Saved("runs"));
+                    }
+                }
                 let (mods, grade) = m.modifier_parts();
                 let lists: Vec<String> = mods
                     .into_iter()

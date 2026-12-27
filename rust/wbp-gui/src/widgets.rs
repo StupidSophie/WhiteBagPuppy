@@ -20,6 +20,7 @@ pub fn card<R>(
     ears: bool,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> R {
+    let ears = ears && !pal.look.sleek();
     if ears {
         ui.add_space(draw::EAR);
     }
@@ -184,7 +185,7 @@ pub fn switch(ui: &mut Ui, pal: &Palette, on: &mut bool, label: &str) -> bool {
         p.rect_filled(rect, draw::rr(13.0), track);
         let x = egui::lerp(rect.left() + 13.0..=rect.right() - 13.0, t);
         p.circle_filled(Pos2::new(x, rect.center().y), 9.5, pal.sheet);
-        if t > 0.5 {
+        if t > 0.5 && !pal.look.sleek() {
             // a little tick on the knob
             let c = Pos2::new(x, rect.center().y);
             p.line(
@@ -227,7 +228,10 @@ pub fn chips(ui: &mut Ui, pal: &Palette, names: &[&str], chosen: usize) -> Optio
             let on = i == chosen;
             let p = ui.painter();
             let body = Rect::from_min_size(rect.min, Vec2::new(rect.width(), rect.height() - 3.0));
-            if on {
+            let r = if pal.look.sleek() { 8.0 } else { 15.0 };
+            if on && pal.look.sleek() {
+                p.rect_filled(body, draw::rr(r), pal.primary);
+            } else if on {
                 p.rect_filled(
                     body.translate(Vec2::new(0.0, 3.0)),
                     draw::rr(15.0),
@@ -237,7 +241,7 @@ pub fn chips(ui: &mut Ui, pal: &Palette, names: &[&str], chosen: usize) -> Optio
             } else {
                 p.rect_filled(
                     body,
-                    draw::rr(15.0),
+                    draw::rr(r),
                     if resp.hovered() {
                         pal.primary_soft
                     } else {
@@ -280,6 +284,24 @@ pub fn big_button(ui: &mut Ui, pal: &Palette, text: &str) -> Response {
         Vec2::new(rect.width(), rect.height() - 4.0),
     );
     let p = ui.painter();
+    if pal.look.sleek() {
+        // flat: a solid accent that presses down a pixel (`Pixel.Button` in the sleek looks)
+        let body = Rect::from_min_size(
+            rect.min + Vec2::new(0.0, if pressed { 1.0 } else { 0.0 }),
+            Vec2::new(rect.width(), rect.height() - 4.0),
+        );
+        let fill = if resp.hovered() {
+            pal.primary_light
+        } else {
+            pal.primary
+        };
+        p.rect_filled(body, draw::rr(8.0), fill);
+        p.text(body.center(), Align2::CENTER_CENTER, text, font, pal.page);
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        return resp;
+    }
     p.rect_filled(
         rect.with_min_y(rect.top() + 4.0),
         draw::rr(16.0),

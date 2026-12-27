@@ -89,10 +89,12 @@ pub struct PupApp {
 impl PupApp {
     pub fn new(cc: &eframe::CreationContext<'_>, opts: Options) -> PupApp {
         let (settings, problem) = Settings::load(&opts.settings);
-        let pal = Palette::new(
+        let pal = Palette::with_look(
             settings.flag("theme.dark", false),
             Accent::of(settings.get("theme.accent")),
+            crate::theme::Look::of(settings.get("theme.look")),
         );
+        draw::set_look(pal.look);
         draw::install_fonts(&cc.egui_ctx);
         style(&cc.egui_ctx, &pal);
         let page = opts
@@ -450,10 +452,16 @@ impl PupApp {
 
     /// The colours changed (dark mode or the main colour, on Settings): no restart needed.
     pub fn restyle(&mut self, ctx: &egui::Context) {
-        let mut pal = Palette::new(
+        let mut pal = Palette::with_look(
             self.settings.flag("theme.dark", false),
             Accent::of(self.settings.get("theme.accent")),
+            crate::theme::Look::of(self.settings.get("theme.look")),
         );
+        if pal.look != draw::look() {
+            // a new look: its fonts (no restart needed, unlike the Java)
+            draw::set_look(pal.look);
+            draw::install_fonts(ctx);
+        }
         if self.background() == crate::backgrounds::Preset::Picture {
             let pct = self
                 .settings
@@ -614,12 +622,29 @@ impl eframe::App for PupApp {
             self.loot_seen = self.state.bags.len();
         }
         let whole = ui.max_rect();
-        let compact = whole.width() < 940.0;
-        let side_w = if compact {
+        let sleek = self.pal.look.sleek();
+        let mono = self.pal.look == crate::theme::Look::Mono;
+        let compact = whole.width() < if mono { 860.0 } else { 940.0 };
+        let side_w = if sleek {
+            if mono {
+                0.0
+            } else {
+                crate::sleek::size(self.pal.look, compact)
+            }
+        } else if compact {
             sidebar::W_COMPACT
         } else {
             sidebar::W
         };
+        let top_h = if mono {
+            crate::sleek::size(self.pal.look, compact)
+        } else {
+            0.0
+        };
+        // Ctrl K: the search
+        if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::K)) {
+            self.ui_state.focus_search = true;
+        }
         let side = Rect::from_min_size(whole.min, Vec2::new(side_w, whole.height()));
         let now = chrono::Local::now();
         let t = self.started.elapsed().as_millis();
@@ -657,18 +682,41 @@ impl eframe::App for PupApp {
             self.picture
                 .paint(ui, whole, &fit, &pos, self.pal.page, self.pal.dark);
         }
-        match sidebar::show(ui, side, self.page, &self.state, &mut self.pics, &look) {
-            Some(sidebar::Click::Page(p)) => self.go(p),
-            Some(sidebar::Click::Pet) => {
-                self.pats.pet(&mut self.settings);
-                crate::sound::Sounds::of(&self.settings).boop(); // a soft boop, as the Java's petting
-                self.save_settings();
+        if sleek {
+            let unread = look.unread;
+            let nav_area = if mono {
+                Rect::from_min_size(whole.min, Vec2::new(whole.width(), top_h))
+            } else {
+                side
+            };
+            if let Some(c) = crate::sleek::nav(self, ui, nav_area, compact, &unread) {
+                crate::sound::Sounds::of(&self.settings).boop();
+                match c {
+                    crate::sleek::Click::Page(p) => self.go(p),
+                    crate::sleek::Click::Search => self.ui_state.focus_search = true,
+                    crate::sleek::Click::Watch => {
+                        if self.state.watching() {
+                            self.stop_watching();
+                        } else {
+                            self.start_watching();
+                        }
+                    }
+                }
             }
-            None => {}
+        } else {
+            match sidebar::show(ui, side, self.page, &self.state, &mut self.pics, &look) {
+                Some(sidebar::Click::Page(p)) => self.go(p),
+                Some(sidebar::Click::Pet) => {
+                    self.pats.pet(&mut self.settings);
+                    crate::sound::Sounds::of(&self.settings).boop(); // a soft boop, as the Java's petting
+                    self.save_settings();
+                }
+                None => {}
+            }
         }
 
         // the page: its title, then its cards, scrolling when the window is smaller than they are
-        let area = Rect::from_min_max(whole.min + Vec2::new(side_w, 0.0), whole.max);
+        let area = Rect::from_min_max(whole.min + Vec2::new(side_w, top_h), whole.max);
         if preset != crate::backgrounds::Preset::Picture {
             self.backgrounds.paint(ui, preset, &self.pal, area);
         }

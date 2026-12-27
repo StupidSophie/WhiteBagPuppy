@@ -79,6 +79,116 @@ impl Accent {
     }
 }
 
+/// The look picked on Settings ("theme.look", Java 2.34.71): the usual Plushie, or one of the sleek ones. Midnight
+/// is near-black and neutral grey with flat hairline cards and the Outfit font, with a slim sidebar; Mono is black and
+/// white with one pink accent, big thin numbers and a bar across the top. Both are always dark. The Java's Glass look
+/// isn't here yet: it shows as Plushie.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Look {
+    #[default]
+    Plushie,
+    Midnight,
+    Mono,
+}
+
+impl Look {
+    pub const ALL: [Look; 3] = [Look::Plushie, Look::Midnight, Look::Mono];
+
+    pub fn of(name: Option<&str>) -> Look {
+        match name.map(|s| s.trim().to_lowercase()).as_deref() {
+            Some("midnight") => Look::Midnight,
+            Some("mono") => Look::Mono,
+            _ => Look::Plushie,
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Look::Plushie => "plushie",
+            Look::Midnight => "midnight",
+            Look::Mono => "mono",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Look::Plushie => "Plushie (the usual)",
+            Look::Midnight => "Midnight",
+            Look::Mono => "Mono",
+        }
+    }
+
+    /// Midnight or Mono: flat, dark, with their own navigation and Home page.
+    pub fn sleek(self) -> bool {
+        self != Look::Plushie
+    }
+
+    /// The sleek looks' surfaces: page, card, raised, line, strong, ink, muted (`Theme.SLEEK_COLOURS`).
+    fn surfaces(self) -> [u32; 7] {
+        if self == Look::Mono {
+            [
+                0x0A0A0A, 0x111111, 0x1A1A1A, 0x262626, 0x333333, 0xEDEDED, 0x8A8A8A,
+            ]
+        } else {
+            [
+                0x0B0C10, 0x111319, 0x16181F, 0x1F222B, 0x2A2D38, 0xE6E7EB, 0x8B8F9C,
+            ]
+        }
+    }
+}
+
+/// A light-mode colour in a sleek look (`Theme.midnight`): its own surfaces, else the night colour with the purple
+/// taken out of the greys.
+pub fn sleek(c: u32, look: Look) -> Color32 {
+    let [page, card, raised, line, strong, ink, muted] = look.surfaces();
+    let own: &[(&[u32], u32)] = &[
+        (&[0xF3EFFF, 0xE9E2F3, 0xFFF4F7, 0xF6F2FB], page),
+        (&[0xFFFFFF, 0xEFE8F7], card),
+        (
+            &[
+                0xF7F4FF, 0xFAF8FF, 0xFFF9FB, 0xF4F2F7, 0xF1ECF7, 0xE9E1F4, 0xF1EBFB,
+            ],
+            raised,
+        ),
+        (&[0xEEE8FB, 0xF1EBF8, 0xE6DDF1, 0xD5C9E4, 0xF8D7E3], line),
+        (
+            &[
+                0xD9CCFF, 0xE7E0FB, 0xDDD3FB, 0xDCD2EA, 0xDDD3EA, 0xE2DCEA, 0xDCD1EA, 0xEFE9F7,
+                0xF4EFFA, 0xE9DFF7,
+            ],
+            strong,
+        ),
+        (&[0x33294A, 0x000000, 0x3A2B4E, 0x2F2540, 0x5B4A5E], ink),
+        (
+            &[
+                0x7C7196, 0x8A7F99, 0x6E6283, 0x9C92AC, 0xA8909F, 0x84779A, 0x9A8FAB,
+            ],
+            muted,
+        ),
+        // soft coloured tiles go neutral too: the colour stays in their text and icons
+        (
+            &[
+                0xFFE4F0, 0xFFE2EE, 0xFFE8DF, 0xDCF6EA, 0xE3F6EC, 0xFFE8EC, 0xEBE4FF,
+            ],
+            raised,
+        ),
+        (&[0xF2C9D8], 0x050608),
+        (&[0xCFC4DD], 0x3A3D48),
+    ];
+    if let Some((_, m)) = own.iter().find(|(ks, _)| ks.contains(&c)) {
+        return rgb(*m);
+    }
+    let n = night(c);
+    let nu = (n.r() as u32) << 16 | (n.g() as u32) << 8 | n.b() as u32;
+    let [_, s, l] = hsl(nu);
+    // dark and greyish colours (surfaces, lines, quiet tiles) become neutral cool greys; bright accents stay
+    if l < 0.32 || s < 0.45 {
+        let sat = if look == Look::Mono { 0.0 } else { s.min(0.10) };
+        return from_hsl(0.63, sat, if l < 0.32 { l * 0.72 } else { l });
+    }
+    n
+}
+
 pub fn rgb(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
@@ -87,6 +197,7 @@ pub fn rgb(c: u32) -> Color32 {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Palette {
     pub dark: bool,
+    pub look: Look,
     pub accent: Accent,
     pub page: Color32,
     pub side: Color32,
@@ -123,11 +234,31 @@ pub struct Palette {
 }
 
 impl Palette {
+    #[allow(dead_code)] // the tests, and pages that want the plain look
     pub fn new(dark: bool, accent: Accent) -> Palette {
-        let c = |x: u32| if dark { night(x) } else { rgb(x) };
-        let t = accent.tints();
+        Palette::with_look(dark, accent, Look::Plushie)
+    }
+
+    /// The colours for a look: the sleek ones are always dark, with their own pink (Midnight's dusty rose, Mono's
+    /// hot pink) whatever the accent.
+    pub fn with_look(dark: bool, accent: Accent, look: Look) -> Palette {
+        let dark = dark || look.sleek();
+        let c = |x: u32| {
+            if look.sleek() {
+                sleek(x, look)
+            } else if dark {
+                night(x)
+            } else {
+                rgb(x)
+            }
+        };
+        let t = match look {
+            Look::Mono => [0xFF6FAE, 0xD94A8A, 0xFF9CC7, 0x2A1520],
+            Look::Midnight => [0xE7A3C4, 0xC27699, 0xF2C3D9, 0x2A1E26],
+            Look::Plushie => accent.tints(),
+        };
         let primary = |k: usize| {
-            if dark && k == 3 {
+            if dark && k == 3 && !look.sleek() {
                 // the soft tint at night: a little of the colour on the dark card
                 let (m, card) = (t[0], 0x262036u32);
                 let mix =
@@ -139,6 +270,7 @@ impl Palette {
         };
         Palette {
             dark,
+            look,
             accent,
             page: c(0xF3EFFF),
             side: c(0xFFFFFF),
@@ -334,6 +466,43 @@ fn from_hsl(h: f32, s: f32, l: f32) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sleek_colours_match_the_java() {
+        for (look, java) in [
+            (
+                Look::Midnight,
+                include_str!("../tests/data/theme-midnight-java.txt"),
+            ),
+            (
+                Look::Mono,
+                include_str!("../tests/data/theme-mono-java.txt"),
+            ),
+        ] {
+            let pal = Palette::with_look(false, Accent::Pink, look);
+            assert!(pal.dark, "the sleek looks are always dark");
+            for line in java.lines() {
+                let (from, to) = line.split_once(' ').unwrap();
+                let want = u32::from_str_radix(to, 16).unwrap();
+                let got = if let Some(k) = from.strip_prefix("primary") {
+                    [
+                        pal.primary,
+                        pal.primary_deep,
+                        pal.primary_light,
+                        pal.primary_soft,
+                    ][k.parse::<usize>().unwrap()]
+                } else {
+                    sleek(u32::from_str_radix(from, 16).unwrap(), look)
+                };
+                let got = (got.r() as u32) << 16 | (got.g() as u32) << 8 | got.b() as u32;
+                assert_eq!(
+                    format!("{got:06X}"),
+                    format!("{want:06X}"),
+                    "{look:?} {from}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn day_and_night() {
