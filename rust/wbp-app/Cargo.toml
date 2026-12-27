@@ -6,6 +6,7 @@ license.workspace = true
 description = "White Bag Puppy's engine: the game traffic in, what happened out (areas, characters, bags, upgrades, deaths, the UPE), with posting"
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 wbp-items = { path = "../wbp-items" }
 wbp-core = { path = "../wbp-core" }
 wbp-post = { path = "../wbp-post" }

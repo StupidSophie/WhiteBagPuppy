@@ -4,6 +4,7 @@
 pub mod ability;
 pub mod callout;
 mod callout_tables;
+pub mod collection;
 pub mod engine;
 pub mod event;
 pub mod gate;

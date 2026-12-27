@@ -1061,3 +1061,140 @@ mod fight_tests {
         assert_eq!(mins(95.4), "1:35");
     }
 }
+
+/// One dungeon on a shared collection picture: its name, how many of its items you have, of how many, and the
+/// pictures of the ones you have.
+pub struct CollectionRow {
+    pub place: String,
+    pub have: usize,
+    pub of: usize,
+    pub icons: Vec<Option<Sprite>>,
+}
+
+/// A picture of your collection for Discord (Java `BookPage.sharePng`): the total with a bar, then each dungeon
+/// with a bar and what you've found. `what` is "collection" or "shiny collection".
+pub fn collection_png(
+    who: &str,
+    what: &str,
+    found: usize,
+    total: usize,
+    rows: &[CollectionRow],
+) -> Option<Vec<u8>> {
+    const K: f32 = 2.0;
+    const W: f32 = 640.0;
+    const PAD: f32 = 24.0;
+    const ICON: f32 = 30.0;
+    const PER: usize = 16;
+    let mut h = PAD + 34.0 + 22.0 + 24.0 + 16.0;
+    for r in rows {
+        h += 22.0 + 12.0 + if r.icons.is_empty() { 0.0 } else { ICON + 6.0 } + 14.0;
+    }
+    h += PAD - 10.0;
+    let mut pm = card((W * K) as u32, (h * K) as u32);
+    let id = Transform::identity();
+    let t = |pm: &mut Pixmap, s: &str, x: f32, y: f32, size: f32, rgb: u32| {
+        text(pm, s, x * K, y * K, size * K, rgb)
+    };
+    let width = |s: &str, size: f32| string_width(s, size * K) as f32 / K;
+    let bar = |pm: &mut Pixmap, x: f32, y: f32, w: f32, bh: f32, f: f64| {
+        fill(
+            pm,
+            round_rect(x * K, y * K, w * K, bh * K, bh * K),
+            0xF3E6EE,
+            255,
+            id,
+            None,
+        );
+        let fw = (w as f64 * f.clamp(0.0, 1.0)).round() as f32;
+        if fw > 0.0 {
+            fill(
+                pm,
+                round_rect(x * K, y * K, fw.max(bh) * K, bh * K, bh * K),
+                PINK,
+                255,
+                id,
+                None,
+            );
+        }
+    };
+    let ink = 0x4A3A4F;
+    let mut y = PAD;
+    let title = if who.is_empty() {
+        format!("My {what}")
+    } else {
+        format!("{who}'s {what}")
+    };
+    t(&mut pm, &title, PAD, y + 24.0, 24.0, ink);
+    y += 34.0;
+    let line = if what.starts_with("shiny") {
+        format!(
+            "{} of {} shiny items found",
+            grouped(found as i64),
+            grouped(total as i64)
+        )
+    } else {
+        format!(
+            "{} of {} UT and ST items found",
+            grouped(found as i64),
+            grouped(total as i64)
+        )
+    };
+    t(&mut pm, &line, PAD, y + 15.0, 15.0, ink);
+    y += 22.0;
+    bar(
+        &mut pm,
+        PAD,
+        y,
+        W - PAD * 2.0,
+        14.0,
+        found as f64 / total.max(1) as f64,
+    );
+    y += 24.0 + 16.0;
+    for r in rows {
+        t(&mut pm, &r.place, PAD, y + 15.0, 15.0, ink);
+        let n = format!("{} / {}", r.have, r.of);
+        t(&mut pm, &n, W - PAD - width(&n, 15.0), y + 15.0, 15.0, ink);
+        y += 22.0;
+        bar(
+            &mut pm,
+            PAD,
+            y,
+            W - PAD * 2.0,
+            8.0,
+            r.have as f64 / r.of.max(1) as f64,
+        );
+        y += 12.0;
+        if !r.icons.is_empty() {
+            y += 4.0;
+            let mut x = PAD;
+            for icon in r.icons.iter().take(PER) {
+                fill(
+                    &mut pm,
+                    round_rect(x * K, y * K, ICON * K, ICON * K, 8.0 * K),
+                    WHITE,
+                    255,
+                    id,
+                    None,
+                );
+                if let Some(s) = icon.as_ref().and_then(|s| game_icon(s, (24.0 * K) as u32)) {
+                    let (ox, oy) = ((ICON * K - s.w as f32) / 2.0, (ICON * K - s.h as f32) / 2.0);
+                    draw_sprite(&mut pm, &s, (x * K + ox) as i32, (y * K + oy) as i32);
+                }
+                x += ICON + 4.0;
+            }
+            if r.icons.len() > PER {
+                t(
+                    &mut pm,
+                    &format!("+{}", r.icons.len() - PER),
+                    x + 2.0,
+                    y + ICON / 2.0 + 5.0,
+                    13.0,
+                    MUTED,
+                );
+            }
+            y += ICON + 2.0;
+        }
+        y += 14.0;
+    }
+    png(&pm)
+}

@@ -78,6 +78,26 @@ pub struct UiState {
     pub bags_when: usize,
     pub bags_class: Option<String>,
     pub bags_enemy: Option<String>,
+    /// Loot > Collection: its switch, the book and what you have, and each page's choices
+    pub collection_tab: usize,
+    pub collection: Option<(
+        u64,
+        std::time::Instant,
+        std::sync::Arc<crate::collection::Have>,
+    )>,
+    pub book_shiny: bool,
+    pub book_show: usize,
+    pub book_all_places: bool,
+    pub book_search: String,
+    pub dungeon_search: String,
+    pub dungeon_easiest: bool,
+    /// Loot > Item finder: the category ("" everything, or a group and a slot), tier, class, search and pick
+    pub finder_cat: String,
+    pub finder_slot: i32,
+    pub finder_tier: usize,
+    pub finder_class: i32,
+    pub finder_search: String,
+    pub finder_pick: Option<String>,
     /// Loot > Stats: every place in the tables
     pub stats_all_places: bool,
     pub stats_all_rates: bool,
@@ -171,7 +191,7 @@ const BAG_ORDER: [BagKind; 14] = [
 ];
 
 /// Loot's switch (Java: Bags, Stats, Collection, Item finder, Total loot).
-pub const LOOT_TABS: [&str; 3] = ["Bags", "Stats", "Total loot"];
+pub const LOOT_TABS: [&str; 5] = ["Bags", "Stats", "Collection", "Item finder", "Total loot"];
 
 const RARITIES: [&str; 6] = [
     "Any",
@@ -366,6 +386,8 @@ pub fn body(app: &mut PupApp, ui: &mut egui::Ui) {
         Page::Home => home(app, ui),
         Page::Loot => match LOOT_TABS.get(app.ui_state.loot_tab).copied() {
             Some("Stats") => crate::loot_pages::stats(app, ui),
+            Some("Collection") => crate::collection::show(app, ui),
+            Some("Item finder") => crate::finder::show(app, ui),
             Some("Total loot") => crate::total_loot::show(app, ui),
             _ => {
                 // Bags: this session, or every bag logged (Java's second switch for close relatives)

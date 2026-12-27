@@ -45,6 +45,8 @@ struct Feed {
 }
 
 pub struct PupApp {
+    /// diary lines from threads of the window's own (a shared picture being posted)
+    pub inbox: Arc<std::sync::Mutex<Vec<String>>>,
     pub settings: Settings,
     pub pal: Palette,
     pub page: Page,
@@ -118,8 +120,10 @@ impl PupApp {
         }
         if let Some(t) = opts.subtab {
             ui_state.bags_tab = t;
+            ui_state.collection_tab = t;
         }
         let mut app = PupApp {
+            inbox: Default::default(),
             settings,
             pal,
             page,
@@ -372,6 +376,17 @@ impl PupApp {
         self.state.note(line);
     }
 
+    /// Something another thread can write diary lines with.
+    pub fn say_handle(&self) -> Arc<dyn Fn(String) + Send + Sync> {
+        let (inbox, ctx) = (self.inbox.clone(), self.ctx.clone());
+        Arc::new(move |l: String| {
+            if let Ok(mut v) = inbox.lock() {
+                v.push(l);
+            }
+            ctx.request_repaint();
+        })
+    }
+
     /// New diary lines to the Bag Diary, while it's on.
     fn diary_lines(&mut self) {
         let fresh = self.state.take_fresh();
@@ -617,6 +632,14 @@ impl eframe::App for PupApp {
             .unwrap_or_default();
         for m in msgs {
             self.take(m);
+        }
+        let said: Vec<String> = self
+            .inbox
+            .lock()
+            .map(|mut v| std::mem::take(&mut *v))
+            .unwrap_or_default();
+        for l in said {
+            self.note(l);
         }
         self.diary_lines();
         self.frames += 1;
