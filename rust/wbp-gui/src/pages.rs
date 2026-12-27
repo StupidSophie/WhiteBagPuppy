@@ -16,6 +16,14 @@ use crate::state::{BagRow, Watch};
 use crate::theme::{rgb, Accent, Palette};
 use crate::widgets::{self, Tone};
 
+/// Me > Quests as last read: files version, account, the saved quests (when, which) and the ticks.
+pub type QuestsRead = (
+    u64,
+    String,
+    Option<(i64, Vec<wbp_app::quests::Quest>)>,
+    wbp_app::quests::Ticks,
+);
+
 /// What the pages remember between frames.
 #[derive(Debug, Default)]
 pub struct UiState {
@@ -115,6 +123,8 @@ pub struct UiState {
     pub chars_sub: usize,
     pub fame_sub: usize,
     pub badges_sub: usize,
+    /// Me > Quests: the quests as last read (files version, account, saved, ticks)
+    pub quests: Option<QuestsRead>,
     /// Me > Fame > Fame Bonuses: fame-dungeons.txt as last read (files version, when)
     pub fame_chars: Option<(u64, std::time::Instant, Vec<wbp_app::fame_dungeons::Char>)>,
     /// Me > Vault: the seasonal side, the searches and the kind of item

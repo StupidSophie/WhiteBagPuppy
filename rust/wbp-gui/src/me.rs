@@ -226,7 +226,7 @@ fn label(ui: &mut egui::Ui, pal: &Palette, t: &str) {
 }
 
 /// Me's tabs, as the Java groups them (each with a second row of chips where it has more than one page).
-pub const TABS: [&str; 4] = ["Characters", "Fame", "Vault", "Badges"];
+pub const TABS: [&str; 5] = ["Characters", "Quests", "Fame", "Vault", "Badges"];
 
 fn sub(ui: &mut egui::Ui, pal: &Palette, names: &[&str], at: &mut usize) -> usize {
     if let Some(i) = widgets::chips(ui, pal, names, *at) {
@@ -249,6 +249,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             _ => crate::fame_page::bonuses(app, ui),
         },
         Some("Vault") => crate::vault_page::show(app, ui),
+        Some("Quests") => crate::quests_page::show(app, ui),
         Some("Badges") => match sub(
             ui,
             &pal,

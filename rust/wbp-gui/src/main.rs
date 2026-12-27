@@ -33,6 +33,7 @@ mod pats;
 mod picture;
 mod proc_overlay;
 mod pup_art;
+mod quests_page;
 mod realm_events;
 mod search;
 mod sidebar;

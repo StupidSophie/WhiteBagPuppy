@@ -764,6 +764,13 @@ impl Engine {
                 self.note(crate::vault::read_note(&c, s));
                 self.emit(Event::Saved("vault"));
             }
+            // the Tinkerer's quests, sent when you open his window: kept for the Quests tab
+            Packet::QuestFetchResponse(q) => {
+                let list: Vec<crate::quests::Quest> =
+                    q.quests.iter().map(crate::quests::Quest::of).collect();
+                crate::quests::save(&dir.join("tinker-quests.txt"), &key, now, &list);
+                self.emit(Event::Saved("quests"));
+            }
             // the game's own dungeon completions for this character, sent when you load in
             Packet::CreateSuccess(c) if !c.text.is_empty() && c.char_id >= 0 => {
                 let f = dir.join("fame-dungeons.txt");

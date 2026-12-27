@@ -12,6 +12,7 @@ pub mod fame_dungeons;
 pub mod gate;
 pub mod info;
 pub mod online;
+pub mod quests;
 pub mod servers;
 pub mod settings;
 pub mod titles;

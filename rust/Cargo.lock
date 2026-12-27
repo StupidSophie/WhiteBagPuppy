@@ -3937,6 +3937,7 @@ dependencies = [
  "chrono",
  "png 0.17.16",
  "regex",
+ "serde",
  "serde_json",
  "sha2",
  "ureq",
