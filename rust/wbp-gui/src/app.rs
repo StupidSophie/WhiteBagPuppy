@@ -103,6 +103,7 @@ impl PupApp {
         draw::set_look(pal.look);
         draw::install_fonts(&cc.egui_ctx);
         style(&cc.egui_ctx, &pal);
+        let opts_page_none = opts.page.is_none();
         let page = opts
             .page
             .unwrap_or_else(|| Page::of(settings.get_or("ui.tab", "home")));
@@ -171,6 +172,16 @@ impl PupApp {
             app.start_watching();
         } else {
             app.state.watch = Some(Watch::Asleep("Press Start watching".into()));
+        }
+        // a fresh install: the first-time setup (not for recordings, pictures or a page asked for)
+        let fresh = !locked
+            && app.replay.is_none()
+            && app.screenshot.is_none()
+            && opts_page_none
+            && crate::setup::wanted(&app);
+        // WBP_SETUP=1 shows it anyway (for pictures of it)
+        if fresh || std::env::var_os("WBP_SETUP").is_some() {
+            app.ui_state.setup = Some(crate::setup::first_step());
         }
         app
     }
@@ -477,6 +488,7 @@ impl PupApp {
     /// Shows a page (and remembers it, as the Java's "ui.tab").
     pub fn go(&mut self, p: Page) {
         self.page = p;
+        self.ui_state.setup = None; // picking a page puts the setup away (it's back next time until it's done)
         self.settings.set("ui.tab", p.key());
         self.save_settings();
     }

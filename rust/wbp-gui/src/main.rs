@@ -40,6 +40,7 @@ mod quests_page;
 mod realm_events;
 mod recap_card;
 mod search;
+mod setup;
 mod sidebar;
 mod sleek;
 mod sound;

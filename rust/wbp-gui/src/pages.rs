@@ -126,6 +126,8 @@ pub struct UiState {
     pub chars_sub: usize,
     pub fame_sub: usize,
     pub badges_sub: usize,
+    /// the first-time setup's step, while it's showing
+    pub setup: Option<usize>,
     /// Settings > This app: the backup asked to be restored (its name), waiting for "Yes"
     pub restore_asked: Option<String>,
     /// the friends leaderboard: what was last sent and when, what the sending thread reports back, and the minutes
@@ -425,6 +427,9 @@ fn search_box(app: &mut PupApp, ui: &mut egui::Ui) {
 
 /// The page itself, under its header.
 pub fn body(app: &mut PupApp, ui: &mut egui::Ui) {
+    if app.ui_state.setup.is_some() {
+        return crate::setup::show(app, ui);
+    }
     match app.page {
         Page::Home if app.pal.look.sleek() => crate::sleek::home(app, ui),
         Page::Home => home(app, ui),
