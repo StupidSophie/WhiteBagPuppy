@@ -103,6 +103,7 @@ impl PupApp {
                 Page::Me => ui_state.me_tab = t,
                 Page::Chat => ui_state.chat_tab = t,
                 Page::Alerts => ui_state.alerts_tab = t,
+                Page::Loot => ui_state.loot_tab = t,
                 _ => {}
             }
         }

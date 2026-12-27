@@ -2453,6 +2453,41 @@ impl Engine {
                     d.drop.enchant_alert = Some(line);
                 }
             }
+            // every bag (not the quiet ones) into the Java pup's loot-log.txt, for Total loot
+            if d.drop.quiet.is_none() {
+                if let Some(dir) = &self.data_dir {
+                    let you = &self.pups[a].you;
+                    let codes = d.drop.codes();
+                    let e = wbp_core::lootlog::Entry {
+                        at: wall_ms() / 1000,
+                        kind: Some(d.drop.kind),
+                        account: self.router.accounts[a].key.clone().unwrap_or_default(),
+                        map: d.drop.map_name.clone(),
+                        items: items.iter().map(|i| i.id).collect(),
+                        rarity: items.iter().map(|i| i.rarity as i32).collect(),
+                        enchants: codes
+                            .iter()
+                            .map(|c| {
+                                wbp_core::enchant::slots((!c.is_empty()).then_some(c.as_str()))
+                                    .unwrap_or_default()
+                                    .into_iter()
+                                    .filter(|t| *t >= -1)
+                                    .collect()
+                            })
+                            .collect(),
+                        char_class: you.me.as_ref().map_or(-1, |t| t.object_type),
+                        char_id: you.char_id,
+                        enemy: String::new(),
+                        seasonal: you
+                            .me
+                            .as_ref()
+                            .and_then(|t| t.int(wbp_core::characters::stat::SEASONAL))
+                            .map_or(-1, |v| (v != 0) as i32),
+                    };
+                    wbp_core::lootlog::add(&dir.join("loot-log.txt"), &e);
+                    self.emit(Event::Saved("loot"));
+                }
+            }
             if d.drop.quiet.is_some() {
                 // not posted, logged or counted: only looked inside
                 self.emit(Event::QuietBag {

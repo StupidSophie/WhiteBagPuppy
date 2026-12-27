@@ -34,6 +34,7 @@ mod squeak;
 mod state;
 mod theme;
 mod toast;
+mod total_loot;
 mod widgets;
 
 use std::path::PathBuf;

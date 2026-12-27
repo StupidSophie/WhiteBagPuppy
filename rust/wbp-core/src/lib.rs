@@ -15,6 +15,7 @@ pub mod enchant;
 pub mod enchant_alerts;
 pub mod fightlog;
 pub mod lootbook;
+pub mod lootlog;
 pub mod players;
 pub mod procs;
 pub mod realm_events;

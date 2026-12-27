@@ -65,6 +65,18 @@ pub struct UiState {
     pub kills: Option<(u64, std::time::Instant, Vec<wbp_core::fightlog::Dps>)>,
     pub kills_show: usize,
     pub kills_search: String,
+    /// Loot: This session or Total loot, and Total loot's filters and the log as last read
+    pub loot_tab: usize,
+    pub total_when: usize,
+    pub total_bag: usize,
+    pub total_rarity: usize,
+    pub total_sort: usize,
+    pub total_search: String,
+    pub loot_log: Option<(
+        u64,
+        std::time::Instant,
+        std::sync::Arc<Vec<wbp_core::lootlog::Entry>>,
+    )>,
     /// Boss Kills: picking which bosses show, and the hidden ones (boss-filter.txt)
     pub kills_picking: bool,
     pub kills_hidden: Option<Vec<String>>,
@@ -167,7 +179,13 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         Page::Settings => {
             widgets::header(ui, &pal, None, &[("Settings", false)], Some((switch, 1)))
         }
-        Page::Loot => widgets::header(ui, &pal, None, &[("Loot", false)], None),
+        Page::Loot => widgets::header(
+            ui,
+            &pal,
+            None,
+            &[("Loot", false)],
+            Some((&["This session", "Total loot"], app.ui_state.loot_tab)),
+        ),
         Page::Upe => widgets::header(ui, &pal, None, &[("UPE", false)], None),
         Page::Fights => widgets::header(
             ui,
@@ -205,12 +223,14 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             Page::Me => app.ui_state.me_tab = i,
             Page::Chat => app.ui_state.chat_tab = i,
             Page::Alerts => app.ui_state.alerts_tab = i,
+            Page::Loot => app.ui_state.loot_tab = i,
             _ => {}
         }
     }
     ui.add_space(6.0);
     match app.page {
         Page::Home => home(app, ui),
+        Page::Loot if app.ui_state.loot_tab == 1 => crate::total_loot::show(app, ui),
         Page::Loot => loot(app, ui),
         Page::Upe => upe(app, ui),
         Page::Settings => settings(app, ui),
@@ -736,6 +756,27 @@ fn bag_row(
                                 .color(pal.muted),
                         );
                     });
+                    // 2.34.63: an enchant from your enchant alerts, in gold with a tag
+                    if let Some(line) = &b.drop.enchant_alert {
+                        ui.horizontal(|ui| {
+                            egui::Frame::new()
+                                .fill(Color32::from_rgb(0xFF, 0xF1, 0xC9))
+                                .corner_radius(draw::rr(8.0))
+                                .inner_margin(egui::Margin::symmetric(7, 2))
+                                .show(ui, |ui| {
+                                    ui.label(
+                                        RichText::new("ENCHANT YOU WANTED")
+                                            .font(draw::bold(9.5))
+                                            .color(Color32::from_rgb(0x9A, 0x6A, 0x05)),
+                                    );
+                                });
+                            ui.label(
+                                RichText::new(line)
+                                    .font(draw::bold(12.0))
+                                    .color(Color32::from_rgb(0x9A, 0x6A, 0x05)),
+                            );
+                        });
+                    }
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
                         if b.items.is_empty() {
