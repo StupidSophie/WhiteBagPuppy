@@ -31,6 +31,8 @@ pub struct Options {
     pub proc_demo: bool,
     /// open on this tab of the page (its switch along the top), for checking the look
     pub tab: Option<usize>,
+    /// and this tab of its second switch (`--tab 0.1`: Loot > Bags > History)
+    pub subtab: Option<usize>,
     /// start with this in the search box, for checking the look
     pub search: Option<String>,
 }
@@ -113,6 +115,9 @@ impl PupApp {
                 Page::Loot => ui_state.loot_tab = t,
                 _ => {}
             }
+        }
+        if let Some(t) = opts.subtab {
+            ui_state.bags_tab = t;
         }
         let mut app = PupApp {
             settings,
@@ -448,6 +453,11 @@ impl PupApp {
         let data = Arc::new(icon_data(i));
         self.ctx
             .send_viewport_cmd(egui::ViewportCommand::Icon(Some(data)));
+    }
+
+    /// When the window opened (this session).
+    pub fn started(&self) -> std::time::Instant {
+        self.started
     }
 
     /// The colours changed (dark mode or the main colour, on Settings): no restart needed.

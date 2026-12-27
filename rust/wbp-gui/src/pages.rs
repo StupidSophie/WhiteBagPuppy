@@ -70,6 +70,17 @@ pub struct UiState {
     pub search_index: Option<(std::time::Instant, Vec<crate::search::Hit>)>,
     /// Loot: This session or Total loot, and Total loot's filters and the log as last read
     pub loot_tab: usize,
+    /// Loot > Bags: This session or History
+    pub bags_tab: usize,
+    /// Loot > Bags > History's filters
+    pub bags_search: String,
+    pub bags_colour: usize,
+    pub bags_when: usize,
+    pub bags_class: Option<String>,
+    pub bags_enemy: Option<String>,
+    /// Loot > Stats: every place in the tables
+    pub stats_all_places: bool,
+    pub stats_all_rates: bool,
     pub total_when: usize,
     pub total_bag: usize,
     pub total_rarity: usize,
@@ -159,6 +170,9 @@ const BAG_ORDER: [BagKind; 14] = [
     BagKind::BoostedBlue,
 ];
 
+/// Loot's switch (Java: Bags, Stats, Collection, Item finder, Total loot).
+pub const LOOT_TABS: [&str; 3] = ["Bags", "Stats", "Total loot"];
+
 const RARITIES: [&str; 6] = [
     "Any",
     "Uncommon",
@@ -202,7 +216,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             &pal,
             None,
             &[("Loot", false)],
-            Some((&["This session", "Total loot"], app.ui_state.loot_tab)),
+            Some((&LOOT_TABS, app.ui_state.loot_tab)),
         ),
         Page::Upe => widgets::header(ui, &pal, None, &[("UPE", false)], None),
         Page::Fights => widgets::header(
@@ -350,8 +364,28 @@ pub fn body(app: &mut PupApp, ui: &mut egui::Ui) {
     match app.page {
         Page::Home if app.pal.look.sleek() => crate::sleek::home(app, ui),
         Page::Home => home(app, ui),
-        Page::Loot if app.ui_state.loot_tab == 1 => crate::total_loot::show(app, ui),
-        Page::Loot => loot(app, ui),
+        Page::Loot => match LOOT_TABS.get(app.ui_state.loot_tab).copied() {
+            Some("Stats") => crate::loot_pages::stats(app, ui),
+            Some("Total loot") => crate::total_loot::show(app, ui),
+            _ => {
+                // Bags: this session, or every bag logged (Java's second switch for close relatives)
+                let pal = app.pal;
+                if let Some(i) = widgets::chips(
+                    ui,
+                    &pal,
+                    &["This session", "History"],
+                    app.ui_state.bags_tab,
+                ) {
+                    app.ui_state.bags_tab = i;
+                }
+                ui.add_space(8.0);
+                if app.ui_state.bags_tab == 1 {
+                    crate::loot_pages::history(app, ui)
+                } else {
+                    loot(app, ui)
+                }
+            }
+        },
         Page::Upe => upe(app, ui),
         Page::Settings => settings(app, ui),
         Page::Fights => crate::fights::show(app, ui),

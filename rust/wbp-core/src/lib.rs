@@ -11,6 +11,7 @@ pub mod characters;
 pub mod chat;
 pub mod deaths;
 pub mod dps;
+pub mod drystreak;
 pub mod enchant;
 pub mod enchant_alerts;
 pub mod fightlog;

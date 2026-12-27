@@ -76,7 +76,7 @@ fn pages() -> Vec<(Page, &'static str, Vec<&'static str>)> {
     vec![
         (Page::Home, "Home", vec!["Watch"]),
         (Page::Settings, "Home", vec!["Settings"]),
-        (Page::Loot, "Loot", vec!["This session", "Total loot"]),
+        (Page::Loot, "Loot", crate::pages::LOOT_TABS.to_vec()),
         (
             Page::Fights,
             "Fights",

@@ -94,6 +94,11 @@ pub fn is_vault(map: &str) -> bool {
     map.trim().eq_ignore_ascii_case("vault")
 }
 
+/// A real dungeon: not the realm and not your vault (for run counts and dry streaks).
+pub fn is_dungeon(map: &str) -> bool {
+    !is_realm(map) && !is_vault(map) && is_run(map)
+}
+
 pub fn is_run(map: &str) -> bool {
     !is_hub(map)
 }

@@ -22,6 +22,7 @@ mod fights;
 mod gate;
 mod icons;
 mod live;
+mod loot_pages;
 mod me;
 mod pages;
 mod pats;
@@ -61,7 +62,8 @@ fn main() -> eframe::Result {
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(wbp_app::settings::FILE)),
         proc_demo: args.iter().any(|a| a == "--proc-demo"),
-        tab: opt("--tab").and_then(|t| t.parse().ok()),
+        tab: opt("--tab").and_then(|t| t.split('.').next()?.parse().ok()),
+        subtab: opt("--tab").and_then(|t| t.split('.').nth(1)?.parse().ok()),
         search: opt("--search"),
     };
     // the window's icon: the one picked on Settings ("app.icon", shared with the Java pup)
