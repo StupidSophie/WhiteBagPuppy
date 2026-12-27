@@ -42,7 +42,6 @@ runtime/
 installed.txt
 # which game server address is which server (the pup learns it)
 server-ips.txt
-rust/target/
 pictures/
 fight-marks.txt
 server-ips-v2.txt
