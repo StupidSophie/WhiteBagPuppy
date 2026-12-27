@@ -116,8 +116,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             return;
         };
         ui.add_space(10.0);
-        for k in 0..3 {
-            let lvl = p.ability_level[k];
+        for (k, &lvl) in p.ability_level.iter().enumerate() {
             if lvl < 0 {
                 continue;
             }

@@ -211,10 +211,8 @@ impl Cache {
                             p.ability_type[i] = int(f[6 + i * 2])?;
                             p.ability_level[i] = int(f[7 + i * 2])?;
                         }
-                        for i in 0..3 {
-                            if let Some(v) = f.get(14 + i) {
-                                p.ability_points[i] = int(v)?;
-                            }
+                        for (slot, v) in p.ability_points.iter_mut().zip(f.iter().skip(14)) {
+                            *slot = int(v)?;
                         }
                         Some(p)
                     };
@@ -246,8 +244,8 @@ impl Cache {
                 p.learned_at,
                 p.name.replace('|', "/").replace('\n', " ")
             );
-            for i in 0..3 {
-                out += &format!("|{}", p.ability_points[i]);
+            for v in p.ability_points {
+                out += &format!("|{v}");
             }
             out.push('\n');
         }
