@@ -21,6 +21,7 @@ mod cache;
 mod callout;
 mod chat_page;
 mod collection;
+mod crash;
 mod doctor_card;
 mod dps_calc;
 mod draw;
@@ -92,6 +93,13 @@ fn main() -> eframe::Result {
         search: opt("--search"),
         startup: args.iter().any(|a| a == "--startup"),
     };
+    // a crash is written down (and shown, while starting) instead of the window just vanishing
+    let dir = opts
+        .settings
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .map_or_else(|| PathBuf::from("."), PathBuf::from);
+    crate::crash::install(&dir);
     // the window's icon: the one picked on Settings ("app.icon", shared with the Java pup)
     let (settings, _) = wbp_app::Settings::load(&opts.settings);
     let icon = app::icon_data(app_icon::Icon::of(settings.get("app.icon")));
