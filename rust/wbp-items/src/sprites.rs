@@ -195,7 +195,116 @@ pub fn read_spritesheetf(data: &[u8]) -> HashMap<String, HashMap<i32, Rect>> {
     out
 }
 
+/// A Sprite table's mask (its maskPosition, on the characters_masks atlas), if it has one.
+fn mask_of(fb: &Fb, t: usize) -> Option<Rect> {
+    let m = fb.field(t, 1)?;
+    let r = Rect {
+        x: fb.f32(m)? as i32,
+        y: fb.f32(m + 4)? as i32,
+        h: fb.f32(m + 8)? as i32,
+        w: fb.f32(m + 12)? as i32,
+        atlas: MASK_ATLAS,
+    };
+    (r.w > 0 && r.h > 0).then_some(r)
+}
+
+/// The characters_masks atlas's id.
+pub const MASK_ATLAS: i32 = 3;
+
+/// Every character sprite that can be dyed: its place and its mask's, by sheet name and index. As the Java's
+/// `DyedLook.read`: only animated sprites on the characters atlas with a mask, the last frame listed winning.
+pub fn read_masks(data: &[u8]) -> HashMap<String, HashMap<i32, (Rect, Rect)>> {
+    let fb = Fb(data);
+    let mut out: HashMap<String, HashMap<i32, (Rect, Rect)>> = HashMap::new();
+    let Some(root) = fb.indirect(0) else {
+        return out;
+    };
+    if let Some((at, n)) = fb.vector(root, 1) {
+        for k in 0..n {
+            let Some(anim) = fb.indirect(at + 4 * k) else {
+                continue;
+            };
+            let Some(name) = fb.string(anim, 0) else {
+                continue;
+            };
+            let index = fb.field(anim, 1).and_then(|o| fb.u32(o)).unwrap_or(0) as i32;
+            let Some(t) = fb.field(anim, 5).and_then(|o| fb.indirect(o)) else {
+                continue;
+            };
+            let (Some((_, rect)), Some(mask)) = (sprite(&fb, t), mask_of(&fb, t)) else {
+                continue;
+            };
+            if rect.atlas == 2 {
+                out.entry(name).or_default().insert(index, (rect, mask));
+            }
+        }
+    }
+    out
+}
+
+/// Recolours a sprite (the Java's `DyedLook.recolour`): where the mask's red is set the clothing texture shows,
+/// shaded by the red; where its green is set, the accessory texture, shaded by the green. Pixels outside the mask keep
+/// their colour; a missing texture leaves that part as it is.
+pub fn recolour(src: &Sprite, mask: &Sprite, t1: Option<&Sprite>, t2: Option<&Sprite>) -> Sprite {
+    let mut out = Sprite::new(src.w, src.h);
+    let sample = |t: &Sprite, x: i32, y: i32| t.argb(x % t.w as i32, y % t.h as i32);
+    let shade = |pixel: u32, tex: u32, strength: u32| {
+        let r = ((tex >> 16) & 0xFF) * strength / 255;
+        let g = ((tex >> 8) & 0xFF) * strength / 255;
+        let b = (tex & 0xFF) * strength / 255;
+        (pixel & 0xFF00_0000) | (r << 16) | (g << 8) | b
+    };
+    for y in 0..src.h as i32 {
+        for x in 0..src.w as i32 {
+            let mut p = src.argb(x, y);
+            if (p >> 24) != 0 && x < mask.w as i32 && y < mask.h as i32 {
+                let m = mask.argb(x, y); // its alpha isn't used: the red and green carry it
+                let (r, g) = ((m >> 16) & 0xFF, (m >> 8) & 0xFF);
+                if let (true, Some(t)) = (r > 0, t1) {
+                    p = shade(p, sample(t, x, y), r);
+                }
+                if let (true, Some(t)) = (g > 0, t2) {
+                    p = shade(p, sample(t, x, y), g);
+                }
+            }
+            out.set_argb(x, y, p);
+        }
+    }
+    out
+}
+
+/// A player's sprite (the Java's `LootImage.lookSprite`): the skin (else the class), dyed when they wear dyes and the
+/// dyes can be drawn; the class when the skin isn't in the game files yet.
+pub fn look_sprite(
+    class: i32,
+    skin: i32,
+    tex1: i32,
+    tex2: i32,
+    plain: &dyn Fn(i32) -> Option<Arc<Sprite>>,
+    dyed: &dyn Fn(i32, i32, i32) -> Option<Arc<Sprite>>,
+) -> Option<Arc<Sprite>> {
+    let ty = if skin > 0 { skin } else { class };
+    if ty <= 0 {
+        return None;
+    }
+    let mut s = if tex1 != 0 || tex2 != 0 {
+        dyed(ty, tex1, tex2)
+    } else {
+        None
+    };
+    if s.is_none() {
+        s = plain(ty);
+    }
+    if s.as_ref().is_none_or(|s| s.is_blank()) && ty != class && class > 0 {
+        return look_sprite(class, 0, tex1, tex2, plain, dyed);
+    }
+    s
+}
+
 // ------------------------------------------------------------------------------------------------ the sprites
+
+/// A dyed picture's key: (object, tex1, tex2).
+type DyeKey = (i32, i32, i32);
 
 /// The game's sprites, read from its `resources.assets` when asked for.
 pub struct Sprites {
@@ -204,6 +313,10 @@ pub struct Sprites {
     /// the atlases, by their id
     sheets: HashMap<i32, SheetImage>,
     cut: Mutex<HashMap<Rect, Option<Arc<Sprite>>>>,
+    /// character sprites that can be dyed, with their masks
+    masks: HashMap<String, HashMap<i32, (Rect, Rect)>>,
+    /// dyed pictures made so far, by (object, tex1, tex2)
+    dyed: Mutex<HashMap<DyeKey, Option<Arc<Sprite>>>>,
 }
 
 impl Sprites {
@@ -221,7 +334,75 @@ impl Sprites {
             places: read_spritesheetf(spritesheetf),
             sheets: by_id,
             cut: Mutex::new(HashMap::new()),
+            masks: read_masks(spritesheetf),
+            dyed: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// A dye value as a tile: a 1x1 colour or a cloth pattern from a "textile{S}x{S}" sheet; none for none or unknown
+    /// (the Java's `DyedLook.texture`). `dye_of` gives a dye item's own value.
+    fn texture(&self, stat: i32, dye_of: &dyn Fn(i32) -> Option<i32>) -> Option<Arc<Sprite>> {
+        let tex = if stat == 0 || (stat as u32 >> 24) != 0 {
+            stat
+        } else {
+            dye_of(stat).unwrap_or(0)
+        };
+        if tex == 0 {
+            return None;
+        }
+        let (size, idx) = ((tex as u32 >> 24) & 0xFF, (tex as u32 & 0xFF_FFFF) as i32);
+        if size == 1 {
+            let mut c = Sprite::new(1, 1);
+            c.set_argb(0, 0, 0xFF00_0000 | idx as u32);
+            return Some(Arc::new(c));
+        }
+        let t = self.cut(self.rect(&format!("textile{size}x{size}"), idx)?)?;
+        (!t.is_blank()).then_some(t)
+    }
+
+    /// The object's sprite recoloured with the dyes (TEX1, TEX2 stats), unscaled; none if it can't be made, and the
+    /// caller draws the plain sprite (the Java's `DyedLook.sprite`).
+    pub fn dyed(
+        &self,
+        obj: &Object,
+        type_id: i32,
+        tex1: i32,
+        tex2: i32,
+        dye_of: &dyn Fn(i32) -> Option<i32>,
+    ) -> Option<Arc<Sprite>> {
+        if type_id <= 0 || (tex1 == 0 && tex2 == 0) {
+            return None;
+        }
+        let key = (type_id, tex1, tex2);
+        if let Some(hit) = self.dyed.lock().unwrap().get(&key) {
+            return hit.clone();
+        }
+        let made = (|| {
+            let (file, index) = obj.textures.first()?;
+            let (at, mask_at) = *self.masks.get(file)?.get(index)?;
+            let src = self.cut(at)?;
+            let mask = self.cut(mask_at)?;
+            if src.is_blank() {
+                return None;
+            }
+            let used = mask.rgba.chunks(4).any(|p| p[0] != 0 || p[1] != 0);
+            if !used {
+                return None;
+            }
+            let (t1, t2) = (self.texture(tex1, dye_of), self.texture(tex2, dye_of));
+            Some(Arc::new(recolour(
+                &src,
+                &mask,
+                t1.as_deref(),
+                t2.as_deref(),
+            )))
+        })();
+        let mut cache = self.dyed.lock().unwrap();
+        if cache.len() > 300 {
+            cache.clear();
+        }
+        cache.insert(key, made.clone());
+        made
     }
 
     /// Where a sheet's picture is.
@@ -357,5 +538,60 @@ mod tests {
         let mut px = [9, 9, 9, 0];
         super::java_round_trip(&mut px);
         assert_eq!(px, [0, 0, 0, 0]);
+    }
+}
+
+#[cfg(test)]
+mod dye_tests {
+    use super::*;
+
+    #[test]
+    fn recolour_like_the_java() {
+        let mut src = Sprite::new(2, 1);
+        src.set_argb(0, 0, 0xFF10_2030);
+        src.set_argb(1, 0, 0x8040_5060);
+        let mut mask = Sprite::new(2, 1);
+        mask.set_argb(0, 0, 0xFFFF_0000); // clothing, full strength
+        mask.set_argb(1, 0, 0x0000_8000); // accessory, half
+        let mut t1 = Sprite::new(1, 1);
+        t1.set_argb(0, 0, 0xFFC8_6432);
+        let mut t2 = Sprite::new(1, 1);
+        t2.set_argb(0, 0, 0xFFFF_FFFF);
+        let out = recolour(&src, &mask, Some(&t1), Some(&t2));
+        assert_eq!(out.argb(0, 0), 0xFFC8_6432);
+        assert_eq!(out.argb(1, 0), 0x8080_8080); // 255 * 128 / 255 = 128, the sprite's own alpha kept
+                                                 // no texture: as it was
+        assert_eq!(recolour(&src, &mask, None, None).argb(1, 0), 0x8040_5060);
+    }
+
+    #[test]
+    fn a_skin_not_in_the_files_is_the_class() {
+        let mut blank = Sprite::new(1, 1);
+        blank.set_argb(0, 0, 0);
+        let class = Arc::new({
+            let mut s = Sprite::new(1, 1);
+            s.set_argb(0, 0, 0xFF00_00FF);
+            s
+        });
+        let blank = Arc::new(blank);
+        let plain = |t: i32| match t {
+            782 => Some(class.clone()),
+            900 => Some(blank.clone()),
+            _ => None,
+        };
+        let none = |_: i32, _: i32, _: i32| None;
+        assert_eq!(
+            look_sprite(782, 900, 0, 0, &plain, &none)
+                .unwrap()
+                .argb(0, 0),
+            0xFF00_00FF
+        );
+        assert_eq!(
+            look_sprite(782, 901, 5, 0, &plain, &none)
+                .unwrap()
+                .argb(0, 0),
+            0xFF00_00FF
+        );
+        assert!(look_sprite(-1, 0, 0, 0, &plain, &none).is_none());
     }
 }

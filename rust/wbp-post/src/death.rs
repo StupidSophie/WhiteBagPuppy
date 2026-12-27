@@ -46,6 +46,8 @@ pub struct Death {
     /// "Medusa 120, 95 · ...", or "" (kept for the Graveyard; the post leaves it out since Java 2.34.35)
     pub last_hits: String,
     pub gear: [i32; 4],
+    /// how they looked (Java 2.34.54): skin (0 for none), clothing dye, accessory dye, for the picture
+    pub look: [i32; 3],
     /// each gear slot's extra item data (rarity)
     pub gear_data: Option<Vec<String>>,
     pub test: bool,

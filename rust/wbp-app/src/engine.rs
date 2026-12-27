@@ -933,6 +933,7 @@ impl Engine {
                     total_fame: d.total_fame,
                     killer: d.killed_by.clone(),
                     gear: live.as_ref().map_or([-1; 4], |t| t.gear()),
+                    look: live.as_ref().map_or([0; 3], |t| t.look()),
                     gear_data: live.as_ref().and_then(|t| t.gear_data()),
                     ..Default::default()
                 };
@@ -972,6 +973,7 @@ impl Engine {
                             total_fame: -1,
                             killer: d.killer.clone(),
                             gear: seen.as_ref().map_or([-1; 4], |t| t.gear()),
+                            look: seen.as_ref().map_or([0; 3], |t| t.look()),
                             gear_data: seen.as_ref().and_then(|t| t.gear_data()),
                             ..Default::default()
                         };
@@ -1076,13 +1078,9 @@ impl Engine {
                 .iter()
                 .map(|i| game.and_then(|g| g.sprite(i.id)))
                 .collect();
-            let class = game.and_then(|g| {
-                if d.class_type > 0 {
-                    g.sprite(d.class_type)
-                } else {
-                    None
-                }
-            });
+            // the character as they looked (Java 2.34.54): their skin and dyes, else the plain class
+            let class =
+                game.and_then(|g| g.look_sprite(d.class_type, d.look[0], d.look[1], d.look[2]));
             let cards: Vec<wbp_post::card::CardItem> = post
                 .iter()
                 .zip(&sprites)

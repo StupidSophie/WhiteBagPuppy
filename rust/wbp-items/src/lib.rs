@@ -142,6 +142,21 @@ impl GameFiles {
     pub fn sprite(&self, id: i32) -> Option<std::sync::Arc<Sprite>> {
         self.sprites.of(self.items.object(id)?)
     }
+
+    /// A player as they look (Java 2.34.54): their skin (0 for none) else their class, with their dyes (the TEX1 and
+    /// TEX2 stats) when they can be drawn.
+    pub fn look_sprite(
+        &self,
+        class: i32,
+        skin: i32,
+        tex1: i32,
+        tex2: i32,
+    ) -> Option<std::sync::Arc<Sprite>> {
+        let dye_of = |id: i32| self.items.object(id).and_then(|o| o.dye);
+        sprites::look_sprite(class, skin, tex1, tex2, &|t| self.sprite(t), &|t, a, b| {
+            self.sprites.dyed(self.items.object(t)?, t, a, b, &dye_of)
+        })
+    }
 }
 
 /// Where the game keeps `resources.assets` on this computer, if it's there.

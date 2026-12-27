@@ -38,6 +38,9 @@ pub struct Object {
     /// The longest cooldown its data lists anywhere (a `cooldown` attribute or a `<Cooldown>` with no children), in
     /// whole seconds, 0 if none looks right (the Java's `ProcWatch.longestCooldown`).
     pub longest_cooldown: i32,
+    /// A dye or cloth's colour or pattern (its `<Tex1>` or `<Tex2>`, 0xSSIIIIII), for drawing dyed characters
+    /// (the Java's `DyedLook.readDyeItems`).
+    pub dye: Option<i32>,
 }
 
 /// One kind of shot an item fires: its damage range and whether it ignores defence.
@@ -194,6 +197,14 @@ fn set(o: &mut Open, tag: &str, text: &str) {
         "Consumable" => obj.consumable = true,
         "Soulbound" => obj.soulbound = true,
         "SlotTypes" => obj.slot_types = Some(t),
+        "Tex1" | "Tex2" if obj.dye.is_none() => {
+            let hex = t
+                .strip_prefix("0x")
+                .filter(|h| !h.is_empty() && h.chars().all(|c| c.is_ascii_hexdigit()));
+            if let Some(v) = hex.and_then(|h| u64::from_str_radix(h, 16).ok()) {
+                obj.dye = Some(v as u32 as i32);
+            }
+        }
         _ => {}
     }
 }

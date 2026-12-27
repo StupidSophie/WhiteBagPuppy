@@ -46,13 +46,23 @@ impl Rarity {
 /// Java's `Base64.getUrlDecoder().decode(String)`, with its strictness: only the URL alphabet, padding optional but
 /// right if there, nothing after it, and no lone last character.
 pub fn base64_url(s: &str) -> Option<Vec<u8>> {
+    base64_java(s, true)
+}
+
+/// Java's `Base64.getDecoder().decode(String)`: the same, with the standard alphabet (+ and /).
+pub fn base64_std(s: &str) -> Option<Vec<u8>> {
+    base64_java(s, false)
+}
+
+fn base64_java(s: &str, url: bool) -> Option<Vec<u8>> {
+    let (c62, c63) = if url { (b'-', b'_') } else { (b'+', b'/') };
     let val = |c: u8| -> Option<u32> {
         Some(match c {
             b'A'..=b'Z' => (c - b'A') as u32,
             b'a'..=b'z' => (c - b'a') as u32 + 26,
             b'0'..=b'9' => (c - b'0') as u32 + 52,
-            b'-' => 62,
-            b'_' => 63,
+            c if c == c62 => 62,
+            c if c == c63 => 63,
             _ => return None,
         })
     };
@@ -102,39 +112,132 @@ fn java_trim(s: &str) -> &str {
     s.trim_matches(|c: char| c <= ' ')
 }
 
-/// The shorts after the header (at most 4 of them), if the entry decodes and has the right header.
-fn shorts(entry: &str) -> Option<Vec<i16>> {
-    let b = base64_url(java_trim(entry))?;
-    if b.len() < 3 || b[0] != 0 || b[1] != 2 || b[2] != 4 {
+/// The entry's bytes, whichever Base64 style it's in: web-safe (- and _) or standard (+ and /), padded or not; none if
+/// it's neither (Java 2.34.66, `Enchant.decode`).
+pub fn decode(entry: &str) -> Option<Vec<u8>> {
+    let t = java_trim(entry);
+    if t.is_empty() {
+        return Some(Vec::new());
+    }
+    if let Some(b) = base64_url(t) {
+        return Some(b);
+    }
+    if let Some(b) = base64_std(t) {
+        return Some(b);
+    }
+    // missing padding with the standard alphabet
+    let pad = (4 - t.encode_utf16().count() % 4) % 4;
+    base64_std(&format!("{t}{}", &"==="[..pad]))
+}
+
+/// Everything in an item's code (Java 2.34.67, `Enchant.Code`): a version byte, then records, each a type byte and its
+/// data (as RealmHound reads them): 1 = a key's grade letter and its dungeon modifiers, 2 = the enchantment slots,
+/// 3 = unlocked enchantments, 4 = times rerolled, 5 = meters.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Code {
+    /// record 2: each slot (an enchantment, -1 empty, -2 locked, -3 no slot); none if the code has none
+    pub slots: Option<Vec<i32>>,
+    /// record 1: a key's grade ('A'.., or '#'), or '\0' if it isn't a key, and its modifiers' numbers
+    pub grade: char,
+    pub key_mods: Vec<i32>,
+}
+
+/// Reads a code; none if it's missing, broken or cut short (the Java's `Enchant.read`).
+pub fn read(entry: &str) -> Option<Code> {
+    if entry.encode_utf16().count() > 4096 {
         return None;
     }
-    let body = &b[3..b.len().min(3 + 8)];
-    Some(
-        body.as_chunks::<2>()
-            .0
-            .iter()
-            .map(|c| i16::from_le_bytes(*c))
-            .collect(),
-    )
+    let b = decode(entry)?;
+    if b.len() < 2 || b[0] != 0 {
+        return None;
+    }
+    let mut at = 1usize;
+    let mut byte = || -> Option<u8> {
+        let v = *b.get(at)?;
+        at += 1;
+        Some(v)
+    };
+    let mut c = Code::default();
+    // a cut-short code is no code (the Java's BufferUnderflowException)
+    let mut read_all = || -> Option<Option<()>> {
+        loop {
+            let Some(t) = byte() else {
+                return Some(Some(()));
+            };
+            let short = |byte: &mut dyn FnMut() -> Option<u8>| -> Option<i16> {
+                let lo = byte()?;
+                let hi = byte()?;
+                Some(i16::from_le_bytes([lo, hi]))
+            };
+            match t {
+                1 => {
+                    let g = byte()?;
+                    let n = byte()?;
+                    c.grade = if char::from(g).is_alphabetic() {
+                        char::from(g)
+                    } else {
+                        '#'
+                    };
+                    for _ in 0..n {
+                        c.key_mods.push(short(&mut byte)? as u16 as i32);
+                    }
+                }
+                2 => {
+                    let n = byte()?;
+                    let mut sl = Vec::with_capacity(n as usize);
+                    for _ in 0..n {
+                        let id = short(&mut byte)?;
+                        if id < -3 {
+                            return Some(None);
+                        }
+                        sl.push(id as i32);
+                    }
+                    c.slots = Some(sl);
+                }
+                3 => {
+                    let n = short(&mut byte)?;
+                    for _ in 0..n.max(0) {
+                        short(&mut byte)?;
+                    }
+                }
+                4 => {
+                    byte()?;
+                }
+                5 => {
+                    let n = byte()?;
+                    for _ in 0..n {
+                        byte()?;
+                        short(&mut byte)?;
+                    }
+                }
+                // a record the pup doesn't know yet: keep what was read, if it had the slots
+                _ => {
+                    return Some(if c.slots.is_some() || c.grade != '\0' {
+                        Some(())
+                    } else {
+                        None
+                    });
+                }
+            }
+        }
+    };
+    match read_all() {
+        Some(Some(())) => Some(c),
+        _ => None,
+    }
 }
 
 /// The unlocked slots in order: an enchantment id, or -1 for an empty one. None if the data is missing or
-/// unreadable; empty if the item has no slots.
+/// unreadable; empty if the item has no slots (a key, say).
 pub fn slots(entry: Option<&str>) -> Option<Vec<i32>> {
     let entry = entry?;
     if java_trim(entry).is_empty() {
         return Some(Vec::new());
     }
-    let mut out = Vec::new();
-    for id in shorts(entry)? {
-        match id {
-            -3 => break,
-            -2 => continue,
-            id if id < -3 => return None,
-            id => out.push(id as i32),
-        }
-    }
-    Some(out)
+    let c = read(entry)?;
+    Some(c.slots.map_or(Vec::new(), |s| {
+        s.into_iter().filter(|&id| id >= -1).collect()
+    }))
 }
 
 /// Unlocked enchantment slots, or -1 if the data is missing or unreadable.
@@ -145,30 +248,7 @@ pub fn unlocked_slots(entry: Option<&str>) -> i32 {
     if entry.is_empty() {
         return 0;
     }
-    // Java counts the length in UTF-16 units
-    if entry.encode_utf16().count() > 4096 {
-        return -1;
-    }
-    let Some(b) = base64_url(java_trim(entry)) else {
-        return -1;
-    };
-    if b.len() < 3 || b[0] != 0 || b[1] != 2 || b[2] != 4 {
-        return -1;
-    }
-    let size = b.len().min(3 + 8);
-    if (size - 3) % 2 != 0 {
-        return -1;
-    }
-    let mut n = 0;
-    for c in b[3..size].as_chunks::<2>().0 {
-        match i16::from_le_bytes(*c) {
-            -3 => break,
-            -2 => continue,
-            id if id < -3 => return -1,
-            _ => n += 1,
-        }
-    }
-    n
+    slots(Some(entry)).map_or(-1, |s| s.len() as i32)
 }
 
 /// True if the new data keeps every enchantment the old had, in its place: an upgrade adds slots, it doesn't swap
@@ -198,7 +278,7 @@ mod tests {
     use super::*;
 
     fn entry(ids: &[i16]) -> String {
-        let mut b = vec![0u8, 2, 4];
+        let mut b = vec![0u8, 2, ids.len() as u8]; // version 0, the slots record, how many
         for id in ids {
             b.extend_from_slice(&id.to_le_bytes());
         }

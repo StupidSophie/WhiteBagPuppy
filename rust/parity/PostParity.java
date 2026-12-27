@@ -20,7 +20,8 @@ import java.util.List;
  *   multipart <file>  each line "boundary json files" (files "name:hex,..."): the body, as hex
  *   icons <file>   each line "box w h argbhex": LootImage.gameIcon(sprite, box, no glow) as "w h argbhex"
  *   deaths <file>  each line a death: "n url gearQuery name classType level baseFame totalFame killer stats lastHits gear data test
- *                  sprites" (text as hex, - for none; gear "a,b,c,d"; data "hex,hex,..." or -; sprites "id=w.h.argb;...")
+ *                  sprites look" (text as hex, - for none; gear "a,b,c,d"; data "hex,hex,..." or -; sprites "id=w.h.argb;...";
+ *                  look "skin,tex1,tex2", 2.34.54)
  *                  through WhiteBagNotifier.postDeath: "url json" (hex), writing death-n.png if it has a picture
  *   diary <file>   each line "home msg" (hex): what LogFile.add syncs to the Bag Diary, without the time stamp
  *                  (Doctor.redact(LogTabs.noEmoji(msg)) on one line, with user.home set to home)
@@ -146,10 +147,12 @@ public class PostParity {
                 Field wf = WhiteBagNotifier.class.getDeclaredField("webhook");
                 wf.setAccessible(true);
                 wf.set(pup, capture);
-                Method pd = WhiteBagNotifier.class.getDeclaredMethod("postDeath", String.class, String.class, String.class, int.class, int.class,
-                        int.class, int.class, String.class, String.class, String.class, int[].class, String[].class, boolean.class);
+                String[] lk = p[15].split(",");
+                int[] look = {Integer.parseInt(lk[0]), Integer.parseInt(lk[1]), Integer.parseInt(lk[2])};
+                Method pd = WhiteBagNotifier.class.getDeclaredMethod("postDeath", String.class, String.class, String.class, int.class, int[].class,
+                        int.class, int.class, int.class, String.class, String.class, String.class, int[].class, String[].class, boolean.class);
                 pd.setAccessible(true);
-                pd.invoke(pup, unhex(p[1]), unhex(p[2]), unhex(p[3]), Integer.parseInt(p[4]), Integer.parseInt(p[5]), Integer.parseInt(p[6]),
+                pd.invoke(pup, unhex(p[1]), unhex(p[2]), unhex(p[3]), Integer.parseInt(p[4]), look, Integer.parseInt(p[5]), Integer.parseInt(p[6]),
                         Integer.parseInt(p[7]), unhex(p[8]), unhex(p[9]), unhex(p[10]), gear, data, p[13].equals("1"));
                 if (pic[0] != null) Files.write(Paths.get(cardsDir).resolve("death-" + p[0] + ".png"), pic[0]);
                 return hex(got[0]) + " " + hex(got[1]) + " " + got[2];

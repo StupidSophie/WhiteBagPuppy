@@ -76,6 +76,21 @@ impl Thing {
     }
 
     /// Equipment slots 0-3 (-1 where empty or not known).
+    /// How they look (Java 2.34.54, `lookOf`): their skin (0 for none, or when it's just the class) and their
+    /// clothing and accessory dyes (the TEX1 and TEX2 stats).
+    pub fn look(&self) -> [i32; 3] {
+        let skin = self.int(25).unwrap_or(-1);
+        [
+            if skin > 0 && skin != self.object_type {
+                skin
+            } else {
+                0
+            },
+            self.int(32).unwrap_or(0),
+            self.int(33).unwrap_or(0),
+        ]
+    }
+
     pub fn gear(&self) -> [i32; 4] {
         [0, 1, 2, 3].map(|k| self.int(stat::GEAR + k).unwrap_or(-1))
     }

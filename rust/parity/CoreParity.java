@@ -156,7 +156,9 @@ public class CoreParity {
                 return procLine(line);
             case "enchant": {
                 String e = unhex(line);
-                return Enchant.of(e).name() + " " + Enchant.slots(e) + " " + Enchant.unlockedSlots(e);
+                Enchant.Code c = Enchant.read(e);
+                String code = c == null ? "null" : (c.grade == 0 ? '-' : c.grade) + " " + c.keyMods;
+                return Enchant.of(e).name() + " " + Enchant.slots(e) + " " + Enchant.unlockedSlots(e) + " " + code;
             }
             case "names": {
                 String[] p = line.split(" ", -1);

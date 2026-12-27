@@ -22,7 +22,7 @@ public class ItemParity {
             out.append(id).append('\t').append(i.name).append('\t').append(i.rarity).append('\t')
                 .append(String.format("%06X", i.rarityColor.getRGB() & 0xffffff)).append('\t');
             ItemXml.Info x = ItemXml.of(id);
-            out.append(x != null && x.element != null ? ProcWatch.longestCooldown(x.element) : 0).append('\n');
+            out.append(x != null && x.element() != null ? ProcWatch.longestCooldown(x.element()) : 0).append('\n');
         }
         System.out.print(out);
         System.out.flush();

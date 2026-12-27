@@ -129,6 +129,10 @@ fn compare(name: &str, input: &[String], rust: &[String]) {
 const B64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 fn b64(b: &[u8], pad: bool) -> String {
+    b64_in(b, pad, B64)
+}
+
+fn b64_in(b: &[u8], pad: bool, alphabet: &[u8]) -> String {
     let mut s = String::new();
     for c in b.chunks(3) {
         let n = (c[0] as u32) << 16
@@ -136,7 +140,7 @@ fn b64(b: &[u8], pad: bool) -> String {
             | *c.get(2).unwrap_or(&0) as u32;
         for k in 0..4 {
             if k <= c.len() {
-                s.push(B64[(n >> (18 - 6 * k)) as usize & 63] as char);
+                s.push(alphabet[(n >> (18 - 6 * k)) as usize & 63] as char);
             } else if pad {
                 s.push('=');
             }
@@ -163,6 +167,55 @@ fn entry(r: &mut Rng) -> String {
                 "AAIE AAAA",
             ])
             .to_string();
+    }
+    // 2.34.67: codes as records (keys, slots, unlocks, rerolls, meters, and ones the pup doesn't know)
+    if r.chance(45) {
+        let mut b = vec![if r.chance(95) { 0u8 } else { 1 }];
+        for _ in 0..r.below(4) {
+            let t = [1u8, 2, 2, 3, 4, 5, 6, 0][r.below(8)];
+            b.push(t);
+            match t {
+                1 => {
+                    b.push([b'A', b'C', b'S', b'#', 3, 0xC0][r.below(6)]);
+                    let n = r.below(4) as u8;
+                    b.push(n);
+                    for _ in 0..n {
+                        b.extend_from_slice(&(r.next() as u16).to_le_bytes());
+                    }
+                }
+                2 => {
+                    let n = r.below(6) as u8;
+                    b.push(n);
+                    for _ in 0..n {
+                        let id: i16 = [-1, -2, -3, -4, 17, 0x4642, r.next() as i16][r.below(7)];
+                        b.extend_from_slice(&id.to_le_bytes());
+                    }
+                }
+                3 => {
+                    let n: i16 = [0, 1, 2, -1][r.below(4)];
+                    b.extend_from_slice(&n.to_le_bytes());
+                    for _ in 0..n.max(0) {
+                        b.extend_from_slice(&(r.next() as u16).to_le_bytes());
+                    }
+                }
+                4 => b.push(r.next() as u8),
+                5 => {
+                    let n = r.below(3) as u8;
+                    b.push(n);
+                    for _ in 0..n {
+                        b.push(r.next() as u8);
+                        b.extend_from_slice(&(r.next() as u16).to_le_bytes());
+                    }
+                }
+                _ => b.push(r.next() as u8),
+            }
+        }
+        if r.chance(10) {
+            b.truncate(r.below(b.len() + 1)); // cut short
+        }
+        let std = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let alphabet: &[u8] = if r.chance(35) { std } else { B64 };
+        return b64_in(&b, r.chance(50), alphabet);
     }
     let mut b = if r.chance(90) {
         vec![0u8, 2, 4]
@@ -217,8 +270,20 @@ fn rarity_entries_match_java() {
                 ),
                 None => "null".into(),
             };
+            let code = match wbp_core::enchant::read(e) {
+                None => "null".to_string(),
+                Some(c) => format!(
+                    "{} [{}]",
+                    if c.grade == '\0' { '-' } else { c.grade },
+                    c.key_mods
+                        .iter()
+                        .map(|x| x.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            };
             format!(
-                "{} {sl} {}",
+                "{} {sl} {} {code}",
                 Rarity::of(e).java_name(),
                 unlocked_slots(Some(e))
             )

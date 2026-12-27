@@ -226,6 +226,12 @@ fn death_posts_match_java() {
                 ])
                 .to_string(),
             gear,
+            // 2.34.54: the skin (one with a picture, one without) and dyes (not drawn here: no game files)
+            look: [
+                [0, 0x7001, 0x7002][r.below(3)],
+                [0, 0x1288, 0x0100_ff00][r.below(3)],
+                [0, 0x1288][r.below(2)],
+            ],
             gear_data,
             test: r.below(8) == 0,
         };
@@ -238,6 +244,9 @@ fn death_posts_match_java() {
         if n < 40 || r.below(3) == 0 {
             if d.class_type > 0 && r.below(4) != 0 {
                 sprites.push((d.class_type, sprite(&mut r, 8)));
+            }
+            if d.look[0] == 0x7001 && r.below(4) != 0 {
+                sprites.push((0x7001, sprite(&mut r, 8)));
             }
             for &g in &gear {
                 if g > 0 && r.below(3) != 0 && !sprites.iter().any(|(i, _)| *i == g) {
@@ -256,7 +265,7 @@ fn death_posts_match_java() {
                 .join(",")
         });
         input.push(format!(
-            "{n} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
+            "{n} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
             hex(url.as_bytes()),
             hex(gear_query.as_bytes()),
             hex(d.name.as_bytes()),
@@ -270,7 +279,8 @@ fn death_posts_match_java() {
             gear.map(|g| g.to_string()).join(","),
             data_text,
             d.test as u8,
-            sp.join(";")
+            sp.join(";"),
+            d.look.map(|v| v.to_string()).join(",")
         ));
         cases.push((d, url, gear_query, sprites));
     }
@@ -332,14 +342,16 @@ fn death_posts_match_java() {
                 sprite: sprite_of(p.id),
             })
             .collect();
-        let pic = death_png(
-            if d.class_type > 0 {
-                sprite_of(d.class_type)
-            } else {
-                None
-            },
-            &cards,
+        let plain = |t: i32| sprite_of(t).map(|s| std::sync::Arc::new(s.clone()));
+        let who = wbp_items::sprites::look_sprite(
+            d.class_type,
+            d.look[0],
+            d.look[1],
+            d.look[2],
+            &plain,
+            &|_, _, _| None,
         );
+        let pic = death_png(who.as_deref(), &cards);
         let rust_json = death_json(d, t, comfort, pic.is_some());
         let rust_url = death_target(url, d, &class_name(&items, d.class_type), gear_query);
         if rust_json != j_json || rust_url != j_url {
