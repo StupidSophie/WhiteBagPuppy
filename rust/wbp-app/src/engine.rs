@@ -119,6 +119,11 @@ struct Pup {
     killers: Option<HashMap<String, usize>>,
     nearly: Option<HashMap<String, usize>>,
     warned: std::collections::HashSet<String>,
+    /// how far behind the game the pup reads (Java `MeTracker.noteBehind`): the smallest gap between the PC's clock
+    /// and the game's tick time in this area, when it was last sent to the window, and last said in the diary
+    on_time_gap: i64,
+    behind_sent: i64,
+    behind_said: i64,
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -210,6 +215,9 @@ impl Pup {
             killers: None,
             nearly: None,
             warned: Default::default(),
+            on_time_gap: i64::MAX,
+            behind_sent: i64::MIN,
+            behind_said: i64::MIN,
         };
         let files = files.clone();
         p.players.is_player =
@@ -722,7 +730,46 @@ impl Engine {
         self.track_vault(a, p);
         self.track_puzzle(a, p, now);
         self.track_close_calls(a, p, now);
+        self.track_behind(a, p);
         self.snapshots(a, now, false);
+    }
+
+    /// How far behind the game the pup is reading: the gap between the PC's clock and the game's own tick time, minus
+    /// the smallest gap seen in this area (the clocks' difference plus the network). Several seconds means the pup is
+    /// busy catching up, usually because the PC is short of memory or CPU (Java `MeTracker.noteBehind`).
+    fn track_behind(&mut self, a: usize, p: &Packet) {
+        let pup = &mut self.pups[a];
+        let t = match p {
+            Packet::MapInfo(_) => {
+                pup.on_time_gap = i64::MAX; // a new area can be another server, with its own clock
+                return;
+            }
+            Packet::NewTick(t) if t.server_real_time_ms > 0 => t,
+            _ => return,
+        };
+        let now = wall_ms();
+        let gap = now - t.server_real_time_ms as i64;
+        pup.on_time_gap = pup.on_time_gap.min(gap);
+        let behind = gap - pup.on_time_gap;
+        let say =
+            behind >= 5000 && (pup.behind_said == i64::MIN || now - pup.behind_said > 10 * 60_000);
+        if say {
+            pup.behind_said = now;
+        }
+        let send = pup.behind_sent == i64::MIN || now - pup.behind_sent >= 1000;
+        if send {
+            pup.behind_sent = now;
+        }
+        if say {
+            self.emit(Event::BehindNote(behind));
+        }
+        if send {
+            let account = self.account(a);
+            self.emit(Event::Behind {
+                account,
+                ms: behind,
+            });
+        }
     }
 
     /// Close calls (your HP dropped to 20% or less and you lived), the hits you took, and danger warnings: something

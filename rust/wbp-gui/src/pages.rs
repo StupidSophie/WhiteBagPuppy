@@ -135,6 +135,8 @@ pub struct UiState {
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
     pub overlay_shiny: crate::cache::Cached<String>,
+    /// when the PC's memory was last read
+    pub memory_at: Option<std::time::Instant>,
     /// Discord status: shared with its thread, the status last noted, and the application id being typed
     pub presence: crate::presence::Handle,
     pub presence_said: Option<String>,

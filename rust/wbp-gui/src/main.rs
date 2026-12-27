@@ -28,6 +28,7 @@ mod fame_page;
 mod fights;
 mod finder;
 mod gate;
+mod health;
 mod icons;
 mod live;
 mod loot_pages;

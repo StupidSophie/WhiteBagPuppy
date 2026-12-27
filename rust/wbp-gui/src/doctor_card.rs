@@ -123,7 +123,7 @@ fn local_lines(app: &PupApp) -> Vec<Line> {
 
 /// The PC's memory: total and available bytes, if the system says.
 #[cfg(windows)]
-fn memory() -> Option<(u64, u64)> {
+pub fn memory() -> Option<(u64, u64)> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     // SAFETY: a zeroed MEMORYSTATUSEX with its length set is what the call asks for
     unsafe {
@@ -135,7 +135,7 @@ fn memory() -> Option<(u64, u64)> {
 }
 
 #[cfg(not(windows))]
-fn memory() -> Option<(u64, u64)> {
+pub fn memory() -> Option<(u64, u64)> {
     doctor::meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
 }
 

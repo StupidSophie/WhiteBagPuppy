@@ -536,6 +536,23 @@ impl PupApp {
                 }
             }
         }
+        // reading the game late (Java's `onBehind`)
+        if let Msg::Event(wbp_app::Event::BehindNote(ms)) = &m {
+            let high = self
+                .state
+                .memory
+                .as_ref()
+                .filter(|m| m.0 >= wbp_app::doctor::MEMORY_HIGH);
+            let line = format!(
+                "*pants* I'm running about {} s behind the game, so bags and sounds may come late.{}",
+                ms / 1000,
+                match high {
+                    Some((m, _)) => format!(" Your PC is using {m}% of its memory: closing Chrome and other apps you're not using will help."),
+                    None => " Your PC is busy: closing apps you're not using will help.".to_string(),
+                }
+            );
+            self.state.apply(Msg::Event(wbp_app::Event::Note(line)));
+        }
         // you nearly died (Java's `closeCall`)
         if let Msg::Event(wbp_app::Event::CloseCall { account, call: c }) = &m {
             let line =
@@ -957,6 +974,16 @@ impl eframe::App for PupApp {
         crate::updater::tick(self);
         crate::upe_mini::tick(self);
         crate::presence::tick(self);
+        // the PC's memory for the health chip, every couple of seconds
+        if self
+            .ui_state
+            .memory_at
+            .is_none_or(|t| t.elapsed().as_secs() >= 2)
+        {
+            self.ui_state.memory_at = Some(Instant::now());
+            self.state.memory =
+                crate::doctor_card::memory().map(|(t, f)| wbp_app::doctor::memory_use(t, f));
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

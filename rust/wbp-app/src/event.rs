@@ -262,6 +262,13 @@ pub enum Event {
         green: u16,
         types: (Option<i32>, Option<i32>),
     },
+    /// How far behind the game the pup is reading (ms), about once a second while in game.
+    Behind {
+        account: Account,
+        ms: i64,
+    },
+    /// Five seconds or more behind (at most every ten minutes): the window says so, with the PC's memory.
+    BehindNote(i64),
     /// Your HP got really low but you lived (it's in close-calls.txt when this pup keeps the logs).
     CloseCall {
         account: Account,
@@ -320,6 +327,7 @@ impl Event {
             | Event::Procs { account, .. }
             | Event::Puzzle { account, .. }
             | Event::CloseCall { account, .. }
+            | Event::Behind { account, .. }
             | Event::Danger { account, .. } => Some(account.index),
             _ => None,
         }
@@ -372,6 +380,8 @@ impl Event {
             | Event::LegacyOwner(_)
             | Event::Puzzle { .. }
             | Event::CloseCall { .. }
+            | Event::Behind { .. }
+            | Event::BehindNote(_)
             | Event::Danger { .. }
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),

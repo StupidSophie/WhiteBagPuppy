@@ -123,6 +123,10 @@ pub struct State {
     /// the stretch of play going on (started, last heard), and this session's finished stretches (ms)
     pub play: Option<(std::time::Instant, std::time::Instant)>,
     pub play_done_ms: u64,
+    /// how far behind the game the pup reads (ms, when said), when it was last late, and the PC's memory
+    pub behind: Option<(i64, std::time::Instant)>,
+    pub late_at: Option<std::time::Instant>,
+    pub memory: Option<(i32, String)>,
     /// the mini overlay's flash: when, and its colour (pink for a white bag, gold for a shiny)
     pub flash: Option<(std::time::Instant, u32)>,
     /// a danger warning on the overlay, for 12 seconds
@@ -520,6 +524,13 @@ impl State {
                     w.server = server;
                 }
                 w.here = Some(here);
+            }
+            Event::Behind { ms, .. } => {
+                let now = std::time::Instant::now();
+                self.behind = Some((ms, now));
+                if ms >= crate::health::LATE_MS {
+                    self.late_at = Some(now);
+                }
             }
             Event::Upgrade { .. } => self.upgrades += 1,
             Event::Died { .. } | Event::GuildDeath { .. } => self.deaths += 1,

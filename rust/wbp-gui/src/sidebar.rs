@@ -222,10 +222,41 @@ pub fn show(
         );
     }
 
-    // the collar
-    let soft = if awake { pal.mint_soft } else { pal.lav_soft };
+    // the collar: mint and "Awake" while watching; amber when the pup is reading the game late, red when the PC's
+    // memory is nearly full (Java 2.34.29)
+    let health = crate::health::now(state);
+    let lv = if awake {
+        health.level
+    } else {
+        crate::health::Level::Ok
+    };
+    use crate::health::Level;
+    let soft = match (awake, lv) {
+        (false, _) => pal.lav_soft,
+        (_, Level::Memory) => crate::theme::rgb(if pal.dark { 0x4A2530 } else { 0xFCE1E7 }),
+        (_, Level::Behind) => crate::theme::rgb(if pal.dark { 0x4A3A1E } else { 0xFCF0D6 }),
+        _ => pal.mint_soft,
+    };
+    let ink = match lv {
+        Level::Memory => crate::theme::rgb(if pal.dark { 0xFF8FA3 } else { 0xC2364F }),
+        Level::Behind => crate::theme::rgb(if pal.dark { 0xF2C46B } else { 0xA66F0C }),
+        Level::Ok => pal.mint_ink,
+    };
     painter.rect_filled(collar, draw::rr(18.0), soft);
-    let dot = if awake { pal.green } else { pal.light_off };
+    if lv != Level::Ok {
+        painter.rect_stroke(
+            collar.shrink(1.0),
+            draw::rr(17.0),
+            egui::Stroke::new(2.0, ink),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let dot = match (awake, lv) {
+        (false, _) => pal.light_off,
+        (_, Level::Memory) => crate::theme::rgb(0xD6455F),
+        (_, Level::Behind) => crate::theme::rgb(0xC98A14),
+        _ => pal.green,
+    };
     let with_words = collar.height() >= 50.0;
     let c = Pos2::new(
         collar.center().x,
@@ -247,17 +278,37 @@ pub fn show(
     let (title, detail) = status(state);
     if with_words {
         let font = draw::heavy(12.0);
-        let t = draw::fit(&painter, title, &font, collar.width() - 8.0);
+        let shown = if awake && lv != Level::Ok {
+            health.short_text()
+        } else {
+            title.to_string()
+        };
+        let t = draw::fit(&painter, &shown, &font, collar.width() - 8.0);
         painter.text(
             Pos2::new(c.x, collar.bottom() - 7.0),
             Align2::CENTER_BOTTOM,
             t,
             font,
-            if awake { pal.mint_ink } else { pal.muted },
+            if awake { ink } else { pal.muted },
         );
     }
+    let tip = if awake {
+        format!(
+            "{}\n\nGame: {}\nPC memory: {}\n{title}: {detail}{}",
+            health.title(),
+            health.game_line(),
+            health.memory_line(),
+            if health.tip().is_empty() {
+                String::new()
+            } else {
+                format!("\n\n{}", health.tip())
+            }
+        )
+    } else {
+        format!("{title}: {detail}")
+    };
     ui.interact(collar, ui.scope_id().with("collar"), Sense::hover())
-        .on_hover_text(format!("{title}: {detail}"));
+        .on_hover_text(tip);
     picked
 }
 
