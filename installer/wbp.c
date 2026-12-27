@@ -2,6 +2,10 @@
  * White Bag Puppy.exe: installs White Bag Puppy (with its own Java) into %LOCALAPPDATA%\WhiteBagPuppy, away from
  * OneDrive and protected folders, then starts it. Run it again to update; your settings and history are kept.
  *
+ * It also leaves a small copy of itself there (this exe without the app inside), which the shortcuts open. That copy
+ * runs Java inside its own process (jvm.dll), so Task Manager shows "White Bag Puppy" with the pup's icon instead of
+ * "OpenJDK Platform binary".
+ *
  * The app itself (WhiteBagPuppy.jar, the Java runtime, the icon) is a zip appended to this exe, followed by a
  * trailer: 32 bytes of version text, the zip's offset (8 bytes, little-endian) and the magic "WBPPAYL1".
  */
@@ -17,6 +21,8 @@
 #include <shobjidl.h>
 #include <wchar.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <jni.h>
 
 #define APP L"White Bag Puppy"
 #define MAGIC "WBPPAYL1"
@@ -207,7 +213,7 @@ static BOOL install(const char *version) {
         if (exists(b)) {
             /* moving it aside fails while the puppy is running from it, so nothing is half-deleted */
             wchar_t old[MAX_PATH];
-            swprintf(old, MAX_PATH, L"%ls\runtime-old-%lu", dest, GetTickCount());
+            swprintf(old, MAX_PATH, L"%ls\\runtime-old-%lu", dest, GetTickCount());
             if (!MoveFileW(b, old)) {
                 shellOp(FO_DELETE, fresh, NULL);
                 fail(L"White Bag Puppy is still open. Close it completely, then open this again.");
@@ -261,11 +267,112 @@ static BOOL checkNpcap(void) {
     return TRUE;
 }
 
+/* The Java settings the pup runs with (keep in step with Jvm.FLAGS in the app). The simple collector and the ratios
+   keep it light and give unused memory back to Windows; no Direct3D for Java's drawing saves memory too. */
+static const char *FLAGS[] = {"-Xms32m", "-XX:+UseSerialGC", "-XX:-ShrinkHeapInSteps", "-XX:NewRatio=4",
+                              "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=20", "-XX:+UseStringDeduplication",
+                              "-Dsun.java2d.d3d=false", NULL};
+#define FLAGS_TEXT L"-Xms32m -XX:+UseSerialGC -XX:-ShrinkHeapInSteps -XX:NewRatio=4 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+UseStringDeduplication -Dsun.java2d.d3d=false"
+
+/* Writes the small launcher (this exe up to where the app starts) into the install folder. */
+static BOOL writeStub(const wchar_t *to, ULONGLONG size) {
+    wchar_t tmp[MAX_PATH];
+    swprintf(tmp, MAX_PATH, L"%ls.new", to);
+    HANDLE in = CreateFileW(self, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (in == INVALID_HANDLE_VALUE) return FALSE;
+    HANDLE out = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    if (out == INVALID_HANDLE_VALUE) { CloseHandle(in); return FALSE; }
+    static char buf[1 << 16];
+    ULONGLONG left = size; BOOL ok = TRUE;
+    while (left > 0 && ok) {
+        DWORD want = left > sizeof buf ? (DWORD)sizeof buf : (DWORD)left, n = 0, w = 0;
+        ok = ReadFile(in, buf, want, &n, NULL) && n > 0 && WriteFile(out, buf, n, &w, NULL) && w == n;
+        left -= n;
+    }
+    CloseHandle(in); CloseHandle(out);
+    /* if the pup is running from the old copy it can't be replaced: keep that one (it works the same) */
+    if (!ok || !MoveFileExW(tmp, to, MOVEFILE_REPLACE_EXISTING)) { DeleteFileW(tmp); return exists(to); }
+    return TRUE;
+}
+
+/* A path or setting for Java's options, in the system's code page (how Java reads them on Windows). */
+static char *ansi(const wchar_t *w) {
+    int n = WideCharToMultiByte(CP_ACP, 0, w, -1, NULL, 0, NULL, NULL);
+    char *a = (char *)malloc(n > 0 ? n : 1);
+    if (n > 0) WideCharToMultiByte(CP_ACP, 0, w, -1, a, n, NULL, NULL); else a[0] = 0;
+    return a;
+}
+
+typedef jint (JNICALL *CreateJavaVM_t)(JavaVM **, void **, void *);
+typedef struct { const wchar_t *home; const wchar_t *jar; int argc; wchar_t **argv; int code; } JavaRun;
+
+/* Starts Java inside this process and runs the pup; returns when it closes. */
+static DWORD WINAPI javaMain(LPVOID p) {
+    JavaRun *r = (JavaRun *)p;
+    wchar_t bin[MAX_PATH], dll[MAX_PATH], opt[MAX_PATH * 2];
+    join(bin, r->home, L"runtime\\bin");
+    join(dll, r->home, L"runtime\\bin\\server\\jvm.dll");
+    SetDllDirectoryW(bin); /* Java's own DLLs sit next to it */
+    HMODULE jvm = LoadLibraryW(dll);
+    if (!jvm) { fail(L"Couldn't load Java (runtime\\bin\\server\\jvm.dll). Run the White Bag Puppy download again to repair it."); r->code = 1; return 1; }
+    CreateJavaVM_t create = (CreateJavaVM_t)(void *)GetProcAddress(jvm, "JNI_CreateJavaVM");
+    if (!create) { fail(L"That Java can't be started."); r->code = 1; return 1; }
+
+    JavaVMOption options[16]; int n = 0;
+    for (int i = 0; FLAGS[i]; i++) options[n++].optionString = (char *)FLAGS[i];
+    options[n++].optionString = "--enable-native-access=ALL-UNNAMED";
+    swprintf(opt, MAX_PATH * 2, L"-Djava.class.path=%ls", r->jar); options[n++].optionString = ansi(opt);
+    swprintf(opt, MAX_PATH * 2, L"-Dwbp.launcher=%ls", self); options[n++].optionString = ansi(opt);
+    options[n++].optionString = "-Dsun.java.command=whitebag.WhiteBagNotifier";
+    for (int i = 0; i < n; i++) options[i].extraInfo = NULL;
+    JavaVMInitArgs args; args.version = JNI_VERSION_10; args.nOptions = n; args.options = options; args.ignoreUnrecognized = JNI_FALSE;
+
+    JavaVM *vm = NULL; JNIEnv *env = NULL;
+    if (create(&vm, (void **)&env, &args) != JNI_OK) { fail(L"Java didn't start."); r->code = 1; return 1; }
+    jclass main = (*env)->FindClass(env, "whitebag/WhiteBagNotifier");
+    jmethodID m = main ? (*env)->GetStaticMethodID(env, main, "main", "([Ljava/lang/String;)V") : NULL;
+    if (!m) { (*env)->ExceptionDescribe(env); fail(L"WhiteBagPuppy.jar looks broken. Run the White Bag Puppy download again to repair it."); r->code = 1; return 1; }
+    jclass str = (*env)->FindClass(env, "java/lang/String");
+    jobjectArray jargs = (*env)->NewObjectArray(env, r->argc, str, NULL);
+    for (int i = 0; i < r->argc; i++) {
+        jstring s = (*env)->NewString(env, (const jchar *)r->argv[i], (jsize)wcslen(r->argv[i]));
+        (*env)->SetObjectArrayElement(env, jargs, i, s);
+    }
+    (*env)->CallStaticVoidMethod(env, main, m, jargs);
+    if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionDescribe(env); r->code = 1; }
+    (*vm)->DetachCurrentThread(vm);
+    (*vm)->DestroyJavaVM(vm); /* waits for the window to close */
+    return 0;
+}
+
+/* Runs the pup from this folder, inside this process (on a thread with a roomy stack, like Java's own launcher). */
+static int runHere(const wchar_t *home) {
+    JavaRun r; wchar_t jar[MAX_PATH];
+    join(jar, home, L"WhiteBagPuppy.jar");
+    r.home = home; r.jar = jar; r.code = 0;
+    int argc = 0; wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    r.argc = argc > 1 ? argc - 1 : 0; r.argv = argv ? argv + 1 : NULL;
+    SetCurrentDirectoryW(home);
+    HANDLE t = CreateThread(NULL, 8 << 20, javaMain, &r, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    if (!t) { fail(L"Couldn't start White Bag Puppy."); return 1; }
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+    return r.code;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     (void)inst; (void)prev; (void)show;
     GetModuleFileNameW(NULL, self, MAX_PATH);
     wcscpy(selfDir, self);
     wchar_t *slash = wcsrchr(selfDir, L'\\'); if (slash) *slash = 0;
+
+    /* the small copy in the install folder: no app inside, just run the pup from here */
+    {
+        char v0[33]; ULONGLONG o0, e0;
+        wchar_t j0[MAX_PATH], r0[MAX_PATH];
+        join(j0, selfDir, L"WhiteBagPuppy.jar"); join(r0, selfDir, L"runtime\\bin\\server\\jvm.dll");
+        if (!payload(v0, &o0, &e0) && exists(j0) && exists(r0)) return runHere(selfDir);
+    }
 
     wchar_t local[MAX_PATH];
     if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) { fail(L"Can't find your AppData folder."); return 1; }
@@ -288,14 +395,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
     int moved = migrate();
 
     /* shortcuts on the Desktop and in the Start menu (made each time, so they always point here) */
+    /* the small launcher the shortcuts open (Task Manager shows it as White Bag Puppy); plain Java if it can't be made */
+    wchar_t stub[MAX_PATH], args[MAX_PATH * 2];
+    join(stub, dest, APP L".exe");
+    BOOL haveStub = writeStub(stub, off);
+    if (haveStub) args[0] = 0;
+    else swprintf(args, MAX_PATH * 2, FLAGS_TEXT L" --enable-native-access=ALL-UNNAMED -jar \"%ls\"", jar);
     CoInitialize(NULL);
-    wchar_t folder[MAX_PATH], lnk[MAX_PATH], args[MAX_PATH * 2];
-    swprintf(args, MAX_PATH * 2, L"--enable-native-access=ALL-UNNAMED -jar \"%ls\"", jar);
+    wchar_t folder[MAX_PATH], lnk[MAX_PATH];
     if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_DESKTOPDIRECTORY, NULL, 0, folder))) {
-        join(lnk, folder, APP L".lnk"); shortcut(lnk, javaw, args, icon);
+        join(lnk, folder, APP L".lnk"); shortcut(lnk, haveStub ? stub : javaw, args, icon);
     }
     if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROGRAMS, NULL, 0, folder))) {
-        join(lnk, folder, APP L".lnk"); shortcut(lnk, javaw, args, icon);
+        join(lnk, folder, APP L".lnk"); shortcut(lnk, haveStub ? stub : javaw, args, icon);
     }
     CoUninitialize();
 
@@ -309,9 +421,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmdLine, int show) {
 
     if (!checkNpcap()) return 0;
 
-    /* start it */
+    /* start it: the small launcher if there is one, else plain Java */
     wchar_t cmd[8192];
-    swprintf(cmd, 8192, L"\"%ls\" %ls %ls", javaw, args, cmdLine ? cmdLine : L"");
+    if (haveStub) swprintf(cmd, 8192, L"\"%ls\" %ls", stub, cmdLine ? cmdLine : L"");
+    else swprintf(cmd, 8192, L"\"%ls\" %ls %ls", javaw, args, cmdLine ? cmdLine : L"");
     STARTUPINFOW si; PROCESS_INFORMATION pi;
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, 0, NULL, dest, &si, &pi)) {

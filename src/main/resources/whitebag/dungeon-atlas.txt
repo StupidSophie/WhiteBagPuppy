@@ -695,6 +695,9 @@ S|Nectar Crossfire
 D|Advanced Kogbold Steamworks|Advanced Dungeons|9
 P|Aerial Warship|1
 P|Kogbold Expedition Engine|1
+D|Primordial Cavern|Advanced Dungeons|8.5
+U|Wormtooth Saw
+U|Wormface
 D|Court of Oryx|Oryx's Castle|3.5
 P|Janus the Doorwarden|1
 D|Oryx's Castle|Oryx's Castle|4.5

@@ -146,6 +146,28 @@ final class DungeonMods {
         return new Here(map, out, grade);
     }
 
+    /** 2.34.67: a modifier by its number (from a key's code), or null if mods.xml doesn't have it. */
+    static Mod byType(int type) {
+        return table().get("#" + type);
+    }
+
+    /**
+     * A key's grade and modifiers, for its line in a bag: "grade B: Weakboss III, Loot Boost" (numbers shown as "mod
+     * 85" when mods.xml isn't there). Empty if the code isn't a key's.
+     */
+    static String keyText(Enchant.Code c) {
+        if (c == null || c.grade == 0) return "";
+        StringBuilder b = new StringBuilder();
+        for (int t : c.keyMods) {
+            Mod m = byType(t);
+            if (b.length() > 0) b.append(", ");
+            b.append(m != null ? m.name : "mod " + t);
+        }
+        String g = c.grade == '#' ? "" : "grade " + c.grade;
+        if (b.length() == 0) return g.isEmpty() ? "" : g;
+        return g.isEmpty() ? b.toString() : g + ": " + b;
+    }
+
     /** A modifier by its token (e.g. WEAKBOSS_3), from mods.xml, or a readable guess when it isn't there. */
     static Mod lookup(String token) {
         Mod m = table().get(canonical(token));
@@ -270,7 +292,14 @@ final class DungeonMods {
                         }
                     }
                 }
-                out.put(canonical(id), new Mod(id, name, loot, xp, dust, true));
+                Mod mod = new Mod(id, name, loot, xp, dust, true);
+                out.put(canonical(id), mod);
+                // 2.34.67: also by its number, as a key's code lists its modifiers (type="0x55")
+                String type = m.getAttribute("type").trim();
+                try {
+                    if (!type.isEmpty()) out.put("#" + (type.startsWith("0x") ? Integer.parseInt(type.substring(2), 16) : Integer.parseInt(type)), mod);
+                } catch (NumberFormatException ignored) {
+                }
             }
         } catch (Exception ignored) {
         }

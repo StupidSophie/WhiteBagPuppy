@@ -190,8 +190,13 @@ public final class LootImage {
      * under it. Null if no pictures are available.
      */
     static byte[] deathPng(int classType, int level, List<ItemInfo> gear) {
+        return deathPng(classType, 0, 0, 0, level, gear);
+    }
+
+    /** 2.34.54: the character as they looked when they died: their skin (0 = none) with their dyes, else the plain class. */
+    static byte[] deathPng(int classType, int skin, int tex1, int tex2, int level, List<ItemInfo> gear) {
         // drawn sharp, like the DPS boards
-        BufferedImage who = classType > 0 ? gameIcon(sprites.sprite(classType), SLOT, null) : null;
+        BufferedImage who = gameIcon(lookSprite(classType, skin, tex1, tex2), SLOT, null);
         List<BufferedImage> icons = new ArrayList<>();
         boolean any = who != null;
         for (ItemInfo i : gear) {
@@ -426,6 +431,20 @@ public final class LootImage {
         return sharpIcon(src, box, glow);
     }
 
+    /** A player's sprite: the skin (else the class), dyed when they wear dyes and the dyes can be drawn. */
+    static BufferedImage lookSprite(int classType, int skin, int tex1, int tex2) {
+        int type = skin > 0 ? skin : classType;
+        if (type <= 0) return null;
+        BufferedImage s = null;
+        try {
+            if (tex1 != 0 || tex2 != 0) s = DyedLook.sprite(type, tex1, tex2);
+        } catch (Throwable ignored) {
+        }
+        if (s == null) s = sprites.sprite(type);
+        if ((s == null || isBlank(s)) && type != classType && classType > 0) return lookSprite(classType, 0, tex1, tex2); // skin not in the game files yet
+        return s;
+    }
+
     /** A box blur of radius r (alpha and colour). */
     private static BufferedImage blur(BufferedImage src, int r) {
         int k = r * 2 + 1;
@@ -446,30 +465,6 @@ public final class LootImage {
 
     private static BufferedImage icon(BufferedImage src, int box) {
         return src == null || isBlank(src) ? null : sharpIcon(src, box, null);
-    }
-
-    static BufferedImage pixelIcon(BufferedImage src, int box) {
-        if (src == null || isBlank(src)) return null;
-        int w = src.getWidth() + 2, h = src.getHeight() + 2;
-        BufferedImage outlined = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                int sx = x - 1, sy = y - 1;
-                int rgb = inside(src, sx, sy) ? src.getRGB(sx, sy) : 0;
-                if ((rgb >>> 24) > 0) {
-                    outlined.setRGB(x, y, rgb);
-                } else if (opaque(src, sx + 1, sy) || opaque(src, sx - 1, sy) || opaque(src, sx, sy + 1) || opaque(src, sx, sy - 1)) {
-                    outlined.setRGB(x, y, 0xFF000000);
-                }
-            }
-        }
-        int scale = Math.max(1, box / Math.max(w, h));
-        BufferedImage out = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        g.drawImage(outlined, 0, 0, w * scale, h * scale, null);
-        g.dispose();
-        return out;
     }
 
     /**

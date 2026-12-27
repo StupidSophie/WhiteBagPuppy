@@ -40,6 +40,62 @@ final class PixelPup {
         }
     }
 
+    /** Fur colours: the fur, its shade and the ears. */
+    enum Fur {
+        WHITE("White", 0xFFFFFF, 0xE6DDF0, 0xC98F64), CREAM("Cream", 0xFFF3DC, 0xEEDDBB, 0xD9A66E),
+        GOLDEN("Golden", 0xF6CF7A, 0xDDB05B, 0xB97A3A), GINGER("Ginger", 0xF2A55B, 0xD9843D, 0xA8582A),
+        CHOCOLATE("Chocolate", 0xA97452, 0x8A5A3C, 0x6B4029), GREY("Grey", 0xD3CFDC, 0xB3ADC2, 0x8E879F),
+        CHARCOAL("Charcoal", 0x8A829C, 0x716A84, 0x575069), LAVENDER("Lavender", 0xE9DCFF, 0xD1C0F2, 0xB59AE0),
+        PINK("Pink", 0xFFE0EC, 0xF5C2D6, 0xE79AB7), MINT("Mint", 0xDDF7EC, 0xBDE8D6, 0x86CDB0);
+        final String label;
+        final int main, shade, ear;
+        final char cMain, cShade, cEar;
+
+        Fur(String label, int main, int shade, int ear) {
+            this.label = label;
+            this.main = main;
+            this.shade = shade;
+            this.ear = ear;
+            cMain = (char) (0xE000 + ordinal() * 3);
+            cShade = (char) (cMain + 1);
+            cEar = (char) (cMain + 2);
+        }
+    }
+
+    /** Colours for the collar and outfits: a main colour and its shade. */
+    enum Colour {
+        RED("Red", 0xE5484D, 0xB02E3E), PINK("Pink", 0xFF8DBA, 0xE06A98), PURPLE("Purple", 0x8B55E0, 0x6438B5),
+        BLUE("Blue", 0x4AA3E8, 0x2E78C0), TEAL("Teal", 0x2FB8A8, 0x1E8C80), GREEN("Green", 0x6CC56B, 0x4A9A48),
+        YELLOW("Yellow", 0xFFCF5C, 0xD9A93A), ORANGE("Orange", 0xFF9A3C, 0xD9741E), BLACK("Black", 0x4A4558, 0x302C3C),
+        WHITE("White", 0xF7F4FB, 0xD8D2E2);
+        final String label;
+        final int main, shade;
+        final char cMain, cShade;
+
+        Colour(String label, int main, int shade) {
+            this.label = label;
+            this.main = main;
+            this.shade = shade;
+            cMain = (char) (0xE100 + ordinal() * 2);
+            cShade = (char) (cMain + 1);
+        }
+    }
+
+    /** The pup's fur, collar colour (null: the usual pink) and each outfit's colour (missing: its usual one). */
+    static volatile Fur wornFur = Fur.WHITE;
+    static volatile Colour collarColour = null;
+    static final Map<Outfit, Colour> outfitColours = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Outfits with a main colour that can be changed (gold, pearls, armour and the rainbow scarf keep their own). */
+    static boolean recolourable(Outfit o) {
+        switch (o) {
+            case BOWTIE: case BANDANA: case SCARF: case CAPE: case ROYAL_CAPE: case PYJAMAS: case SWEATER: case HOODIE: case TUTU:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     /** What the pup is wearing (picked on the Wardrobe page). A null hat means the seasonal one. */
     static volatile Hat wornHat = null;
     static volatile Outfit wornOutfit = Outfit.NONE;
@@ -102,6 +158,15 @@ final class PixelPup {
         PAL.put('B', 0xFF8A5A3C); // antler brown
         PAL.put('z', 0xFFA9C1FF); // pyjamas
         PAL.put('Z', 0xFF7E97E6); // pyjama stripes
+        for (Fur f : Fur.values()) {
+            PAL.put(f.cMain, 0xFF000000 | f.main);
+            PAL.put(f.cShade, 0xFF000000 | f.shade);
+            PAL.put(f.cEar, 0xFF000000 | f.ear);
+        }
+        for (Colour c : Colour.values()) {
+            PAL.put(c.cMain, 0xFF000000 | c.main);
+            PAL.put(c.cShade, 0xFF000000 | c.shade);
+        }
     }
 
     // ---- hats: 12 wide, drawn over the top of the head (the bottom row sits on the head's outline)
@@ -365,6 +430,30 @@ final class PixelPup {
             ".kkkkkkkkkkkk.",
     };
 
+    /** The fur layers in another fur colour (fur, shade and ears). */
+    private static String[] fur(String[] rows, Fur f) {
+        if (f == Fur.WHITE) return rows;
+        String[] out = new String[rows.length];
+        for (int i = 0; i < rows.length; i++) out[i] = rows[i].replace('w', f.cMain).replace('g', f.cShade).replace('b', f.cEar);
+        return out;
+    }
+
+    /** The collar in another colour (null: the usual pink). */
+    private static String[] collar(String[] rows, Colour c) {
+        if (c == null) return rows;
+        String[] out = new String[rows.length];
+        for (int i = 0; i < rows.length; i++) out[i] = rows[i].replace('r', c.cMain);
+        return out;
+    }
+
+    /** An outfit layer in another colour: its main colour and its shade (null: as drawn). */
+    private static String[] tint(String[] rows, Colour c, char main, char shade) {
+        if (c == null) return rows;
+        String[] out = new String[rows.length];
+        for (int i = 0; i < rows.length; i++) out[i] = rows[i].replace(main, c.cMain).replace(shade, c.cShade);
+        return out;
+    }
+
     private static String[] recolour(String[] rows, char from, char to, char from2, char to2) {
         String[] out = new String[rows.length];
         for (int i = 0; i < rows.length; i++) out[i] = rows[i].replace(from, to).replace(from2, to2);
@@ -459,36 +548,45 @@ final class PixelPup {
     }
 
     static BufferedImage frame(Face face, Ears ears, Tail tail, Hat hat, Outfit outfit) {
+        Colour oc = outfit == null ? null : outfitColours.get(outfit);
+        return frame(face, ears, tail, hat, outfit, wornFur, collarColour, oc);
+    }
+
+    /** One frame with a given fur, collar colour (null: usual) and outfit colour (null: the outfit's usual). */
+    static BufferedImage frame(Face face, Ears ears, Tail tail, Hat hat, Outfit outfit, Fur fur, Colour collar, Colour outfitColour) {
+        if (outfit == null) outfit = Outfit.NONE;
+        Fur fu = fur == null ? Fur.WHITE : fur;
+        Colour oc = recolourable(outfit) ? outfitColour : null;
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
         int bx = OX, by = OY + 2;          // top-left of the body layer
         // capes hang behind everything
-        if (outfit == Outfit.CAPE) layer(img, CAPE, bx, by + 9);
-        if (outfit == Outfit.ROYAL_CAPE) layer(img, recolour(CAPE, 'q', 'u', 'Q', 'U'), bx, by + 9);
+        if (outfit == Outfit.CAPE) layer(img, tint(CAPE, oc, 'q', 'Q'), bx, by + 9);
+        if (outfit == Outfit.ROYAL_CAPE) layer(img, tint(recolour(CAPE, 'q', 'u', 'Q', 'U'), oc, 'u', 'U'), bx, by + 9);
         // tail goes behind the body
-        if (tail == Tail.UP) layer(img, TAIL_UP, bx + 15, by + 9);
-        else if (tail == Tail.SIDE) layer(img, TAIL_SIDE, bx + 15, by + 12);
-        else layer(img, TAIL_DOWN, bx + 15, by + 13);
+        if (tail == Tail.UP) layer(img, fur(TAIL_UP, fu), bx + 15, by + 9);
+        else if (tail == Tail.SIDE) layer(img, fur(TAIL_SIDE, fu), bx + 15, by + 12);
+        else layer(img, fur(TAIL_DOWN, fu), bx + 15, by + 13);
         // perked ears sit behind the head
-        layer(img, BODY, bx, by);
-        if (outfit == Outfit.PYJAMAS) layer(img, PYJAMAS, bx, by + 11);
-        if (outfit == Outfit.SWEATER) layer(img, SWEATER, bx, by + 11);
-        if (outfit == Outfit.HOODIE) layer(img, HOODIE, bx, by + 11);
+        layer(img, collar(fur(BODY, fu), collar), bx, by);
+        if (outfit == Outfit.PYJAMAS) layer(img, tint(PYJAMAS, oc, 'z', 'Z'), bx, by + 11);
+        if (outfit == Outfit.SWEATER) layer(img, tint(SWEATER, oc, 'R', 'R'), bx, by + 11);
+        if (outfit == Outfit.HOODIE) layer(img, tint(HOODIE, oc, 'f', 'p'), bx, by + 11);
         if (outfit == Outfit.ARMOR) layer(img, ARMOR, bx, by + 11);
-        if (outfit == Outfit.TUTU) layer(img, TUTU, bx, by + 12);
-        face(img, face, bx, by);
+        if (outfit == Outfit.TUTU) layer(img, tint(TUTU, oc, 'f', 'p'), bx, by + 12);
+        face(img, face, bx, by, fu);
         if (ears == Ears.UP) {
-            layer(img, EAR_UP, bx, by - 1);
-            layerMirrored(img, EAR_UP, bx + 15, by - 1);
+            layer(img, fur(EAR_UP, fu), bx, by - 1);
+            layerMirrored(img, fur(EAR_UP, fu), bx + 15, by - 1);
         }
         if (ears == Ears.DOWN) {
-            layer(img, EAR_DOWN, bx + 1, by + 1);
-            layerMirrored(img, EAR_DOWN, bx + 14, by + 1);
+            layer(img, fur(EAR_DOWN, fu), bx + 1, by + 1);
+            layerMirrored(img, fur(EAR_DOWN, fu), bx + 14, by + 1);
         }
         // things worn around the neck go over the collar
         switch (outfit) {
-            case BOWTIE: layer(img, BOWTIE, bx + 7, by + 9); break;
-            case BANDANA: layer(img, BANDANA, bx + 4, by + 9); break;
-            case SCARF: layer(img, SCARF, bx + 4, by + 9); break;
+            case BOWTIE: layer(img, tint(BOWTIE, oc, 'P', 'P'), bx + 7, by + 9); break;
+            case BANDANA: layer(img, tint(BANDANA, oc, 'q', 'Q'), bx + 4, by + 9); break;
+            case SCARF: layer(img, tint(SCARF, oc, 's', 's'), bx + 4, by + 9); break;
             case GOLD_COLLAR: layer(img, GOLD_COLLAR, bx + 4, by + 9); break;
             case CAPE: layer(img, new String[]{"kGGk"}, bx + 8, by + 9); break;
             case PEARLS: layer(img, PEARLS, bx + 4, by + 9); break;
@@ -531,7 +629,8 @@ final class PixelPup {
         }
     }
 
-    private static void face(BufferedImage img, Face f, int bx, int by) {
+    private static void face(BufferedImage img, Face f, int bx, int by, Fur fur) {
+        char shade = fur == null || fur == Fur.WHITE ? 'g' : fur.cShade;
         int ey = by + 4; // eye row
         switch (f) {
             case OPEN:
@@ -564,7 +663,7 @@ final class PixelPup {
                 put(img, bx + 6, ey + 2, 't'); put(img, bx + 6, ey + 3, 't');   // little tear
                 put(img, bx + 9, ey + 2, 'k'); put(img, bx + 10, ey + 2, 'k'); // nose
                 put(img, bx + 9, ey + 4, 'k'); put(img, bx + 10, ey + 4, 'k'); // small wobbly mouth
-                put(img, bx + 8, ey + 4, 'g'); put(img, bx + 11, ey + 4, 'g');
+                put(img, bx + 8, ey + 4, shade); put(img, bx + 11, ey + 4, shade);
                 break;
         }
         if (f != Face.SAD) {

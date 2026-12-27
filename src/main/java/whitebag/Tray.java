@@ -190,8 +190,9 @@ final class Tray {
         String folder = new File("").getAbsolutePath();
         String icoPath = new File(folder, "pup.ico").isFile() ? new File(folder, "pup.ico").getAbsolutePath() : javaw.getAbsolutePath();
         String script = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut(" + ps(lnk.getAbsolutePath()) + ");"
-                + "$s.TargetPath=" + ps(javaw.getAbsolutePath()) + ";"
-                + "$s.Arguments=" + ps("--enable-native-access=ALL-UNNAMED -jar \"" + jar.getAbsolutePath() + "\" --startup") + ";"
+                + "$s.TargetPath=" + ps(Jvm.launcher() != null ? Jvm.launcher().getAbsolutePath() : javaw.getAbsolutePath()) + ";"
+                + "$s.Arguments=" + ps(Jvm.launcher() != null ? "--startup"
+                        : Jvm.flagsText() + " --enable-native-access=ALL-UNNAMED -jar \"" + jar.getAbsolutePath() + "\" --startup") + ";"
                 + "$s.WorkingDirectory=" + ps(folder) + ";"
                 + "$s.IconLocation=" + ps(icoPath) + ";"
                 + "$s.Description='White Bag Puppy (starts in the tray)';$s.Save()";

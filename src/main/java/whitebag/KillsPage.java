@@ -239,7 +239,7 @@ final class KillsPage extends MoreTabs.Page {
         }
 
         String what = show == 0 ? "boss kills" : show == 1 ? "miniboss kills" : show == 2 ? "event kills" : "kills";
-        list.add(heading("boss kills", total == 0 ? null : String.format(Locale.ROOT, "%,d %s", total, what)));
+        list.add(heading("boss kills", null));
         gap(10);
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         controls.setOpaque(false);
@@ -255,13 +255,24 @@ final class KillsPage extends MoreTabs.Page {
                     + "share of the damage and your fastest kill. Kills are saved when you leave the dungeon."));
             return;
         }
-        JLabel big = new JLabel(String.format(Locale.ROOT, "%,d %s", total, what));
-        big.setFont(Cute.font(Font.BOLD, 20));
-        big.setForeground(Pixel.INK);
-        list.add(left(big));
-        gap(2);
-        list.add(note(String.format(Locale.ROOT, "%,d this session  ·  %,d today  ·  %,d in the last 7 days", session, day, week)));
-        gap(12);
+        // the numbers at a glance (2.34.61: tiles, rather than a big line and a small one repeating the heading)
+        String busiest = null;
+        int most = 0;
+        for (Map.Entry<String, Integer> e : every.entrySet())
+            if (!hide.contains(e.getKey()) && e.getValue() > most) {
+                most = e.getValue();
+                busiest = e.getKey();
+            }
+        JPanel tiles = new JPanel(new GridLayout(1, 4, 12, 0));
+        tiles.setOpaque(false);
+        tiles.add(Pixel.statTile("All time", String.format(Locale.ROOT, "%,d", total), busiest == null ? what : "most: " + busiest, Pixel.TONE_PINK));
+        tiles.add(Pixel.statTile("This session", String.format(Locale.ROOT, "%,d", session), "since the pup opened", Pixel.TONE_LAV));
+        tiles.add(Pixel.statTile("Today", String.format(Locale.ROOT, "%,d", day), "since midnight", Pixel.TONE_PEACH));
+        tiles.add(Pixel.statTile("Last 7 days", String.format(Locale.ROOT, "%,d", week), "this week", Pixel.TONE_MINT));
+        tiles.setAlignmentX(LEFT_ALIGNMENT);
+        tiles.setMaximumSize(new Dimension(Integer.MAX_VALUE, 104));
+        list.add(tiles);
+        gap(16);
         JPanel find = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         find.setOpaque(false);
         find.add(search);
@@ -327,7 +338,7 @@ final class KillsPage extends MoreTabs.Page {
             return;
         }
         List<String[]> table = new ArrayList<>();
-        table.add(new String[]{"Boss", "Kills", "Where", "% damage", "Top dmg", "Fastest", "Last"});
+        table.add(new String[]{"Boss", "Kills", "Where", "Best share", "Top damage", "Fastest", "Last kill"});
         for (int i = 0; i < Math.min(60, rows.size()); i++) {
             Tally t = rows.get(i);
             String where = t.maps.isEmpty() ? "-" : t.maps.iterator().next() + (t.maps.size() > 1 ? " +" + (t.maps.size() - 1) : "");
@@ -336,15 +347,13 @@ final class KillsPage extends MoreTabs.Page {
                     t.fastest == Double.MAX_VALUE ? "-" : time(t.fastest),
                     new SimpleDateFormat("d MMM", Locale.ROOT).format(new Date(t.last * 1000L))});
         }
-        list.add(grid(table));
+        list.add(new Table(table, width()));
         if (rows.size() > 60) {
-            gap(4);
+            gap(6);
             list.add(note("And " + (rows.size() - 60) + " more. Search to find one."));
         }
-        gap(10);
-        list.add(note("Counts bosses you hit that died, realm events included" + (Features.REALM_FEEDS ? " (matched against RealmStock's event list)." : ".") + " \"% damage\" is the most of a boss's damage "
-                + "you've done in one kill, \"Top dmg\" is how often you did the most damage of the group, "
-                + "and \"Fastest\" is the shortest fight from first hit to kill. Saved in dps-log.txt."));
+        gap(12);
+        list.add(note("Bosses you hit that died, realm events included. Hover a column name to see what it means. Saved in dps-log.txt."));
     }
 
     private static String time(double secs) {
@@ -352,28 +361,118 @@ final class KillsPage extends MoreTabs.Page {
         return s >= 60 ? (s / 60) + ":" + String.format(Locale.ROOT, "%02d", s % 60) : s + "s";
     }
 
-    /** A table with each column only as wide as it needs (long boss names don't push the rest off the page). */
-    private static JComponent grid(List<String[]> rows) {
-        JPanel g = new JPanel(new GridBagLayout());
-        g.setOpaque(false);
-        GridBagConstraints c = new GridBagConstraints();
-        c.anchor = GridBagConstraints.WEST;
-        for (int r = 0; r < rows.size(); r++) {
-            String[] cells = rows.get(r);
-            for (int k = 0; k < cells.length; k++) {
-                JLabel l = new JLabel(cells[k]);
-                l.setFont(Cute.font(r == 0 ? Font.BOLD : Font.PLAIN, 13));
-                l.setForeground(Pixel.INK);
-                c.gridx = k;
-                c.gridy = r;
-                c.insets = new Insets(0, 0, 4, k == cells.length - 1 ? 0 : 16);
-                g.add(l, c);
-            }
+    /**
+     * 2.34.61: the kills table, drawn as one piece: a muted header, soft stripes, the boss in bold, numbers lined up on the
+     * right and the dungeon quieter. Columns are as wide as they need; spare room goes to "Where", and when it's narrow the
+     * boss and dungeon names are shortened with "…". Column names explain themselves on hover.
+     */
+    private static final class Table extends JComponent {
+        private static final int HEAD = 30, ROW = 30, PAD = 12, GAP = 18;
+        private static final boolean[] RIGHT = {false, true, false, true, true, true, true};
+        private static final String[] TIPS = {"The boss, miniboss or event", "How many you've helped kill",
+                "Where you killed it (+N: and N other places)", "The most of its damage you've done in one kill",
+                "How often you did the most damage of your group", "The shortest fight, first hit to kill", "When you last killed it"};
+        private final List<String[]> rows;
+        private final int startWidth;
+
+        Table(List<String[]> rows, int width) {
+            this.rows = rows;
+            this.startWidth = width;
+            setAlignmentX(LEFT_ALIGNMENT);
+            setToolTipText("");
         }
-        JPanel wrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        wrap.setOpaque(false);
-        wrap.add(g);
-        return fit(wrap);
+
+        @Override
+        public Dimension getPreferredSize() {
+            return new Dimension(startWidth, HEAD + (rows.size() - 1) * ROW + 2);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+
+        private int[] widths(FontMetrics bold, FontMetrics plain, FontMetrics head, int room) {
+            int n = rows.get(0).length;
+            int[] w = new int[n];
+            for (int k = 0; k < n; k++) {
+                w[k] = head.stringWidth(rows.get(0)[k]);
+                for (int r = 1; r < rows.size(); r++) w[k] = Math.max(w[k], (k <= 1 ? bold : plain).stringWidth(rows.get(r)[k]));
+            }
+            int used = 2 * PAD + GAP * (n - 1);
+            for (int x : w) used += x;
+            if (used < room) w[2] += room - used;           // spare room: the dungeon column
+            else {                                          // too narrow: shorten the dungeon, then the boss
+                int over = used - room;
+                int cut = Math.min(over, Math.max(0, w[2] - 70));
+                w[2] -= cut;
+                over -= cut;
+                w[0] -= Math.min(over, Math.max(0, w[0] - 90));
+            }
+            return w;
+        }
+
+        private static String fitText(String t, FontMetrics fm, int w) {
+            if (fm.stringWidth(t) <= w) return t;
+            while (t.length() > 1 && fm.stringWidth(t + "…") > w) t = t.substring(0, t.length() - 1);
+            return t + "…";
+        }
+
+        @Override
+        public String getToolTipText(java.awt.event.MouseEvent e) {
+            if (e.getY() > HEAD) return null;   // only the column names explain themselves
+            Graphics g = getGraphics();
+            if (g == null) return null;
+            int[] w = widths(g.getFontMetrics(Cute.font(Font.BOLD, 13)), g.getFontMetrics(Cute.font(Font.PLAIN, 13)),
+                    g.getFontMetrics(Cute.font(Font.BOLD, 11)), getWidth());
+            g.dispose();
+            int x = PAD;
+            for (int k = 0; k < w.length; k++) {
+                if (e.getX() < x + w[k] + GAP / 2) return TIPS[k];
+                x += w[k] + GAP;
+            }
+            return null;
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Cute.smooth(g);
+            Font bold = Cute.font(Font.BOLD, 13), plain = Cute.font(Font.PLAIN, 13), head = Cute.font(Font.BOLD, 11);
+            FontMetrics fb = g.getFontMetrics(bold), fp = g.getFontMetrics(plain), fh = g.getFontMetrics(head);
+            int[] w = widths(fb, fp, fh, getWidth());
+            // header
+            g.setFont(head);
+            g.setColor(Pixel.MUTED);
+            int x = PAD;
+            for (int k = 0; k < w.length; k++) {
+                String t = rows.get(0)[k].toUpperCase(Locale.ROOT);
+                g.drawString(t, RIGHT[k] ? x + w[k] - fh.stringWidth(t) : x, HEAD - 11);
+                x += w[k] + GAP;
+            }
+            g.setColor(Pixel.LINE);
+            g.fillRect(0, HEAD - 2, getWidth(), 2);
+            // rows
+            for (int r = 1; r < rows.size(); r++) {
+                int y = HEAD + (r - 1) * ROW;
+                if (r % 2 == 0) {
+                    g.setColor(Pixel.LAV_SOFT);
+                    g.fill(Pixel.round(0, y + 1, getWidth(), ROW - 2, 12));
+                }
+                x = PAD;
+                for (int k = 0; k < w.length; k++) {
+                    boolean b = k <= 1;
+                    FontMetrics fm = b ? fb : fp;
+                    g.setFont(b ? bold : plain);
+                    String raw = rows.get(r)[k];
+                    g.setColor("-".equals(raw) || k == 2 || k == 6 ? Pixel.MUTED : Pixel.INK);
+                    String t = fitText(raw, fm, w[k]);
+                    g.drawString(t, RIGHT[k] ? x + w[k] - fm.stringWidth(t) : x, y + ROW / 2 + fm.getAscent() / 2 - 2);
+                    x += w[k] + GAP;
+                }
+            }
+            g.dispose();
+        }
     }
 
     private static JComponent fit(JComponent c) {

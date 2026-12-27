@@ -60,7 +60,7 @@ final class MeCards {
                 if (pic != null) {
                     g.setColor(Pixel.SHEET);
                     g.fill(Pixel.round(0, 0, 56, 56, 14));
-                    g.drawImage(pic, (56 - pic.getWidth()) / 2, (56 - pic.getHeight()) / 2, null);
+                    Sharp.draw(g, pic, 28, 28);
                     x = 70;
                 }
                 int rw = 0;
@@ -182,6 +182,47 @@ final class MeCards {
         };
         c.setAlignmentX(Component.LEFT_ALIGNMENT);
         return c;
+    }
+
+    /**
+     * 2.34.62: a quiet "Forget" link at the bottom right of a character's block (it was a full-size button on a row of
+     * its own on every card). Underlined on hover.
+     */
+    static JComponent forgetLink(String tip, Runnable forget) {
+        return quietLink("Forget", tip, forget);
+    }
+
+    /** A quiet text link (underlined on hover) on the right of its row. */
+    static JComponent quietLink(String word, String tip, Runnable forget) {
+        JLabel l = new JLabel(word);
+        l.setFont(Cute.font(Font.BOLD, 12));
+        l.setForeground(Pixel.MUTED);
+        l.setToolTipText(tip);
+        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        l.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                forget.run();
+            }
+
+            @Override
+            public void mouseEntered(java.awt.event.MouseEvent e) {
+                l.setText("<html><u>" + word + "</u></html>");
+                l.setForeground(Pixel.PINK_INK);
+            }
+
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                l.setText(word);
+                l.setForeground(Pixel.MUTED);
+            }
+        });
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        row.setOpaque(false);
+        row.add(l);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        return row;
     }
 
     /** A small caps label inside a block ("EQUIPPED"). */

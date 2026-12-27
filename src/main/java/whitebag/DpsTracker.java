@@ -106,8 +106,14 @@ public class DpsTracker {
             this.maxHp = maxHp;
         }
 
+        /** 2.34.74: every hit each player landed (guarded or not), for "N% of their hits were guarded". */
+        final Map<String, Long> hitCount = new LinkedHashMap<>();
+        /** 2.34.80: each player's damage by what they had on when it landed: name -> kit key -> damage. */
+        final Map<String, Map<String, Long>> kitDamage = new LinkedHashMap<>();
+
         void add(String who, long dmg, long now) {
             fromPackets.merge(who, dmg, Long::sum);
+            hitCount.merge(who, 1L, Long::sum);
             touch(now);
         }
 
@@ -162,6 +168,8 @@ public class DpsTracker {
         public final double dps;
         /** Guarded hits and their damage (Oryx 3), 0 if none. */
         public long guardHits, guardDmg;
+        /** 2.34.74: how many hits they landed in all, or -1 if not known (fights saved before 2.34.74). */
+        public long hits = -1;
         /** Damage this player took during the fight, and how many hits (-1 if unknown). */
         public long takenDmg = -1, takenHits = -1;
         /** Weapon, ability, armour and ring (item ids, -1 empty), or null if never seen. */
@@ -215,6 +223,16 @@ public class DpsTracker {
         public int enemyType = -1;
         /** The map it was fought in ("Oryx's Chamber"), or "". */
         public String map = "";
+        /** A cut-down copy for the Top 10 picture (2.34.77): how many players the whole fight had; -1 otherwise. */
+        public int allPlayers = -1;
+        /** The same copy: the whole fight's board (its moments come from everyone), and each shown row's real place. */
+        public Board full;
+        public int[] places;
+
+        /** The place (1st = 1) of the row shown at index i. */
+        public int place(int i) {
+            return places != null && i < places.length ? places[i] : i + 1;
+        }
 
         Board(String title, int maxHp, double seconds, boolean killed, long total, List<Row> rows) {
             this.title = title;
@@ -249,6 +267,41 @@ public class DpsTracker {
         final Map<String, int[]> dyes = new HashMap<>();
         /** Each player's item data (enchantments) per gear slot, by name. */
         final Map<String, String[]> gearData = new HashMap<>();
+        /** 2.34.80: the gear (and item data) behind each kit key in {@link Fight#kitDamage}. */
+        final Map<String, int[]> kitGear = new HashMap<>();
+        final Map<String, String[]> kitData = new HashMap<>();
+
+        /** The key for what this player has on right now (null if not seen yet), remembering the gear behind it. */
+        String kitNow(String who) {
+            int[] g = gear.get(who);
+            if (g == null) return null;
+            String[] d = gearData.get(who);
+            String key = java.util.Arrays.toString(g) + (d == null ? "" : "|" + String.join(",", d));
+            kitGear.putIfAbsent(key, g.clone());
+            if (d != null) kitData.putIfAbsent(key, d.clone());
+            return key;
+        }
+
+        /**
+         * 2.34.80: the kit this player did the most damage with in these fights (null if their gear was never seen),
+         * so a leaderboard shows what did the work, not what they had on at the end.
+         */
+        String bestKit(String who, Iterable<Fight> fights) {
+            Map<String, Long> sum = new HashMap<>();
+            for (Fight f : fights) {
+                Map<String, Long> k = f.kitDamage.get(who);
+                if (k != null) for (Map.Entry<String, Long> e : k.entrySet()) sum.merge(e.getKey(), e.getValue(), Long::sum);
+            }
+            String best = null;
+            long most = 0;
+            for (Map.Entry<String, Long> e : sum.entrySet()) {
+                if (e.getValue() > most) {
+                    most = e.getValue();
+                    best = e.getKey();
+                }
+            }
+            return best;
+        }
         /**
          * Who used a Wine Cellar Incantation or an Oryx rune here ("Inc", "Shield", "Sword", "Helm" -> player), and
          * the ones that opened this place from the run before (the Chamber's inc for the Wine Cellar, the Cellar's runes
@@ -317,11 +370,16 @@ public class DpsTracker {
             if (!any && kind == Kind.OTHER && f.maxHp < BOSS_HP) return null;
             Map<String, Long> by = f.byName();
             Map<String, long[]> guard = f.guardedByName();
-            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs, f.killed));
+            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs, f.killed, java.util.Collections.singletonList(f)));
             b.enemyType = f.enemyType;
             b.map = mapName == null ? "" : mapName;
             b.kind = kind;
             b.hasGuard = !guard.isEmpty();
+            for (Row r : b.rows) {
+                // your own hits come from your shots (the server doesn't send damage packets for them)
+                long n = r.you ? Math.max(f.myHits, f.hitCount.getOrDefault(YOU, 0L)) : f.hitCount.getOrDefault(r.name, 0L);
+                if (n > 0) r.hits = Math.max(n, r.guardHits);
+            }
             long[] tk = takenBetween(f.firstHitMs, f.lastHitMs);
             b.takenDmg = tk[0];
             b.takenHits = tk[1];
@@ -368,7 +426,7 @@ public class DpsTracker {
             }
             if (allTotal > 0) {
                 double secs = Math.max(1, (last - first) / 1000.0);
-                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, Long.MIN_VALUE, Long.MAX_VALUE, false));
+                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, Long.MIN_VALUE, Long.MAX_VALUE, false, fights));
                 whole.kind = Kind.WHOLE_RUN;
                 whole.hasGuard = !allGuard.isEmpty();
                 long[] tk = takenBetween(Long.MIN_VALUE, Long.MAX_VALUE);
@@ -379,7 +437,7 @@ public class DpsTracker {
             return out;
         }
 
-        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, long from, long to, boolean killed) {
+        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, long from, long to, boolean killed, Iterable<Fight> in) {
             List<Row> rows = new ArrayList<>();
             for (Map.Entry<String, Long> e : byName.entrySet()) {
                 if (e.getValue() <= 0) continue;
@@ -404,9 +462,11 @@ public class DpsTracker {
                         r.tex1 = dy[0];
                         r.tex2 = dy[1];
                     }
-                    int[] gr = gear.get(e.getKey());
+                    // 2.34.80: the gear they did the most damage in here; what they had on last if that's not known
+                    String kit = bestKit(e.getKey(), in);
+                    int[] gr = kit != null ? kitGear.get(kit) : gear.get(e.getKey());
                     if (gr != null) r.gear = gr.clone();
-                    String[] gdat = gearData.get(e.getKey());
+                    String[] gdat = kit != null ? kitData.get(kit) : gearData.get(e.getKey());
                     if (gdat != null) r.gearData = gdat.clone();
                     long[] gn = gone.get(e.getKey());
                     // during the fight. After a kill everyone heads for the portal or nexus, so leaving then isn't
@@ -441,7 +501,6 @@ public class DpsTracker {
 
     // ---- working out your own damage (like RealmShark)
     private static final int ATTACK_STAT = 20, DEFENSE_STAT = 21, CONDITION_STAT = 29, NEW_CON_STAT = 96, EXALT_DMG_STAT = 113;
-    private static final int WEAK = 0x4, DAMAGING = 0x40000;
     /** The game's damage dice, seeded per map. */
     static final class Rng {
         private long seed;
@@ -465,6 +524,8 @@ public class DpsTracker {
 
     private Rng rng;
     private int myAttack = -1, myCond = 0, myExalt = 0;
+    private float myMasteryMultiplier = 1.0f;
+    private EnchantXml.Bonus myWeaponEnchantBonus = new EnchantXml.Bonus();
     /** Enemy id -> {defense, condition, new condition}. */
     private final Map<Integer, int[]> enemyDef = new HashMap<>();
     /** Your shots by bullet id -> {damage before defense, armor piercing}. */
@@ -725,6 +786,13 @@ public class DpsTracker {
     private static final packets.data.enums.StatType[] GEAR = {packets.data.enums.StatType.INVENTORY_0_STAT,
             packets.data.enums.StatType.INVENTORY_1_STAT, packets.data.enums.StatType.INVENTORY_2_STAT, packets.data.enums.StatType.INVENTORY_3_STAT};
 
+    /** 2.34.80: damage this player did, filed under what they have on right now. */
+    private void creditKit(Fight f, String who, long dmg) {
+        if (current == null || dmg <= 0) return;
+        String kit = current.kitNow(who);
+        if (kit != null) f.kitDamage.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(kit, dmg, Long::sum);
+    }
+
     /** Notes what a player has equipped, for the leaderboards. */
     private void readGear(int id, StatData[] stats) {
         if (current == null || stats == null) return;
@@ -914,6 +982,7 @@ public class DpsTracker {
         else if (playerNames.containsKey(attacker)) who = playerNames.get(attacker);
         else return; // damage from something that isn't a player (or a pet/minion of one we know): not on the board
         f.add(who, p.damageAmount, now);
+        creditKit(f, who, p.damageAmount);
         if (guarded(p.targetId)) {
             long[] g = f.guarded.computeIfAbsent(who, k -> new long[2]);
             g[0]++;
@@ -935,9 +1004,11 @@ public class DpsTracker {
             int dmg = damageWithDefense(shot[0], shot[1] != 0, d[0], d[1], d[2]);
             f.myCalc += dmg;
             f.myCalcHits++;
+            creditKit(f, YOU, dmg);
             if (guard) f.myGuardCalc += dmg;
             notifyListener();
         }
+        else creditKit(f, YOU, 1);   // a shot that couldn't be worked out still says what you hit with
         f.touch(clock.getAsLong());
         if (p.kill) f.killed = true;
     }
@@ -961,6 +1032,16 @@ public class DpsTracker {
         }
     }
 
+    /** Updates the current character's Exaltation Mastery multiplier (neutral when unknown). */
+    synchronized void masteryMultiplier(float multiplier) {
+        myMasteryMultiplier = Float.isFinite(multiplier) && multiplier >= 1.0f ? multiplier : 1.0f;
+    }
+
+    /** Updates the current weapon's enchantment effects; unknown item data stays neutral. */
+    synchronized void weaponEnchantData(String itemData) {
+        myWeaponEnchantBonus = EnchantXml.of(itemData);
+    }
+
     /** One of your weapon's shots: roll its damage the way the game does. */
     synchronized void onPlayerShoot(Packet packet) {
         packets.outgoing.PlayerShootPacket p = (packets.outgoing.PlayerShootPacket) packet;
@@ -977,7 +1058,15 @@ public class DpsTracker {
             return; // weapon not in the game files: fall back to health loss
         }
         if (min < 0 || max < 0) return;
-        int dmg = min != max ? (int) (min + (rng.next() % (max - min))) : min;
+        // Mastery scales the weapon's damage range before the seeded roll. Keep the RNG
+        // step decision tied to the original range so later shots stay in sync.
+        float enchantMin = myWeaponEnchantBonus.min(proj);
+        float enchantMax = myWeaponEnchantBonus.max(proj);
+        int scaledMin = EnchantXml.scaleShotDamage(min, enchantMin, myMasteryMultiplier);
+        int scaledMax = EnchantXml.scaleShotDamage(max, enchantMax, myMasteryMultiplier);
+        int dmg = min != max && scaledMax > scaledMin
+                ? (int) (scaledMin + (rng.next() % (scaledMax - scaledMin))) : scaledMin;
+        if (min != max && scaledMax <= scaledMin) rng.next();
         if (isMainWeapon(slot)) dmg = (int) (dmg * attackMultiplier());
         shots.put(p.bulletId & 0xFFFF, new int[]{dmg, ap ? 1 : 0});
     }
@@ -1000,24 +1089,15 @@ public class DpsTracker {
 
     /** (Attack + 25) x 0.02, x1.25 when Damaging, x0.5 when Weak, times the exaltation damage bonus. */
     private float attackMultiplier() {
-        if ((myCond & WEAK) != 0) return 0.5f;
-        float m = (Math.max(0, myAttack) + 25) * 0.02f;
-        if ((myCond & DAMAGING) != 0) m *= 1.25f;
-        if (myExalt > 0) m *= myExalt / 1000f;
-        return m;
+        // Packet stat 113 is the full per-mille multiplier (1000 = neutral).
+        // The shared formula accepts a bonus over 1000 (0 = neutral).
+        int exaltBonus = myExalt > 0 ? myExalt - 1000 : 0;
+        return DpsDamage.attackMultiplier(myAttack, exaltBonus, myCond);
     }
 
     /** The game's defence rule: at least 10% of the damage gets through. */
     static int damageWithDefense(int damage, boolean armorPiercing, int defence, int cond, int cond2) {
-        if (damage == 0) return 0;
-        if (armorPiercing || (cond & 0x4000000) != 0) defence = 0;          // armor broken
-        else if ((cond & 0x2000000) != 0) defence = (int) (defence * 1.5);  // armored
-        if ((cond2 & 0x20000) != 0) defence -= 20;                          // exposed
-        int dmg = Math.max((damage * 2) / 20, damage - defence);
-        if ((cond & 0x1000000) != 0) dmg = 0;                               // invulnerable
-        if ((cond2 & 0x8) != 0) dmg = (int) (dmg * 0.9);
-        if ((cond2 & 0x40) != 0) dmg = (int) (dmg * 1.25);                 // cursed
-        return dmg;
+        return DpsDamage.damageWithDefense(damage, armorPiercing, defence, cond, cond2);
     }
 
     private void readMyStats(StatData[] stats) {

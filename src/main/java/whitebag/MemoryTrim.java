@@ -13,14 +13,14 @@ final class MemoryTrim {
     }
 
     /** Hand memory back when Java holds this much more than is in use. */
-    static final long SPARE_BYTES = 150L << 20;
+    static final long SPARE_BYTES = 64L << 20;
 
     static void start() {
         try {
             com.sun.management.HotSpotDiagnosticMXBean hs =
                     ManagementFactory.getPlatformMXBean(com.sun.management.HotSpotDiagnosticMXBean.class);
             hs.setVMOption("MinHeapFreeRatio", "10"); // the lower one first: the higher can't go below it
-            hs.setVMOption("MaxHeapFreeRatio", "25");
+            hs.setVMOption("MaxHeapFreeRatio", "20"); // same as Jvm.FLAGS
         } catch (Throwable ignored) {
             // not every Java has these: the minute check still helps where it can
         }
@@ -31,6 +31,7 @@ final class MemoryTrim {
                 } catch (InterruptedException e) {
                     return;
                 }
+                FightLog.forgetIfIdle(System.currentTimeMillis()); // old DPS boards, if the history page is closed
                 trimIfWasteful();
                 writeReport();
             }
@@ -63,6 +64,16 @@ final class MemoryTrim {
             for (java.lang.management.MemoryPoolMXBean p : ManagementFactory.getMemoryPoolMXBeans())
                 sb.append("  ").append(p.getName()).append(": ").append(p.getUsage().getUsed() / mb).append(" MB in use, ")
                         .append(p.getUsage().getCommitted() / mb).append(" MB held\n");
+            sb.append("started with: ").append(String.join(" ", ManagementFactory.getRuntimeMXBean().getInputArguments())).append('\n');
+            try {   // what the memory in use is made of (the 20 biggest kinds of thing)
+                Object h = ManagementFactory.getPlatformMBeanServer().invoke(
+                        new javax.management.ObjectName("com.sun.management:type=DiagnosticCommand"), "gcClassHistogram",
+                        new Object[]{new String[0]}, new String[]{String[].class.getName()});
+                String[] lines = String.valueOf(h).split("\n");
+                sb.append("biggest in use:\n");
+                for (int i = 0; i < Math.min(lines.length, 24); i++) sb.append("  ").append(lines[i]).append('\n');
+            } catch (Throwable ignored) {
+            }
             java.nio.file.Files.write(java.nio.file.Paths.get("memory-report.txt"), sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         } catch (Throwable ignored) {
         }
@@ -82,6 +93,10 @@ final class MemoryTrim {
             Runtime r = Runtime.getRuntime();
             live = r.totalMemory() - r.freeMemory();
         }
-        if (Runtime.getRuntime().totalMemory() - live > SPARE_BYTES) System.gc();
+        // a few passes when needed: without ShrinkHeapInSteps off (an old shortcut) each one only gives back a share
+        for (int i = 0; i < 4 && Runtime.getRuntime().totalMemory() - live > SPARE_BYTES; i++) {
+            System.gc();
+            live = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+        }
     }
 }

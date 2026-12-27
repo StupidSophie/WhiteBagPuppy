@@ -68,7 +68,7 @@ final class Cute {
     }
 
     /** Outfit (modern and round) for the Glass look: {medium, semibold, bold}, or null. */
-    private static final Font[] OUTFIT = Theme.GLASS ? loadOutfit() : null;
+    private static final Font[] OUTFIT = Theme.GLASS || Theme.SLEEK ? loadOutfit() : null;
 
     private static Font[] loadOutfit() {
         String[] files = {"Outfit-Medium.ttf", "Outfit-SemiBold.ttf", "Outfit-Bold.ttf"};
@@ -565,7 +565,7 @@ final class Cute {
             // the version, small, after the name
             g.setFont(font(Font.BOLD, 12));
             g.setColor(Theme.c(0x8A7F99));
-            g.drawString("v" + UpdateCheck.VERSION, tx + Pixel.textWidth(AppName.get().toLowerCase(java.util.Locale.ROOT), 4) + 10, getHeight() - 88 + Pixel.capHeight(4));
+            g.drawString(UpdateCheck.name(), tx + Pixel.textWidth(AppName.get().toLowerCase(java.util.Locale.ROOT), 4) + 10, getHeight() - 88 + Pixel.capHeight(4));
             g.setColor(Theme.BLACK); // black so it stands out over the background picture
             g.setFont(font(Font.PLAIN, 14));
             g.drawString(watching ? (isSad() ? "Still looking for a white bag..." : "Watching for white bags.")

@@ -531,7 +531,7 @@ final class Badges {
                 case BLUE: s.blues++; break;
                 case CYAN: s.cyans++; break;
                 case WHITE:
-                    if (!e.map.isEmpty()) whiteMaps.add(e.map);
+                    if (RunLog.isDungeon(e.map)) whiteMaps.add(EasyBadges.key(e.map));   // 2.34.80: dungeons only, not the realm or the vault
                     if (d.getMonthValue() == 10) s.spookyWhites++;
                     if (d.getMonthValue() == 12) s.festiveWhites++;
                     if (d.getMonthValue() == 2) s.valentineWhites++;
@@ -593,7 +593,11 @@ final class Badges {
             if (d.getMonthValue() == 1 && d.getDayOfMonth() == 1) s.newYear = 1;
             prev = d;
         }
-        for (History.Play p : History.play()) if (mine.test(p.account)) s.longestSessionHours = Math.max(s.longestSessionHours, (p.end - p.start) / 3600);
+        // 2.34.80: play is saved in pieces (every 10 minutes, and on each character change), so a sitting is the
+        // pieces joined up; before, the longest piece was used, and that's never more than 10 minutes
+        List<History.Play> myPlay = new ArrayList<>();
+        for (History.Play p : History.play()) if (mine.test(p.account)) myPlay.add(p);
+        s.longestSessionHours = History.longestSitting(myPlay) / 3600;
 
         // fights
         java.util.Set<String> bosses = new java.util.HashSet<>();

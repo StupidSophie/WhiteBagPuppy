@@ -146,6 +146,42 @@ public class RealmCharacterStats {
     public int[] dungeonStats;
     public String pcStats;
     private boolean completeSnapshot;
+    /** 2.34.74: for the debug file: bytes left over and the stats the game sent that the pup doesn't know. */
+    public int leftoverBytes;
+    public final java.util.List<Integer> unknownIds = new java.util.ArrayList<>();
+
+    /**
+     * 2.34.74: the game adds new stats at the end of the list it writes (like Primordial Cavern). When this character
+     * has some the pup doesn't know yet, their values are left over after everything the pup read, and everything
+     * before them still lined up. Before, any leftover threw all of the game's counts away, so Fame Bonuses only had
+     * what the pup saw itself. Trusted when the leftovers fit those new stats (one to five bytes each) and the
+     * dungeon counts look sane.
+     */
+    private boolean newStatsAtTheEnd(BufferReader reader, boolean[] bits) {
+        int unknown = 0;
+        java.util.Set<Integer> known = knownIds();
+        for (int i = 0; i < bits.length; i++) if (bits[i] && !known.contains(i)) unknown++;
+        int left = reader.getRemainingBytes();
+        if (unknown == 0 || left < unknown || left > unknown * 5) return false;
+        updateStats();
+        for (int c : dungeonStats) if (c < 0 || c > 50_000) return false;
+        return true;
+    }
+
+    /**
+     * 2.34.67 (from RealmHound): stats the game stores after Infernal Abyss, in the exact order it writes them: the
+     * Neo wormholes, the legacy block in rising order (but Legacy Lair of Shaitan and Legacy The Shatters were added
+     * later and come after it), then Primordial Cavern, which uses an older free slot. Without these, any character
+     * with one of them left data unread and the pup threw all of the game's counts away.
+     */
+    public static final int[] LATE_ORDER = {155, 156, 157, 158, 136, 144, 145, 146, 147, 148, 149, 150, 151, 159, 137, 138, 139};
+    /** Values for LATE_ORDER, by stat id. */
+    private final java.util.Map<Integer, Integer> late = new java.util.HashMap<>();
+    /**
+     * The flags saying which stats are there were 16 bytes until a 2026 game update made them 32. Old strings (dead
+     * characters) still use 16, so both are tried and the one that reads cleanly wins.
+     */
+    static final int FLAG_BYTES = 32, OLD_FLAG_BYTES = 16;
 
     public int[] completionCounts() { return completeSnapshot ? dungeonStats.clone() : null; }
 
@@ -166,7 +202,8 @@ public class RealmCharacterStats {
         int flag = reader.readInt();
         if (flag != 0) {
             try {
-                boolean[] bitArray = parseBits(reader);
+                int flagBytes = flagBytes(data);
+                boolean[] bitArray = parseBits(reader, flagBytes);
                 if (debugMessage) {
                     for (int i = 0; i < bitArray.length; i++) {
                         if (CharacterStatistics.PC_NAME.get(i) == null && bitArray[i]) {
@@ -175,7 +212,9 @@ public class RealmCharacterStats {
                     }
                 }
                 parseStats(reader, bitArray);
-                completeSnapshot = reader.isBufferFullyParsed();
+                completeSnapshot = reader.isBufferFullyParsed() || newStatsAtTheEnd(reader, bitArray);
+                leftoverBytes = reader.getRemainingBytes();
+                for (int i = 0; i < bitArray.length; i++) if (bitArray[i] && !knownIds().contains(i)) unknownIds.add(i);
             } catch (Exception e) {
                 System.out.println(pcStats);
             }
@@ -299,8 +338,8 @@ public class RealmCharacterStats {
                 santas_workshop,
                 secluded_thicket,
                 snake_pit,
+                spider_den,             // 2.34.74: these two were the wrong way round, so each showed the other's count
                 spectral_penitentiary,
-                spider_den,
                 sprite_world,
                 sulfurous_wetlands,
                 the_crawling_depths,
@@ -321,11 +360,59 @@ public class RealmCharacterStats {
                 wine_cellar,
                 woodland_labyrinth,
         };
+        // the late stats come last in the dungeon list too (they're last in CharacterStatistics)
+        java.util.List<Integer> lateIds = new java.util.ArrayList<>();
+        for (int id : LATE_ORDER) lateIds.add(id);
+        int[] more = new int[0];
+        for (CharacterStatistics c : CharacterStatistics.values()) {
+            if (c.getSpriteId() == -1 || !lateIds.contains(c.getPcStatId())) continue;
+            more = java.util.Arrays.copyOf(more, more.length + 1);
+            more[more.length - 1] = late(c.getPcStatId());
+        }
+        int base = dungeonStats.length;
+        dungeonStats = java.util.Arrays.copyOf(dungeonStats, base + more.length);
+        System.arraycopy(more, 0, dungeonStats, base, more.length);
     }
 
-    private boolean[] parseBits(BufferReader reader) {
-        boolean[] bitArray = new boolean[16 * 8];
-        for (int i = 0; i < 16; i++) {
+    /**
+     * 16 or 32 flag bytes: whichever reads to the very end of the data (fewest bytes left over, then fewest flags the
+     * pup doesn't know). Ties go to 32, the current size.
+     */
+    static int flagBytes(byte[] data) {
+        long now = score(data, FLAG_BYTES), old = score(data, OLD_FLAG_BYTES);
+        return old < now ? OLD_FLAG_BYTES : FLAG_BYTES;
+    }
+
+    /** Bytes left over (times 1000) plus unknown flags, or huge if the data ran out. */
+    private static long score(byte[] data, int flagBytes) {
+        if (data.length < 4 + flagBytes) return Long.MAX_VALUE;
+        try {
+            BufferReader r = new BufferReader(ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN));
+            r.readInt();
+            RealmCharacterStats t = new RealmCharacterStats();
+            boolean[] bits = t.parseBits(r, flagBytes);
+            t.parseStats(r, bits);
+            long unknown = 0;
+            java.util.Set<Integer> known = knownIds();
+            for (int i = 0; i < bits.length; i++) if (bits[i] && !known.contains(i)) unknown++;
+            return r.getRemainingBytes() * 1000L + unknown;
+        } catch (Exception e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    private static java.util.Set<Integer> knownIds;
+
+    private static synchronized java.util.Set<Integer> knownIds() {
+        if (knownIds != null) return knownIds;
+        java.util.Set<Integer> s = new java.util.HashSet<>();
+        for (CharacterStatistics c : CharacterStatistics.values()) if (c.getPcStatId() >= 0) s.add(c.getPcStatId());
+        return knownIds = s;
+    }
+
+    private boolean[] parseBits(BufferReader reader, int flagBytes) {
+        boolean[] bitArray = new boolean[flagBytes * 8];
+        for (int i = 0; i < flagBytes; i++) {
             int j = i * 8;
             byte b = reader.readByte();
             bitArray[j] = (b & 0x1) > 0;
@@ -710,6 +797,13 @@ public class RealmCharacterStats {
         if (readStat(bitArray, CharacterStatistics.INFERNAL_ABYSS_OF_DEMONS.getPcStatId())) {
             infernal_abyss_of_demons = reader.readCompressedInt();
         }
+        late.clear();
+        for (int id : LATE_ORDER) if (readStat(bitArray, id)) late.put(id, reader.readCompressedInt());
+    }
+
+    /** A stat read after Infernal Abyss (see LATE_ORDER), or 0. */
+    public int late(int pcStatId) {
+        return late.getOrDefault(pcStatId, 0);
     }
 
     public int getDungeonInfoByName(String dungeonName) {
@@ -719,7 +813,7 @@ public class RealmCharacterStats {
     }
 
     private static boolean readStat(boolean[] bitArray, int id) {
-        if (id == -1) return false;
+        if (id < 0 || id >= bitArray.length) return false;
         return bitArray[id];
     }
 

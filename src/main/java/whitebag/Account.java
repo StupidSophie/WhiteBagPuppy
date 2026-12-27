@@ -23,6 +23,10 @@ final class Account {
 
         void log(String text);
 
+        /** 2.34.66: a brown, pink or purple bag (not posted or logged): enchant alerts still look inside. */
+        default void quietBag(Account a, BagDrop drop) {
+        }
+
         /** Something about the account list changed (a new account, or a new name). */
         void accountsChanged();
 
@@ -50,6 +54,17 @@ final class Account {
 
         /** A guildmate died near you (a gravestone appeared where they stood). */
         default void guildDeath(Account a, PlayersTracker.Gone g, String map) {
+        }
+
+        /** 2.34.63: you loaded into a map (for the dungeon callout). */
+        /**
+         * 2.34.80: you're in a map you just loaded: called once per load, a moment after its first tick (entered comes
+         * mid-load, and again for the same dungeon after /server).
+         */
+        default void loadedIn(Account a, String map) {
+        }
+
+        default void entered(Account a, String map, String server, DungeonMods.Here mods) {
         }
 
         default void closeCall(Account a, CloseCalls.Call c) {
@@ -83,6 +98,15 @@ final class Account {
         /** A bag with a shiny item in it (any bag colour). */
         default void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
         }
+
+        /** A character equipped a shiny item; this carries equipment only, never chat or inventory. */
+        default void shinyEquipped(Account a, String player, int charId, String characterClass,
+                                   int itemId, int slot, int rarity, long at) {
+        }
+
+        /** A guildmate in view is wearing a shiny item (Biscuit posts it if it's new to their shiny collection). */
+        default void guildShinySeen(Account a, String player, String characterClass, int itemId, int slot, int rarity, long at) {
+        }
     }
 
     final int index;
@@ -94,6 +118,15 @@ final class Account {
     final int[] unread = new int[16];
 
     final BagTracker bags;
+    /** 2.34.67: the dungeon where a boss's Mark last dropped for you this run (null if none). */
+    private volatile String markMap;
+
+    /** True if a Mark dropped in the dungeon this run was in. */
+    static boolean markOnRun(String markMap, String runMap) {
+        if (markMap == null || runMap == null) return false;
+        String a = FameDungeons.dungeonOf(markMap), b = FameDungeons.dungeonOf(runMap);
+        return a != null && a.equals(b);
+    }
     final ChatLog chat;
     final DpsTracker dps;
     final MeTracker me;
@@ -106,10 +139,22 @@ final class Account {
     CharactersPage charactersPage;
     LootHistoryPage lootHistoryPage;
     ShinyPage shinyPage;
+    TotalLootPage totalPage;
     ContestPage contestPage;
     DpsCalcPage dpsCalcPage;
     private String visitMap;
     private long visitStart;
+    /** Last equipped-item snapshot used to report only actual shiny slot changes; first snapshot is silent. */
+    private int shinyGearCharId = -1;
+    private int[] shinyGearSnapshot;
+    /** "character:item" shinies already reported this session: swapping gear back and forth, or the game briefly
+     *  sending a slot as empty, never reports the same shiny on the same character twice (2.34.76). */
+    private final java.util.Set<String> shinyReported = new java.util.HashSet<>();
+    /** Guildmates' shinies already sent this session, as "name:item" (Biscuit also posts each only once). */
+    private final java.util.Set<String> guildShinySent = new java.util.HashSet<>();
+    private long guildShinyAt;
+    /** What kind of area you're in (for the /server reply): the Nexus, a realm, or else a dungeon, vault and so on. */
+    private volatile boolean areaNexus, areaRealm;
     /** What's killed this account's characters (lower-case name -> times), and who's been warned about on this map. */
     private volatile java.util.Map<String, Integer> killers, nearly;
     final CloseCalls closeCalls;
@@ -138,6 +183,10 @@ final class Account {
     volatile DungeonMods.Here mods;
     /** When the game last ticked (ms), 0 if never. */
     volatile long lastTick;
+    /** 2.34.80: the map you just loaded, until its first tick says you're in (then the dungeon sound plays). */
+    private volatile String pendingLoad;
+    /** How long after that first tick, for the loading screen to clear. */
+    static final int LOADED_DELAY_MS = 600;
 
 
     LogTabs.BagLogPanel bagLog;
@@ -208,7 +257,32 @@ final class Account {
                 if (dungeonPage != null) dungeonPage.changed();
             }
         };
+        // 2.34.66: brown, pink and purple bags: not posted or logged, just looked inside
+        bags.onQuietBag = d -> {
+            boolean divine = false;
+            java.util.List<String> shinies = new java.util.ArrayList<>();
+            for (ItemInfo it : d.items()) {
+                if (it.enchant == Enchant.DIVINE) divine = true;
+                if (LootBook.isShiny(it.id)) shinies.add(it.name);
+            }
+            if (divine) host.divine(this, d);
+            if (!shinies.isEmpty()) host.shiny(this, d, shinies);
+            host.quietBag(this, d);
+            if (!d.unreadable.isEmpty()) host.log("*tilts head* couldn't read the rarity of " + d.unreadable
+                    + ", so a Divine sound might not play for it. Tick Save debug files and send Sophie enchant-debug.txt if this keeps happening.");
+        };
         bags.onAnyBag = d -> {
+            // 2.34.67: a dungeon boss's Mark in your bag proves the boss died (from RealmHound #21/#97)
+            try {
+                for (ItemInfo it : d.items()) {
+                    if (it.name != null && it.name.startsWith("Mark of ") && !bags.droppedRecently(it.id)
+                            && FameDungeons.dungeonOf(d.mapName) != null) {
+                        markMap = d.mapName;
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
             // anything you'd never looted before? (checked before this bag is logged)
             try {
                 java.util.List<LootStats.Entry> mineBefore = new java.util.ArrayList<>();
@@ -233,10 +307,13 @@ final class Account {
                 if (LootBook.isShiny(it.id)) shinies.add(it.name);
             }
             if (divine) host.divine(this, d);
+            if (!d.unreadable.isEmpty()) host.log("*tilts head* couldn't read the rarity of " + d.unreadable
+                    + ", so a Divine sound might not play for it. Tick Save debug files and send Sophie enchant-debug.txt if this keeps happening.");
             if (!shinies.isEmpty()) host.shiny(this, d, shinies);
             host.contestBag(this, d); // the contest goes by character number, not by which account the pup thinks this is
             if (lootPage != null) lootPage.changed();
             if (lootHistoryPage != null) lootHistoryPage.changed();
+            if (totalPage != null) totalPage.changed();
             if (shinyPage != null && !shinies.isEmpty()) shinyPage.changed();
             if (bookPage != null) bookPage.changed();
             if (dungeonPage != null) dungeonPage.changed();
@@ -258,7 +335,30 @@ final class Account {
         chests.register(bus);
         // each visit to a dungeon is a run, for drop rates
         // the game ticks several times a second while you're in: how the Discord status knows you're playing
-        bus.register(packets.PacketType.NEWTICK, p -> lastTick = System.currentTimeMillis());
+        bus.register(packets.PacketType.NEWTICK, p -> {
+            lastTick = System.currentTimeMillis();
+            String loaded = pendingLoad;
+            if (loaded != null) {
+                // the first tick in a new map: you're in. A moment more for the loading screen to fade out.
+                pendingLoad = null;
+                javax.swing.Timer t = new javax.swing.Timer(LOADED_DELAY_MS, e -> {
+                    try {
+                        host.loadedIn(this, loaded);
+                    } catch (Throwable ignored) {
+                    }
+                });
+                t.setRepeats(false);
+                t.start();
+            }
+            if (lastTick - guildShinyAt >= 3000) {   // guildmates' shiny gear, a few times a minute
+                guildShinyAt = lastTick;
+                try {
+                    lookForGuildShinies(lastTick);
+                } catch (Exception e) {
+                    // never let this get in the way of the rest
+                }
+            }
+        });
         // a guildmate's death notice (the gravestone message at the top left), from anywhere
         bus.register(packets.PacketType.NOTIFICATION, p -> {
             DeathNotice n = DeathNotice.of((packets.incoming.NotificationPacket) p);
@@ -267,6 +367,28 @@ final class Account {
             if (n == null && bad != null) {
                 DeathNotice.unreadable = null;
                 host.log(prefix() + "a guild death message came that I couldn't read (it's in death-notices-debug.txt)");
+            }
+        });
+        // 2.34.79: the game's reply when you type /server ("USWest4 Nexus") says your server for sure
+        bus.register(packets.PacketType.TEXT, p -> {
+            packets.incoming.TextPacket t = (packets.incoming.TextPacket) p;
+            String said = ServerNames.serverReply(t.name, t.objectId, t.recipient, t.text);
+            if (said == null) return;
+            String ip = serverIp;
+            boolean dungeon = !areaNexus && !areaRealm && visitMap != null;
+            ServerNames.told(ip, said, areaNexus, dungeon);
+            if (said.equals(server)) {
+                host.log(prefix() + "*nods* yep, you're on " + said + ".");
+                return;
+            }
+            server = said;
+            host.log(prefix() + "*sniffs the air* you're on " + said + " (the game says so).");
+            if (dungeon && visitMap != null) {   // the call for this dungeon, with the right server
+                try {
+                    host.entered(this, visitMap, server, mods);
+                } catch (Throwable e) {
+                    host.log(prefix() + "*whimper* the dungeon callout tripped: " + e);
+                }
             }
         });
         bus.register(packets.PacketType.MAPINFO, p -> {
@@ -281,7 +403,16 @@ final class Account {
             String ip = serverIp;
             boolean recent = now - lastMapAt < 10 * 60_000L;
             String was = server;
-            server = ServerNames.arrived(ip, lastMapIp, was, recent, "Nexus".equalsIgnoreCase(m.name), m.realmName);
+            // 2.34.79: the game calls it "{s.nexus}", so the plain name never matched and the Nexus was never recognised
+            String areaName = BagTracker.cleanName(m.name, m.displayName);
+            boolean nexusHere = "Nexus".equalsIgnoreCase(areaName);
+            // 2.34.79: only the realm itself is a realm. The game gives the Nexus and dungeons a "realm name" too, which
+            // made them look like realms (so dungeons were never learned, and /server never re-copied the call)
+            boolean realmHere = "Realm of the Mad God".equalsIgnoreCase(areaName);
+            server = ServerNames.arrived(ip, lastMapIp, was, recent, nexusHere, realmHere ? m.realmName : null);
+            areaNexus = nexusHere;
+            areaRealm = realmHere;
+            ServerNames.debugLine(BagTracker.cleanName(m.name, m.displayName), ip, lastMapIp, was, server);
             lastMapIp = ip;
             lastMapAt = now;
             if (!server.isEmpty() && !server.equals(was)) host.log(prefix() + "*sniffs the air* you're on " + server + ".");
@@ -298,8 +429,16 @@ final class Account {
             } catch (Throwable e) {
                 mods = null;
             }
+            // 2.34.80: "loaded in" waits for the map's first tick (you're in the world), not this, which comes mid-load
+            pendingLoad = BagTracker.cleanName(m.name, m.displayName);
+            try {
+                host.entered(this, BagTracker.cleanName(m.name, m.displayName), server, mods);
+            } catch (Throwable e) {
+                host.log(prefix() + "*whimper* the dungeon callout tripped: " + e);
+            }
             if (lootPage != null) lootPage.changed();
             if (lootHistoryPage != null) lootHistoryPage.changed();
+            if (totalPage != null) totalPage.changed();
             if (bookPage != null) bookPage.changed();
             if (dungeonPage != null) dungeonPage.changed();
         });
@@ -402,6 +541,7 @@ final class Account {
                 d.gear = c.gear;
                 d.bags = c.bags;
                 d.stats = c.stats;
+                if (c.skin > 0 && c.skin != c.classType) d.skin = c.skin;
             }
             if (live != null && d.charId == me.charId()) {
                 if (d.classType < 0) d.classType = live.objectType;
@@ -410,6 +550,10 @@ final class Account {
                 if (lv > 0) d.level = lv;
                 if (fm >= 0) d.baseFame = fm;
                 d.seasonal = d.seasonal || Owned.seasonal(live);
+                int sk = live.i(packets.data.enums.StatType.SKIN_ID, -1);
+                if (sk > 0 && sk != live.objectType) d.skin = sk;
+                d.tex1 = live.i(packets.data.enums.StatType.TEX1_STAT, 0);
+                d.tex2 = live.i(packets.data.enums.StatType.TEX2_STAT, 0);
                 // equipment straight from the character, when the saved copy doesn't have it (a new character, say)
                 boolean noGear = d.gear == null || d.gear.length < 4;
                 if (!noGear) {
@@ -450,12 +594,17 @@ final class Account {
             // a dungeon's boss died on this character: tick it for the fame bonuses
             boolean bossDied = false;
             for (DpsTracker.Board b : boards) if (b.killed && b.kind == DpsTracker.Kind.BOSS) bossDied = true;
+            // 2.34.67: the pup missed the boss dying (lag, a nexus) but its Mark dropped for you here: that counts
+            String mark = markMap;
+            markMap = null;
+            boolean byMark = !bossDied && markOnRun(mark, run.mapName);
             int cid = me.charId();
-            if (bossDied && key != null && cid >= 0) {
+            if ((bossDied || byMark) && key != null && cid >= 0) {
                 MeTracker.Thing ch = me.character();
                 if (ch != null) FameDungeons.name(key, cid, AboutMe.objectName(ch.objectType, "Character"));
                 String first = FameDungeons.completed(key, cid, run.mapName);
-                if (first != null) host.log(prefix() + "*proud wag* first " + first + " on this character! (Me > Fame > Fame Bonuses)");
+                if (first != null) host.log(prefix() + "*proud wag* first " + first + " on this character!"
+                        + (byMark ? " (I missed the boss dying, but its Mark dropped for you.)" : "") + " (Me > Fame > Fame Bonuses)");
                 if (fameBonusPage != null) fameBonusPage.changed();
             }
             if (killsPage != null) killsPage.changed();
@@ -520,6 +669,7 @@ final class Account {
         treasuryPage = new TreasuryPage(vault, this::isMine);
         charactersPage = new CharactersPage(this::isMine);
         shinyPage = new ShinyPage(this::isMine);
+        totalPage = new TotalLootPage(this::isMine);
         if (host.contestCtl() != null) contestPage = new ContestPage(this, host.contestCtl());
         lootHistoryPage = new LootHistoryPage(this::isMine);
         dpsCalcPage = new DpsCalcPage(me, vault, this::isMine);
@@ -530,6 +680,7 @@ final class Account {
             if (key == null) return;
             boolean firstTime = FameDungeons.get(key, cid) == null || !FameDungeons.get(key, cid).fromGame();
             int n = FameDungeons.fromGame(key, cid, pcStats);
+            if (n == 0) noteUnreadStats(cid, pcStats);
             if (firstTime && n > 0) host.log(prefix() + "*sniff sniff* read this character's dungeon completions from the game: " + n + " dungeons so far (Me > Fame > Fame Bonuses).");
             if (fameBonusPage != null) fameBonusPage.changed();
         };
@@ -569,6 +720,32 @@ final class Account {
         if (puzzlePage != null) puzzlePage.changed();
         if (aboutPanel != null) aboutPanel.changed();
         if (questsPanel != null) questsPanel.changed();
+    }
+
+    private volatile boolean toldUnreadStats;
+
+    /**
+     * 2.34.74: the game's dungeon counts couldn't be read (a stats layout the pup doesn't know yet): say so once, and with
+     * Save debug files on, keep the raw stats (only numbers: completions, kills, shots) in character-stats-debug.txt.
+     */
+    private void noteUnreadStats(int cid, String pcStats) {
+        try {
+            tomato.realmshark.RealmCharacterStats s = new tomato.realmshark.RealmCharacterStats();
+            s.decode(pcStats);
+            if (s.completionCounts() != null) return; // read fine, this character just hasn't done a dungeon yet
+            if (!toldUnreadStats) {
+                toldUnreadStats = true;
+                host.log(prefix() + "*tilts head* couldn't read this character's dungeon counts from the game, so Fame Bonuses only has the runs I saw."
+                        + (DebugFiles.on ? " I saved character-stats-debug.txt: please send it to Sophie." : " Turn on Save debug files (Settings), load in again and send Sophie character-stats-debug.txt."));
+            }
+            if (DebugFiles.on) {
+                String line = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new java.util.Date()) + "  char " + cid
+                        + "  pup " + UpdateCheck.VERSION + "  leftover " + s.leftoverBytes + "  unknown " + s.unknownIds + "\n" + pcStats + "\n\n";
+                java.nio.file.Files.write(java.nio.file.Paths.get("character-stats-debug.txt"), line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** The game account being played on this tab right now. */
@@ -635,13 +812,93 @@ final class Account {
         return label.isEmpty() ? "" : "[" + label + "] ";
     }
 
+    /** The slots that now hold a shiny this character hasn't been reported wearing (and marks them reported). */
+    private static final packets.data.enums.StatType[] GEAR_SLOTS = {packets.data.enums.StatType.INVENTORY_0_STAT,
+            packets.data.enums.StatType.INVENTORY_1_STAT, packets.data.enums.StatType.INVENTORY_2_STAT, packets.data.enums.StatType.INVENTORY_3_STAT};
+
+    /** Guildmates in view (same guild as you, not you) wearing a shiny item not sent yet this session. */
+    private void lookForGuildShinies(long now) {
+        String guild = me.myGuild();
+        if (guild.isEmpty()) return;
+        String mine = me.myName();
+        for (PlayersTracker.Player p : players.players()) {
+            String n = p.name();
+            if (n.isEmpty() || n.equalsIgnoreCase(mine) || !guild.equals(p.thing.s(packets.data.enums.StatType.GUILD_NAME_STAT).trim())) continue;
+            for (Object[] hit : guildShinies(n, p.thing, guildShinySent, LootBook::isShiny)) {
+                host.guildShinySeen(this, n, AboutMe.objectName(p.thing.objectType, ""), (Integer) hit[0], (Integer) hit[1], (Integer) hit[2], now);
+            }
+        }
+    }
+
+    /** {item, slot, rarity} for each shiny this player wears that isn't in {@code sent} yet (and marks it sent). */
+    static java.util.List<Object[]> guildShinies(String name, MeTracker.Thing t, java.util.Set<String> sent, java.util.function.IntPredicate isShiny) {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        String[] data = t.s(packets.data.enums.StatType.UNIQUE_DATA_STRING).split(",", -1);
+        for (int slot = 0; slot < 4; slot++) {
+            int item = t.i(GEAR_SLOTS[slot], -1);
+            if (item <= 0 || !isShiny.test(item)) continue;
+            if (!sent.add(name.toLowerCase(java.util.Locale.ROOT) + ":" + item)) continue;
+            java.util.List<Integer> en = slot < data.length ? Enchant.slots(data[slot]) : null;
+            int rarity = en == null || en.size() < 1 || en.size() > 4 ? 0 : en.size();
+            out.add(new Object[]{item, slot, rarity});
+        }
+        return out;
+    }
+
+    static java.util.List<Integer> newShinySlots(int[] before, int[] gear, int cid, java.util.Set<String> reported,
+                                                 java.util.function.IntPredicate isShiny) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        for (int slot = 0; slot < gear.length; slot++) {
+            int item = gear[slot];
+            if (item <= 0 || (before != null && slot < before.length && item == before[slot]) || !isShiny.test(item)) continue;
+            if (reported.add(cid + ":" + item)) out.add(slot);
+        }
+        return out;
+    }
+
     private void meChanged() {
         if (aboutPanel != null) aboutPanel.changed();
         if (questsPanel != null) questsPanel.changed();
         MeTracker.Thing t = me.character();
+        if (t == null) {
+            dps.masteryMultiplier(1.0f);
+            dps.weaponEnchantData(null);
+            // CreateSuccess clears the live character; the next load, even of the same character, needs a fresh quiet baseline.
+            shinyGearCharId = -1;
+            shinyGearSnapshot = null;
+            return;
+        }
         if (t != null) {
+            dps.masteryMultiplier(DpsDamage.masteryMultiplier(me.exalts(t.objectType)));
+            String[] equippedData = me.equippedData();
+            dps.weaponEnchantData(equippedData == null ? null : equippedData[0]);
             String n = DpsTracker.cleanName(t.s(StatType.NAME_STAT));
             if (n != null && !n.isEmpty()) SwingUtilities.invokeLater(() -> setLabel(n));
+
+            int cid = me.charId();
+            int[] gear = me.equipped();
+            int[] rarity = me.equippedRarity();
+            if (gear != null && gear.length == 4) {
+                if (cid != shinyGearCharId || shinyGearSnapshot == null) {
+                    // Loading in or changing character establishes a quiet baseline.
+                    shinyGearCharId = cid;
+                    shinyGearSnapshot = gear.clone();
+                    for (int item : gear) if (item > 0 && LootBook.isShiny(item)) shinyReported.add(cid + ":" + item); // already wearing it
+                } else {
+                    int[] before = shinyGearSnapshot;
+                    shinyGearSnapshot = gear.clone();
+                    for (int slot : newShinySlots(before, gear, cid, shinyReported, LootBook::isShiny)) {
+                        int item = gear[slot];
+                        try {
+                            host.shinyEquipped(this, n, cid, AboutMe.objectName(t.objectType, ""),
+                                    item, slot, rarity == null || slot >= rarity.length ? 0 : rarity[slot],
+                                    System.currentTimeMillis());
+                        } catch (Exception e) {
+                            host.log(prefix() + "Couldn't report a shiny equipment change: " + e.getMessage());
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -11,6 +11,9 @@ final class Wardrobe {
     /** Hat -> the badge that unlocks it (none: always there). */
     static final Map<PixelPup.Hat, String> HATS = new EnumMap<>(PixelPup.Hat.class);
     static final Map<PixelPup.Outfit, String> OUTFITS = new EnumMap<>(PixelPup.Outfit.class);
+    /** Fur colours, and the colours for the collar and outfits -> the badge that unlocks them (none: always there). */
+    static final Map<PixelPup.Fur, String> FURS = new EnumMap<>(PixelPup.Fur.class);
+    static final Map<PixelPup.Colour, String> COLOURS = new EnumMap<>(PixelPup.Colour.class);
 
     static {
         HATS.put(PixelPup.Hat.NONE, null);
@@ -48,6 +51,36 @@ final class Wardrobe {
         OUTFITS.put(PixelPup.Outfit.SWEATER, "days60");
         OUTFITS.put(PixelPup.Outfit.ARMOR, "boss1000");
         OUTFITS.put(PixelPup.Outfit.RAINBOW_SCARF, "doublerainbow");
+        FURS.put(PixelPup.Fur.WHITE, null);
+        FURS.put(PixelPup.Fur.CREAM, null);
+        FURS.put(PixelPup.Fur.GREY, null);
+        FURS.put(PixelPup.Fur.CHOCOLATE, null);
+        FURS.put(PixelPup.Fur.GOLDEN, "gold25");        // Golden Retriever
+        FURS.put(PixelPup.Fur.GINGER, "orange100");     // Tangerine Dream
+        FURS.put(PixelPup.Fur.CHARCOAL, "midnight");    // Midnight Walkies
+        FURS.put(PixelPup.Fur.LAVENDER, "divine");      // Divine Intervention
+        FURS.put(PixelPup.Fur.PINK, "spoiled");         // Spoiled Rotten
+        FURS.put(PixelPup.Fur.MINT, "sniffer");         // Sniffer Dog
+        COLOURS.put(PixelPup.Colour.RED, null);
+        COLOURS.put(PixelPup.Colour.PINK, null);
+        COLOURS.put(PixelPup.Colour.BLUE, null);
+        COLOURS.put(PixelPup.Colour.BLACK, null);
+        COLOURS.put(PixelPup.Colour.WHITE, null);
+        COLOURS.put(PixelPup.Colour.TEAL, "cyan1");      // Cyan Sighting
+        COLOURS.put(PixelPup.Colour.GREEN, "egg10");     // Egg Hunt
+        COLOURS.put(PixelPup.Colour.YELLOW, "earlybird"); // Early Bird
+        COLOURS.put(PixelPup.Colour.ORANGE, "orange10"); // Orange You Glad
+        COLOURS.put(PixelPup.Colour.PURPLE, "legendary"); // Ooh, Shiny
+    }
+
+    static boolean has(PixelPup.Fur f) {
+        String b = FURS.get(f);
+        return b == null || Badges.anyUnlocked(b);
+    }
+
+    static boolean has(PixelPup.Colour c) {
+        String b = COLOURS.get(c);
+        return b == null || Badges.anyUnlocked(b);
     }
 
     static boolean has(PixelPup.Hat h) {
@@ -64,17 +97,22 @@ final class Wardrobe {
     static String unlockedBy(String badgeId) {
         for (Map.Entry<PixelPup.Hat, String> e : HATS.entrySet()) if (badgeId.equals(e.getValue())) return e.getKey().label;
         for (Map.Entry<PixelPup.Outfit, String> e : OUTFITS.entrySet()) if (badgeId.equals(e.getValue())) return e.getKey().label;
+        for (Map.Entry<PixelPup.Fur, String> e : FURS.entrySet()) if (badgeId.equals(e.getValue())) return e.getKey().label + " fur";
+        for (Map.Entry<PixelPup.Colour, String> e : COLOURS.entrySet())
+            if (badgeId.equals(e.getValue())) return e.getKey().label.toLowerCase(java.util.Locale.ROOT) + " for the collar and outfits";
         return null;
     }
 
     static int total() {
-        return HATS.size() + OUTFITS.size();
+        return HATS.size() + OUTFITS.size() + FURS.size() + COLOURS.size();
     }
 
     static int owned() {
         int n = 0;
         for (PixelPup.Hat h : HATS.keySet()) if (has(h)) n++;
         for (PixelPup.Outfit o : OUTFITS.keySet()) if (has(o)) n++;
+        for (PixelPup.Fur f : FURS.keySet()) if (has(f)) n++;
+        for (PixelPup.Colour c : COLOURS.keySet()) if (has(c)) n++;
         return n;
     }
 
@@ -95,6 +133,44 @@ final class Wardrobe {
         } catch (IllegalArgumentException e) {
             PixelPup.wornOutfit = PixelPup.Outfit.NONE;
         }
+        try {
+            PixelPup.wornFur = PixelPup.Fur.valueOf(settings.getProperty("pup.fur", "WHITE"));
+        } catch (IllegalArgumentException e) {
+            PixelPup.wornFur = PixelPup.Fur.WHITE;
+        }
+        PixelPup.collarColour = colour(settings.getProperty("pup.collar"));
+        PixelPup.outfitColours.clear();
+        for (PixelPup.Outfit o : PixelPup.Outfit.values()) {
+            PixelPup.Colour c = colour(settings.getProperty("pup.colour." + o.name()));
+            if (c != null) PixelPup.outfitColours.put(o, c);
+        }
+    }
+
+    private static PixelPup.Colour colour(String s) {
+        if (s == null || s.isEmpty()) return null;
+        try {
+            return PixelPup.Colour.valueOf(s);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    static void wear(PixelPup.Fur f) {
+        PixelPup.wornFur = f == null ? PixelPup.Fur.WHITE : f;
+        save.accept("pup.fur", PixelPup.wornFur.name());
+    }
+
+    /** The collar's colour (null: the usual pink). */
+    static void collar(PixelPup.Colour c) {
+        PixelPup.collarColour = c;
+        save.accept("pup.collar", c == null ? "" : c.name());
+    }
+
+    /** An outfit's colour (null: its usual one); each outfit keeps its own. */
+    static void colour(PixelPup.Outfit o, PixelPup.Colour c) {
+        if (c == null) PixelPup.outfitColours.remove(o);
+        else PixelPup.outfitColours.put(o, c);
+        save.accept("pup.colour." + o.name(), c == null ? "" : c.name());
     }
 
     static void wear(PixelPup.Hat h) {

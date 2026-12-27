@@ -213,7 +213,7 @@ final class HolidayPage extends MoreTabs.Page {
             if (icon != null) {
                 Composite old = g.getComposite();
                 if (!got) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
-                g.drawImage(icon, x, (getHeight() - icon.getHeight()) / 2, null);
+                Sharp.draw(g, icon, x + icon.getWidth() / 2.0, getHeight() / 2.0);
                 g.setComposite(old);
                 x += 34;
             }

@@ -280,6 +280,15 @@ public class MeTracker {
         return out;
     }
 
+    /** Raw per-slot game item data (including enchantment IDs), in the same order as equipped(). */
+    public synchronized String[] equippedData() {
+        if (me == null) return null;
+        String[] data = me.s(StatType.UNIQUE_DATA_STRING).split(",", -1);
+        String[] out = new String[4];
+        for (int i = 0; i < out.length; i++) out[i] = i < data.length ? data[i] : "";
+        return out;
+    }
+
     /** The rarity (enchantment slots, 0 none to 4 divine) of what you're wearing, in the same order as equipped(); null before you load in. */
     public synchronized int[] equippedRarity() {
         if (me == null) return null;

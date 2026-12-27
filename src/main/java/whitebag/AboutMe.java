@@ -26,7 +26,32 @@ final class AboutMe {
         private final MeTracker tracker;
         /** The Tinker Quests tab: just the quests (About Me shows everything else). */
         private final boolean questsOnly;
-        private final LogTabs.WidthPanel list = new LogTabs.WidthPanel(null);
+        private LogTabs.WidthPanel list = newList();
+        /** 2.34.73: what the page last showed (its words, in order), so a rebuild that changes nothing isn't swapped in. */
+        private String shown = "";
+
+        private static LogTabs.WidthPanel newList() {
+            LogTabs.WidthPanel l = new LogTabs.WidthPanel(null);
+            l.setLayout(new BoxLayout(l, BoxLayout.Y_AXIS));
+            l.setBackground(Pixel.SHEET);
+            l.setBorder(new EmptyBorder(14, 16, 16, 16));
+            if (Pixel.glass()) l.setOpaque(false); // see-through over the Glass look's glow, like Pixel.scroll does
+            return l;
+        }
+
+        /** Every word on the page, in order (labels, buttons, boxes, tooltips), to tell whether a rebuild changed it. */
+        private static void words(java.awt.Component c, StringBuilder b) {
+            b.append(c.getClass().getName()).append('{');
+            if (c instanceof JLabel) b.append(((JLabel) c).getText());
+            else if (c instanceof javax.swing.AbstractButton) b.append(((javax.swing.AbstractButton) c).getText()).append(((javax.swing.AbstractButton) c).isSelected());
+            else if (c instanceof javax.swing.text.JTextComponent) b.append(((javax.swing.text.JTextComponent) c).getText());
+            if (c instanceof javax.swing.JComponent) {
+                String tip = ((javax.swing.JComponent) c).getToolTipText();
+                if (tip != null) b.append('~').append(tip);
+            }
+            if (c instanceof java.awt.Container) for (java.awt.Component k : ((java.awt.Container) c).getComponents()) words(k, b);
+            b.append('}');
+        }
         private final Timer refresh;
 
         Panel(MeTracker tracker) {
@@ -38,11 +63,8 @@ final class AboutMe {
             this.tracker = tracker;
             this.questsOnly = questsOnly;
             setOpaque(false);
-            list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-            list.setBackground(Pixel.SHEET);
-            list.setBorder(new EmptyBorder(14, 16, 16, 16));
             add(Pixel.scroll(list), BorderLayout.CENTER);
-            refresh = new Timer(1200, e -> rebuild());
+            refresh = new Timer(1200, e -> maybeRebuild());
             refresh.setRepeats(false);
             // keep the play time ticking along
             Timer minute = new Timer(60_000, e -> changed());
@@ -55,6 +77,38 @@ final class AboutMe {
         }
 
         private boolean stale = false;
+        /** 2.34.72: what the Quests tab last drew, so it only redraws when something it shows changed. */
+        private String lastQuests;
+
+        /**
+         * The tracker says something changed many times a second while you play (any stat at all). The Quests tab
+         * used to throw its whole list away and build it again each time, so it flickered and jumped. Now it only does
+         * that when the quests, what you carry, or the minute (for "updated 3 min ago") changed. The About Me view
+         * still redraws as before.
+         */
+        private void maybeRebuild() {
+            if (questsOnly && !feedField.isFocusOwner()) {
+                String sig = questSignature();
+                if (sig.equals(lastQuests)) {
+                    stale = false;
+                    return;
+                }
+            }
+            rebuild();
+        }
+
+        private String questSignature() {
+            StringBuilder b = new StringBuilder();
+            b.append(tracker.questsAt()).append('|').append(System.currentTimeMillis() / 60_000).append('|').append(tracker.accountId()).append('|');
+            List<QuestData> qs = tracker.quests();
+            if (qs != null) for (QuestData q : qs) {
+                b.append(q.id).append(',').append(q.completed).append(',').append(q.expiration).append(',')
+                        .append(java.util.Arrays.toString(q.requirements)).append(',').append(java.util.Arrays.toString(q.rewards)).append(';');
+            }
+            List<Integer> carried = tracker.carried();
+            b.append('|').append(carried == null ? "" : carried.toString());
+            return b.toString();
+        }
 
         /** Called from the tracker (any thread). Only redraws while the tab is on screen. */
         void changed() {
@@ -71,7 +125,13 @@ final class AboutMe {
                 return;
             }
             stale = false;
-            list.removeAll();
+            if (questsOnly) lastQuests = questSignature();
+            // 2.34.73: built off screen into a fresh list, then swapped in only if it shows something different, so the
+            // page never blanks, blinks or shifts while it's built (and a rebuild that changes nothing isn't seen at all)
+            javax.swing.JViewport port = (javax.swing.JViewport) SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, list);
+            java.awt.Point keep = port == null ? null : port.getViewPosition();
+            LogTabs.WidthPanel old = list;
+            list = newList();
             MeTracker.Thing me = tracker.character();
             MeTracker.Thing pet = tracker.pet();
             List<QuestData> quests = tracker.quests();
@@ -119,6 +179,8 @@ final class AboutMe {
                     gap(4);
                     list.add(exaltGrid(ex));
                 }
+                // 2.34.63: your real stats with gear and exalts counted in, weapon DPS, regen and boosts
+                for (java.awt.Component c : everythingIncluded(tracker, me, ex)) list.add(c);
                 gap(12);
                 list.add(small("Equipped"));
                 gap(4);
@@ -312,7 +374,29 @@ final class AboutMe {
             }
             }
             list.add(Box.createVerticalGlue());
-            list.revalidate();
+            StringBuilder w = new StringBuilder();
+            words(list, w);
+            String now = w.toString();
+            if (now.equals(shown) && port != null) { // nothing you'd see changed: keep what's on screen
+                list = old;
+                return;
+            }
+            shown = now;
+            if (port != null) {
+                // lay the new list out at the page's width first, so it goes in at its full height and right where you
+                // were: swapped in unmeasured, it showed for a moment at the top (or without its scroll bar) and jumped
+                int vw = Math.max(1, port.getExtentSize().width);
+                list.setSize(vw, Math.max(1, old.getHeight()));
+                list.validate();
+                int h = list.getPreferredSize().height;
+                list.setSize(vw, h);
+                list.validate();
+                port.setView(list);
+                if (keep != null) port.setViewPosition(new java.awt.Point(0, Math.max(0, Math.min(keep.y, h - port.getExtentSize().height))));
+                port.validate();
+            } else {
+                list.revalidate();
+            }
             list.repaint();
         }
 
@@ -786,6 +870,20 @@ final class AboutMe {
         return -1;
     }
 
+    /** How many of the eight stats are maxed (0-8), or -1 when it can't tell (2.34.56: for femcore.gay's player pages). */
+    static int maxedCount(MeTracker.Thing me) {
+        if (me == null) return -1;
+        int[] max = ClassMax.of(me.objectType);
+        if (max == null) return -1;
+        int maxed = 0;
+        for (int k = 0; k < 8; k++) {
+            int b = base(me, k);
+            if (b < 0 || max[k] <= 0) return -1;
+            if (b >= max[k]) maxed++;
+        }
+        return maxed;
+    }
+
     /** "6/8 stats maxed. Still to drink: 3 DEX, 2 WIS" (HP and MP potions give 5 each). */
     private static String maxSummary(MeTracker.Thing me, int[] max) {
         int maxed = 0;
@@ -805,6 +903,112 @@ final class AboutMe {
     }
 
     /** Exaltation progress per stat (counts up to 75); each level gives +1 to the stat, or +5 for HP and MP. */
+    /** Out-of-combat HP regen per second from VIT (in combat it's half): 2 * (1 + 0.12 * VIT). */
+    static double hpRegen(int vit) {
+        return 2.0 * (1.0 + 0.12 * vit);
+    }
+
+    /** Out-of-combat MP regen per second from WIS (in combat it's half): 2 * (0.5 + 0.06 * WIS). */
+    static double mpRegen(int wis) {
+        return 2.0 * (0.5 + 0.06 * wis);
+    }
+
+    /**
+     * Each stat as {total, gear, exalt}: the game sends the total and a boost (gear and exalts together); the exalt part
+     * comes from your exaltation level for the class (+1 a level, +5 for HP and MP), and gear is the rest. Null if the
+     * stats aren't known yet.
+     */
+    static int[][] breakdown(MeTracker.Thing me, int[] ex) {
+        int[][] out = new int[8][];
+        for (int k = 0; k < 8; k++) {
+            int total = me.i(STATS[k][0], -1);
+            if (total < 0) return null;
+            int boost = me.i(STATS[k][1], 0);
+            int lvl = ex == null ? 0 : exaltLevel(Math.max(0, ex[k]));
+            int exalt = Math.min(Math.max(0, boost), k < 2 ? lvl * 5 : lvl);
+            out[k] = new int[]{total, boost - exalt, exalt};
+        }
+        return out;
+    }
+
+    private static List<java.awt.Component> everythingIncluded(MeTracker tracker, MeTracker.Thing me, int[] ex) {
+        List<java.awt.Component> out = new ArrayList<>();
+        int[][] b = breakdown(me, ex);
+        if (b == null) return out;
+        WeaponDps weapon = WeaponDps.of(me.i(StatType.INVENTORY_0_STAT, -1));
+        out.add(Box.createVerticalStrut(16));
+        out.add(heading("with everything included", weapon == null ? null : AboutMe.objectName(weapon.id, "")));
+        out.add(Box.createVerticalStrut(2));
+        out.add(note("Your real stats right now. Under each: what your gear and exalts add on top."));
+        out.add(Box.createVerticalStrut(10));
+        JPanel grid = new JPanel(new GridLayout(2, 4, 10, 10));
+        grid.setOpaque(false);
+        for (int k = 0; k < 8; k++) {
+            StringBuilder under = new StringBuilder();
+            if (b[k][1] != 0) under.append("gear ").append(b[k][1] > 0 ? "+" : "").append(b[k][1]);
+            if (b[k][2] != 0) under.append(under.length() > 0 ? " · " : "").append("exalt +").append(b[k][2]);
+            if (under.length() == 0) under.append("no bonus");
+            grid.add(Pixel.statTile(STAT_NAMES[k], String.format(Locale.ROOT, "%,d", b[k][0]), under.toString(), Pixel.TONE_LAV));
+        }
+        out.add(fit(grid, 210));
+        out.add(Box.createVerticalStrut(10));
+        JPanel more = new JPanel(new GridLayout(1, 3, 10, 0));
+        more.setOpaque(false);
+        int att = b[2][0], dex = b[5][0], vit = b[6][0], wis = b[7][0];
+        int exaltDmg = Math.max(0, me.i(StatType.EXALTATION_BONUS_DAMAGE, 0));
+        if (weapon != null) {
+            more.add(Pixel.statTile("Weapon DPS", String.format(Locale.ROOT, "%,d", Math.round(weapon.dps(att, dex, exaltDmg, 0))),
+                    String.format(Locale.ROOT, "vs 0 DEF · %,d vs 50", Math.round(weapon.dps(att, dex, exaltDmg, 50))), Pixel.TONE_PINK));
+        } else {
+            more.add(Pixel.statTile("Weapon DPS", "?", "no weapon read yet", Pixel.TONE_PINK));
+        }
+        more.add(Pixel.statTile("HP regen", String.format(Locale.ROOT, "%.1f/s", hpRegen(vit)),
+                String.format(Locale.ROOT, "out of combat · %.1f in", hpRegen(vit) / 2), Pixel.TONE_MINT));
+        more.add(Pixel.statTile("MP regen", String.format(Locale.ROOT, "%.1f/s", mpRegen(wis)),
+                String.format(Locale.ROOT, "out of combat · %.1f in", mpRegen(wis) / 2), Pixel.TONE_PEACH));
+        out.add(fit(more, 104));
+        long drop = tracker.lootDropLeft(), tier = tracker.lootTierLeft();
+        if (drop > 0 || tier > 0) {
+            out.add(Box.createVerticalStrut(10));
+            JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            chips.setOpaque(false);
+            if (drop > 0) chips.add(pill("Loot drop boost · " + duration(drop) + " left"));
+            if (tier > 0) chips.add(pill("Loot tier boost · " + duration(tier) + " left"));
+            out.add(fit(chips, chips.getPreferredSize().height));
+        }
+        out.add(Box.createVerticalStrut(4));
+        out.add(note("Enchant regen bonuses, ability buffs and status effects aren't counted. Weapon DPS is the same as on the DPS calculator."));
+        return out;
+    }
+
+    private static JComponent fit(JComponent c, int h) {
+        c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        c.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+        return c;
+    }
+
+    /** A small lavender pill ("Loot drop boost · 12m left"). */
+    private static JComponent pill(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(Cute.font(Font.BOLD, 12));
+        l.setForeground(Pixel.PRIMARY_DEEP);
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 5)) {
+            @Override
+            protected void paintComponent(Graphics g0) {
+                Graphics2D g = (Graphics2D) g0.create();
+                Cute.smooth(g);
+                g.setColor(Pixel.LAV_SOFT);
+                g.fill(Pixel.round(0, 0, getWidth(), getHeight(), getHeight()));
+                g.setColor(Pixel.LAV);
+                g.draw(Pixel.round(0.5, 0.5, getWidth() - 1, getHeight() - 1, getHeight()));
+                g.dispose();
+            }
+        };
+        p.setOpaque(false);
+        p.add(l);
+        return p;
+    }
+
     private static JComponent exaltGrid(int[] ex) {
         JPanel grid = new JPanel(new GridLayout(2, 4, 18, 4));
         grid.setOpaque(false);
@@ -919,7 +1123,7 @@ final class AboutMe {
         return t;
     }
 
-    private static final int[] EXALT_STEPS = {5, 15, 30, 50, 75};
+    static final int[] EXALT_STEPS = {5, 15, 30, 50, 75};
 
     private static int exaltLevel(int v) {
         int l = 0;
@@ -997,7 +1201,7 @@ final class AboutMe {
     static BufferedImage sprite(int type, int box) {
         if (type <= 0) return null;
         try {
-            return LootImage.gameIcon(LootImage.sprites.sprite(type), box, null);
+            return Sharp.make(LootImage.sprites.sprite(type), box);
         } catch (Throwable e) {
             return null;
         }
@@ -1025,7 +1229,7 @@ final class AboutMe {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             Pixel.frame(g, 0, 0, 64, 64, Pixel.PINK_SOFT, Pixel.LINE, 2);
-            if (icon != null) g.drawImage(icon, (64 - icon.getWidth()) / 2, (64 - icon.getHeight()) / 2, null);
+            Sharp.draw(g, icon, 32, 32);
             Cute.smooth(g);
             int tx = 80;
             g.setColor(Pixel.INK);
@@ -1054,11 +1258,38 @@ final class AboutMe {
         /** Tooltip lines for each item's enchantments (optional). */
         String[] enchantText;
 
+        /**
+         * 2.34.80: a strip with each item's rarity and enchantments (Loot > Bags > History). rarity is the slot count
+         * (0-4) per item and slots each item's enchantments (-1 empty); either can be shorter, for older bags.
+         */
+        static ItemStrip withEnchants(List<Integer> ids, List<Integer> rarity, java.util.function.IntFunction<List<Integer>> slots) {
+            ItemStrip s = new ItemStrip(ids, null);
+            s.enchants = new Enchant[ids.size()];
+            s.enchantText = new String[ids.size()];
+            for (int i = 0; i < ids.size(); i++) {
+                int r = i < rarity.size() ? rarity.get(i) : 0;
+                s.enchants[i] = r >= 1 && r <= 4 ? Enchant.values()[r] : Enchant.NONE;
+                s.enchantText[i] = enchantLines(slots.apply(i));
+            }
+            return s;
+        }
+
+        /** "Life Boost III\n(empty slot)" for an item's slots; "" if it has none or they weren't saved. */
+        static String enchantLines(List<Integer> slots) {
+            if (slots == null || slots.isEmpty()) return "";
+            StringBuilder t = new StringBuilder();
+            for (int id : slots) {
+                if (t.length() > 0) t.append("\n");
+                t.append(id < 0 ? "(empty slot)" : EnchantNames.line(id));
+            }
+            return t.toString();
+        }
+
         ItemStrip(List<Integer> ids, boolean[] have) {
             this.ids = ids;
             this.have = have;
             for (int id : ids) {
-                icons.add(LootImage.gameIcon(LootImage.sprites.sprite(id), 32, null));
+                icons.add(Sharp.make(LootImage.sprites.sprite(id), 32));
                 infos.add(id > 0 ? ItemInfo.of(id) : null);
             }
             setAlignmentX(LEFT_ALIGNMENT);
@@ -1137,7 +1368,7 @@ final class AboutMe {
                 if (ic != null) {
                     Composite old = g.getComposite();
                     if (cross) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f)); // faded when crossed off
-                    g.drawImage(ic, x + (SLOT - ic.getWidth()) / 2, (SLOT - ic.getHeight()) / 2, null);
+                    Sharp.draw(g, ic, x + SLOT / 2.0, SLOT / 2.0);
                     g.setComposite(old);
                 } else if (item != null) {
                     Cute.smooth(g);

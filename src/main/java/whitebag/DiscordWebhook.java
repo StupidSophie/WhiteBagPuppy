@@ -259,6 +259,7 @@ public class DiscordWebhook {
                 } catch (IOException e) {
                     throw writeError != null ? writeError : e;
                 }
+                if (biscuit) LinkHealth.answered(url, writeError == null ? code : -1);
                 if (code >= 200 && code < 300 && writeError == null) {
                     log.log("*drops it at " + (discord ? "Discord's" : biscuit ? "Biscuit's" : "the bot's") + " feet* sent the " + what + "! *proud tail wag*");
                     return;

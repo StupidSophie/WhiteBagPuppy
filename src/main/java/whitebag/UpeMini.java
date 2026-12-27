@@ -163,6 +163,7 @@ final class UpeMini {
             // After that first display, refresh() only brings it back for new points.
             if (visibleUntil <= 0) visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
             if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
+            fullBoxBack();   // coming from Auto-hide it was the thin edge tab: the pop-up is the whole box
             applyOpacity();
             window.setVisible(visibleUntil > System.currentTimeMillis());
             return;
@@ -170,6 +171,23 @@ final class UpeMini {
         if (hoverTick != null) { hoverTick.stop(); hoverTick = null; }
         window.setContentPane(fullBox);
         window.setSize(260, 92);
+        window.setVisible(true);
+    }
+
+    /** The whole box again (from the edge tab), keeping its right edge where the tab was. */
+    private void fullBoxBack() {
+        if (window == null || fullBox == null || window.getWidth() == 260) return;
+        window.setContentPane(fullBox);
+        window.setLocation(window.getX() - 242, window.getY());
+        window.setSize(260, 92);
+    }
+
+    /** New points: shows the whole box for a few seconds (Timed, and Auto-hide too, which then tucks back). */
+    private void popOut() {
+        stopFade();
+        visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
+        fullBoxBack();
+        applyOpacity();
         window.setVisible(true);
     }
 
@@ -186,7 +204,8 @@ final class UpeMini {
                 if (pointer == null) return;
                 Point p = pointer.getLocation();
                 Rectangle bounds = window.getBounds();
-                if (bounds.contains(p)) {
+                boolean poppedOut = visibleUntil > System.currentTimeMillis();
+                if (bounds.contains(p) || poppedOut) {
                     if (window.getWidth() != 260) {
                         window.setContentPane(fullBox);
                         window.setSize(260, 92);
@@ -336,18 +355,17 @@ final class UpeMini {
     private void refresh() {
         if (window == null) return;
         String[] t = text();
-        int now = contest.shownTotal();
+        // the pup's own count goes up the moment a drop scores; Biscuit's only after she's read the post (often after
+        // the dungeon), so a pop-up waits for neither: whichever rises first brings it out
+        int now = Math.max(contest.total(), contest.shownTotal());
+        String mode = displayMode();
         if (lastTotal < 0) lastTotal = now;
-        else if (now > lastTotal && MODE_TIMED.equals(displayMode())) {
-            stopFade();
-            visibleUntil = System.currentTimeMillis() + displaySeconds() * 1000L;
-            applyOpacity();
-            window.setVisible(true);
-        }
+        else if (now > lastTotal && (MODE_TIMED.equals(mode) || MODE_HOVER.equals(mode))) popOut();
         lastTotal = now;
-        if (MODE_TIMED.equals(displayMode()) && visibleUntil > 0 && System.currentTimeMillis() >= visibleUntil) {
+        if (MODE_TIMED.equals(mode) && visibleUntil > 0 && System.currentTimeMillis() >= visibleUntil) {
             startFade();
         }
+        if (MODE_HOVER.equals(mode) && visibleUntil > 0 && System.currentTimeMillis() >= visibleUntil) visibleUntil = 0;   // tucks back
         who.setText(t[0]);
         total.setText(t[1]);
         last.setText(t[2]);

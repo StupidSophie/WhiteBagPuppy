@@ -64,12 +64,28 @@ public class WhiteBagNotifier {
             MeTracker.Thing ch = a.me.character();
             if (a.key() == null || charId < 0 || ch == null) return false;
             String name = DpsTracker.cleanName(ch.s(packets.data.enums.StatType.NAME_STAT));
-            contest.pick(a.key(), charId, name, AboutMe.objectName(ch.objectType, ""));
+            int lv = ch.i(packets.data.enums.StatType.LEVEL_STAT, -1), fm = ch.i(packets.data.enums.StatType.CURR_FAME_STAT, -1);
+            String fresh = lv < 0 ? "" : "level " + lv + ", " + Math.max(0, fm) + " fame";
+            contest.pick(a.key(), charId, name, AboutMe.objectName(ch.objectType, ""), fresh);
             settings.setProperty("contest.on", "true");
             saveSettings();
             log("*wags tail* UPE contest character set: " + contest.who() + ". Points start now!");
             refreshContest();
             return true;
+        }
+        public java.util.List<String> notFresh(Account a) {
+            int charId = a.me.charId();
+            MeTracker.Thing ch = a.me.character();
+            if (a.key() == null || charId < 0 || ch == null) return java.util.Collections.emptyList();   // not loaded: pick says so
+            int newest = -1;
+            for (CharacterBags.Char c : CharacterBags.all()) if (a.key().equals(c.account)) newest = Math.max(newest, c.charId);
+            java.util.List<ItemInfo> worn = new java.util.ArrayList<>();
+            for (packets.data.enums.StatType t : new packets.data.enums.StatType[]{packets.data.enums.StatType.INVENTORY_0_STAT,
+                    packets.data.enums.StatType.INVENTORY_1_STAT, packets.data.enums.StatType.INVENTORY_2_STAT, packets.data.enums.StatType.INVENTORY_3_STAT}) {
+                int id = ch.i(t, -1);
+                if (id > 0) worn.add(ItemInfo.of(id));
+            }
+            return Contest.freshProblems(ch.i(packets.data.enums.StatType.LEVEL_STAT, -1), ch.i(packets.data.enums.StatType.CURR_FAME_STAT, -1), charId, newest, worn);
         }
         public void postTotal() { postContestTotal(false); }
         public UpeMini mini() { return upeMini; }
@@ -151,7 +167,12 @@ public class WhiteBagNotifier {
     private GroupPage homeGroup, lastSwitchOwner;
     private JLabel pageTitle, greeting;
     /** Settings > the Glass look switch (2.33). */
-    private Pixel.Check glassLookBox;
+    private JComponent lookPicker;
+    /** 2.34.71: the sleek looks' Home page and navigation (null in the Plushie and Glass looks). */
+    private JPanel sleekSlot;
+    private SleekNav sleekNav;
+    /** When watching started, for the sleek looks' status line (0 when asleep). */
+    private volatile long sleekWatchStart;
     private JPanel switchSlot;
     private JTextField searchBox;
     private JPanel topBar, titleRow, findBox;
@@ -267,6 +288,8 @@ public class WhiteBagNotifier {
             if (!shards.isEmpty()) why = why.isEmpty() ? Contest.shardLines(shards) : why + "\n" + Contest.shardLines(shards);
             if (!chests.isEmpty()) why = why.isEmpty() ? Contest.chestLines(chests) : why + "\n" + Contest.chestLines(chests);
             if (sum > 0) log("*BARK!* UPE +" + sum + " points: " + Contest.lines(scores).replace("\n", "; ") + ". Total: " + contest.total() + ".");
+            if (sum > 0) ActivityFeed.add(items, drop.bagName + " bag · " + (drop.mapName == null || drop.mapName.isEmpty() ? "?" : drop.mapName)
+                    + " · total " + contest.total(), ActivityFeed.Kind.UPE, "UPE +" + sum, new Color(0xE0A93B));
             String url = BiscuitLinks.upeUrl(settings);
             if (url.isEmpty()) return;
             // its own post for the contest channel (the normal bag post, if any, goes to your usual webhook)
@@ -337,13 +360,47 @@ public class WhiteBagNotifier {
             postContestTotal(true);
             refreshContest();
         }
+        @Override public void loadedIn(Account a, String map) {
+            // 2.34.80: a sound as you load into a dungeon
+            if (RunLog.isDungeon(map) && "true".equals(settings.getProperty("dungeon.sound", "false"))) Squeak.playDungeon();
+        }
+        @Override public void entered(Account a, String map, String server, DungeonMods.Here mods) {
+            if (!"true".equals(settings.getProperty("callout.on", "false")) || !RunLog.isDungeon(map)) return;
+            String text = DungeonCallout.build(settings, map, server, mods);
+            if (text == null) return;
+            if (DungeonCallout.copy(text)) {
+                log((accounts.size() > 1 ? a.prefix() : "") + "*wags* copied your " + map + " call: " + text + "  (Ctrl+V in game, then Enter)");
+                if (!"false".equals(settings.getProperty("callout.toast", "true"))) DungeonCallout.showToast(map, text);
+            } else {
+                log("*tilts head* couldn't put the " + map + " call on your clipboard: " + text);
+            }
+        }
         @Override public void closeCall(Account a, CloseCalls.Call c) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*phew* close call! Down to " + c.percent() + "% HP"
                     + (c.by.isEmpty() ? "" : " from " + c.by) + (c.where.isEmpty() ? "" : " in " + c.where)
                     + (c.escaped ? ", and you got out of there" : ", but you made it") + ". (Me > Characters > All characters > Close calls)");
         }
         @Override public void divine(Account a, BagDrop drop) {
-            if (!"false".equals(settings.getProperty("divine.sound", "true"))) Squeak.playDivine();
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (ItemInfo it : drop.items()) if (it.enchant == Enchant.DIVINE) names.add(it.name);
+            ActivityFeed.add(String.join(", ", names), drop.shownName() + " bag" + (drop.mapName == null || drop.mapName.isEmpty() ? "" : " · " + drop.mapName),
+                    ActivityFeed.Kind.DIVINE, "Divine", new Color(0xA784F0));
+            log((accounts.size() > 1 ? a.prefix() : "") + "*gasps* a Divine item! " + String.join(", ", names)
+                    + " (" + drop.shownName().toLowerCase(java.util.Locale.ROOT) + " bag"
+                    + (drop.mapName == null || drop.mapName.isEmpty() ? "" : ", " + drop.mapName) + ").");
+            if (!"false".equals(settings.getProperty("divine.sound", "true"))) {
+                // 2.34.66: after the bag's own sound, like the shiny and enchant alert sounds. Started together, Windows
+                // could drop one of them (Java couldn't open a second sound while the first was starting), and it was this one.
+                new javax.swing.Timer(1000, e -> Squeak.playDivine()) {{ setRepeats(false); }}.start();
+            }
+        }
+        @Override public void quietBag(Account a, BagDrop drop) {
+            EnchantAlerts.Match wanted = EnchantAlerts.match(EnchantAlerts.parse(settings.getProperty("enchant.alerts", "")), drop);
+            if (wanted == null) return;
+            log((accounts.size() > 1 ? a.prefix() : "") + "*sniff sniff* an enchant you wanted: " + wanted.line() + " (in a "
+                    + drop.shownName().toLowerCase(java.util.Locale.ROOT) + " bag" + (drop.mapName == null || drop.mapName.isEmpty() ? "" : ", " + drop.mapName) + ")");
+            String sound = wanted.rule.sound;
+            new javax.swing.Timer(300, e -> EnchantAlerts.play(sound)) {{ setRepeats(false); }}.start();
         }
         @Override public void shiny(Account a, BagDrop drop, java.util.List<String> shinies) {
             log((accounts.size() > 1 ? a.prefix() : "") + "*sparkly zoomies* SHINY! " + String.join(", ", shinies) + " in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "! (Loot > Collection > Shinies)");
@@ -352,6 +409,40 @@ public class WhiteBagNotifier {
             }
             if (overlay != null) overlay.shiny();
             if (a.shinyPage != null) a.shinyPage.changed();
+        }
+
+        @Override public void shinyEquipped(Account a, String player, int charId, String characterClass,
+                                            int itemId, int slot, int rarity, long at) {
+            String link = BiscuitLinks.biscuitLinkIn(settings);
+            if (link == null) return; // equipment reports use the member's existing private /pup link
+            try {
+                String url = DiscordWebhook.forKind(link, "shiny_equips")
+                        + "&player=" + java.net.URLEncoder.encode(player, "UTF-8")
+                        + "&character=" + charId
+                        + "&class=" + java.net.URLEncoder.encode(characterClass == null ? "" : characterClass, "UTF-8")
+                        + "&item=" + itemId + "&slot=" + slot + "&rarity=" + rarity
+                        + "&at=" + at + "&event=" + java.net.URLEncoder.encode("shiny-" + charId + "-" + itemId, "UTF-8"); // the same event every time, so Biscuit posts it once
+                webhook.sendJson(url, "{\"content\":\"A guild member equipped a shiny item.\"}",
+                        java.util.Collections.emptyMap(), "shiny equipment");
+            } catch (Exception e) {
+                log("*whimper* couldn't queue the shiny equipment note: " + e.getMessage());
+            }
+        }
+        @Override public void guildShinySeen(Account a, String player, String characterClass, int itemId, int slot, int rarity, long at) {
+            String link = BiscuitLinks.biscuitLinkIn(settings);
+            if (link == null) return; // only for Femcore pups with a Biscuit link
+            try {
+                String url = DiscordWebhook.forKind(link, "shiny_equips")
+                        + "&seen=1&player=" + java.net.URLEncoder.encode(player, "UTF-8")
+                        + "&character=-1"
+                        + "&class=" + java.net.URLEncoder.encode(characterClass == null ? "" : characterClass, "UTF-8")
+                        + "&item=" + itemId + "&slot=" + slot + "&rarity=" + rarity
+                        + "&at=" + at + "&event=" + java.net.URLEncoder.encode("seen-" + player.toLowerCase(java.util.Locale.ROOT) + "-" + itemId, "UTF-8");
+                webhook.sendJson(url, "{\"content\":\"A guild member is wearing a shiny item.\"}",
+                        java.util.Collections.emptyMap(), "guildmate shiny");
+            } catch (Exception e) {
+                log("*whimper* couldn't queue the guildmate shiny note: " + e.getMessage());
+            }
         }
     };
     private final Map<BagType, AbstractButton> bagBoxes = new EnumMap<>(BagType.class);
@@ -459,11 +550,194 @@ public class WhiteBagNotifier {
         };
     }
 
+    // ---------------------------------------------------------------- 2.34.80: the /pup link lock
+
+    /** The window's real contents, shown again when the pup unlocks. */
+    private JComponent mainContent;
+    private JPanel lockPanel;
+    private JLabel lockText;
+    private JTextField lockField;
+    private Pixel.Button lockButton;
+    private javax.swing.Timer recheck;
+
+    /** At start: no link locks it now; a link that worked lately opens and is checked quietly; else it waits for Biscuit. */
+    private void gateAtStart() {
+        String link = biscuitLink();
+        long now = System.currentTimeMillis() / 1000;
+        if (link == null) {
+            lockPup(LinkGate.Why.NONE);
+        } else if (LinkGate.recentlyOk(settings, link, now)) {
+            askBiscuit(link, false);
+        } else {
+            lockPup(LinkGate.Why.CHECKING);
+            askBiscuit(link, true);
+        }
+        recheck = new javax.swing.Timer(LinkGate.RECHECK_MS, e -> {
+            String l = biscuitLink();
+            if (l != null && !LinkGate.locked) askBiscuit(l, false);
+        });
+        recheck.start();
+    }
+
+    /** Asks Biscuit about a link in the background, then locks or unlocks. fromLock: the lock screen is waiting on it. */
+    private void askBiscuit(String link, boolean fromLock) {
+        Thread t = new Thread(() -> {
+            int code = LinkGate.ask(link);
+            SwingUtilities.invokeLater(() -> answered(link, code, fromLock));
+        }, "link-check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void answered(String link, int code, boolean fromLock) {
+        long now = System.currentTimeMillis() / 1000;
+        LinkGate.Answer a = LinkGate.of(code);
+        if (a == LinkGate.Answer.OK) {
+            LinkGate.worked(settings, link, now);
+            saveSettings();
+        } else if (a == LinkGate.Answer.DEAD) {
+            LinkGate.forget(settings);
+            saveSettings();
+        }
+        LinkGate.Why why = LinkGate.decide(link, a, LinkGate.recentlyOk(settings, link, now));
+        if (why == null) {
+            if (a == LinkGate.Answer.NO_ANSWER) log("*tilts head* couldn't reach Biscuit to check your /pup link, but it worked lately, so carrying on.");
+            if (LinkGate.locked) unlockPup();
+        } else {
+            log(why == LinkGate.Why.DEAD ? "*whimper* Biscuit isn't taking your /pup link any more: paste a new one to carry on."
+                    : "*whimper* couldn't reach Biscuit to check your /pup link" + (code > 0 ? " (it answered " + code + ")" : "") + ".");
+            lockPup(why);
+        }
+    }
+
+    /** Covers the whole window with the lock screen, and stops watching. */
+    private void lockPup(LinkGate.Why why) {
+        LinkGate.locked = true;
+        if (processor != null) stopSniffer();
+        if (lockPanel == null) lockPanel = buildLockPanel();
+        lockText.setText("<html><div style='width:380px'>" + LinkGate.message(why).replace("&", "&amp;").replace("<", "&lt;") + "</div></html>");
+        boolean checking = why == LinkGate.Why.CHECKING;
+        lockButton.setEnabled(!checking);
+        lockButton.setText(why == LinkGate.Why.OFFLINE ? "Try again" : "Unlock");
+        if (frame.getContentPane() != lockPanel) {
+            frame.setContentPane(lockPanel);
+            frame.revalidate();
+            frame.repaint();
+        }
+        if (!frame.isVisible() && !checking) showWindow();
+    }
+
+    private void unlockPup() {
+        LinkGate.locked = false;
+        if (mainContent != null && frame.getContentPane() != mainContent) {
+            frame.setContentPane(mainContent);
+            frame.revalidate();
+            frame.repaint();
+        }
+        log("*happy wiggle* Biscuit knows your /pup link. All unlocked!");
+        boolean firstRun = !"true".equals(settings.getProperty("setup.done"));
+        if (autoStartBox != null && autoStartBox.isSelected() && processor == null) startSniffer();
+        else if (firstRun) showSetup();
+    }
+
+    /** The lock screen: what to do, a box for the link, Unlock and Quit. */
+    private JPanel buildLockPanel() {
+        JPanel outer = new JPanel(new GridBagLayout());
+        outer.setBackground(Pixel.PAGE);
+        JPanel card = new JPanel();
+        card.setOpaque(false);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.add(new Pixel.Heading("pup link needed", 2));
+        card.add(Box.createVerticalStrut(10));
+        lockText = new JLabel();
+        lockText.setFont(Cute.font(Font.PLAIN, 13));
+        lockText.setForeground(Pixel.INK);
+        lockText.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(lockText);
+        card.add(Box.createVerticalStrut(12));
+        JLabel steps = new JLabel("<html><div style='width:380px'>1. In the Femcore Discord, type <b>/pup link</b><br>"
+                + "2. Copy the link Biscuit gives you (only you can see it)<br>3. Paste it here and press <b>Unlock</b></div></html>");
+        steps.setFont(Cute.font(Font.PLAIN, 13));
+        steps.setForeground(Pixel.INK);
+        steps.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(steps);
+        card.add(Box.createVerticalStrut(12));
+        String now = biscuitLink();
+        lockField = Pixel.field(now == null ? "" : now, 34, "https://femcore.gay/pup/post?code=...");
+        lockField.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lockField.setMaximumSize(new Dimension(420, lockField.getPreferredSize().height));
+        card.add(lockField);
+        card.add(Box.createVerticalStrut(10));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        buttons.setOpaque(false);
+        buttons.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lockButton = new Pixel.Button("Unlock", true);
+        lockButton.addActionListener(e -> tryUnlock());
+        lockField.addActionListener(e -> tryUnlock());
+        Pixel.Button paste = new Pixel.Button("Paste", false);
+        paste.addActionListener(e -> {
+            try {
+                Object c = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+                if (c != null) lockField.setText(c.toString().trim());
+            } catch (Exception ignored) {
+            }
+        });
+        Pixel.Button quit = new Pixel.Button("Quit", false);
+        quit.addActionListener(e -> quitPup());
+        buttons.add(lockButton);
+        buttons.add(Box.createHorizontalStrut(8));
+        buttons.add(paste);
+        buttons.add(Box.createHorizontalStrut(8));
+        buttons.add(quit);
+        card.add(buttons);
+        outer.add(card);
+        return outer;
+    }
+
+    /** Unlock (or Try again): checks the pasted link with Biscuit, saves it if it works. */
+    private void tryUnlock() {
+        String u = lockField.getText().trim();
+        if (u.isEmpty() && biscuitLink() != null) u = biscuitLink();
+        if (!DiscordWebhook.isBiscuitLink(u)) {
+            lockText.setText("<html><div style='width:380px'>That isn't a /pup link. It looks like https://femcore.gay/pup/post?code=WBP-... "
+                    + "Type /pup link in the Femcore Discord and copy the whole link.</div></html>");
+            return;
+        }
+        lockButton.setEnabled(false);
+        lockText.setText("<html><div style='width:380px'>" + LinkGate.message(LinkGate.Why.CHECKING) + "</div></html>");
+        final String link = u;
+        Thread t = new Thread(() -> {
+            int code = LinkGate.ask(link);
+            SwingUtilities.invokeLater(() -> {
+                LinkGate.Answer a = LinkGate.of(code);
+                if (a == LinkGate.Answer.OK) {
+                    if (!link.equals(biscuitLink())) {
+                        BiscuitLinks.preparePastedLink(settings, link, value -> {
+                            if (urlField != null) urlField.setText(value);
+                        });
+                        if (DiscordWebhook.isDiscordWebhook(settings.getProperty("badges.url", ""))) settings.remove("badges.url");
+                        LinkHealth.newLink();
+                    }
+                    LinkGate.worked(settings, link, System.currentTimeMillis() / 1000);
+                    saveSettings();
+                    unlockPup();
+                } else {
+                    lockPup(a == LinkGate.Answer.DEAD ? LinkGate.Why.DEAD : LinkGate.Why.OFFLINE);
+                    if (a == LinkGate.Answer.DEAD) lockText.setText("<html><div style='width:380px'>Biscuit doesn't know that link "
+                            + "(it may be an old one). Type /pup link again and paste the newest link.</div></html>");
+                }
+            });
+        }, "link-unlock");
+        t.setDaemon(true);
+        t.start();
+    }
+
     // ---------------------------------------------------------------- Biscuit link
 
     /** Once at start: asks anyone without a Biscuit link to get one with /pup link (unless they said not to). */
     private void askForBiscuitLink() {
         if (Boolean.getBoolean("puppy.noAsk")) return;
+        if (LinkGate.locked) return;   // 2.34.80: the lock screen asks for it
         if (biscuitLink() != null) {
             boolean oldHook = false;
             for (String k : new String[]{"webhook.url", "deaths.url", "badges.url", "contest.webhook"}) {
@@ -746,7 +1020,10 @@ public class WhiteBagNotifier {
                 return;
             }
             log("*runs off to Discord with a test death*");
-            postDeath(deathUrl(), "Test Pup", 782, 20, 1677, 2695, "MV Pattern Helper 3", "3/8", "MV Pattern Helper 3 120, 95  \u00b7  something unseen 30  \u00b7  MV Pattern Helper 3 210", new int[]{3075, 5356, 3122, 2978},
+            // your own character's look, if you're in game, so you can see your skin and dyes on the card
+            MeTracker.Thing me = selected == null ? null : selected.me.character();
+            int[] look = lookOf(me);
+            postDeath(deathUrl(), "", "Test Pup", me != null && me.objectType > 0 ? me.objectType : 782, look, 20, 1677, 2695, "MV Pattern Helper 3", "3/8", "MV Pattern Helper 3 120, 95  \u00b7  something unseen 30  \u00b7  MV Pattern Helper 3 210", new int[]{3075, 5356, 3122, 2978},
                     new String[]{"AAIE_____w==", "", "AAIE_____w==", "AAIE__8="}, true); // a Wizard in Staff of Extreme Prejudice, Wandering Souls, Mad Scientist robe, Ring of the Pyramid
         });
         row.add(Pixel.label("Guild death webhook URL  "));
@@ -829,6 +1106,7 @@ public class WhiteBagNotifier {
             String said = onlineSaid.get(a);
             if (report != null) {
                 int answer = GuildOnline.send(url, report);
+                GuildOnline.lookAccepted(answer / 100 == 2);   // its pictures count as sent only if Biscuit took it
                 onlineLast = answer;
                 onlineLastAt = System.currentTimeMillis();
                 if (answer / 100 == 2) onlineSaid.put(a, a.me.myName());
@@ -867,6 +1145,7 @@ public class WhiteBagNotifier {
 
     /** The game's death notice: the main way guild deaths are found (it comes from anywhere, with the killer). */
     private void onDeathNotice(Account a, DeathNotice n) {
+        lastNoticeAt = System.currentTimeMillis();
         MeTracker.Thing t = a.players.find(n.name);
         // in view: if they're not in your guild, it's not a guild death
         String mine = a.me.myGuild();
@@ -889,7 +1168,7 @@ public class WhiteBagNotifier {
             if (!raw.isEmpty()) data = raw.split(",", -1);
         }
         int level = n.level > 0 ? n.level : t == null ? -1 : t.i(packets.data.enums.StatType.LEVEL_STAT, -1);
-        postDeath(url, n.name, t == null ? -1 : t.objectType, level, fame, -1, n.killer, "", "", gear, data, false);
+        postDeath(url, "", n.name, t == null ? -1 : t.objectType, lookOf(t), level, fame, -1, n.killer, "", "", gear, data, false);
     }
 
     private static int[] gearOf(MeTracker.Thing t) {
@@ -899,10 +1178,24 @@ public class WhiteBagNotifier {
         return gear;
     }
 
+    /** When the game's last death notice came (anyone's). */
+    private volatile long lastNoticeAt;
+
     /** A gravestone where a guildmate stood: only used if the game's notice doesn't come (it usually comes first). */
     private void onGuildDeath(Account a, PlayersTracker.Gone g, String map) {
         // give the notice a few seconds: it has the killer
         javax.swing.Timer later = new javax.swing.Timer(5000, e -> {
+            // 2.34.55: the game told us about a death just now (someone else's, or this one's would have been posted
+            // already): the gravestone is that death's, and this guildmate only left at the same moment
+            boolean posted;
+            synchronized (deathsPosted) {
+                posted = deathsPosted.containsKey(g.name.toLowerCase(java.util.Locale.ROOT));
+            }
+            if (posted) return; // the game's notice already posted it
+            if (Math.abs(lastNoticeAt - g.at) < 15_000) {
+                log("*sniffs* " + g.name + " vanished next to a gravestone, but the game says it was someone else's: not posting it.");
+                return;
+            }
             if (firstDeath(g.name)) guildDeathFromGrave(a, g, map);
         });
         later.setRepeats(false);
@@ -924,7 +1217,7 @@ public class WhiteBagNotifier {
         String[] data = null;
         String raw = t.s(packets.data.enums.StatType.UNIQUE_DATA_STRING);
         if (!raw.isEmpty()) data = raw.split(",", -1);
-        postDeath(url, g.name, t.objectType, level, fame, -1, "", "", "", gear, data, false);
+        postDeath(url, "", g.name, t.objectType, lookOf(t), level, fame, -1, "", "", "", gear, data, false);
     }
 
     /** One of your own characters died: posted with what killed it and the fame it got. */
@@ -945,7 +1238,7 @@ public class WhiteBagNotifier {
         }
         // what they died wearing, so Biscuit's /upe leaderboard can show it for the run that just ended
         String gearQuery = BiscuitLinks.deathGear(url, name, d.charId, d.classType, gear);
-        postDeath(url, gearQuery, name.isEmpty() ? "Your character" : name, d.classType, d.level, d.baseFame, d.totalFame, d.killedBy, stats,
+        postDeath(url, gearQuery, name.isEmpty() ? "Your character" : name, d.classType, new int[]{d.skin, d.tex1, d.tex2}, d.level, d.baseFame, d.totalFame, d.killedBy, stats,
                 d.lastHits == null ? "" : d.lastHits, gear, data, false);
     }
 
@@ -963,10 +1256,17 @@ public class WhiteBagNotifier {
     /** A death post laid out like Biscuit's graveyard posts: the text, then the character and its gear on a card. */
     private void postDeath(String url, String name, int classType, int level, int baseFame, int totalFame, String killer, String stats,
                            String lastHits, int[] gear, String[] data, boolean test) {
-        postDeath(url, "", name, classType, level, baseFame, totalFame, killer, stats, lastHits, gear, data, test);
+        postDeath(url, "", name, classType, new int[3], level, baseFame, totalFame, killer, stats, lastHits, gear, data, test);
     }
 
-    private void postDeath(String url, String gearQuery, String name, int classType, int level, int baseFame, int totalFame, String killer, String stats,
+    /** The skin (0 = none) and dyes a player in view is wearing, as {skin, tex1, tex2}. */
+    private static int[] lookOf(MeTracker.Thing t) {
+        if (t == null) return new int[3];
+        int sk = t.i(packets.data.enums.StatType.SKIN_ID, -1);
+        return new int[]{sk > 0 && sk != t.objectType ? sk : 0, t.i(packets.data.enums.StatType.TEX1_STAT, 0), t.i(packets.data.enums.StatType.TEX2_STAT, 0)};
+    }
+
+    private void postDeath(String url, String gearQuery, String name, int classType, int[] look, int level, int baseFame, int totalFame, String killer, String stats,
                            String lastHits, int[] gear, String[] data, boolean test) {
         java.util.List<ItemInfo> items = new java.util.ArrayList<>();
         for (int k = 0; k < gear.length; k++) {
@@ -988,7 +1288,7 @@ public class WhiteBagNotifier {
         // no "Last hits" line any more (December 2026): they stay in your own Graveyard (Me > Characters)
         String[] lines = totalFame >= 5000 ? COMFORT_BIG : COMFORT;
         c.append("\n-# ").append(lines[new java.util.Random().nextInt(lines.length)]);
-        byte[] pic = LootImage.deathPng(classType, level, items); // the same cards as bag posts, with the character first
+        byte[] pic = LootImage.deathPng(classType, look[0], look[1], look[2], level, items); // the character as they looked (skin and dyes), then their gear
         String json = "{\"username\":" + DiscordWebhook.str(DiscordWebhook.username()) + ",\"allowed_mentions\":{\"parse\":[]},\"content\":" + DiscordWebhook.str(c.toString())
                 + (pic != null ? ",\"attachments\":[{\"id\":0,\"filename\":\"death.png\"}]" : "") + "}";
         // several pups can see the same death: Biscuit posts it once
@@ -1680,19 +1980,21 @@ public class WhiteBagNotifier {
             if (ok == JOptionPane.YES_OPTION) restartPup();
             else log("*nods* " + (dark.isSelected() ? "dark" : "light") + " mode starts next time you open the pup.");
         });
-        // 2.33: the Glass look (frosted cards over a soft glow, the Outfit font); like dark mode it needs a restart
-        Pixel.Check glassLook = new Pixel.Check("Glass look (new: frosted cards, a soft pink glow and a modern font)", Theme.GLASS);
-        glassLook.addActionListener(e -> {
-            settings.setProperty("theme.look", glassLook.isSelected() ? "glass" : "plushie");
-            if (!glassLook.isSelected() && "GLOW".equals(settings.getProperty("background.preset"))) settings.remove("background.preset");
+        // 2.33: the Glass look; 2.34.71: the Midnight look. Pick one (the usual Plushie look, Glass or Midnight); like
+        // dark mode it needs a restart
+        String[] looks = {"plushie", "glass", "midnight", "mono"};
+        int lookNow = Theme.MONO ? 3 : Theme.MIDNIGHT ? 2 : Theme.GLASS ? 1 : 0;
+        lookPicker = new LogTabs.Segments(new String[]{"Plushie (the usual)", "Glass", "Midnight", "Mono"}, lookNow, i -> {
+            settings.setProperty("theme.look", looks[i]);
+            if (i != 1 && "GLOW".equals(settings.getProperty("background.preset"))) settings.remove("background.preset");
             saveSettings();
-            if (glassLook.isSelected() == Theme.GLASS) return;
-            int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to the " + (glassLook.isSelected() ? "Glass" : "Plushie")
-                    + " look.\nRestart now?", "Glass look", JOptionPane.YES_NO_OPTION);
+            if (i == lookNow) return;
+            String name = i == 3 ? "Mono" : i == 2 ? "Midnight" : i == 1 ? "Glass" : "Plushie";
+            int ok = CuteDialog.showConfirmDialog(frame, "The pup needs to restart to switch to the " + name + " look.\nRestart now?",
+                    "Look", JOptionPane.YES_NO_OPTION);
             if (ok == JOptionPane.YES_OPTION) restartPup();
-            else log("*nods* the " + (glassLook.isSelected() ? "Glass" : "Plushie") + " look starts next time you open the pup.");
+            else log("*nods* the " + name + " look starts next time you open the pup.");
         });
-        glassLookBox = glassLook;
         // the mini overlay: a small always-on-top window over the game
         overlay = new MiniOverlay(() -> accounts, new MiniOverlay.Settings() {
             @Override public String get(String key, String fallback) { return settings.getProperty(key, fallback); }
@@ -1751,7 +2053,7 @@ public class WhiteBagNotifier {
         section(home, widgetsBox, 2);
         // accent colour (restarts, like dark mode)
         section(home, new Pixel.Heading("proc cooldowns", 2), 26);
-        Pixel.Check procOn = new Pixel.Check("Show proc cooldowns (Protective Matrix, Amulet of Restoration)", procOverlay.isOn());
+        Pixel.Check procOn = new Pixel.Check("Show proc cooldowns (Protective Matrix, Amulet of Restoration, Coral Juice Refinery)", procOverlay.isOn());
         procOn.addActionListener(e -> procOverlay.setOn(procOn.isSelected()));
         procOverlay.onClosed = () -> SwingUtilities.invokeLater(() -> procOn.setSelected(false));
         section(home, procOn, 6);
@@ -1761,21 +2063,41 @@ public class WhiteBagNotifier {
         Pixel.Check procHide = new Pixel.Check("Hide items when they're ready (off: a pink outline shows they're ready)", procOverlay.hideReady());
         procHide.addActionListener(e -> procOverlay.setHideReady(procHide.isSelected()));
         section(home, procHide, 4);
-        Pixel.Check procSound = new Pixel.Check("Play a sound when one procs (your own: sounds/proc.wav)", "true".equals(settings.getProperty("proc.sound")));
-        procSound.addActionListener(e -> {
-            settings.setProperty("proc.sound", String.valueOf(procSound.isSelected()));
-            saveSettings();
-            if (procSound.isSelected()) Squeak.playProc(); // a little preview
-        });
-        section(home, procSound, 4);
-        Pixel.Check procReadySound = new Pixel.Check("Play a sound when it's ready again (not when a new area resets it; your own: sounds/proc-ready.wav)",
-                "true".equals(settings.getProperty("proc.readySound")));
-        procReadySound.addActionListener(e -> {
-            settings.setProperty("proc.readySound", String.valueOf(procReadySound.isSelected()));
-            saveSettings();
-            if (procReadySound.isSelected()) Squeak.playProcReady(); // a little preview
-        });
-        section(home, procReadySound, 4);
+        // 2.34.70: each item on its own: show it, its proc sound, its ready sound (sounds to pick: Alerts > Sounds)
+        Object[][] procItems = {{ProcWatch.Family.MATRIX, "Protective Matrix"}, {ProcWatch.Family.AMULET, "Amulet of Restoration"},
+                {ProcWatch.Family.REFINERY, "Coral Juice Refinery"}};
+        for (Object[] it : procItems) {
+            ProcWatch.Family f = (ProcWatch.Family) it[0];
+            JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+            line.setOpaque(false);
+            Pixel.Check show = new Pixel.Check((String) it[1], !"false".equals(settings.getProperty("proc.show." + f.name())));
+            show.addActionListener(e -> {
+                settings.setProperty("proc.show." + f.name(), String.valueOf(show.isSelected()));
+                saveSettings();
+            });
+            line.add(show);
+            if (!f.used) {   // the refinery has no proc sound: you press it yourself
+                Pixel.Check ps = new Pixel.Check("Proc sound", procSetting(settings, "proc.sound", f));
+                ps.addActionListener(e -> {
+                    settings.setProperty("proc.sound." + f.name(), String.valueOf(ps.isSelected()));
+                    saveSettings();
+                    if (ps.isSelected()) Squeak.playProc(f); // a little preview
+                });
+                line.add(Box.createHorizontalStrut(14));
+                line.add(ps);
+            }
+            Pixel.Check rs = new Pixel.Check("Ready sound", procSetting(settings, "proc.readySound", f));
+            rs.addActionListener(e -> {
+                settings.setProperty("proc.readySound." + f.name(), String.valueOf(rs.isSelected()));
+                saveSettings();
+                if (rs.isSelected()) Squeak.playProcReady(f); // a little preview
+            });
+            line.add(Box.createHorizontalStrut(14));
+            line.add(rs);
+            section(home, line, 4);
+        }
+        section(home, Pixel.note("Pick each item's sounds on Alerts > Sounds, or add your own, like proc-matrix.wav or proc-ready-refinery.wav."), 4);
+        section(home, Pixel.note("Ready sounds don't play when a new area resets the Matrix or amulet."), 2);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         // the name the pup goes by (window, taskbar, tray, notifications, its own pages and its Discord posts)
         Pixel.Check ouppy = new Pixel.Check("Call me " + AppName.OUPPY, AppName.OUPPY.equals(AppName.get()));
@@ -1795,7 +2117,9 @@ public class WhiteBagNotifier {
         });
         section(home, chatBadge, 6);
         section(home, dark, 6);
-        section(home, glassLookBox, 4);
+        section(home, Pixel.label("Look"), 12);
+        section(home, lookPicker, 4);
+        section(home, Pixel.note("Midnight: a clean pro-tool look with a slim sidebar. Mono: black and white with one pink accent and a bar across the top. Both are always dark."), 4);
         section(home, Pixel.label("Accent colour"), 12);
         JPanel accents = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         accents.setOpaque(false);
@@ -2100,13 +2424,14 @@ public class WhiteBagNotifier {
                     // nothing to back up yet
                 }
                 java.io.File got = Updater.download(url, jar);
+                Updater.downloadLauncher(url, jar); // the small White Bag Puppy.exe too, when the exe installed the pup
                 pendingUpdate = got;
                 pendingTag = tag;
                 SwingUtilities.invokeLater(() -> {
-                    log("*wags* " + AppName.get() + " " + tag + " is downloaded! It installs by itself next time you close the pup "
+                    log("*wags* " + AppName.get() + " " + UpdateCheck.name(tag) + " is downloaded! It installs by itself next time you close the pup "
                             + "(or press the button at the top of Home to restart onto it now).");
                     if (updateButton != null) {
-                        updateButton.setText(AppName.get() + " " + tag + " is ready! Restart to update");
+                        updateButton.setText(AppName.get() + " " + UpdateCheck.name(tag) + " is ready! Restart to update");
                         updateButton.setEnabled(true);
                         updateButton.setVisible(true);
                         updateButton.revalidate();
@@ -2114,9 +2439,9 @@ public class WhiteBagNotifier {
                 });
             } catch (Exception ex) {
                 SwingUtilities.invokeLater(() -> {
-                    log("*whimper* couldn't download " + AppName.get() + " " + tag + " by itself: " + ex.getMessage() + ". Press the button at the top of Home to try again.");
+                    log("*whimper* couldn't download " + AppName.get() + " " + UpdateCheck.name(tag) + " by itself: " + ex.getMessage() + ". Press the button at the top of Home to try again.");
                     if (updateButton != null) {
-                        updateButton.setText(AppName.get() + " " + tag + " is out! Update now");
+                        updateButton.setText(AppName.get() + " " + UpdateCheck.name(tag) + " is out! Update now");
                         updateButton.setVisible(true);
                         updateButton.revalidate();
                     }
@@ -2160,7 +2485,7 @@ public class WhiteBagNotifier {
             return;
         }
         int ok = CuteDialog.showConfirmDialog(frame,
-                "Update to " + AppName.get() + " " + updateTag + "?\n\nThe pup backs up your files, downloads the update from GitHub,\n"
+                "Update to " + AppName.get() + " " + updateTag + "?\n\nThe pup backs up your files, downloads the update,\n"
                         + "then closes and opens again on the new version (your old one is kept as " + jar.getName() + ".old).",
                 "Update", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (ok != JOptionPane.OK_OPTION) return;
@@ -2177,6 +2502,7 @@ public class WhiteBagNotifier {
                     // nothing to back up yet
                 }
                 java.io.File got = Updater.download(url, jar);
+                Updater.downloadLauncher(url, jar); // the small White Bag Puppy.exe too, when the exe installed the pup
                 Updater.handOver(jar, got);
                 SwingUtilities.invokeLater(() -> {
                     log("*wags* got it! Restarting on the new version...");
@@ -2227,10 +2553,10 @@ public class WhiteBagNotifier {
                 downloadInBackground(tag, jar);
                 return;
             }
-            log("*ears perk up* " + AppName.get() + " " + tag + " is out! Press the button at the top of Home to "
+            log("*ears perk up* " + AppName.get() + " " + UpdateCheck.name(tag) + " is out! Press the button at the top of Home to "
                     + (auto ? "update (the pup backs up your files and restarts by itself)." : "get it."));
             if (updateButton != null) {
-                updateButton.setText(auto ? AppName.get() + " " + tag + " is out! Update now" : "A new version is out! Get the update");
+                updateButton.setText(auto ? AppName.get() + " " + UpdateCheck.name(tag) + " is out! Update now" : "A new version is out! Get the update");
                 updateButton.setVisible(true);
                 updateButton.revalidate();
             }
@@ -2238,11 +2564,11 @@ public class WhiteBagNotifier {
         String fake = System.getProperty("whitebag.fakeUpdate"); // for testing the notice
         if (fake != null) found.found(fake, "https://github.com/", System.getProperty("whitebag.fakeUpdateJar"));
         else UpdateCheck.check(repo, found,
-                () -> { if (byHand) SwingUtilities.invokeLater(() -> log("*wags tail* you're on the newest " + AppName.get() + " (" + UpdateCheck.VERSION + ").")); },
+                () -> { if (byHand) SwingUtilities.invokeLater(() -> log("*wags tail* you're on the newest " + AppName.get() + " (" + UpdateCheck.name() + ").")); },
                 problem -> {
                     System.out.println("Update check: " + problem);
                     // say so in the diary, so a stuck update isn't a mystery
-                    SwingUtilities.invokeLater(() -> log("*tilts head* couldn't check GitHub for updates: " + problem
+                    SwingUtilities.invokeLater(() -> log("*tilts head* couldn't check for updates: " + problem
                             + (byHand ? "" : ". I'll try again later, or press Check for updates on Settings.")));
                 });
     }
@@ -2380,6 +2706,7 @@ public class WhiteBagNotifier {
 
     private void buildGui() {
         loadSettings();
+        Updater.adoptLauncher(UpdateCheck.repo(settings.getProperty("update.repo"))); // Task Manager name, once (see there)
         AppName.set(AppName.OUPPY.equals(settings.getProperty("app.name")) ? AppName.OUPPY : AppName.DEFAULT);
         AppName.onChange = () -> SwingUtilities.invokeLater(() -> {
             if (frame != null) {
@@ -2391,10 +2718,10 @@ public class WhiteBagNotifier {
         upeMini.start();
         procOverlay.start();
         ProcWatch.onProc = f -> {
-            if ("true".equals(settings.getProperty("proc.sound"))) Squeak.playProc();
+            if (procSetting(settings, "proc.sound", f)) Squeak.playProc(f);
         };
         ProcWatch.onReady = f -> {
-            if ("true".equals(settings.getProperty("proc.readySound"))) Squeak.playProcReady();
+            if (procSetting(settings, "proc.readySound", f)) Squeak.playProcReady(f);
         };
         GroupPage.prefs = settings; // the pages remember where you were
         GroupPage.save = this::saveSettings;
@@ -2615,7 +2942,7 @@ public class WhiteBagNotifier {
         pages = new CardLayout();
         sheet = new Pixel.Sheet(pages);
         sheet.setAlignmentX(Component.LEFT_ALIGNMENT);
-        tabNames = new String[]{"home", "loot", "fights", "me", "chat", "UPE"};
+        tabNames = new String[]{"home", "loot", "fights", "me", "chat", "alerts", "UPE"};
         tabs = new Pixel.Tabs(tabNames, i -> showPage());
         // account switcher (only shown once a second game account turns up)
         // the tabs are picked from the sidebar now; the old folder tabs stay out of sight and keep count of what's new
@@ -2630,8 +2957,57 @@ public class WhiteBagNotifier {
         JPanel hooks = new JPanel();
         hooks.setLayout(new BoxLayout(hooks, BoxLayout.Y_AXIS));
         hooks.setOpaque(false);
-        homeGroup = new GroupPage(new String[]{"Watch", "Settings"}, home, hooks);
+        // 2.34.71: the sleek looks have their own Home page (filled in once the diary exists, below)
+        if (Theme.SLEEK) {
+            sleekSlot = new JPanel(new BorderLayout());
+            sleekSlot.setOpaque(false);
+            sleekSlot.putClientProperty("pixel.bare", true);
+        }
+        homeGroup = new GroupPage(new String[]{"Watch", "Settings"}, Theme.SLEEK ? sleekSlot : home, hooks);
         sheet.add(homeGroup, "home");
+        // 2.34.63: Alerts: enchant alerts and the dungeon callout, one page each
+        JPanel enchantPage = new JPanel();
+        enchantPage.setLayout(new BoxLayout(enchantPage, BoxLayout.Y_AXIS));
+        enchantPage.setOpaque(false);
+        section(enchantPage, new Pixel.Heading("enchant alerts", 2), 0);
+        section(enchantPage, new EnchantAlertsPanel(settings, this::saveSettings), 8);
+        // Divine items (moved here from Watch in 2.34.63; the same setting)
+        section(enchantPage, Pixel.label("Divine items"), 20);
+        JPanel divineRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        divineRow.setOpaque(false);
+        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
+                !"false".equals(settings.getProperty("divine.sound", "true")));
+        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
+        divineSound.addActionListener(e -> {
+            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
+            saveSettings();
+            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
+        });
+        Pixel.Button hearDivine = new Pixel.Button("Woof", false);
+        hearDivine.setToolTipText("Hear the Divine sound (your own divine.wav in the sounds folder plays instead, if you add one)");
+        hearDivine.addActionListener(e -> Squeak.playDivine());
+        divineRow.add(divineSound);
+        divineRow.add(hearDivine);
+        section(enchantPage, divineRow, 6);
+        section(enchantPage, Pixel.note("Any Divine item, in any bag colour, even bags you don't post to Discord."), 4);
+        JPanel calloutPage = new JPanel();
+        calloutPage.setLayout(new BoxLayout(calloutPage, BoxLayout.Y_AXIS));
+        calloutPage.setOpaque(false);
+        section(calloutPage, new Pixel.Heading("dungeon callout", 2), 0);
+        section(calloutPage, new DungeonCalloutPanel(settings, this::saveSettings), 8);
+        JPanel eventsAlertPage = new JPanel();
+        eventsAlertPage.setLayout(new BoxLayout(eventsAlertPage, BoxLayout.Y_AXIS));
+        eventsAlertPage.setOpaque(false);
+        section(eventsAlertPage, new Pixel.Heading("realm events", 2), 0);
+        section(eventsAlertPage, new RealmEventsPanel(settings, this::saveSettings, () -> selected == null ? null : selected.events), 8);
+        JPanel soundsPage = new JPanel();
+        soundsPage.setLayout(new BoxLayout(soundsPage, BoxLayout.Y_AXIS));
+        soundsPage.setOpaque(false);
+        section(soundsPage, new Pixel.Heading("sounds", 2), 0);
+        section(soundsPage, new SoundsPanel(settings, this::saveSettings), 8);
+        alertsGroup = new GroupPage(new String[]{"Enchant alerts", "Dungeon callout", "Realm events", "Sounds"},
+                enchantPage, calloutPage, eventsAlertPage, soundsPage);
+        sheet.add(alertsGroup, "alerts");
         selected = addAccount(); // the first account's pages, ready before any game is seen
 
         // ---- update notice (hidden until GitHub has a newer release)
@@ -2649,6 +3025,36 @@ public class WhiteBagNotifier {
             }
         });
         section(home, updateButton, 0);
+
+        // ---- 2.34.57: Biscuit turned the link off (a newer /pup link replaced it): say so where it's seen
+        Pixel.Button deadLink = new Pixel.Button("*whimper* Biscuit isn't taking your link any more. Type /pup link in Discord, "
+                + "then click here and paste it.", true);
+        deadLink.setVisible(false);
+        deadLink.addActionListener(e -> pasteBiscuitLink());
+        LinkHealth.onChange = () -> SwingUtilities.invokeLater(() -> {
+            deadLink.setVisible(LinkHealth.dead());
+            home.revalidate();
+            home.repaint();
+            if (!LinkHealth.dead()) return;
+            if (!LinkGate.locked) {   // 2.34.80: a link Biscuit turned off locks the pup until a new one is pasted
+                LinkGate.forget(settings);
+                saveSettings();
+                lockPup(LinkGate.Why.DEAD);
+            }
+            if (LinkGate.locked) return;
+            log("*whimper* Biscuit isn't taking your link any more (a newer /pup link turns the old one off). "
+                    + "Type /pup link in Discord and paste it into Home > Settings.");
+            // a popup once each time it stops working (it only changes back after a post gets through or a new link)
+            String msg = "<html><body style='width:330px'><b>Biscuit isn't taking your link any more.</b><br><br>"
+                    + "Each new <b>/pup link</b> turns the old one off, so your bags, deaths and online status aren't reaching "
+                    + "Biscuit right now.<br><br>1. In the Femcore Discord, type <b>/pup link</b><br>"
+                    + "2. Copy the link Biscuit gives you<br>3. Press <b>Paste my new link</b> here</body></html>";
+            Object[] options = {"Paste my new link", "Later"};
+            int pick = CuteDialog.showOptionDialog(frame, msg, AppName.get(), JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+            if (pick == 0) pasteBiscuitLink();
+        });
+        section(home, deadLink, 0);
 
 
         // ---- Discord
@@ -2743,16 +3149,7 @@ public class WhiteBagNotifier {
         grid.setAlignmentX(Component.LEFT_ALIGNMENT);
         bagsCard.add(Box.createVerticalStrut(14));
         bagsCard.add(fitsWidth(grid));
-        applyWatched();
-        Pixel.Check divineSound = new Pixel.Check("Play a sound when a Divine item drops",
-                !"false".equals(settings.getProperty("divine.sound", "true")));
-        divineSound.setToolTipText("Alerts for Divine items in any bag colour, even bags you don't post to Discord.");
-        divineSound.addActionListener(e -> {
-            settings.setProperty("divine.sound", String.valueOf(divineSound.isSelected()));
-            saveSettings();
-            if (divineSound.isSelected()) Squeak.playDivine(); // a little preview
-        });
-        section(bagsCard, divineSound, 12);
+        applyWatched();   // (the Divine item sound moved to Alerts > Enchant alerts in 2.34.63)
 
         // only post bags to Discord with an item of at least this rarity (enchantment slots)
         JLabel rarityLabel = Pixel.label("Post to Discord only when an item is at least");
@@ -2787,6 +3184,7 @@ public class WhiteBagNotifier {
         status = new Pixel.Status();
         status.set("Asleep", false);
         Squeak.enabled = Boolean.parseBoolean(settings.getProperty("sounds", "true"));
+        SoundsPanel.load(settings);   // the sound picked for each alert (Alerts > Sounds)
         Squeak.pack = Squeak.Pack.of(settings.getProperty("sound.pack"));
         ChatPings.words = ChatPings.parse(settings.getProperty("chat.pings", ""));
         ChatPings.name = Boolean.parseBoolean(settings.getProperty("chat.pingName", "true"));
@@ -2802,6 +3200,7 @@ public class WhiteBagNotifier {
         } catch (NumberFormatException e) {
             Squeak.volume = 100;
         }
+        Squeak.dungeonVolume = DungeonCalloutPanel.savedDungeonVolume(settings);
         soundBox = new Pixel.Check("Squeaks and boops", Squeak.enabled);
         soundBox.addActionListener(e -> { Squeak.enabled = soundBox.isSelected(); saveSettings(); if (Squeak.enabled) Squeak.boop(); });
         JPanel options = new JPanel();
@@ -2983,6 +3382,7 @@ public class WhiteBagNotifier {
         diary.setAlignmentX(Component.LEFT_ALIGNMENT);
         home.add(Box.createVerticalStrut(16));
         home.add(diary);
+        if (Theme.SLEEK) sleekSlot.add(new SleekHome(sleekCtl()), BorderLayout.CENTER);
 
         // Scroll the whole window when it's smaller than its contents (small screens, display scaling).
         JScrollPane windowScroll = new JScrollPane(root);
@@ -3000,7 +3400,7 @@ public class WhiteBagNotifier {
         windowScroll.getVerticalScrollBar().setPreferredSize(new Dimension(12, 0));
         windowScroll.getHorizontalScrollBar().setPreferredSize(new Dimension(0, 12));
         backdrop.add(windowScroll, BorderLayout.CENTER);
-        sidebar = new Sidebar(tabs, new String[]{"Home", "Loot", "Fights", "Me", "Chat", "UPE"}, header::currentFrame,
+        sidebar = new Sidebar(tabs, new String[]{"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"}, header::currentFrame,
                 () -> status == null ? "" : status.text(),
                 this::sidebarDetail,
                 () -> processor != null,
@@ -3010,12 +3410,25 @@ public class WhiteBagNotifier {
                 () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); },
                 this::petBiscuit, () -> settings.getProperty("pup.pets", "0"));
         sidebar.onStatusClick = () -> connectionCheck(null);
-        backdrop.add(sidebar, BorderLayout.WEST);
+        if (Theme.SLEEK) { // 2.34.71: the sleek looks' own navigation instead of the sidebar
+            sleekNav = new SleekNav(Theme.MONO ? SleekNav.Mode.TOP : SleekNav.Mode.SIDE, tabs,
+                    new String[]{"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"},
+                    () -> tabs.selected() == 0 && homeGroup.shown() == 1, () -> processor != null,
+                    () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(0); },
+                    () -> { if (tabs.selected() != 0) tabs.select(0); else if (setupShowing) showPage(); homeGroup.jump(1); },
+                    () -> { if (processor == null) startSniffer(); else stopSniffer(); },
+                    () -> { if (findBox != null) findBox.requestFocusInWindow(); },
+                    this::sleekStatusLine, header::currentFrame);
+            backdrop.add(sleekNav, Theme.MONO ? BorderLayout.NORTH : BorderLayout.WEST);
+        } else {
+            backdrop.add(sidebar, BorderLayout.WEST);
+        }
         // a narrow window gets the icons-only sidebar, and the search box shrinks (or steps aside) so the page's switch fits
         backdrop.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override
             public void componentResized(java.awt.event.ComponentEvent e) {
                 sidebar.setCompact(backdrop.getWidth() < 940);
+                if (sleekNav != null) sleekNav.setCompact(backdrop.getWidth() < (Theme.MONO ? 860 : 940));
                 fitTopBar();
             }
         });
@@ -3037,12 +3450,15 @@ public class WhiteBagNotifier {
             tabs.select(lastTab);
             showPage();
         }
+        mainContent = backdrop;
+        // 2.34.80: only with a working /pup link (locks the whole window until there is one)
+        gateAtStart();
         // a fresh install starts with the first-time setup
         boolean firstRun = !"true".equals(settings.getProperty("setup.done")) && settings.getProperty("webhook.url", "").trim().isEmpty();
-        if (firstRun) showSetup();
+        if (firstRun && !LinkGate.locked) showSetup();
         // started by Windows (Start with Windows) or "Start in the tray": straight to the tray, watching
         boolean fromStartup = java.util.Arrays.asList(Updater.launchArgs == null ? new String[0] : Updater.launchArgs).contains("--startup");
-        startedInTray = !firstRun && (fromStartup || "true".equals(settings.getProperty("tray.start"))) && Tray.show(trayHost, trayImage());
+        startedInTray = !firstRun && !LinkGate.locked && (fromStartup || "true".equals(settings.getProperty("tray.start"))) && Tray.show(trayHost, trayImage());
         if (!startedInTray) frame.setVisible(true);
         SingleInstance.ready(this::showWindow); // opening the pup again brings this one to the front
         if (overlay != null) overlay.start();
@@ -3054,9 +3470,13 @@ public class WhiteBagNotifier {
         } else {
             log("*tilts head* no background.png in " + new File("").getAbsolutePath() + ", so using the plain colour.");
         }
-        log("*wags tail* " + AppName.get() + " " + UpdateCheck.VERSION + " is awake!");
-        log("*wags tail* hi! paste your Biscuit link or webhook on Settings (bottom left), send a test post, then press Start watching.");
+        log("*wags tail* " + AppName.get() + " " + UpdateCheck.name() + " is awake!");
+        log("*wags tail* hi! press Start watching when you're ready (Settings > Connection check tests your /pup link).");
         packets.packetcapture.PacketProcessor.onBadDeath = () -> log("*tilts head* a death message came in that I couldn't fully read (the game may have changed it). Checking it anyway...");
+        packets.packetcapture.PacketProcessor.onBadDeathBytes = (bytes, stoppedAt) -> {
+            java.io.File f = DeathBytes.save(bytes, stoppedAt);
+            if (f != null) log("*sniff* saved that death message for Sophie as " + f.getName() + " in the pup's folder (your account id is blanked out).");
+        };
         int fix = contest.loadFix();
         if (fix > 0) {
             log("*happy wiggle* fixed your UPE total with the updated scoring rules: " + fix + (fix == 1 ? " missing point" : " missing points") + " added back. New total: " + contest.total() + " points.");
@@ -3095,7 +3515,7 @@ public class WhiteBagNotifier {
     }
 
     /** Smoothly resizes the picture (in steps when shrinking a lot, so it stays sharp instead of grainy). */
-    private static java.awt.image.BufferedImage scalePicture(java.awt.image.BufferedImage src, int w, int h) {
+    static java.awt.image.BufferedImage scalePicture(java.awt.image.BufferedImage src, int w, int h) {
         java.awt.image.BufferedImage cur = src;
         int cw = src.getWidth(), ch = src.getHeight();
         do {
@@ -3115,14 +3535,39 @@ public class WhiteBagNotifier {
         return cur;
     }
 
-    /** Loads background.png from the folder the app runs in, or returns null if there isn't one. */
+    /**
+     * Loads background.png from the folder the app runs in, or returns null if there isn't one. A picture bigger than
+     * your biggest screen is shrunk once to just cover it: the window can never show more than that, and the picture
+     * stays in memory the whole time the pup runs (a big photo is 50-100 MB at full size).
+     */
     private static java.awt.image.BufferedImage loadBackground() {
         try {
             File f = new File("background.png");
-            if (f.exists()) return javax.imageio.ImageIO.read(f);
+            if (!f.exists()) return null;
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(f);
+            if (img == null) return null;
+            int sw = 0, sh = 0;
+            try {
+                for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+                    java.awt.DisplayMode m = d.getDisplayMode();   // real pixels, whatever the Windows scaling
+                    sw = Math.max(sw, m.getWidth());
+                    sh = Math.max(sh, m.getHeight());
+                }
+            } catch (Throwable ignored) {
+            }
+            return shrinkToCover(img, sw, sh);
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    /** The picture shrunk (keeping its shape) to just cover a w x h screen; unchanged if it's no bigger than that. */
+    static java.awt.image.BufferedImage shrinkToCover(java.awt.image.BufferedImage img, int w, int h) {
+        if (img == null || w <= 0 || h <= 0) return img;
+        double k = Math.max(w / (double) img.getWidth(), h / (double) img.getHeight());
+        if (k >= 1) return img;
+        int nw = Math.max(1, (int) Math.ceil(img.getWidth() * k)), nh = Math.max(1, (int) Math.ceil(img.getHeight() * k));
+        return scalePicture(img, nw, nh);
     }
 
     /**
@@ -3133,7 +3578,23 @@ public class WhiteBagNotifier {
         Account best = null;
         for (Account a : accounts) if (a.procs != null && (best == null || a.procs.lastSeen() > best.procs.lastSeen())) best = a;
         if (best == null || !ProcWatch.live(best.procs.lastSeen(), System.currentTimeMillis())) return new java.util.ArrayList<>();
-        return best.procs.rows();
+        return shownProcs(best.procs.rows(), settings);
+    }
+
+    /** 2.34.70: only the items switched on to show ("proc.show.MATRIX" and so on, all on unless turned off). */
+    static java.util.List<ProcWatch.Row> shownProcs(java.util.List<ProcWatch.Row> rows, java.util.Properties s) {
+        java.util.List<ProcWatch.Row> out = new java.util.ArrayList<>();
+        for (ProcWatch.Row r : rows) if (!"false".equals(s.getProperty("proc.show." + r.family.name()))) out.add(r);
+        return out;
+    }
+
+    /**
+     * 2.34.70: a sound switch for one item ("proc.sound.MATRIX"): your choice for that item, else the old shared switch
+     * ("proc.sound"), so nothing changes until you set them one by one.
+     */
+    static boolean procSetting(java.util.Properties s, String key, ProcWatch.Family f) {
+        String own = s.getProperty(key + "." + f.name());
+        return own != null ? "true".equals(own) : "true".equals(s.getProperty(key));
     }
 
     private static void section(JPanel page, JComponent c, int gapAbove) {
@@ -3185,6 +3646,10 @@ public class WhiteBagNotifier {
 
     private void startSniffer() {
         if (processor != null) return;
+        if (LinkGate.locked) {   // 2.34.80: no watching without a working /pup link
+            showWindow();
+            return;
+        }
         saveSettings();
         if (!DiscordWebhook.isValidUrl(urlField.getText().trim())) {
             log("*tilts head* no webhook URL yet, so i'll only bark in here, not in Discord.");
@@ -3194,6 +3659,7 @@ public class WhiteBagNotifier {
         processor.setDaemon(true);
         processor.start();
         startButton.setText("Stop watching");
+        sleekWatchStart = System.currentTimeMillis();
         header.setWatching(true);
         status.set(bagsToday == 0 ? "Watching" : foundText(), true);
         log("*sniff sniff* watching for bags. If you're already in game, change area once (the Nexus works) so I can catch up.");
@@ -3269,6 +3735,7 @@ public class WhiteBagNotifier {
         }
         processor = null;
         startButton.setText("Start watching");
+        sleekWatchStart = 0;
         header.setWatching(false);
         status.set("Asleep", false);
         log("*curls up* nap time~ zzz");
@@ -3281,9 +3748,22 @@ public class WhiteBagNotifier {
 
     private void onBag(Account account, BagDrop drop) {
         drop.note = droughtNote(drop);
+        // 2.34.63: an enchant from your enchant alerts
+        EnchantAlerts.Match wanted = EnchantAlerts.match(EnchantAlerts.parse(settings.getProperty("enchant.alerts", "")), drop);
+        if (wanted != null) {
+            drop.enchantAlert = wanted.line();
+            if (!"false".equals(settings.getProperty("enchant.discord", "true"))) {
+                String line = "\u2728 **Enchant you wanted:** " + wanted.line();
+                drop.detail = drop.detail == null || drop.detail.isEmpty() ? line : drop.detail + "\n" + line;
+            }
+        }
         if (overlay != null) overlay.noteBag(drop);
         SwingUtilities.invokeLater(() -> header.setLastWhite(lastDrop("white")));
         String items = String.join(", ", drop.itemNames());
+        boolean whiteBag = drop.type == BagType.WHITE || drop.type == BagType.BOOSTED_WHITE;
+        ActivityFeed.add(items.isEmpty() ? drop.bagName + " bag" : items,
+                drop.bagName + " bag · " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + (drop.newToCollection.isEmpty() ? "" : " · new for you"),
+                whiteBag ? ActivityFeed.Kind.WHITE : ActivityFeed.Kind.BAG, whiteBag ? "White" : drop.bagName, new Color(drop.type.color));
         log((accounts.size() > 1 ? account.prefix() : "") + "*BARK BARK!* " + drop.bagName + " bag in " + (drop.mapName.isEmpty() ? "?" : drop.mapName) + "!!" + (items.isEmpty() ? "" : " " + items)
                 + (drop.note == null ? "" : "\n    " + drop.note)
                 + (drop.newToCollection.isEmpty() ? "" : "\n    *gasp* new for your collection: " + String.join(", ", drop.newToCollection) + "!"), account);
@@ -3310,6 +3790,11 @@ public class WhiteBagNotifier {
         }
         // the sound first: the screenshot and post can take a moment (2.34.26)
         Squeak.play(drop.type);
+        if (wanted != null) {
+            log("*ears perk up* an enchant you wanted: " + wanted.line() + "!");
+            String sound = wanted.rule.sound;
+            new javax.swing.Timer(700, e -> EnchantAlerts.play(sound)) {{ setRepeats(false); }}.start(); // after the bag's own sound
+        }
         trayBag(drop);
         if (rareEnough && DiscordWebhook.isValidUrl(url)) {
             String postTo = url;
@@ -3364,9 +3849,15 @@ public class WhiteBagNotifier {
 
     /** A realm event: listed on the Events tab; the ones you ticked also squeak and go in the diary. */
     private void onEvent(Account account, EventTracker.Entry e) {
-        if (!EventTracker.pings(e.name)) return;
+        if ("false".equals(settings.getProperty("realm.events.on", "true")) || !EventTracker.pings(e.name)) return;
         e.pinged = true;
-        Squeak.playEvent(e.name);
+        RealmEventsPanel.play(settings.getProperty("realm.events.sound", "Howl"), e.name);
+        if (!"false".equals(settings.getProperty("realm.events.toast", "true"))) {
+            String how = e.how.isEmpty() ? "" : e.how.iterator().next();
+            String why = how.equals("your quest arrow") ? "Your quest arrow points to it" : how.equals("came into view") ? "It's on your screen"
+                    : how.equals("Oryx announced it") ? "Oryx announced it" : how.equals("game notification") ? "The game announced it" : "Spotted";
+            DungeonCallout.showToast(e.name + " is up!", why + (e.map.isEmpty() ? "" : " · " + e.map), false);
+        }
         log((accounts.size() > 1 ? account.prefix() : "") + "*ears up* " + e.name + "!" + (e.map.isEmpty() ? "" : " in " + e.map)
                 + " (" + String.join(", ", e.how) + ")");
         SwingUtilities.invokeLater(() -> bumpTab(account, java.util.Arrays.asList(tabNames).indexOf("chat")));
@@ -3385,10 +3876,16 @@ public class WhiteBagNotifier {
             }
             // related pages share a tab, with a switch along the top
             // related pages share a tab, with a switch along the top (and a second switch for close relatives)
-            GroupPage bags = a.bagsGroup = new GroupPage(new String[]{"This session", "All time"}, a.bagLog, a.lootHistoryPage);
+            GroupPage bags = a.bagsGroup = new GroupPage(new String[]{"This session", "History"}, a.bagLog, a.lootHistoryPage);
             GroupPage collection = a.collectionGroup = new GroupPage(new String[]{"Items", "Shinies", "Dungeons", "Holidays", "Quest Chests"},
                     a.bookPage, a.shinyPage, a.dungeonPage, a.holidayPage, a.chestPage);
-            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder"}, bags, a.lootPage, collection, a.finderPage);
+            a.lootGroup = new GroupPage(new String[]{"Bags", "Stats", "Collection", "Item finder", "Total loot"}, bags, a.lootPage, collection,
+                    a.finderPage, a.totalPage);
+            a.totalPage.showBags = name -> {   // click an item: those bags, in Bags > History
+                a.lootGroup.jump(0);
+                a.bagsGroup.jump(1);
+                a.lootHistoryPage.search(name);
+            };
             a.finderPage.showInCollection = q -> {
                 a.lootGroup.jump(2);
                 a.collectionGroup.jump(0);
@@ -3469,6 +3966,20 @@ public class WhiteBagNotifier {
             out.add(new SearchPopup.Result("Players", name, "Near you now" + (cls.isEmpty() ? "" : " · " + cls), "Players", pic, () -> {
                 tabs.select(java.util.Arrays.asList(tabNames).indexOf("chat"));
                 a.chatGroup.jump(2);
+            }));
+        }
+        java.util.List<Object[]> roots = new java.util.ArrayList<>();
+        java.util.List<String> order = java.util.Arrays.asList(tabNames);
+        Object[][] tabsHere = {{"home", homeGroup}, {"alerts", alertsGroup}, {"loot", a.lootGroup}, {"fights", a.fightsGroup},
+                {"me", a.meGroup}, {"chat", a.chatGroup}};
+        for (Object[] t : tabsHere) {
+            int i = order.indexOf((String) t[0]);
+            if (i >= 0 && t[1] instanceof JComponent) roots.add(new Object[]{i, i < TITLES.length ? TITLES[i] : (String) t[0], t[1]});
+        }
+        for (SettingsSearch.Hit h : SettingsSearch.find(q, roots, 4)) {
+            out.add(new SearchPopup.Result("Settings", h.text, h.where, "Settings", null, () -> {
+                tabs.select(h.tab);
+                SettingsSearch.go(h);
             }));
         }
         out.add(new SearchPopup.Result("Everything", "Search for \"" + q + "\"", "Your loot history, the collection and dungeons", "Loot", null,
@@ -3689,14 +4200,18 @@ public class WhiteBagNotifier {
         return bits.isEmpty() ? "Waiting for the game" : String.join(" · ", bits);
     }
 
-    private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "UPE"};
+    private static final String[] TITLES = {"Home", "Loot", "Fights", "Me", "Chat", "Alerts", "UPE"};
+    /** The Alerts tab's pages (for the settings search). */
+    private GroupPage alertsGroup;
 
     /** The page title and its switch in the top bar, for the page on show. */
     private void refreshTopBar() {
         if (pageTitle == null || tabs == null) return;
         int t = tabs.selected();
         boolean homeWatch = !setupShowing && t == 0 && (homeGroup == null || homeGroup.shown() == 0);
-        if (homeWatch) {
+        if (homeWatch && Theme.SLEEK) {
+            pageTitle.setText("Home");
+        } else if (homeWatch) {
             String pup = Integer.toHexString(Pixel.PRIMARY.getRGB() & 0xFFFFFF);
             while (pup.length() < 6) pup = "0" + pup;
             pageTitle.setText("<html>Who's a good <font color='#" + pup + "'>pup</font>?</html>");
@@ -3704,7 +4219,7 @@ public class WhiteBagNotifier {
         } else {
             pageTitle.setText(setupShowing ? "Welcome!" : t == 0 && homeGroup != null && homeGroup.shown() == 1 ? "Settings" : t < TITLES.length ? TITLES[t] : tabNames[t]);
         }
-        greeting.setVisible(homeWatch);
+        greeting.setVisible(homeWatch && !Theme.SLEEK);
         Component shown = null;
         for (Component c : sheet.getComponents()) if (c.isVisible()) shown = c;
         JPanel sw = shown instanceof GroupPage ? ((GroupPage) shown).switcher() : null;
@@ -3731,6 +4246,75 @@ public class WhiteBagNotifier {
         fitTopBar();
         if (t == 0 && homeGroup != null && homeGroup.shown() == 1 && !setupShowing) fillAccountList(); // who's "playing now" may have changed
         if (sidebar != null) sidebar.repaint();
+        if (sleekNav != null) sleekNav.repaint();
+    }
+
+    /** "USEast · Realm · 2:14:08" for the sleek looks' status (empty when not in game). */
+    private String sleekStatusLine() {
+        Account a = selected;
+        if (processor == null || a == null) return "";
+        String server = a.server == null ? "" : a.server;
+        String title = a.me.mapTitle();
+        String map = title == null || title.isEmpty() ? "" : RunLog.label(title);
+        long secs = sleekWatchStart > 0 ? (System.currentTimeMillis() - sleekWatchStart) / 1000 : 0;
+        String t = secs / 3600 + ":" + String.format(java.util.Locale.ROOT, "%02d:%02d", secs / 60 % 60, secs % 60);
+        StringBuilder b = new StringBuilder();
+        for (String p : new String[]{server, map, secs > 0 ? t : ""}) if (!p.isEmpty()) b.append(b.length() == 0 ? "" : " · ").append(p);
+        return b.toString();
+    }
+
+    /** What the sleek Home page shows. */
+    private SleekHome.Ctl sleekCtl() {
+        return new SleekHome.Ctl() {
+            @Override public String[][] stats() {
+                long dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond();
+                int runs = 0;
+                for (RunLog.Run r : RunLog.all()) if (r.at >= dayStart && RunLog.isRun(r.map)) runs++;
+                String fame = "-", fameNote = "";
+                Account a = selected;
+                long[] fs = a == null ? null : a.me.fameSession();
+                if (fs != null && fs[1] > 60_000) {
+                    fame = String.format(java.util.Locale.ROOT, "%,d", Math.round(fs[0] / (fs[1] / 3_600_000.0)));
+                    fameNote = String.format(java.util.Locale.ROOT, "%+,d this session", fs[0]);
+                }
+                String server = a == null || a.server == null ? "" : a.server;
+                return new String[][]{{"White bags", String.valueOf(bagsToday), "this session"}, {"Runs today", String.valueOf(runs), ""},
+                        {"Fame / hour", fame, fameNote}, {"Guildmates here", String.valueOf(guildmatesHere()), server}};
+            }
+
+            @Override public java.util.List<SleekHome.Bag> bags() {
+                java.util.List<SleekHome.Bag> out = new java.util.ArrayList<>();
+                for (BagType t : BagType.values()) {
+                    if (t.name().startsWith("BOOSTED_")) continue;
+                    AbstractButton b = bagBoxes.get(t), boosted = bagBoxes.get(BagType.valueOf("BOOSTED_" + t.name()));
+                    if (b == null) continue;
+                    out.add(new SleekHome.Bag(t == BagType.EGG ? "Pink" : t.displayName, new Color(t.color), b.isSelected(),
+                            boosted != null && boosted.isSelected(), b::doClick));
+                }
+                return out;
+            }
+
+            @Override public String[] upe() {
+                if (contest.charId() < 0) return null;
+                return new String[]{String.valueOf(contest.shownTotal()), contest.who(), contest.fresh().isEmpty() ? "" : "fresh ✓"};
+            }
+
+            @Override public java.util.List<ProcWatch.Row> procs() { return procRows(); }
+
+            @Override public boolean watching() { return processor != null; }
+
+            @Override public void toggleWatch() { if (processor == null) startSniffer(); else stopSniffer(); }
+
+            @Override public void postTotal() { postContestTotal(false); }
+
+            @Override public javax.swing.text.Document diary() { return logArea.getDocument(); }
+
+            @Override public String postsLine() {
+                int m = minRarity();
+                return m == 0 ? "Posts every watched bag to Discord" : m == SHINY_ONLY ? "Posts bags with a shiny item"
+                        : "Posts at " + Enchant.values()[m].label + " and up";
+            }
+        };
     }
 
     /**
@@ -3743,8 +4327,8 @@ public class WhiteBagNotifier {
         settings.setProperty("leaderboard.join", "true");
         settings.setProperty("online.on", "true");
         settings.setProperty("sharing.ticked.2_32_17", "true");
-        try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {   // the window isn't built yet, so save directly
-            settings.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        try {   // the window isn't built yet, so save directly
+            storeSettings(settings);
         } catch (Exception e) {
             log("*whimper* couldn't save settings: " + e);
         }
@@ -3806,7 +4390,7 @@ public class WhiteBagNotifier {
             for (Component c : sheet.getComponents()) if (c instanceof SetupWizard) sheet.remove(c);
         }
         String name = tabNames[tabs.selected()];
-        pages.show(sheet, name.equals("home") ? name : name + "@" + selected.index);
+        pages.show(sheet, name.equals("home") || name.equals("alerts") ? name : name + "@" + selected.index);
         refreshTopBar();
         if (!name.equals(settings.getProperty("ui.tab", "home"))) {
             settings.setProperty("ui.tab", name); // opens here next time
@@ -3908,8 +4492,8 @@ public class WhiteBagNotifier {
             }
         }
         if (moved == 0) return;
-        try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {   // the window isn't built yet, so save directly
-            settings.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        try {   // the window isn't built yet, so save directly
+            storeSettings(settings);
         } catch (Exception e) {
             log("*whimper* couldn't save the new Biscuit address: " + e);
         }
@@ -4005,6 +4589,7 @@ public class WhiteBagNotifier {
         if (!ping.isEmpty() && !DiscordWebhook.isValidDiscordId(ping)) {
             log("*tilts head* the ping user ID should be a number like 123456789012345678. i won't use it until it's fixed.");
         }
+        if (!url.equals(settings.getProperty("webhook.url", ""))) LinkHealth.newLink();
         settings.setProperty("webhook.url", url);
         settings.setProperty("ping.userId", ping);
         // a link pasted without its https:// (Discord sometimes copies it that way) still works
@@ -4042,10 +4627,34 @@ public class WhiteBagNotifier {
     private void writeSettings() {
         Properties p = settingsToWrite.getAndSet(null);
         if (p == null) return;
-        try (OutputStream out = new FileOutputStream(SETTINGS_FILE)) {
-            p.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+        try {
+            storeSettings(p);
         } catch (Exception e) {
             log("*whimper* couldn't save settings: " + e);
+        }
+    }
+
+    /**
+     * 2.34.57: saves the settings safely: into a new file next to them, which then takes the old one's place. Before,
+     * the file was emptied and rewritten in place, so a crash, a power cut or Windows shutting down mid-save could leave
+     * it empty: every setting gone, your Biscuit link with them.
+     */
+    static void storeSettings(Properties p) throws java.io.IOException {
+        storeSettings(p, new File(SETTINGS_FILE));
+    }
+
+    static void storeSettings(Properties p, File file) throws java.io.IOException {
+        File dir = file.getAbsoluteFile().getParentFile();
+        File tmp = new File(dir, file.getName() + ".saving");
+        try (OutputStream out = new FileOutputStream(tmp)) {
+            p.store(out, "White Bag Notifier settings (keep your webhook URL private)");
+            if (out instanceof FileOutputStream) ((FileOutputStream) out).getFD().sync(); // really on the disk before the swap
+        }
+        try {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

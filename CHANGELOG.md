@@ -3,6 +3,219 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## V1
+
+- **New version names:** White Bag Puppy now goes by **V1**, **V2** and so on. (Behind the scenes V1 is 3.1, so pups on 2.34.80 still update to it by themselves.)
+
+- **Fight leaderboards show the gear that did the damage:** the DPS boards and fight history now show the items each player did the most damage in during that fight (or the whole run), not what they happened to have on at the end. Swapping to a utility weapon or a different ability after the boss no longer changes what's shown. Fights saved before V1 keep the gear they were saved with.
+
+## 2.34.80
+
+- **The pup now needs a /pup link:** White Bag Puppy is for Femcore members, so it opens to a "Pup link needed" screen until you paste a link from **/pup link** in the Femcore Discord. Biscuit checks the link when the pup opens and every few hours. A link Biscuit has turned off (each new /pup link turns the old one off) locks it again until you paste the new one. If Biscuit can't be reached, a link that worked in the last 3 days keeps working.
+
+- **Every place in Loot stats:** "By place" only showed your top 12 places, and "Drop rates" your top 15. Each now has **Show all … places** under it (and **Show fewer** to go back).
+
+- **Fixed:** Loot stats "By place" listed a place called "Unknown". Those are bags from places the pup didn't see you go into (it was started, or listening again, partway through a dungeon), so it couldn't tell where they dropped. They're now left out of the table, with a note saying how many there are.
+
+- **Fixed badges:**
+  - **Long Walk, Marathon Pup and No Sleep Pup** (play 3, 6 or 12 hours in one go) could never be earned. The pup saves your play in 10-minute pieces, and these badges looked at one piece at a time. Now the pieces are joined into one sitting (a break of up to 5 minutes, like switching characters, doesn't end it), so the hours you've already played count.
+  - **Court of Oryx** had "Hello", "Treats from" and "Regular" badges, but it's a few seconds' walk-through with nothing to loot. It no longer counts as a dungeon run and its badges are gone.
+  - **Oryxmania** badges never counted, because the game calls it "Oryx Mania Sanctuary". Now they match.
+  - **Mad God Mayhem** badges are gone.
+  - **White Out and Snow Globe Trotter** (white bags in 10 or 25 dungeons) counted the realm and your vault as dungeons. Now only dungeons count.
+
+- **Enchantments in your bags:** hover an item in Loot > Bags to see its enchantments (and empty slots). Bags > History now shows each item's rarity frame and slot dots too, like This session. The pup saves the enchantments with each bag from now on, so bags from before 2.34.80 show their rarity but not which enchantments they had.
+
+- **Rarity filter in Total loot:** pick **Divine**, **Legendary**, **Rare**, **Uncommon** or **No slots** to count only drops of that rarity (so "×3" with Divine means 3 Divine drops). Each tile then shows that rarity's slot dots, and hovering any item shows how many of each rarity you've had.
+
+- **A sound when you load into a dungeon:** turn on "Play a sound when you load into a dungeon" in Dungeon callouts. It plays once you're in (not while the loading screen is still up), and works with the call off too. It has its own volume slider there, from silent up to twice as loud as your other sounds. Pick the sound in Alerts > Sounds ("Loading into a dungeon"), or put dungeon.wav in the sounds folder.
+
+## 2.34.79
+
+- **Fixed:** the dungeon callout could name the wrong server (like USMW2 while you were on USWest4). The pup knows each server by its Nexus's address, but 2.34.78 also used that list for dungeons, and dungeons run on shared machines: one hosted on USMidWest2's machine made it say USMW2. Now only the Nexus is looked up, and the realms and dungeons you go to from it keep its server.
+
+- **Fixed:** the pup never recognised the Nexus when working out your server (the game names it "{s.nexus}", and the pup looked for "Nexus"), so it couldn't tell your server from the Nexus at all.
+- **Party joins to another server:** when you come out of a dungeon into a server's Nexus, the pup remembers which server that dungeon's machine belongs to (in server-machines.txt). After that, a party join onto that machine calls its server (like USS3 from the Asia Nexus). Machines that host more than one server's dungeons aren't used, and the call takes the server you came from.
+- **Type /server to be sure:** when you type /server in game, the pup reads the game's reply (like "USWest4 Nexus") and uses that server straight away. In a dungeon it copies the call again with the right server, and remembers that dungeon's machine for next time. Alerts > Dungeon callout now says so: after a party join to someone on another server, type /server in the dungeon. Only the game's own reply counts, not chat. The way RealmHound does it.
+- 7 more server addresses (some servers have more than one), from RealmHound's list.
+- **Fixed:** the game gives dungeons a realm name too, so the pup treated every dungeon like a realm: it never learned dungeon machines, and /server in a dungeon didn't copy the call again. Now only the realm itself counts as a realm.
+- With **Save debug files** on, the pup keeps server-debug.txt: one line per area with its game address and the server it chose (only server addresses and area names). Send it to Sophie if a callout names the wrong server.
+
+## 2.34.78
+
+- **Fixed:** the dungeon callout could keep calling the wrong server (like EUW while you were on USEast2). When a realm's name was open on more than one server, the pup guessed the server you came from and remembered that guess for the realm and the Nexus, so one wrong guess stuck to everything after it. It no longer guesses, and starts a fresh list of server addresses (the old server-ips.txt is left alone).
+- **The pup knows each server by its address:** it has the game's list of server addresses (from the RotMG-API documentation), so it knows the server as soon as you're in its Nexus, and realms and dungeons you go to from there are on the same server. If a server's address changes, it falls back to what it can work out.
+- **Pick your server for the callout:** Alerts > Dungeon callout has **Your server** next to the Server switch. Pick the server you're on and the call uses it; leave it on **Work it out** (the usual choice now) and the pup uses the server it found, or leaves the server out rather than guess.
+
+## 2.34.77
+
+- **Sort your fight history:** Fights > History can now show the newest fights first (like before), your own best DPS (fights you weren't in go last), the longest fights or the biggest groups. Sorted another way, each fight shows its date instead of sitting under a day heading.
+- **Star and remove fights:** open a fight and press **Star** to keep it handy (tick **Starred** to see only those), or **Remove** to hide one you don't want, like a fight cut short by a disconnect. Nothing is deleted: tick **Removed** to see them and press **Put back**.
+- **Top 10 pictures:** for a fight with more than 10 players, pick **Top 10** next to Copy picture and Save picture for a shorter picture. If you placed lower than 10th, your row is added at the bottom with your real place (like 24th), the Moments still count everyone in the fight, and the picture says how many fought ("Top 10 of 42").
+
+## 2.34.76
+
+- **DPS calculator, much more complete:** it now works out damage the same way as the live DPS tracker, and counts:
+  - Exaltation Mastery, in the calculator and the live tracker
+  - your weapon's damage and fire-rate enchants
+  - weapon procs: poison, stacking bleed, and the extra projectiles some weapons and abilities fire
+  - your ability's damage per use (projectiles, lightning, shurikens, traps, Kensei's dash, summons, damage novas and vampire blasts)
+  - procs that set off from shooting, using your ability, getting hit or hitting enemies, shown apart from the damage you can count on every time
+  - Procs that only apply a status (like slowing or weakening) aren't counted as damage. Nothing is guessed: what the game files don't say isn't added.
+  - The live DPS tracker now works out each shot's damage exactly like the game does when your weapon has damage enchants or Exaltation Mastery, so it no longer comes out 1 too high on some shots.
+  - Poison procs that grow with DEX, DEF, VIT, SPD or max MP now count (they were left out; only ATT and WIS worked).
+  - The damage maths follows RealmHound's (MIT licensed, credited in licenses/RealmHound-LICENSE.md).
+- **Share a fight as a picture:** open a fight in Fights > History and press **Copy picture** (paste it straight into Discord) or **Save picture** (a PNG in the pup's pictures folder). It's the whole board, banner to last player, nothing cut off, with the dungeon, date and pup version along the bottom.
+- **Guildmates' shinies:** your pup now also notices shiny gear on Femcore guildmates around you and tells Biscuit, so members who don't run the pup get their new shinies posted too. Only people in your own guild count, and only their four equipped items. Biscuit posts each shiny once per player, and skips it if it's already in their shiny collection.
+- **Fixed:** shiny gear notes could post twice, and again every time you swapped the item off and back on. Now each shiny is reported once per character.
+- **Fixed:** the Vault page could suddenly show an empty vault. While you're in the vault, the game sometimes sends an update that leaves some chests out, and the pup read those chests as empty. Now it keeps what they held until the game sends them again.
+- **Fixed:** the dungeon callout could say USE (or another old server) when you were on a different server. The pup remembered which server each dungeon address belonged to, but the game shares dungeon addresses between servers. Now a dungeon always takes the server you came from, and the callout leaves the server out when it isn't sure rather than guessing wrong.
+- **Updates now come from femcore.gay:** the pup asks femcore.gay for new versions first, and only installs a download whose checksum matches the one femcore.gay gives, so a broken or swapped file is never installed. If femcore.gay can't be reached it asks GitHub like before.
+
+## 2.34.75
+
+- **New — shiny gear sniffing:** when a Femcore member's pup sees them equip a shiny item, it sends Biscuit a little note with the player, character, item, slot, rarity and time. The first gear snapshot after loading is quiet, so the pup won't bark about shiny gear they were already wearing. Only equipment changes are sent — no chat, drops or general inventory. Biscuit keeps these notes in their own history, separate from your shiny collection history.
+
+## 2.34.74
+
+- **Fixed:** Fame Bonuses could miss dungeons the game had counted, like Cursed Library. When a character has a stat the pup doesn't know yet (the game keeps adding new ones at the end), the pup threw all of the game's counts away and only showed the runs it had seen itself. Now it keeps them, as long as the new stats come after everything it knows.
+- **Guarded hover:** hover over a player's guarded damage in a fight (or the Most Guarded Hits moment) to see their guarded hits out of all their hits, and their guarded damage as a share of the boss's HP, like "32 guarded hits out of 512 hits (6.3%)" and "36,413 guarded damage (0.19% of the boss's 19.41m HP)". Fights from before this update don't have the total hits, so they show the rest.
+- **Fixed:** Spider Den and Spectral Penitentiary showed each other's counts.
+- If the pup still can't read a character's counts, the diary says so once. With Save debug files on, it saves character-stats-debug.txt (just the numbers: completions, kills, shots) to send Sophie.
+
+## 2.34.73
+
+- **Fixed:** the Quests tab still blinked and shifted, mostly in the Glass look. It now builds the list out of sight and only swaps it in when something you'd actually see has changed, so the page never blanks, blinks or nudges sideways while it updates, and you keep your place in it. Me > Characters' About Me view works the same way now.
+
+## 2.34.72
+
+- **Fixed:** the Quests tab flickered and jumped while you played. It rebuilt itself every time anything about your character changed. Now it only redraws when your quests or what you carry change (or once a minute for the "updated" time), and it keeps your place in the list.
+- **Fixed:** the page switches (Me, Loot, Fights and the rest) played their boop twice. Since 2.34.66 sounds take turns, so the two boops played one after the other.
+
+## 2.34.71
+
+- **Two new looks, Midnight and Mono:** Settings > Look and sounds > Look now has four choices: Plushie (the usual), Glass, Midnight and Mono. The usual look stays exactly as it was. Midnight and Mono are always dark, whatever the Dark mode switch says.
+  - **Midnight:** a clean, pro-tool look. A slim sidebar has the pup's name and version, a search box, each page with its count of new things, and your watching status at the bottom. Home has a strip of today's numbers, an Activity list (drops, Divines, UPE points and runs, with All / White / Divine / UPE filters), and a column with the bags you watch (with switches), your UPE and your cooldowns.
+  - **Mono:** black and white with one pink accent. A bar across the top has the pages, your status and a Pause button. Home has big numbers, a quiet Latest list with times down the side, bag pills, the UPE and your cooldowns.
+  - Both fit narrow windows: the navigation shrinks to icons and Home stacks its column under the list.
+  - Both keep the diary under Home, and every other page takes on the look's colours, flat outlined cards and the clean Outfit font.
+
+- **Fixed:** fight cards on a narrow window. The gear column moves left or steps aside instead of running into the damage, the podium's gear tiles shrink to stay on their steps, and Moments drop under their heading when there's no room beside it.
+
+## 2.34.70
+
+- **Coral Juice Refinery cooldown:** the proc cooldown overlay (the one with the Protective Matrix) now shows your Coral Juice Refinery too. The 15 second countdown starts when you drink from it, and it can be anywhere in your inventory or backpack. Taking a portal doesn't reset it, and the "ready again" sound plays when it's back if you have that on.
+- **Each proc item on its own:** under Settings > Proc cooldowns, the Protective Matrix, Amulet of Restoration and Coral Juice Refinery each have their own switch to show them, plus their own proc and ready sounds. Your old sound settings carry over until you change them.
+- **Separate sounds:** Alerts > Sounds has a sound for each one (Matrix procs, Matrix ready, amulet procs, amulet ready, refinery ready), and each has its own default sound. You can also use your own files: proc-matrix.wav, proc-amulet.wav, proc-ready-matrix.wav, proc-ready-amulet.wav and proc-ready-refinery.wav.
+
+## 2.34.69
+
+- **Callouts say join:** the dungeon callout now reads like "/p Join USE Snake Pit 25% lb". You can turn it off with "Say Join" in the callout settings.
+
+## 2.34.68
+
+- **The UPE starts on a fresh character:** "Use the character I'm on now" only works on a brand-new character. It has to be level 5 or below, have 50 fame or less, be the newest character the pup has seen on that account, and not wear a UT or ST. If it isn't, the pup says exactly why and your current run stays as it is.
+- **Fresh badge:** a run started this way shows "Fresh character at the start: level 1, 0 fame" on the UPE page and in your UPE total posts.
+
+## 2.34.67
+
+- **Fixed:** Fame Bonuses could ignore the game's own dungeon counts. A 2026 game update made the list of character stats bigger, and Neo wormholes, the legacy dungeons, Bilgewater's Grotto, the Ivory Wyvern and Primordial Cavern come after the rest. The pup now reads both the old and new layouts and all of those dungeons, so the counts fill in from the game again.
+- **New dungeon:** Primordial Cavern, in the Dungeons page, Fame Bonuses (300 to 6,000 fame) and dungeon callouts ("primordial").
+- **Keys show their modifiers:** a dungeon key in a bag shows its grade and modifiers in the log and when you hover over it, for example "Shatters Key (grade B: Weak Boss III, Loot Boost)".
+- **A boss's Mark counts:** if the pup misses a dungeon boss dying (lag, or you nexused right after), a Mark of that boss dropping for you still ticks the dungeon in Fame Bonuses.
+- **Sturdier rarity reading:** an item's rarity code is read record by record, so a code laid out differently is no longer "unreadable".
+
+Thanks to RealmHound for working out the stats layout, the item code records and the Mark idea.
+
+## 2.34.66
+
+- **Fixed:** the Divine item sound often didn't play. It started at the same moment as the bag's own sound, and Windows could drop one of the two. It now plays just after, like the shiny sound, and the diary says "*gasps* a Divine item!" with its name.
+- **Fixed:** Divine items in brown, pink or purple bags made no sound. The pup ignored those bags completely, and Divine is a rarity any gear can roll, ordinary tiered items included. It now quietly looks inside them for a Divine item, an enchant from your enchant alerts, or a shiny, without posting them or adding them to your loot history.
+- **Your own drops are ignored:** dropping a Divine (or an enchant you want) from your inventory doesn't set off its sound. The pup sees which item you dropped and skips the bag that appears with just that in it.
+- **Rarity codes:** the pup reads them in either Base64 style. If one still can't be read, the diary says so, and with Save debug files on the codes go in enchant-debug.txt.
+- **Sounds never step on each other:** the pup's own sounds now play one after another instead of at once, and if Windows is busy for a moment the pup tries again instead of losing the sound. Bag, Divine, shiny and enchant alert sounds all benefit.
+
+## 2.34.65
+
+- **Fixed:** the mini UPE box in Timed mode sometimes only popped up after you left the dungeon. It waited for Biscuit's count to go up, which only happens after she reads the post; now it pops up the moment a drop scores.
+- **Fixed:** Auto-hide now pops out for new points too (for your chosen number of seconds), then tucks back to its edge tab. Before, it only opened when your mouse was over it, so a drop never showed.
+- **Fixed:** after using Auto-hide, Timed could pop up as just the thin edge tab, or not at all. It's the whole box again.
+
+## 2.34.64
+
+- **New:** a sound for every alert in one place (Alerts > Sounds). Each bag colour, Divine and shiny items, your name in chat, danger and your Matrix or amulet can be the pup's own sound, any of the pup's other sounds, or a .wav you put in the sounds folder. "Pup's own" works like before, so files like gold.wav still play.
+- **Enchant alerts by item type:** each enchant now has Any item, Weapons, Abilities, Armor or Rings, like "Loot Bonus III, rings only". The pup tells them apart from the game files, so new classes' items work too. Your enchants are set to Any item, so nothing changes until you pick one.
+- **New:** Loot > Total loot. Every item you've had in a bag as a picture with how many, like x58, shinies first with a gold sparkle. Filter by today, this week or month and by bag colour, sort by most or A to Z, and search. Hover an item for when you got it, click it to see those bags. It counts all your logged bags, so it starts full.
+- **Search finds settings:** type in the top search (like "callout" or "divine sound") and a Settings group shows where it is. Pick one and the pup goes straight there and gives it a little pink glow.
+- **Fixed:** a bag with its sound switched off on Home stayed quiet only with the pup's own squeak; your own sound file for it still played. Now off means off.
+
+## 2.34.63
+
+- **New:** an **Alerts** tab (the bell on the left) with enchant alerts and the dungeon callout. The Divine item sound moved there too (Alerts > Enchant alerts), set the same as before.
+- **New:** enchant alerts (Alerts > Enchant alerts). Pick the enchants you care about, like Loot Bonus III or better or any unique enchant, each with its own sound. When a bag drops with one, the pup plays it, tags the bag in gold in your bag list, and can say so in the Discord post.
+- **New:** dungeon callout (Alerts > Dungeon callout). When you load into a dungeon, the pup copies a short call like "/p USE snake 25% lb synd" with a random puppy line on the end, for you to paste in game with Ctrl+V. It never types or sends anything itself, and it's off until you turn it on. A small pop-up says it's copied (you can turn that off).
+- **Dungeon callout names the modifiers:** "Modifier names" (on to start) adds them as the game shows them, like `/g EUW ddocks 3% lb 25% db Resilient IV, Vigorous I, Frenzied I`. It stays under the 128-letter chat limit: tiers go first if it's long, then it says "+2 more", and the puppy line gets whatever room is left.
+- **Realm events, tidier:** instead of a switch for every event, search for the ones you want and they show as little pink chips (the x takes one off). The search knows the pup's realm events and every monster in your game files, so seasonal bosses that come with a game update are there too, and you can add any name you type. Add the usual ones and Clear all are one click.
+- **Cuter drop-downs everywhere:** a rounded list with a soft edge, a pink pill on the one you're pointing at, a little heart by the current choice, and the thin pup scrollbar. The enchant box on Enchant alerts is now searchable: type part of a name ("wis", "xp loot") and press Enter or click one.
+- **New:** your own sounds in the sound menus. Any .wav (or .aiff/.au) you drop in the sounds folder shows up in the Enchant alerts and Realm events sound menus, named after the file, with a Sounds folder link to open it. No restart needed.
+- **New:** realm events (Alerts > Realm events). The pup tells you when it spots an event from what the game shows you: your quest arrow when you arrive in a realm, a boss coming into view, or Oryx announcing it. Pick which events (Commander Calbrik and the UFO are on the list now), the sound, and a pop-up, and see what's been spotted in the realm you're in. No outside feeds.
+- **New:** "With everything included" on Me > Characters > This character: each stat's real total with what your gear and exalts add, your weapon's DPS, and HP and MP regen.
+
+## 2.34.62
+
+- **Fixed:** in Bags > History, bags from places with long names (like Advanced Kogbold Steamworks) no longer overlap the next bag.
+
+## 2.34.61
+
+- **Changed:** the Kills page is tidier: your kill counts as four tiles (all time, this session, today, last 7 days), and a striped table with the numbers lined up. Hover a column name to see what it means.
+- **Changed:** the DPS and History tabs show each fight as a small card (the boss, how it went, and where you placed) that opens into the full board when clicked, so a run with many enemies or a long history no longer makes one huge page. History groups fights under Today, Yesterday and dates, and the Oryx rune boxes only show when someone used one.
+- **Changed:** tidier Loot and Me tabs. Bags' "All time" is now **History** (there was also an "All time" filter right under it), and its character and enemy pickers sit beside the search. Maxed characters no longer show eight boxes that all say MAX (hover the dots for the numbers). Characters and Vault have a small **Forget** link instead of a big button on every card. An empty Chat shows the sleeping pup.
+- **Changed:** Chat is easier to read: a little space between messages, quieter times and channel tags (only on All, where they tell channels apart), no colon after names, and guild notices like "Sophie has come online." in soft italics instead of with a stray colon in front.
+
+## 2.34.60
+
+- **New:** on femcore.gay, guild members the pups haven't seen up close show their class's picture instead of a heart.
+
+## 2.34.59
+
+- **Fixed:** skin and pet pictures on femcore.gay player pages often never showed (just hearts), because the pup kept skipping them when a report was full of character pictures. They now go out over the next few minutes.
+
+## 2.34.58
+
+- **New:** femcore.gay's graveyard shows each death with the game's own gravestone for how maxed the character was, from 1/8 to 8/8.
+
+## 2.34.57
+
+- **New:** your femcore.gay player page gets Exaltations, Pets and Skins tabs, filled in by the pup as you play.
+- **Fixed:** right after starting, the pup could show you as offline on femcore.gay for a minute while it sent everyone's character pictures. They now go a few at a time.
+
+## 2.34.56
+
+- **New:** player pages on femcore.gay, with your characters, stars, fame, guild rank, skin and dyes, straight from the pup. The pup tells Biscuit your stars, account fame, guild rank, maxed stats, skin and dyes (and what it sees of guildmates). Nothing from RealmEye needed.
+- **New:** characters you've played this week show on your page, and ones that die are marked as fallen. Each shows its level, fame, maxed stats and skin; one not played for a week drops off.
+- **New:** if Biscuit stops taking your link, the pup pops up to tell you and lets you paste a new one straight away. (Each new /pup link turns the old one off; Home keeps a reminder until it's fixed.)
+- **Fixed:** a crash while the pup is saving can no longer wipe your settings and Biscuit link.
+- **New:** death messages the pup can't read are saved (with Save debug files on), so it can be fixed. Your account id is blanked out.
+
+## 2.34.55
+
+- **Fixed:** guild death posts for people who didn't die. When someone died at a boss, guildmates standing next to them who nexused or took the portal at the same moment were posted as dead too. A gravestone now counts as one death, the person standing on it.
+
+## 2.34.54
+
+- **Fixed:** item, bag and character pictures across the pup are now as sharp and clean as the Discord posts. The Loot bags list and the bag tiles in Settings had a thick, blocky outline, and pictures everywhere could look uneven or blurry with Windows display scaling (125%, 150%).
+- **New:** death posts show the character as they looked: their skin and dyes, not just the plain class. The test death post in Settings uses your current character's look.
+
+## 2.34.53
+
+- **New:** a bigger wardrobe for the pup: 10 fur colours, and 10 colours for its collar and for outfits (bow tie, bandana, scarf, capes, pyjamas, festive jumper, hoodie and tutu; each outfit remembers its own). Find them under Me > Wardrobe. Some are there for everyone; the rest unlock with badges, like the hats. The pup wears them everywhere it shows up.
+
+## 2.34.52
+
+- **Fixed:** the pup uses far less memory while idle. It kept a whole copy of the game's data files in memory after reading item details from them; now it keeps only each item's own part. It also gives unused memory back to Windows sooner, runs Java with lighter settings, keeps a big background.png at your screen's size instead of its full size, and only loads your old DPS boards while the DPS history page is open.
+- **New:** Task Manager shows the pup as White Bag Puppy (with its icon) instead of "OpenJDK Platform binary". The pup sets this up by itself: it adds a small launcher to its folder and points your shortcuts at it, so it shows from the next time you open it. Later updates keep the launcher up to date too.
+- **Fixed:** running a new White Bag Puppy.exe that brings a newer Java no longer says the pup is still open when it isn't.
+
 ## 2.34.51
 
 - **New:** "Call me White Bag Ouppy" in Settings > Look and sounds. The pup goes by White Bag Ouppy in the window and taskbar, the tray icon, Windows notifications, its own pages and the posts it sends to Discord. Untick it to go back to White Bag Puppy.

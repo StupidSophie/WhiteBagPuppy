@@ -32,7 +32,7 @@ final class Backgrounds {
                 if (name != null && !name.trim().isEmpty()) return valueOf(name.trim());
             } catch (IllegalArgumentException ignored) {
             }
-            return havePicture ? PICTURE : Theme.GLASS ? GLOW : PLAIN;
+            return havePicture ? PICTURE : Theme.GLASS ? GLOW : PLAIN;   // Midnight: plain
         }
     }
 

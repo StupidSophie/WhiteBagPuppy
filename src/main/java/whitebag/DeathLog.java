@@ -35,6 +35,8 @@ final class DeathLog {
         List<String> bonuses = new ArrayList<>();
         /** The last few hits before it died, e.g. "Abyssal Kraken 140, 140 \u00b7 Jellyfish 85" (from 2.30.45; null before). */
         String lastHits;
+        /** 2.34.54: the skin it wore (0 = none) and its clothing and accessory dyes, for the death post's picture. */
+        int skin, tex1, tex2;
     }
 
     private static List<Death> deaths;

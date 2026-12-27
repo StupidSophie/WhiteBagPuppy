@@ -430,6 +430,7 @@ final class LootBook {
     static boolean samePlace(String map, String place) {
         String a = norm(map), b = norm(place);
         if (a.equals(b)) return true;
+        if (!a.isEmpty() && EasyBadges.key(map).equals(EasyBadges.key(place))) return true;   // 2.34.80: "mgm2 Dungeon" is Mad God Mayhem
         return (a.equals("realm of the mad god") || a.equals("realm")) && b.equals("realm");
     }
 

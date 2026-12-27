@@ -213,10 +213,15 @@ final class Sidebar extends JComponent {
         }
         int[] plan = plan();
         Rectangle pn = panel();
-        Pixel.shadow(g, pn.x, pn.y, pn.width, pn.height, 30);
+        int pr = Theme.SLEEK ? 14 : 30;
+        Pixel.shadow(g, pn.x, pn.y, pn.width, pn.height, pr);
         g.setColor(Theme.GLASS ? Pixel.sheetFill : Pixel.SHEET);
-        g.fill(Pixel.round(pn.x, pn.y, pn.width, pn.height, 30));
-        if (Theme.GLASS) { // frosted edge
+        g.fill(Pixel.round(pn.x, pn.y, pn.width, pn.height, pr));
+        if (Theme.SLEEK) { // a hairline edge
+            g.setColor(Pixel.LINE);
+            g.setStroke(new BasicStroke(1f));
+            g.draw(Pixel.round(pn.x + 0.5, pn.y + 0.5, pn.width - 1, pn.height - 1, pr));
+        } else if (Theme.GLASS) { // frosted edge
             g.setColor(new Color(255, 255, 255, Theme.DARK ? 30 : 215));
             g.setStroke(new BasicStroke(1f));
             g.draw(Pixel.round(pn.x + 0.5, pn.y + 0.5, pn.width - 1, pn.height - 1, 30));
@@ -292,8 +297,14 @@ final class Sidebar extends JComponent {
     }
 
     private void drawItem(Graphics2D g, Rectangle r, String label, int index, boolean on, boolean over, int unread, int itemH) {
-        double rad = Math.min(22, r.height / 2.0);
-        if (on && Theme.GLASS) { // the Glass look: a white tile that lifts off, with the icon in pink
+        double rad = Theme.SLEEK ? 10 : Math.min(22, r.height / 2.0);
+        if (on && Theme.SLEEK) { // a quiet raised tile, the icon and words in white
+            g.setColor(new Color(255, 255, 255, 18));
+            g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
+        } else if (over && Theme.SLEEK) {
+            g.setColor(new Color(255, 255, 255, 9));
+            g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
+        } else if (on && Theme.GLASS) { // the Glass look: a white tile that lifts off, with the icon in pink
             Pixel.shadow(g, r.x, r.y, r.width, r.height - 4, rad);
             g.setColor(Theme.DARK ? new Color(255, 255, 255, 34) : Color.WHITE);
             g.fill(Pixel.round(r.x, r.y, r.width, r.height - 4, rad));
@@ -431,6 +442,18 @@ final class Sidebar extends JComponent {
                 p.lineTo(1.5, 4);
                 p.quadTo(1.5, 2.5, 3, 2.5);
                 g.draw(p);
+                break;
+            case "alerts": // a bell (2.34.63)
+                p.moveTo(3, 12);
+                p.lineTo(13, 12);
+                p.quadTo(11.6, 10.4, 11.6, 7.4);
+                p.quadTo(11.6, 3.2, 8, 3.2);
+                p.quadTo(4.4, 3.2, 4.4, 7.4);
+                p.quadTo(4.4, 10.4, 3, 12);
+                p.closePath();
+                g.draw(p);
+                g.fill(new Ellipse2D.Double(6.6, 12.4, 2.8, 2.6));
+                g.fill(new Ellipse2D.Double(7.1, 1.2, 1.8, 1.8));
                 break;
             case "upe": // a star
                 for (int i = 0; i < 10; i++) {

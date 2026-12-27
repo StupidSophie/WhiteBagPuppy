@@ -160,6 +160,8 @@ public class PacketProcessor extends Thread implements PProcessor {
     public static volatile java.util.function.BiConsumer<Integer, java.util.List<String>> onClosedTrail;
     /** A death message came in that couldn't be read properly. */
     public static volatile Runnable onBadDeath;
+    /** White Bag Puppy 2.34.56: the bytes of a death message that couldn't be read, and where reading stopped. */
+    public static volatile java.util.function.BiConsumer<byte[], Integer> onBadDeathBytes;
 
     private static void trail(String what) {
         if (onClosedTrail == null) return;
@@ -227,6 +229,8 @@ public class PacketProcessor extends Thread implements PProcessor {
             if (packetType instanceof packets.incoming.DeathPacket) {
                 Runnable w = onBadDeath;
                 if (w != null) w.run();
+                java.util.function.BiConsumer<byte[], Integer> b = onBadDeathBytes;
+                if (b != null) b.accept(data.array().clone(), pData.getIndex());
                 ConnectionRouter.emit(packetType);
             }
             return;

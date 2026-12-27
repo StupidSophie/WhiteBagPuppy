@@ -27,6 +27,11 @@ final class ContestPage extends MoreTabs.Page {
         /** Makes this account's current character the contest character (false if it isn't known yet). */
         boolean pick(Account a);
 
+        /** 2.34.68: why this account's current character can't start a UPE (empty if it's fresh, or not loaded yet). */
+        default java.util.List<String> notFresh(Account a) {
+            return java.util.Collections.emptyList();
+        }
+
         void postTotal();
 
         void test(String url);
@@ -139,6 +144,14 @@ final class ContestPage extends MoreTabs.Page {
                 int ok = CuteDialog.showConfirmDialog(this, "Start a new contest run on this character?\nYour current " + c.who() + " has "
                         + c.total() + " points, which will be reset to 0.", "New contest character", JOptionPane.OK_CANCEL_OPTION);
                 if (ok != JOptionPane.OK_OPTION) return;
+            }
+            java.util.List<String> why = ctl.notFresh(account);
+            if (!why.isEmpty()) {
+                StringBuilder msg = new StringBuilder("*tilts head* The UPE has to start on a brand-new character.\n\n");
+                for (String w : why) msg.append("✗ ").append(w).append("\n");
+                msg.append("\nMake a new character, load in on it, then press this again.");
+                CuteDialog.showMessageDialog(this, msg.toString(), "That character isn't fresh", JOptionPane.INFORMATION_MESSAGE);
+                return;
             }
             if (!ctl.pick(account)) {
                 CuteDialog.showMessageDialog(this, "Load in on your UPE character while the puppy is watching\n(change area once if you're already in game), then press this again.",
@@ -513,6 +526,10 @@ final class ContestPage extends MoreTabs.Page {
             l.setFont(Cute.font(Font.PLAIN, 13));
             l.setForeground(Pixel.INK);
             list.add(left(l));
+            if (!c.fresh().isEmpty()) {
+                gap(4);
+                list.add(small("✓ Fresh character at the start: " + c.fresh()));
+            }
             if ("true".equals(ctl.settings().getProperty("contest.only"))) {
                 gap(4);
                 list.add(small("Contest only is on: your normal bag posts are paused until the contest character dies or you turn it off."));
