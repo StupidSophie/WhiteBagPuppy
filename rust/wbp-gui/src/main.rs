@@ -36,6 +36,7 @@ mod mini_overlay;
 mod pages;
 mod pats;
 mod picture;
+mod presence;
 mod proc_overlay;
 mod pup_art;
 mod puzzle_page;

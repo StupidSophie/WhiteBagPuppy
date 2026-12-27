@@ -262,6 +262,8 @@ pub struct PlayersNow {
     pub players: Vec<wbp_core::roster::Player>,
     pub gone: Vec<wbp_core::roster::Gone>,
     pub party: usize,
+    pub party_name: String,
+    pub party_max: i32,
 }
 
 const KEEP: usize = 500;
@@ -540,6 +542,8 @@ impl State {
                 players,
                 gone,
                 party,
+                party_name,
+                party_max,
             } => {
                 self.players.insert(
                     account.index,
@@ -548,6 +552,8 @@ impl State {
                         players,
                         gone,
                         party,
+                        party_name,
+                        party_max,
                     },
                 );
             }

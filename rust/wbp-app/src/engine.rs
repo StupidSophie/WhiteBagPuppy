@@ -1875,6 +1875,8 @@ impl Engine {
                 players: pup.roster.players(),
                 gone: pup.roster.gone(),
                 party: pup.roster.party_size(),
+                party_name: pup.roster.party_name.clone(),
+                party_max: pup.roster.party_max,
             });
         }
         let mut note = None;

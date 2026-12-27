@@ -241,6 +241,9 @@ pub enum Event {
         players: Vec<wbp_core::roster::Player>,
         gone: Vec<wbp_core::roster::Gone>,
         party: usize,
+        /// the party's description and how many it takes (when the game said)
+        party_name: String,
+        party_max: i32,
     },
     /// Your character as it is now (at most once a second).
     Me {

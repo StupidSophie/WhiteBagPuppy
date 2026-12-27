@@ -16,6 +16,7 @@ pub mod gate;
 pub mod info;
 pub mod leaderboard;
 pub mod online;
+pub mod presence;
 pub mod quests;
 pub mod recap;
 pub mod servers;

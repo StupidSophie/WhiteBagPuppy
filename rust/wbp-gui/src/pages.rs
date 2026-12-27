@@ -135,6 +135,10 @@ pub struct UiState {
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
     pub overlay_shiny: crate::cache::Cached<String>,
+    /// Discord status: shared with its thread, the status last noted, and the application id being typed
+    pub presence: crate::presence::Handle,
+    pub presence_said: Option<String>,
+    pub presence_id: Option<String>,
     /// the widget bar's play time from play-log.txt (today, in total; ms)
     pub widget_play: crate::cache::Cached<(u64, u64)>,
     /// the UPE guild rank from Biscuit, the mini UPE window, and the run's last scored item
@@ -1639,6 +1643,8 @@ fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
     crate::recap_card::show(app, ui);
     ui.add_space(18.0);
     crate::accounts_card::show(app, ui);
+    ui.add_space(18.0);
+    crate::presence::card(app, ui);
     ui.add_space(18.0);
     crate::app_card::show(app, ui);
     ui.add_space(18.0);

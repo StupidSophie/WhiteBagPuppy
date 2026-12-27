@@ -939,6 +939,7 @@ impl eframe::App for PupApp {
         self.tray_logic(ctx);
         crate::updater::tick(self);
         crate::upe_mini::tick(self);
+        crate::presence::tick(self);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
