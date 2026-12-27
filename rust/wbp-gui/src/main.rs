@@ -82,6 +82,7 @@ fn main() -> eframe::Result {
         proc_demo: args.iter().any(|a| a == "--proc-demo"),
         tab: opt("--tab").and_then(|t| t.split('.').next()?.parse().ok()),
         subtab: opt("--tab").and_then(|t| t.split('.').nth(1)?.parse().ok()),
+        mode: opt("--tab").and_then(|t| t.split('.').nth(2)?.parse().ok()),
         search: opt("--search"),
         startup: args.iter().any(|a| a == "--startup"),
     };

@@ -259,6 +259,18 @@ pub enum Event {
         green: u16,
         types: (Option<i32>, Option<i32>),
     },
+    /// Your HP got really low but you lived (it's in close-calls.txt when this pup keeps the logs).
+    CloseCall {
+        account: Account,
+        call: wbp_core::close_calls::Call,
+    },
+    /// Something that killed or nearly killed you before came into view (once per enemy per map).
+    Danger {
+        account: Account,
+        enemy: String,
+        deaths: usize,
+        nearly: usize,
+    },
     /// The first account the pup has seen: its vault is vault.txt ("accounts.legacyOwner" in the settings).
     LegacyOwner(String),
     /// A file the Java pup keeps changed ("fights", "characters", "deaths"): pages showing it read it again.
@@ -303,7 +315,9 @@ impl Event {
             | Event::Dungeon { account, .. }
             | Event::LoadedIn { account, .. }
             | Event::Procs { account, .. }
-            | Event::Puzzle { account, .. } => Some(account.index),
+            | Event::Puzzle { account, .. }
+            | Event::CloseCall { account, .. }
+            | Event::Danger { account, .. } => Some(account.index),
             _ => None,
         }
     }
@@ -354,6 +368,8 @@ impl Event {
             | Event::LoadedIn { .. }
             | Event::LegacyOwner(_)
             | Event::Puzzle { .. }
+            | Event::CloseCall { .. }
+            | Event::Danger { .. }
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {

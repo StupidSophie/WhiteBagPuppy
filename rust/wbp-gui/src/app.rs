@@ -33,6 +33,8 @@ pub struct Options {
     pub tab: Option<usize>,
     /// and this tab of its second switch (`--tab 0.1`: Loot > Bags > History)
     pub subtab: Option<usize>,
+    /// a third level for screenshots (Me > Characters > All characters: Characters, Graveyard, Close calls)
+    pub mode: Option<usize>,
     /// start with this in the search box, for checking the look
     pub search: Option<String>,
     /// opened by Windows at sign-in (`--startup`): straight to the tray, watching
@@ -139,6 +141,9 @@ impl PupApp {
             ui_state.chars_sub = t;
             ui_state.fame_sub = t;
             ui_state.badges_sub = t;
+        }
+        if let Some(m) = opts.mode {
+            ui_state.chars_mode = m;
         }
         let mut app = PupApp {
             inbox: Default::default(),
@@ -471,6 +476,39 @@ impl PupApp {
                 && self.settings.flag("dungeon.sound", false)
             {
                 crate::sound::Sounds::of(&self.settings).later(600, |s| s.dungeon());
+            }
+        }
+        // you nearly died (Java's `closeCall`)
+        if let Msg::Event(wbp_app::Event::CloseCall { account, call: c }) = &m {
+            let line =
+                format!(
+                "{account}*phew* close call! Down to {}% HP{}{}{}. (Me > Characters > All characters > Close calls)",
+                c.percent(),
+                if c.by.is_empty() { String::new() } else { format!(" from {}", c.by) },
+                if c.where_.is_empty() { String::new() } else { format!(" in {}", c.where_) },
+                if c.escaped { ", and you got out of there" } else { ", but you made it" }
+            );
+            self.state.apply(Msg::Event(wbp_app::Event::Note(line)));
+        }
+        // something that killed or nearly killed you is here (Java's `danger`): the diary, the sound if ticked, and
+        // the overlay flashes red
+        if let Msg::Event(wbp_app::Event::Danger {
+            account,
+            enemy,
+            deaths,
+            nearly,
+        }) = &m
+        {
+            if self.settings.get_or("danger.on", "true") != "false" {
+                let (why, short) = wbp_core::close_calls::danger_why(*deaths, *nearly);
+                let line = format!("{account}*growls* careful! {enemy} is here ({why}).");
+                self.state.apply(Msg::Event(wbp_app::Event::Note(line)));
+                if self.replay.is_none() && self.settings.flag("danger.sound", false) {
+                    crate::sound::Sounds::of(&self.settings).danger();
+                }
+                let now = std::time::Instant::now();
+                self.state.danger = Some((now, format!("Careful: {enemy} ({short})")));
+                self.state.flash = Some((now, crate::state::DANGER));
             }
         }
         // a realm event that alerts you (Java's `onEvent`): its sound, a pop-up and a line in the diary

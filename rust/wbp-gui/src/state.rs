@@ -120,9 +120,14 @@ pub struct State {
     pub heard: Option<std::time::Instant>,
     /// the mini overlay's flash: when, and its colour (pink for a white bag, gold for a shiny)
     pub flash: Option<(std::time::Instant, u32)>,
+    /// a danger warning on the overlay, for 12 seconds
+    pub danger: Option<(std::time::Instant, String)>,
     /// each account's loot boosts as the game last said: drop and tier time left (ms), and when it said
     pub loot: HashMap<usize, (i64, i64, std::time::Instant)>,
 }
+
+/// The overlay's red flash for a danger warning (always shown, unlike the white and shiny flashes).
+pub const DANGER: u32 = 0xE0483E;
 
 /// The loot boosts don't count down in the Nexus and the vault (Java `MeTracker.lootSafe`).
 pub fn loot_paused(map: &str) -> bool {

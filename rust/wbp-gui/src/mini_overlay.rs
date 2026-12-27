@@ -710,11 +710,9 @@ fn draw(
     };
     let p = ui.painter().clone();
     // a white bag or a shiny: a few seconds of glow and a hopping pup (Java `flashLevel`)
-    let (glow, colour) = match app
-        .state
-        .flash
-        .filter(|_| app.settings.get_or("overlay.flash", "true") != "false")
-    {
+    let (glow, colour) = match app.state.flash.filter(|f| {
+        f.1 == crate::state::DANGER || app.settings.get_or("overlay.flash", "true") != "false"
+    }) {
         Some((at, c)) if at.elapsed().as_millis() < 3500 => {
             let t = at.elapsed().as_secs_f64();
             let left = 3500.0 - t * 1000.0;
@@ -782,13 +780,51 @@ fn draw(
         month,
         pup,
     );
-    p.text(
-        o + Vec2::new(40.0, HEAD / 2.0) * k,
-        Align2::LEFT_CENTER,
-        wbp_core::app_name::get(),
-        draw::bold(13.0 * k),
-        pal.ink,
-    );
+    // a danger warning takes the title's place for 12 seconds, in red (Java's `dangerText`)
+    match app
+        .state
+        .danger
+        .as_ref()
+        .filter(|d| d.0.elapsed().as_secs() < 12)
+    {
+        Some((_, text)) => {
+            let room = (width - 40.0 - 56.0) * k;
+            let font = draw::bold(12.0 * k);
+            let mut cut = text.clone();
+            let fits = |s: &str| {
+                ui.fonts_mut(|f| {
+                    f.layout_no_wrap(s.to_string(), font.clone(), Color32::WHITE)
+                        .size()
+                        .x
+                }) <= room
+            };
+            while !fits(&cut) && cut.chars().count() > 6 {
+                cut.pop();
+                cut.pop();
+                cut.push('…');
+                if fits(&cut) {
+                    break;
+                }
+                cut.pop();
+            }
+            p.text(
+                o + Vec2::new(40.0, HEAD / 2.0) * k,
+                Align2::LEFT_CENTER,
+                cut,
+                font,
+                crate::theme::rgb(0xFF7A85),
+            );
+        }
+        None => {
+            p.text(
+                o + Vec2::new(40.0, HEAD / 2.0) * k,
+                Align2::LEFT_CENTER,
+                wbp_core::app_name::get(),
+                draw::bold(13.0 * k),
+                pal.ink,
+            );
+        }
+    }
     let close = Rect::from_center_size(
         o + Vec2::new(width - 16.0, HEAD / 2.0) * k,
         Vec2::splat(20.0 * k),

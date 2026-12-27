@@ -371,7 +371,7 @@ fn this_character(app: &mut PupApp, ui: &mut egui::Ui) {
     });
 }
 
-const MODES: [&str; 2] = ["Characters", "Graveyard"];
+const MODES: [&str; 3] = ["Characters", "Graveyard", "Close calls"];
 
 fn all_characters(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
@@ -396,6 +396,10 @@ fn all_characters(app: &mut PupApp, ui: &mut egui::Ui) {
     let w = ui.available_width();
     let cols = if w >= 760.0 { 2 } else { 1 };
     let cw = (w - (cols - 1) as f32 * 14.0) / cols as f32;
+    if app.ui_state.chars_mode == 2 {
+        close_calls(app, ui, &dir, cols, cw);
+        return;
+    }
     if app.ui_state.chars_mode == 0 {
         let chars = app.ui_state.chars.as_ref().unwrap().2.clone();
         if chars.is_empty() {
@@ -495,6 +499,134 @@ fn all_characters(app: &mut PupApp, ui: &mut egui::Ui) {
             });
             ui.add_space(14.0);
         }
+    }
+}
+
+/// Every time your HP got really low but you lived (`close-calls.txt`, Java `CharactersPage.closeCalls`).
+fn close_calls(app: &mut PupApp, ui: &mut egui::Ui, dir: &std::path::Path, cols: usize, cw: f32) {
+    let pal = app.pal;
+    let file = dir.join("close-calls.txt");
+    let mut cache = std::mem::take(&mut app.ui_state.close_calls);
+    let all = cache
+        .get(
+            app.state.files_version,
+            "",
+            std::time::Duration::from_secs(10),
+            || wbp_core::close_calls::of(&wbp_core::close_calls::read(&file), &|_| true),
+        )
+        .clone();
+    app.ui_state.close_calls = cache;
+    let w = ui.available_width();
+    if all.is_empty() {
+        widgets::card(ui, &pal, w, true, |ui| {
+            widgets::hint(ui, &pal, &format!("No close calls yet. When your HP drops to {}% or less and you live (you heal up, or get out to the Nexus), it's noted here with what hit you. Danger warnings then warn you about those enemies too, not just the ones that killed you.", (wbp_core::close_calls::LOW * 100.0).round()));
+        });
+        return;
+    }
+    ui.label(
+        RichText::new(format!(
+            "close calls  ·  {} close call{}",
+            all.len(),
+            if all.len() == 1 { "" } else { "s" }
+        ))
+        .font(draw::heavy(18.0))
+        .color(pal.ink),
+    );
+    let mut by: Vec<(String, usize)> = Vec::new();
+    for c in all.iter().filter(|c| !c.by.is_empty()) {
+        match by.iter_mut().find(|(k, _)| *k == c.by) {
+            Some((_, n)) => *n += 1,
+            None => by.push((c.by.clone(), 1)),
+        }
+    }
+    by.sort_by_key(|k| std::cmp::Reverse(k.1));
+    if all.len() > 1 && !by.is_empty() {
+        let top: Vec<String> = by
+            .iter()
+            .take(3)
+            .map(|(k, n)| format!("{k} ×{n}"))
+            .collect();
+        widgets::hint(
+            ui,
+            &pal,
+            &format!("Nearly got you the most: {}", top.join(", ")),
+        );
+    }
+    ui.add_space(8.0);
+    let files = app.files.clone();
+    let mut remove = None;
+    for pair in all.chunks(cols) {
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            for c in pair {
+                ui.vertical(|ui| {
+                    widgets::card(ui, &pal, cw, false, |ui| {
+                        let cls = object_name(&files, c.class_type, "Character");
+                        let title = format!(
+                            "{}  ·  {}% HP",
+                            if c.name.is_empty() { &cls } else { &c.name },
+                            c.percent()
+                        );
+                        let mut line = String::new();
+                        if c.hp >= 0 && c.max_hp > 0 {
+                            line = format!(
+                                "{} of {} HP",
+                                thousands(c.hp as i64),
+                                thousands(c.max_hp as i64)
+                            );
+                        }
+                        if !c.by.is_empty() {
+                            line += &format!("  ·  hit by {}", c.by);
+                        }
+                        line += if c.escaped {
+                            "  ·  got out of there"
+                        } else {
+                            "  ·  healed up"
+                        };
+                        header(
+                            ui,
+                            &pal,
+                            &mut app.pics,
+                            &files,
+                            c.class_type,
+                            &title,
+                            false,
+                            &line,
+                            -1,
+                        );
+                        let when = chrono::DateTime::from_timestamp(c.at, 0)
+                            .map(|t| {
+                                t.with_timezone(&chrono::Local)
+                                    .format("%-d %b %Y, %-I:%M %p")
+                                    .to_string()
+                            })
+                            .unwrap_or_default();
+                        ui.add_space(6.0);
+                        widgets::hint(
+                            ui,
+                            &pal,
+                            &format!(
+                                "{}{when}",
+                                if c.where_.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!("in {}, ", c.where_)
+                                }
+                            ),
+                        );
+                        ui.add_space(6.0);
+                        if widgets::chips(ui, &pal, &["Remove"], 1).is_some() {
+                            remove = Some(c.clone());
+                        }
+                    });
+                });
+            }
+        });
+        ui.add_space(14.0);
+    }
+    if let Some(c) = remove {
+        wbp_core::close_calls::remove(&file, &c);
+        app.state.files_version += 1;
     }
 }
 

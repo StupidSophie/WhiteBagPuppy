@@ -433,6 +433,12 @@ fn the_real_session_feeds_the_pages() {
     let dir = std::env::temp_dir().join(format!("wbp-app-pages-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
+    // something in the recording (no game files here, so it's "Enemy #3548") killed this account once before
+    std::fs::write(
+        dir.join("deaths.txt"),
+        "{\"account\":\"5553575208353792\",\"charId\":1,\"classType\":782,\"at\":1700000000,\"killedBy\":\"Enemy #3548\"}\n",
+    )
+    .unwrap();
     let (mut e, seen) = engine();
     e.set_data_dir(dir.clone());
     let file = std::fs::File::open(concat!(
@@ -448,6 +454,32 @@ fn the_real_session_feeds_the_pages() {
     e.finish();
     let seen = seen.lock().unwrap();
     let count = |f: &dyn Fn(&Event) -> bool| seen.iter().filter(|ev| f(ev)).count();
+    // a danger warning for it, once per map at most
+    let dangers: Vec<_> = seen
+        .iter()
+        .filter_map(|ev| match ev {
+            Event::Danger {
+                enemy,
+                deaths,
+                nearly,
+                ..
+            } => Some((enemy.clone(), *deaths, *nearly)),
+            _ => None,
+        })
+        .collect();
+    let maps = count(&|ev| matches!(ev, Event::Dungeon { .. } | Event::LoadedIn { .. }));
+    assert!(
+        !dangers.is_empty()
+            && dangers
+                .iter()
+                .all(|d| *d == ("Enemy #3548".to_string(), 1, 0)),
+        "danger warnings: {dangers:?}"
+    );
+    assert!(
+        dangers.len() <= maps.max(1) * 2,
+        "one per map: {} for {maps}",
+        dangers.len()
+    );
     let me = count(&|ev| matches!(ev, Event::Me { .. }));
     let players = count(&|ev| matches!(ev, Event::Players { .. }));
     let chat = count(&|ev| matches!(ev, Event::Chat { .. }));

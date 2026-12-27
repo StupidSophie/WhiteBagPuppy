@@ -112,6 +112,13 @@ struct Pup {
     fame_label: (i32, String),
     /// the Shatters' Puzzle Room, read from the towers in view
     puzzle: wbp_core::puzzle::Reader,
+    /// close calls and the last hits you took (Java `CloseCalls`)
+    close: wbp_core::close_calls::Tracker,
+    /// what's killed or nearly killed this account (worked out again after a new one), and who's been warned
+    /// about on this map
+    killers: Option<HashMap<String, usize>>,
+    nearly: Option<HashMap<String, usize>>,
+    warned: std::collections::HashSet<String>,
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -199,6 +206,10 @@ impl Pup {
             ticked: None,
             fame_label: (-1, String::new()),
             puzzle: wbp_core::puzzle::Reader::new(),
+            close: Default::default(),
+            killers: None,
+            nearly: None,
+            warned: Default::default(),
         };
         let files = files.clone();
         p.players.is_player =
@@ -691,7 +702,141 @@ impl Engine {
         self.track_history(a, p);
         self.track_vault(a, p);
         self.track_puzzle(a, p, now);
+        self.track_close_calls(a, p, now);
         self.snapshots(a, now, false);
+    }
+
+    /// Close calls (your HP dropped to 20% or less and you lived), the hits you took, and danger warnings: something
+    /// that's killed or nearly killed you came into view (Java `CloseCalls` and `Account`'s danger watch).
+    fn track_close_calls(&mut self, a: usize, p: &Packet, now: i64) {
+        use wbp_core::close_calls::Outcome;
+        use wbp_core::dps::GameInfo;
+        let files = self.items.clone();
+        let info = crate::info::Info(files.get());
+        let name = |t: i32| info.name(t);
+        let map = self.pups[a].bags.map_name().to_string();
+        let at_s = wall_ms() / 1000;
+        if let Packet::Update(u) = p {
+            self.danger(a, u, &info);
+        }
+        let pup = &mut self.pups[a];
+        let out = match p {
+            Packet::CreateSuccess(c) => {
+                pup.close.create_success(c.object_id);
+                Outcome::Nothing
+            }
+            Packet::MapInfo(_) => {
+                pup.warned.clear();
+                pup.close
+                    .map_info(now)
+                    .map_or(Outcome::Nothing, Outcome::Call)
+            }
+            Packet::Death(_) => {
+                pup.close.death();
+                Outcome::Nothing
+            }
+            Packet::PlayerHit(h) => {
+                pup.close.player_hit(h.object_id, now, &name);
+                Outcome::Nothing
+            }
+            Packet::Aoe(x) => {
+                pup.close.aoe(x.orig_type as i32, now, &name);
+                Outcome::Nothing
+            }
+            Packet::GroundDamage(_) => {
+                pup.close.ground_damage(now);
+                Outcome::Nothing
+            }
+            Packet::Update(u) => pup.close.update(u, now, at_s, &map),
+            Packet::NewTick(t) => pup.close.new_tick(t, now, at_s, &map),
+            _ => return,
+        };
+        match out {
+            Outcome::Nothing => {}
+            // your HP went to 0: a death, even if the game's death message is missed (the UPE run ends)
+            Outcome::Zero => {
+                let playing = self.pups[a].you.char_id;
+                self.upe_died(playing, playing, "");
+            }
+            Outcome::Call(mut c) => {
+                let Some(key) = self.router.accounts[a].key.clone() else {
+                    return;
+                };
+                let pup = &mut self.pups[a];
+                c.account = key;
+                c.char_id = pup.you.char_id;
+                if let Some(t) = &pup.you.me {
+                    c.class_type = t.object_type;
+                    c.name = wbp_core::dps::clean_name(&t.name());
+                }
+                pup.nearly = None; // counted for danger warnings from now on
+                if let Some(dir) = self.log_dir() {
+                    wbp_core::close_calls::add(&dir.join("close-calls.txt"), &c);
+                    self.emit(Event::Saved("close calls"));
+                }
+                let account = self.account(a);
+                self.emit(Event::CloseCall { account, call: c });
+            }
+        }
+    }
+
+    /// Enemies that killed or nearly killed this account's characters coming into view: one warning each per map.
+    fn danger(&mut self, a: usize, u: &wbp_proto::packets::Update, info: &crate::info::Info) {
+        use wbp_core::dps::GameInfo;
+        if u.new_objects.is_empty() {
+            return;
+        }
+        let (Some(key), Some(dir)) = (self.router.accounts[a].key.clone(), self.data_dir.clone())
+        else {
+            return;
+        };
+        let pup = &mut self.pups[a];
+        let killers = pup.killers.get_or_insert_with(|| {
+            wbp_core::close_calls::killers(
+                &wbp_core::characters::read_deaths(&dir.join("deaths.txt")),
+                &key,
+            )
+        });
+        let nearly = pup.nearly.get_or_insert_with(|| {
+            wbp_core::close_calls::nearly(
+                &wbp_core::close_calls::read(&dir.join("close-calls.txt")),
+                &key,
+            )
+        });
+        if killers.is_empty() && nearly.is_empty() {
+            return;
+        }
+        let mut found = Vec::new();
+        for o in &u.new_objects {
+            let t = o.kind as i32;
+            let class = info.class(t);
+            // not a pet named after a boss, say
+            if !(class.is_empty() || class.eq_ignore_ascii_case("Character")) {
+                continue;
+            }
+            let name = info
+                .name(t)
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| format!("Enemy #{t}"));
+            let nk = wbp_core::close_calls::key(&name);
+            let (d, n) = (
+                killers.get(&nk).copied().unwrap_or(0),
+                nearly.get(&nk).copied().unwrap_or(0),
+            );
+            if d + n == 0 || !pup.warned.insert(nk) {
+                continue;
+            }
+            found.push((wbp_core::dps::clean_name(&name), d, n));
+        }
+        let account = self.account(a);
+        for (enemy, deaths, nearly) in found {
+            self.emit(Event::Danger {
+                account,
+                enemy,
+                deaths,
+                nearly,
+            });
+        }
     }
 
     /// The Shatters' Puzzle Room: the board, once it settles after a shot (Java `ShattersPuzzle`).
@@ -1497,7 +1642,7 @@ impl Engine {
             }
             Packet::Death(d) => {
                 pup.dps.note_gone(wbp_core::dps::YOU, true, now);
-                self.graveyard(a, d);
+                self.graveyard(a, d, now);
             }
             _ => {}
         }
@@ -1593,7 +1738,7 @@ impl Engine {
     }
 
     /// One of your characters died: into the graveyard (`deaths.txt`), and off the characters list.
-    fn graveyard(&mut self, a: usize, d: &wbp_proto::game::Death) {
+    fn graveyard(&mut self, a: usize, d: &wbp_proto::game::Death, now: i64) {
         let (Some(dir), Some(key)) = (self.data_dir.clone(), self.router.accounts[a].key.clone())
         else {
             return;
@@ -1655,7 +1800,13 @@ impl Engine {
                 death.gear = t.gear().to_vec();
             }
         }
+        // the last few hits you took
+        let hits = self.pups[a].close.last_hits(now);
+        if !hits.is_empty() {
+            death.last_hits = Some(hits);
+        }
         if wbp_core::characters::add_death(&dir.join("deaths.txt"), &death) {
+            self.pups[a].killers = None; // worked out again with this one
             wbp_core::characters::forget_char(&chars, &key, char_id);
             self.emit(Event::Saved("deaths"));
         }

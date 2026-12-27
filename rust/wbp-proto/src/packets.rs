@@ -38,6 +38,7 @@ pub mod kind {
     pub const QUESTOBJID: u8 = 82;
     pub const TRADESTART: u8 = 86;
     pub const PLAYERHIT: u8 = 90;
+    pub const GROUNDDAMAGE: u8 = 103;
     pub const EXALTATION_BONUS_CHANGED: u8 = 114;
     pub const VAULT_UPDATE: u8 = 117;
     pub const FORGE_REQUEST: u8 = 118;
@@ -229,6 +230,7 @@ pub enum Packet {
     QuestObjectId(game::QuestObjectId),
     TradeStart(game::TradeStart),
     PlayerHit(game::PlayerHit),
+    GroundDamage(game::GroundDamage),
     ExaltationUpdate(game::ExaltationUpdate),
     VaultContent(game::VaultContent),
     ForgeRequest(game::ForgeRequest),
@@ -389,6 +391,7 @@ impl Packet {
             kind::QUESTOBJID => Packet::QuestObjectId(game::QuestObjectId::read(r)?),
             kind::TRADESTART => Packet::TradeStart(game::TradeStart::read(r)?),
             kind::PLAYERHIT => Packet::PlayerHit(game::PlayerHit::read(r)?),
+            kind::GROUNDDAMAGE => Packet::GroundDamage(game::GroundDamage::read(r)?),
             kind::EXALTATION_BONUS_CHANGED => {
                 Packet::ExaltationUpdate(game::ExaltationUpdate::read(r)?)
             }
@@ -439,6 +442,7 @@ impl Packet {
             Packet::QuestObjectId(p) => ("QuestObjectIdPacket", p.show()),
             Packet::TradeStart(p) => ("TradeStartPacket", p.show()),
             Packet::PlayerHit(p) => ("PlayerHitPacket", p.show()),
+            Packet::GroundDamage(p) => ("GroundDamagePacket", p.show()),
             Packet::ExaltationUpdate(p) => ("ExaltationUpdatePacket", p.show()),
             Packet::VaultContent(p) => ("VaultContentPacket", p.show()),
             Packet::ForgeRequest(p) => ("ForgeRequestPacket", p.show()),

@@ -747,6 +747,14 @@ record! {
 }
 
 record! {
+    /// GROUNDDAMAGE: the ground you're standing on hurt you (lava, say).
+    GroundDamage {
+        time: i32 = "time", |r| r.i32();
+        position: Pos = "position", |r| Pos::read(r);
+    }
+}
+
+record! {
     /// PLAYERHIT: the player was hit.
     PlayerHit {
         bullet_id: i16 = "bulletId", |r| r.i16();

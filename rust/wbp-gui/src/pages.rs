@@ -135,6 +135,8 @@ pub struct UiState {
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
     pub overlay_shiny: crate::cache::Cached<String>,
+    /// Me > Characters > Close calls (close-calls.txt), newest first
+    pub close_calls: crate::cache::Cached<Vec<wbp_core::close_calls::Call>>,
     /// the guild's puppy pats from femcore.gay, and when last asked
     pub guild_pats: Option<GuildPats>,
     pub backups_cache: crate::cache::Cached<Vec<std::path::PathBuf>>,
@@ -905,6 +907,27 @@ fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
         ) {
             app.settings.set("overlay.on", mini.to_string());
             app.save_settings();
+        }
+        // something that killed or nearly killed you before shows up (Java 2.30.59)
+        let mut danger = app.settings.get_or("danger.on", "true") != "false";
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut danger,
+            "Danger warnings (when something that killed or nearly killed you shows up)",
+        ) {
+            app.settings.set("danger.on", danger.to_string());
+            app.save_settings();
+        }
+        if danger {
+            let mut sound = app.settings.flag("danger.sound", false);
+            if widgets::switch(ui, &pal, &mut sound, "Play a warning sound with them") {
+                app.settings.set("danger.sound", sound.to_string());
+                app.save_settings();
+                if sound {
+                    crate::sound::Sounds::of(&app.settings).danger();
+                }
+            }
         }
         let mut dark = app.settings.flag("theme.dark", false);
         if widgets::switch(ui, &pal, &mut dark, "Dark mode") {

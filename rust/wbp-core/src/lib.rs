@@ -9,6 +9,7 @@ pub mod app_name;
 pub mod bags;
 pub mod characters;
 pub mod chat;
+pub mod close_calls;
 pub mod deaths;
 pub mod dps;
 pub mod drystreak;
