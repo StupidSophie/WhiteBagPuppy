@@ -59,6 +59,14 @@ record! {
 }
 
 record! {
+    /// Your game dropping an item from your inventory (outgoing).
+    InvDrop {
+        slot_object: SlotObject = "slotObject", SlotObject::read;
+        quick_slot: i8 = "quickSlot", |r| r.i8();
+    }
+}
+
+record! {
     /// Your game using an item (outgoing): which item in which slot, where, and how.
     UseItem {
         time: i32 = "time", |r| r.i32();

@@ -306,3 +306,53 @@ fn guessed_place() {
     t.guess_place(&mut d, ["Potion of Life"]);
     assert_eq!((d.map_name.as_str(), d.map_guessed), ("", false));
 }
+
+fn quiet(id: i32, object_type: u16, items: &[i32]) -> Update {
+    let mut u = appear(&[(id, BagKind::White, 0.0, 0.0, items)]);
+    u.new_objects[0].kind = object_type;
+    u
+}
+
+#[test]
+fn quiet_bags_are_looked_inside() {
+    let mut t = tracker();
+    // a purple bag: never posted, but handed over (marked quiet) when its items are in
+    assert!(t.update(&quiet(5, 1287, &[0xa22]), 0).is_empty());
+    let got = t.poll(COLLECT_MS);
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].drop.quiet.as_deref(), Some("Purple"));
+    assert!(!got[0].watched);
+    assert_eq!(ids(&got[0]), [0xa22]);
+    assert!(t.update(&quiet(5, 1287, &[0xa22]), 2000).is_empty(), "once");
+    // leaving view hands it over at once
+    t.update(&quiet(6, 1283, &[0xb11]), 3000);
+    let got = t.update(&gone(&[6]), 3100);
+    assert_eq!(got[0].drop.quiet.as_deref(), Some("Soulbound"));
+}
+
+#[test]
+fn a_bag_of_what_you_just_dropped_is_skipped() {
+    let mut t = tracker();
+    t.you_dropped(0xa22, 0);
+    t.update(&quiet(5, 1280, &[0xa22]), 100);
+    assert!(t.poll(100 + COLLECT_MS).is_empty(), "yours");
+    // that drop was used up: the same item in another bag is news
+    t.update(&quiet(6, 1280, &[0xa22]), 2000);
+    assert_eq!(t.poll(2000 + COLLECT_MS).len(), 1);
+    // a bag with something else in it too is news
+    t.you_dropped(0xa22, 4000);
+    t.update(&quiet(7, 1280, &[0xa22, 0xb11]), 4000);
+    assert_eq!(t.poll(4000 + COLLECT_MS).len(), 1);
+    // and a drop too long ago doesn't count
+    t.you_dropped(0xc00, 10_000);
+    t.update(&quiet(8, 1280, &[0xc00]), 17_000);
+    assert_eq!(t.poll(17_000 + COLLECT_MS).len(), 1);
+}
+
+#[test]
+fn all_yours_counts_each_drop_once() {
+    use wbp_core::bags::all_yours;
+    assert!(all_yours(&[1, 1], &[(1, 0), (1, 10)], 100));
+    assert!(!all_yours(&[1, 1], &[(1, 0)], 100));
+    assert!(!all_yours(&[], &[(1, 0)], 100));
+}

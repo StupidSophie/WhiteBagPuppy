@@ -145,6 +145,49 @@ pub struct BagDrop {
     /// Items from its overflow bag.
     extra: Vec<(i32, Rarity)>,
     sent: bool,
+    /// A quiet bag (Java 2.34.66: brown, pink, purple, soulbound): its name, like "Purple". Never posted or logged,
+    /// only looked inside for a Divine item (its `kind` means nothing).
+    pub quiet: Option<String>,
+}
+
+/// Bags the pup doesn't post or log, but still looks inside (Java 2.34.66, `BagType.quietName`; ids as RealmHound's
+/// LootBagType).
+pub fn quiet_name(object_type: i32) -> Option<&'static str> {
+    Some(match object_type {
+        1280 => "Brown",
+        1709 => "Boosted Brown",
+        1286 => "Pink",
+        1710 => "Boosted Pink",
+        1287 => "Purple",
+        1722 => "Boosted Purple",
+        1283 => "Soulbound",
+        _ => return None,
+    })
+}
+
+/// How long an item you dropped from your inventory makes its bag yours, not loot (ms).
+pub const YOU_DROPPED_MS: i64 = 6000;
+
+/// True if every item in the bag is one you dropped in the last few seconds, each drop counting for one item (Java
+/// 2.34.66, `allYours`).
+pub fn all_yours(items: &[i32], dropped: &[(i32, i64)], now: i64) -> bool {
+    if items.is_empty() {
+        return false;
+    }
+    let mut left: Vec<(i32, i64)> = dropped
+        .iter()
+        .copied()
+        .filter(|d| now - d.1 <= YOU_DROPPED_MS)
+        .collect();
+    for id in items {
+        match left.iter().position(|d| d.0 == *id) {
+            Some(k) => {
+                left.remove(k);
+            }
+            None => return false,
+        }
+    }
+    true
 }
 
 impl BagDrop {
@@ -168,6 +211,7 @@ impl BagDrop {
             enchants: [Rarity::None; SLOTS],
             extra: Vec::new(),
             sent: false,
+            quiet: None,
         }
     }
 
@@ -310,6 +354,10 @@ pub struct BagTracker {
     pub shiny_any_bag: bool,
     /// Whether an item is shiny (from the game files); none: nothing is.
     pub is_shiny: Option<Box<dyn Fn(i32) -> bool + Send + Sync>>,
+    /// quiet bags waiting for their items
+    quiet_pending: Vec<BagDrop>,
+    /// items you dropped from your inventory just now: (item, when)
+    you_dropped: Vec<(i32, i64)>,
 }
 
 impl Default for BagTracker {
@@ -325,6 +373,8 @@ impl Default for BagTracker {
             watched: [BagKind::White, BagKind::BoostedWhite].into(),
             shiny_any_bag: false,
             is_shiny: None,
+            quiet_pending: Vec::new(),
+            you_dropped: Vec::new(),
         }
     }
 }
@@ -372,6 +422,44 @@ impl BagTracker {
         self.my_object_id = c.object_id;
     }
 
+    /// You dropped an item from your inventory (INVDROP): remembered for a few seconds, so its bag isn't news.
+    pub fn you_dropped(&mut self, item: i32, now: i64) {
+        if item > 0 {
+            self.you_dropped.push((item, now));
+        }
+    }
+
+    /// True if you dropped this item from your inventory in the last few seconds (Java 2.34.67).
+    pub fn dropped_recently(&self, item: i32, now: i64) -> bool {
+        self.you_dropped
+            .iter()
+            .any(|d| d.0 == item && now - d.1 <= YOU_DROPPED_MS)
+    }
+
+    /// A quiet bag's items are in: handed over for its Divine check, unless it's only what you dropped yourself.
+    fn flush_quiet(&mut self, id: i32, now: i64) -> Option<Delivery> {
+        let k = self.quiet_pending.iter().position(|d| d.object_id == id)?;
+        let mut q = self.quiet_pending.remove(k);
+        self.you_dropped.retain(|d| now - d.1 <= YOU_DROPPED_MS);
+        let ids: Vec<i32> = q.items().iter().map(|(i, _)| *i).collect();
+        if all_yours(&ids, &self.you_dropped, now) {
+            // you dropped it yourself: those drops are used up by this bag
+            for id in ids {
+                if let Some(k) = self.you_dropped.iter().position(|d| d.0 == id) {
+                    self.you_dropped.remove(k);
+                }
+            }
+            return None;
+        }
+        if q.map_name.is_empty() {
+            q.map_name = self.guessed_map.clone();
+        }
+        Some(Delivery {
+            drop: q,
+            watched: false,
+        })
+    }
+
     /// New objects (bags among them) and objects leaving view. Gives bags reported now: one that left view, and any
     /// whose wait is over.
     pub fn update(&mut self, u: &Update, now: i64) -> Vec<Delivery> {
@@ -382,6 +470,21 @@ impl BagTracker {
                 self.read_player_name(s);
             }
             let Some(kind) = BagKind::by_object_type(o.kind as i32) else {
+                // 2.34.66: a quiet bag (brown, pink, purple...): only looked inside
+                if let Some(name) = quiet_name(o.kind as i32) {
+                    if self.seen.insert(s.id) {
+                        let mut q = BagDrop::new(
+                            s.id,
+                            BagKind::White,
+                            &self.map_name,
+                            &self.player_name,
+                            now,
+                        );
+                        q.quiet = Some(name.to_string());
+                        q.apply(s);
+                        self.quiet_pending.push(q);
+                    }
+                }
                 continue;
             };
             if !self.seen.insert(s.id) {
@@ -397,6 +500,9 @@ impl BagTracker {
             if self.pending.iter().any(|d| d.object_id == *id) {
                 out.extend(self.flush(*id, now)); // the bag left view: report what it has
             }
+            if self.quiet_pending.iter().any(|d| d.object_id == *id) {
+                out.extend(self.flush_quiet(*id, now));
+            }
         }
         out
     }
@@ -404,9 +510,14 @@ impl BagTracker {
     /// Stat changes: items landing in a waiting bag.
     pub fn new_tick(&mut self, t: &NewTick, now: i64) -> Vec<Delivery> {
         let out = self.poll(now);
-        if !self.pending.is_empty() {
+        if !self.pending.is_empty() || !self.quiet_pending.is_empty() {
             for s in &t.statuses {
-                if let Some(d) = self.pending.iter_mut().find(|d| d.object_id == s.id) {
+                if let Some(d) = self
+                    .pending
+                    .iter_mut()
+                    .chain(self.quiet_pending.iter_mut())
+                    .find(|d| d.object_id == s.id)
+                {
                     d.apply(s);
                 }
             }
@@ -425,6 +536,15 @@ impl BagTracker {
             .min_by_key(|(_, due)| *due)
         {
             out.extend(self.flush(id, due));
+        }
+        while let Some((id, due)) = self
+            .quiet_pending
+            .iter()
+            .map(|d| (d.object_id, d.seen_ms + COLLECT_MS))
+            .filter(|(_, due)| *due <= now)
+            .min_by_key(|(_, due)| *due)
+        {
+            out.extend(self.flush_quiet(id, due));
         }
         out
     }

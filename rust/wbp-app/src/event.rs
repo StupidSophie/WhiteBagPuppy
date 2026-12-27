@@ -126,6 +126,13 @@ pub enum Event {
         drop: BagDrop,
         items: Vec<ItemLine>,
     },
+    /// A quiet bag (Java 2.34.66: brown, pink, purple, soulbound) with its items: never posted or logged, only
+    /// looked inside (for the Divine sound).
+    QuietBag {
+        account: Account,
+        drop: BagDrop,
+        items: Vec<ItemLine>,
+    },
     /// An item you carry went up in rarity.
     Upgrade {
         account: Account,
@@ -235,6 +242,7 @@ impl Event {
             | Event::Players { account, .. }
             | Event::Me { account, .. }
             | Event::Proc { account, .. }
+            | Event::QuietBag { account, .. }
             | Event::Procs { account, .. } => Some(account.index),
             _ => None,
         }
@@ -278,6 +286,7 @@ impl Event {
             | Event::Me { .. }
             | Event::Proc { .. }
             | Event::Procs { .. }
+            | Event::QuietBag { .. }
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {

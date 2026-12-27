@@ -916,6 +916,8 @@ impl Engine {
                     grade,
                 });
             }
+            // 2.34.66: an item you dropped from your inventory: its bag is yours, not loot
+            Packet::InvDrop(x) => pup.bags.you_dropped(x.slot_object.object_type, now),
             Packet::CreateSuccess(c) => {
                 pup.bags.create_success(c);
                 pup.me.create_success(c);
@@ -1599,6 +1601,39 @@ impl Engine {
                 .iter()
                 .map(|(id, r)| self.item(*id, *r))
                 .collect();
+            // a Divine item, in any bag (Java 2.34.66): said in the diary
+            let divine: Vec<&str> = items
+                .iter()
+                .filter(|i| i.rarity == wbp_core::enchant::Rarity::Divine)
+                .map(|i| i.name.as_deref().unwrap_or("an item"))
+                .collect();
+            if !divine.is_empty() {
+                let shown = d
+                    .drop
+                    .quiet
+                    .clone()
+                    .unwrap_or_else(|| d.drop.kind.name().to_string());
+                let line = format!(
+                    "*gasps* a Divine item! {} ({} bag{}).",
+                    divine.join(", "),
+                    shown.to_lowercase(),
+                    if d.drop.map_name.is_empty() {
+                        String::new()
+                    } else {
+                        format!(", {}", d.drop.map_name)
+                    }
+                );
+                self.emit(Event::Note(line));
+            }
+            if d.drop.quiet.is_some() {
+                // not posted, logged or counted: only looked inside
+                self.emit(Event::QuietBag {
+                    account,
+                    drop: d.drop,
+                    items,
+                });
+                continue;
+            }
             // the pup didn't see you arrive (started, or listening again, mid-dungeon): guess the place from the items
             let names = items.iter().filter_map(|i| i.name.as_deref());
             self.pups[a].bags.guess_place(&mut d.drop, names);
