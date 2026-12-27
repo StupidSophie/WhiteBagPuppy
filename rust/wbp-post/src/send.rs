@@ -39,6 +39,8 @@ pub fn http(user_agent: &str) -> Transport {
             Err(e) => return Err(e.to_string()),
         };
         let code = resp.status();
+        // a refused /pup link (401/403) locks the pup until a new one is pasted (Java 2.34.80)
+        crate::health::answered(url, code as i32);
         let retry = resp.header("Retry-After").map(String::from);
         let mut text = Vec::new();
         let _ = resp.into_reader().take(4096).read_to_end(&mut text);

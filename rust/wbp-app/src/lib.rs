@@ -3,6 +3,7 @@
 
 pub mod engine;
 pub mod event;
+pub mod gate;
 pub mod info;
 pub mod settings;
 

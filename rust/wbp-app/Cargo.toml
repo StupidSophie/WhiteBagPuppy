@@ -1,6 +1,6 @@
 [package]
 name = "wbp-app"
-version = "0.1.0"
+version = "3.1.0"
 edition.workspace = true
 license.workspace = true
 description = "White Bag Puppy's engine: the game traffic in, what happened out (areas, characters, bags, upgrades, deaths, the UPE), with posting"
@@ -12,3 +12,5 @@ wbp-post = { path = "../wbp-post" }
 wbp-upe = { path = "../wbp-upe" }
 wbp-proto = { path = "../wbp-proto" }
 wbp-net = { path = "../wbp-net" }
+sha2 = "0.10"
+ureq = { version = "2", default-features = false, features = ["tls"] }

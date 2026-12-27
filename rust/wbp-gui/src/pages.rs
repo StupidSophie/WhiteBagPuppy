@@ -1030,9 +1030,9 @@ fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
             ui,
             &pal,
             &format!(
-                "{} in Rust {}. Settings are shared with the Java pup: {file}.",
+                "{} {} in Rust. Settings are shared with the Java pup: {file}.",
                 wbp_core::app_name::get(),
-                env!("CARGO_PKG_VERSION")
+                wbp_core::version::shown()
             ),
         );
         widgets::hint(

@@ -16,6 +16,7 @@ mod backgrounds;
 mod chat_page;
 mod draw;
 mod fights;
+mod gate;
 mod icons;
 mod live;
 mod me;

@@ -6,6 +6,7 @@
 pub mod card;
 pub mod death;
 pub mod diary;
+pub mod health;
 pub mod links;
 pub mod message;
 pub mod send;

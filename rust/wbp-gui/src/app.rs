@@ -44,7 +44,7 @@ pub struct PupApp {
     pub page: Page,
     pub state: State,
     feed: Option<Feed>,
-    replay: Option<PathBuf>,
+    pub replay: Option<PathBuf>,
     ctx: egui::Context,
     /// the game's items and sprites, once the engine has read them
     pub files: Arc<OnceLock<wbp_items::GameFiles>>,
@@ -55,6 +55,8 @@ pub struct PupApp {
     diary: Option<wbp_post::diary::Diary>,
     /// the proc overlay's mouse handling
     pub proc_ui: crate::proc_overlay::Handling,
+    /// the /pup link lock (Java 2.34.80)
+    pub gate: crate::gate::Gate,
     /// made-up proc rows (`--proc-demo`)
     pub proc_demo: bool,
     /// the background's textures
@@ -100,6 +102,7 @@ impl PupApp {
             pats: Default::default(),
             diary: None,
             proc_ui: Default::default(),
+            gate: Default::default(),
             proc_demo: opts.proc_demo,
             backgrounds: Default::default(),
             picture: Default::default(),
@@ -116,7 +119,9 @@ impl PupApp {
         app.picture.find(&cc.egui_ctx, &dir, false);
         app.sync_diary(); // a queue left last time drains even before a new line
         app.restyle(&cc.egui_ctx);
-        if app.replay.is_some() || app.settings.flag("autostart", false) {
+        // 2.34.80: the pup only works with a /pup link Biscuit knows
+        let locked = crate::gate::at_start(&mut app);
+        if !locked && (app.replay.is_some() || app.settings.flag("autostart", false)) {
             app.start_watching();
         } else {
             app.state.watch = Some(Watch::Asleep("Press Start watching".into()));
@@ -129,7 +134,7 @@ impl PupApp {
     }
 
     pub fn start_watching(&mut self) {
-        if self.feed.is_some() {
+        if self.feed.is_some() || self.gate.locked() {
             return;
         }
         let stop = Arc::new(AtomicBool::new(false));
@@ -457,6 +462,13 @@ impl eframe::App for PupApp {
         self.diary_lines();
         self.frames += 1;
         let ctx = ui.ctx().clone();
+        // the /pup link lock: the whole window until Biscuit knows the link
+        crate::gate::tick(self, &ctx);
+        if self.gate.locked() {
+            crate::gate::show(self, ui);
+            self.screenshot(&ctx);
+            return;
+        }
         if self.page == Page::Loot {
             self.loot_seen = self.state.bags.len();
         }
