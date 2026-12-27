@@ -109,6 +109,8 @@ pub struct UiState {
     )>,
     pub badges_checked: Option<(u64, String)>,
     pub badges_show: usize,
+    /// Me > Titles: all, worn, not worn yet
+    pub titles_show: usize,
     /// Loot > Stats: every place in the tables
     pub stats_all_places: bool,
     pub stats_all_rates: bool,
@@ -266,7 +268,13 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             None,
             &[("Me", false)],
             Some((
-                &["This character", "All characters", "Badges", "Wardrobe"],
+                &[
+                    "This character",
+                    "All characters",
+                    "Badges",
+                    "Titles",
+                    "Wardrobe",
+                ],
                 app.ui_state.me_tab,
             )),
         ),

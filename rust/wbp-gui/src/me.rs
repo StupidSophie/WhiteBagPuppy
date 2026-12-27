@@ -229,7 +229,8 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     match app.ui_state.me_tab {
         0 => this_character(app, ui),
         2 => crate::badges_page::show(app, ui),
-        3 => crate::wardrobe::show(app, ui),
+        3 => crate::titles_page::show(app, ui),
+        4 => crate::wardrobe::show(app, ui),
         _ => all_characters(app, ui),
     }
 }

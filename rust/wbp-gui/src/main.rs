@@ -40,6 +40,7 @@ mod sound;
 mod squeak;
 mod state;
 mod theme;
+mod titles_page;
 mod toast;
 mod total_loot;
 mod wardrobe;
