@@ -247,6 +247,8 @@ pub enum Event {
         account: Account,
         char_id: i32,
         thing: wbp_core::players::Thing,
+        /// your class's Exaltation Mastery (1.0 to 1.1), from the exaltations the game sent
+        mastery: f32,
     },
     /// A file the Java pup keeps changed ("fights", "characters", "deaths"): pages showing it read it again.
     Saved(&'static str),

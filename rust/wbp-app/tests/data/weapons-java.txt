@@ -1,0 +1,46 @@
+20481 40–65 ×2 procs=0 bursts=0
+997.920000|
+1065.166667|
+1566.400000|
+1701.784615|
+11.454667|
+12.215641|
+2158.525600|
+2315.313846|
+20482 55–85 (armor piercing)  +1 more shot procs=0 bursts=0
+869.166667|
+930.416667|
+1548.000000|
+1668.000000|
+84.016667|
+89.933333|
+1939.650000|
+2080.350000|
+20483 100–150 procs=1 bursts=0
+1114.193182|Poison proc +135.1 DPS
+1185.068182|Poison proc +135.1 DPS
+1958.914286|Poison proc +169.7 DPS
+2101.447619|Poison proc +169.7 DPS
+118.732286|Poison proc +91.9 DPS
+127.197063|Poison proc +91.9 DPS
+2360.828492|Poison proc +157.7 DPS
+2524.482692|Poison proc +157.7 DPS
+20484 60–90 procs=0 bursts=1
+769.750001|Extra projectiles +119.3 DPS
+821.078433|Extra projectiles +126.9 DPS
+1502.400004|Extra projectiles +394.4 DPS
+1612.500004|Extra projectiles +416.5 DPS
+23.587778|Extra projectiles +15.7 DPS
+24.850000|Extra projectiles +16.6 DPS
+1809.000003|Extra projectiles +371.9 DPS
+1934.625004|Extra projectiles +397.0 DPS
+20485 70–95  +1 more shot procs=1 bursts=0
+1524.320000|Bleeding +560.0 DPS
+1587.185185|Bleeding +560.0 DPS
+2275.200000|Bleeding +768.0 DPS
+2402.133333|Bleeding +768.0 DPS
+237.424000|Bleeding +227.2 DPS
+238.244444|Bleeding +227.2 DPS
+2709.480000|Bleeding +643.2 DPS
+2854.200000|Bleeding +643.2 DPS
+20486 none

@@ -41,6 +41,9 @@ pub struct Object {
     /// A dye or cloth's colour or pattern (its `<Tex1>` or `<Tex2>`, 0xSSIIIIII), for drawing dyed characters
     /// (the Java's `DyedLook.readDyeItems`).
     pub dye: Option<i32>,
+    /// Its own XML, as written in the game files (for reading what the pup doesn't keep otherwise: weapon procs and
+    /// ability effects, Java's `ItemXml.Info.xml`).
+    pub xml: std::sync::Arc<str>,
 }
 
 /// One kind of shot an item fires: its damage range and whether it ignores defence.
@@ -134,6 +137,8 @@ struct Open {
     cooldown: f64,
     /// `<Cooldown>` elements inside it still open: their depth, text, and whether they have an element inside
     cooldowns: Vec<(usize, String, bool)>,
+    /// where its start tag began in the file
+    start: usize,
 }
 
 /// A cooldown value as seconds; a number too big to be seconds is taken as milliseconds; 0 if it doesn't look
@@ -219,7 +224,19 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
     let mut depth = 0usize;
     let mut buf = Vec::new();
     // a fault in the XML ends the read: what came before it counts
-    while let Ok(ev) = r.read_event_into(&mut buf) {
+    let raw = |a: usize, b: usize| -> std::sync::Arc<str> {
+        String::from_utf8_lossy(xml.get(a..b.min(xml.len())).unwrap_or_default())
+            .as_ref()
+            .into()
+    };
+    loop {
+        let before = r.buffer_position() as usize;
+        let Ok(ev) = r.read_event_into(&mut buf) else {
+            break;
+        };
+        if matches!(ev, Event::Eof) {
+            break;
+        }
         match ev {
             Event::Start(ref e) | Event::Empty(ref e) => {
                 let empty = matches!(ev, Event::Empty(_));
@@ -312,6 +329,7 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                         projectile: None,
                         cooldown: attr_cd,
                         cooldowns: Vec::new(),
+                        start: before,
                     };
                     for a in e.attributes().flatten() {
                         let v = a
@@ -332,6 +350,7 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                     if empty {
                         if o.has_type {
                             o.obj.longest_cooldown = whole_seconds(o.cooldown);
+                            o.obj.xml = raw(before, r.buffer_position() as usize);
                             out.push(o.obj);
                         }
                     } else {
@@ -383,6 +402,7 @@ pub fn objects(xml: &[u8]) -> Vec<Object> {
                         let mut o = stack.pop().unwrap();
                         if o.has_type {
                             o.obj.longest_cooldown = whole_seconds(o.cooldown);
+                            o.obj.xml = raw(o.start, r.buffer_position() as usize);
                             out.push(o.obj);
                         }
                     } else if depth == top.depth + 1 {
@@ -527,5 +547,20 @@ mod projectile_tests {
         );
         assert_eq!(o.textures, vec![("lofiObj".to_string(), 16)]);
         assert_eq!(o.slot_type.as_deref(), Some("3"));
+    }
+}
+
+#[cfg(test)]
+mod raw_tests {
+    #[test]
+    fn each_object_keeps_its_own_xml() {
+        let x = br#"<Objects><Object type="0x1" id="A"><Projectile><MinDamage>5</MinDamage></Projectile></Object>
+<Object type="0x2" id="B"/></Objects>"#;
+        let o = super::objects(x);
+        assert_eq!(
+            &*o[0].xml,
+            r#"<Object type="0x1" id="A"><Projectile><MinDamage>5</MinDamage></Projectile></Object>"#
+        );
+        assert_eq!(&*o[1].xml, r#"<Object type="0x2" id="B"/>"#);
     }
 }

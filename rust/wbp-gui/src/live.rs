@@ -224,7 +224,11 @@ fn run(
     let read_already = files.get().is_some();
     let mut engine = Engine::with_game_files(sink, files);
     let replay = matches!(source, Source::Replay(_));
-    match wbp_items::find_game() {
+    // WBP_GAME: the game's resources.assets, or a folder of its XML (for screenshots where it isn't installed)
+    let game = std::env::var_os("WBP_GAME")
+        .map(PathBuf::from)
+        .or_else(wbp_items::find_game);
+    match game {
         _ if read_already => {}
         Some(path) => engine.load_game_files(path, replay),
         None => say(Msg::Event(Event::Note(

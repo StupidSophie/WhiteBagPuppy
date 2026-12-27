@@ -1239,9 +1239,13 @@ impl Engine {
                 pup.me_changed = false;
                 pup.sent[2] = now;
                 note = Some((pup.you.char_id, t.clone()));
+                let mastery = wbp_core::dps::mastery_multiplier(
+                    pup.exalts.get(&t.object_type).map(|v| &v[..]),
+                );
                 out.push(Event::Me {
                     account,
                     char_id: pup.you.char_id,
+                    mastery,
                     thing: t,
                 });
             }

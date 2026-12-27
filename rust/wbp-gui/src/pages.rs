@@ -80,6 +80,12 @@ pub struct UiState {
         std::time::Instant,
         std::sync::Arc<Vec<wbp_core::lootlog::Entry>>,
     )>,
+    /// DPS Calc: the boxes (empty means "not typed yet"), and whether they follow your character
+    pub calc_att: String,
+    pub calc_dex: String,
+    pub calc_def: String,
+    pub calc_compare: String,
+    pub calc_typed: bool,
     /// Boss Kills: picking which bosses show, and the hidden ones (boss-filter.txt)
     pub kills_picking: bool,
     pub kills_hidden: Option<Vec<String>>,
@@ -195,7 +201,10 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             &pal,
             None,
             &[("Fights", false)],
-            Some((&["DPS", "History", "Boss Kills"], app.ui_state.fights_tab)),
+            Some((
+                &["DPS", "History", "Boss Kills", "DPS Calc"],
+                app.ui_state.fights_tab,
+            )),
         ),
         Page::Me => widgets::header(
             ui,

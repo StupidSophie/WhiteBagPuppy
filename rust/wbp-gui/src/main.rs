@@ -16,6 +16,7 @@ mod app_icon;
 mod backgrounds;
 mod callout;
 mod chat_page;
+mod dps_calc;
 mod draw;
 mod fights;
 mod gate;

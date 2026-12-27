@@ -4,6 +4,7 @@
 //! out, [`xml`] reads each object, and [`info`] gives an item its name and badge (UT, ST, T12, Potion...) by White
 //! Bag Puppy's rules. Unlike the Java, nothing is written to disk: reading the game's file takes well under a second.
 
+pub mod dom;
 pub mod enchants;
 pub mod info;
 pub mod mods;
@@ -97,6 +98,19 @@ impl Items {
         ids
     }
 
+    /// An object by its internal name (`id`, like "EH Ability Bee 1"), for summons named by it.
+    pub fn by_name(&self, name: &str) -> Option<&Object> {
+        let n = name.trim();
+        let mut best: Option<&Object> = None;
+        for o in self.objects.values().filter(|o| o.id_name == n) {
+            // the same name twice: the lowest type, so it's always the same one
+            if best.is_none_or(|b| o.id < b.id) {
+                best = Some(o);
+            }
+        }
+        best
+    }
+
     /// The ids of every object of this class ("Character" for monsters), in order.
     pub fn ids_of_class(&self, class: &str) -> Vec<i32> {
         let mut ids: Vec<i32> = self
@@ -147,6 +161,9 @@ pub struct GameFiles {
 impl GameFiles {
     /// Reads `resources.assets` once: the object XML, the sprite sheets' places, and spritesheetf.
     pub fn open(assets: &Path) -> io::Result<GameFiles> {
+        if assets.is_dir() {
+            return GameFiles::from_xml_dir(assets);
+        }
         let mut f = std::io::BufReader::with_capacity(1 << 16, std::fs::File::open(assets)?);
         let data = unity::game_data_in(&mut f)?;
         let items = Items::from_xml(
@@ -203,6 +220,51 @@ impl GameFiles {
             mods,
             enchant_names,
             texts: data.texts.len(),
+        })
+    }
+
+    /// The game's XML files in a folder (objects.xml, enchantments.xml and so on), without pictures: for tests and
+    /// screenshots, where there's no game installed.
+    pub fn from_xml_dir(dir: &Path) -> io::Result<GameFiles> {
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("xml")))
+            .collect();
+        paths.sort();
+        let data: Vec<(String, String)> = paths
+            .iter()
+            .map(|p| {
+                let name = p
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned();
+                Ok((
+                    name,
+                    String::from_utf8_lossy(&std::fs::read(p)?).into_owned(),
+                ))
+            })
+            .collect::<io::Result<_>>()?;
+        let items = Items::from_xml(data.iter().map(|(_, d)| d.as_bytes()));
+        let mut enchants = std::collections::HashMap::new();
+        let mut enchant_names = std::collections::HashMap::new();
+        let mut mods = mods::Mods::default();
+        for (_, d) in &data {
+            if d.contains("<Enchantment") {
+                enchants.extend(enchants::parse(d));
+                enchant_names.extend(enchants::names(d));
+            }
+            if d.contains("<DungeonModifier ") {
+                mods::parse(d, &mut mods);
+            }
+        }
+        Ok(GameFiles {
+            items,
+            sprites: Sprites::new(dir, &[], &[]),
+            enchants,
+            mods,
+            enchant_names,
+            texts: data.len(),
         })
     }
 

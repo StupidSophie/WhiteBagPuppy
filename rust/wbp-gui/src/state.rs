@@ -74,6 +74,8 @@ pub struct State {
     pub chat: VecDeque<(usize, wbp_core::chat::Line)>,
     /// bumped when a file the Java pup keeps changes, so pages read it again
     pub files_version: u64,
+    /// each account's Exaltation Mastery for the class being played
+    pub mastery: HashMap<usize, f32>,
     /// each account's realm events: the map, and what's been seen
     pub realm_events: HashMap<usize, (String, Vec<wbp_core::realm_events::Entry>)>,
 }
@@ -237,8 +239,10 @@ impl State {
                 account,
                 char_id,
                 thing,
+                mastery,
             } => {
                 self.me.insert(account.index, (char_id, thing));
+                self.mastery.insert(account.index, mastery);
             }
             Event::RealmEvents {
                 account,
