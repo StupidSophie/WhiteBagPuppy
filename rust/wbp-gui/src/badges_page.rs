@@ -16,7 +16,7 @@ use wbp_app::badges::{self, Badge, Logs, Stats, Tier, Unlock};
 const SHOW: [&str; 4] = ["Up next", "Unlocked", "All", "Dungeons"];
 
 /// The logs and this account's counts, worked out again when a file changes (or every 30 s).
-fn counted(app: &mut PupApp) -> Option<(Arc<Logs>, Arc<Stats>, String)> {
+pub(crate) fn counted(app: &mut PupApp) -> Option<(Arc<Logs>, Arc<Stats>, String)> {
     let key = app
         .state
         .here()

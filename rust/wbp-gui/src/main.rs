@@ -30,6 +30,7 @@ mod icons;
 mod live;
 mod loot_pages;
 mod me;
+mod mini_overlay;
 mod pages;
 mod pats;
 mod picture;

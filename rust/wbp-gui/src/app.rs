@@ -834,6 +834,7 @@ impl eframe::App for PupApp {
             ctx.set_embed_viewports(true);
         }
         crate::proc_overlay::show(self, &ctx);
+        crate::mini_overlay::show(self, &ctx);
         crate::toast::show(self, &ctx);
         if let Some(t) = self.copy_next.take() {
             ctx.copy_text(t);

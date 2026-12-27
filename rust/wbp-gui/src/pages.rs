@@ -126,6 +126,8 @@ pub struct UiState {
     pub chars_sub: usize,
     pub fame_sub: usize,
     pub badges_sub: usize,
+    /// the mini overlay has been put on screen (its place is saved after it's moved)
+    pub overlay_placed: bool,
     /// the first-time setup's step, while it's showing
     pub setup: Option<usize>,
     /// Settings > This app: the backup asked to be restored (its name), waiting for "Yes"
@@ -876,6 +878,16 @@ fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
         let mut auto = app.settings.flag("autostart", false);
         if widgets::switch(ui, &pal, &mut auto, "Start watching when the app opens") {
             app.settings.set("autostart", auto.to_string());
+            app.save_settings();
+        }
+        let mut mini = app.settings.flag("overlay.on", false);
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut mini,
+            "Mini overlay (right-click it for its rows)",
+        ) {
+            app.settings.set("overlay.on", mini.to_string());
             app.save_settings();
         }
         let mut dark = app.settings.flag("theme.dark", false);

@@ -69,6 +69,8 @@ pub struct Whereabouts {
     pub char_id: Option<i32>,
     /// the account's label from the game (its name), once known
     pub label: Option<String>,
+    /// when it came into this area
+    pub entered: Option<std::time::Instant>,
 }
 
 #[derive(Debug, Default)]
@@ -437,6 +439,7 @@ impl State {
                 w.map = map;
                 w.modifiers = modifiers;
                 w.grade = grade;
+                w.entered = Some(std::time::Instant::now());
                 self.fame.entry(account.index).or_default().new_area();
             }
             Event::Character {
