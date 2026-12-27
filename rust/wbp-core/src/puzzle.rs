@@ -256,9 +256,7 @@ mod tests {
     fn every_board_solves() {
         for b in 0..512u16 {
             let s = solve(b);
-            let after = (0..9)
-                .filter(|i| s >> i & 1 != 0)
-                .fold(b, |g, i| shoot(g, i));
+            let after = (0..9).filter(|i| s >> i & 1 != 0).fold(b, shoot);
             assert_eq!(after, SOLVED, "board {b:09b}");
         }
         assert_eq!(solve(SOLVED), 0);
