@@ -45,9 +45,62 @@ fn cut(s: &str) -> String {
     s
 }
 
+/// The pup's own picture on Discord (uploaded to the pup's Discord application).
+pub const PUP_PICTURE: &str = "pup";
+
+/// Your own pictures: up to this many links are kept.
+pub const MAX_PICTURES: usize = 12;
+
+/// A link Discord can show as the picture: https, at most 256 characters, no spaces.
+pub fn picture_link(s: &str) -> Result<String, &'static str> {
+    let s = s.trim();
+    if !s.to_lowercase().starts_with("https://") {
+        return Err("The link has to start with https://");
+    }
+    if s.len() > 256 {
+        return Err("Discord takes links of up to 256 characters");
+    }
+    if s.contains(char::is_whitespace) || s.len() < 12 {
+        return Err("That doesn't look like a link");
+    }
+    Ok(s.to_string())
+}
+
+/// Your saved pictures ("presence.pictures": links split by spaces), each once, at most `MAX_PICTURES`.
+pub fn pictures(setting: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for l in setting.split_whitespace() {
+        if let Ok(l) = picture_link(l) {
+            if !out.contains(&l) && out.len() < MAX_PICTURES {
+                out.push(l);
+            }
+        }
+    }
+    out
+}
+
+/// The picture to show: "pup", one of your pictures ("presence.picture" is its link), or, with "presence.rotate" set
+/// to some minutes, each of your pictures in turn (`now_s`: the clock, so it's the same picture whenever asked).
+pub fn picture_now(chosen: &str, list: &[String], rotate_minutes: i64, now_s: i64) -> String {
+    if rotate_minutes > 0 && !list.is_empty() {
+        let turn = (now_s / 60 / rotate_minutes).rem_euclid(list.len() as i64) as usize;
+        return list[turn].clone();
+    }
+    if list.iter().any(|l| l == chosen) {
+        chosen.to_string()
+    } else {
+        PUP_PICTURE.into()
+    }
+}
+
 /// The activity, from the game and the switches in Settings ("presence.name" and so on: `show`), or none when
-/// you're not playing (no status at all). `title`: "Rust Puppy V1" for the picture's tooltip.
-pub fn activity(info: &Info, show: &dyn Fn(&str) -> bool, title: &str) -> Option<Value> {
+/// you're not playing (no status at all). `picture`: "pup" or a link; `title`: its hover text ("Rust Puppy V1").
+pub fn activity(
+    info: &Info,
+    show: &dyn Fn(&str) -> bool,
+    picture: &str,
+    title: &str,
+) -> Option<Value> {
     if !info.in_game {
         return None;
     }
@@ -101,9 +154,14 @@ pub fn activity(info: &Info, show: &dyn Fn(&str) -> bool, title: &str) -> Option
         // Discord counts up "12:34 elapsed" by itself
         a.insert("timestamps".into(), json!({"start": info.since / 1000}));
     }
+    let picture = if picture.is_empty() {
+        PUP_PICTURE
+    } else {
+        picture
+    };
     a.insert(
         "assets".into(),
-        json!({"large_image": "pup", "large_text": title}),
+        json!({"large_image": picture, "large_text": cut(title)}),
     );
     Some(Value::Object(a))
 }
@@ -166,18 +224,36 @@ mod tests {
             ..Default::default()
         };
         let all = |_: &str| true;
-        let a = activity(&i, &all, "Rust Puppy V1").unwrap();
+        let a = activity(&i, &all, "pup", "Rust Puppy V1").unwrap();
         assert_eq!(a["details"], "Sophie the Wizard  ·  12,345 fame");
         assert_eq!(a["state"], "In Ocean Trench  ·  In a party");
         assert_eq!(a["party"]["size"], json!([2, 8]));
         assert_eq!(a["timestamps"]["start"], 1_766_000_000);
         assert_eq!(a["assets"]["large_image"], "pup");
         let no_name = |p: &str| p != "name" && p != "party";
-        let b = activity(&i, &no_name, "x").unwrap();
+        let b = activity(&i, &no_name, "https://i.imgur.com/abc.png", "My pup").unwrap();
+        assert_eq!(b["assets"]["large_image"], "https://i.imgur.com/abc.png");
+        assert_eq!(b["assets"]["large_text"], "My pup");
         assert_eq!(b["details"], "Wizard  ·  12,345 fame");
         assert!(b.get("party").is_none());
         i.in_game = false;
-        assert!(activity(&i, &all, "x").is_none());
+        assert!(activity(&i, &all, "pup", "x").is_none());
+        // the picture changer
+        assert!(picture_link("http://x.com/a.png").is_err());
+        assert!(picture_link(&format!("https://x.com/{}", "a".repeat(260))).is_err());
+        let list = pictures("https://a.com/1.png https://a.com/2.png nope https://a.com/1.png");
+        assert_eq!(list.len(), 2);
+        assert_eq!(
+            picture_now("https://a.com/2.png", &list, 0, 0),
+            "https://a.com/2.png"
+        );
+        assert_eq!(picture_now("https://gone.com/x.png", &list, 0, 0), "pup");
+        assert_eq!(picture_now("pup", &list, 30, 0), "https://a.com/1.png");
+        assert_eq!(
+            picture_now("pup", &list, 30, 30 * 60),
+            "https://a.com/2.png"
+        );
+        assert_eq!(picture_now("pup", &[], 30, 0), "pup");
         assert_eq!(frame(1, "{}"), vec![1, 0, 0, 0, 2, 0, 0, 0, b'{', b'}']);
         assert_eq!(head([1, 0, 0, 0, 2, 0, 0, 0]), Some((1, 2)));
         assert_eq!(app_id("  12a3 "), "123");

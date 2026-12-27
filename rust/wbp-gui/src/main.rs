@@ -40,6 +40,7 @@ mod pats;
 mod pet_card;
 mod picture;
 mod presence;
+mod presence_pics;
 mod proc_overlay;
 mod pup_art;
 mod puzzle_page;

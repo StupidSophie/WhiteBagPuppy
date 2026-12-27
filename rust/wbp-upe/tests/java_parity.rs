@@ -489,7 +489,14 @@ fn old_file(r: &mut Rng, s: &mut Vec<String>) {
     s.push("file".into());
 }
 
+/// The Java side, compiled once for the whole run: the tests run side by side, and one compiling into the folder
+/// while another's Java reads the classes from it made them fail now and then.
 fn harness() -> Option<(PathBuf, PathBuf)> {
+    static ONCE: std::sync::OnceLock<Option<(PathBuf, PathBuf)>> = std::sync::OnceLock::new();
+    ONCE.get_or_init(compile_harness).clone()
+}
+
+fn compile_harness() -> Option<(PathBuf, PathBuf)> {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let jar = std::env::var_os("WBP_JAR")
         .map(PathBuf::from)

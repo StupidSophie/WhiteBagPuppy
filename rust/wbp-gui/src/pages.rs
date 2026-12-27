@@ -146,6 +146,11 @@ pub struct UiState {
     pub presence: crate::presence::Handle,
     pub presence_said: Option<String>,
     pub presence_id: Option<String>,
+    /// the Discord picture changer: previews, the link being typed, what's wrong with it, and the hover text
+    pub presence_previews: crate::presence_pics::Previews,
+    pub presence_link: String,
+    pub discord_pic_said: Option<String>,
+    pub presence_text: Option<String>,
     /// the widget bar's play time from play-log.txt (today, in total; ms)
     pub widget_play: crate::cache::Cached<(u64, u64)>,
     /// the UPE guild rank from Biscuit, the mini UPE window, and the run's last scored item

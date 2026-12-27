@@ -31,6 +31,8 @@ pub struct Shared {
     app_id: String,
     hidden: Vec<String>,
     title: String,
+    /// "pup" or a link to your own picture
+    picture: String,
     /// what the thread last said ("Showing on Discord"...)
     pub status: String,
     /// a change in Settings: go round again now
@@ -97,11 +99,8 @@ pub fn tick(app: &mut PupApp) {
         .filter(|(k, _)| app.settings.get_or(&format!("presence.{k}"), "true") == "false")
         .map(|(k, _)| k.to_string())
         .collect();
-    s.title = format!(
-        "{} {}",
-        wbp_core::app_name::get(),
-        wbp_core::version::shown()
-    );
+    s.title = title(&app.settings);
+    s.picture = picture(&app.settings);
     if !s.started {
         s.started = true;
         s.status = "Off".into();
@@ -118,6 +117,35 @@ pub fn tick(app: &mut PupApp) {
         }
         app.ui_state.presence_said = Some(status);
     }
+}
+
+/// The picture's hover text ("presence.imageText", else "Rust Puppy V1").
+pub fn title(s: &wbp_app::Settings) -> String {
+    let t = s.get_or("presence.imageText", "").trim().to_string();
+    if t.is_empty() {
+        format!(
+            "{} {}",
+            wbp_core::app_name::get(),
+            wbp_core::version::shown()
+        )
+    } else {
+        t
+    }
+}
+
+/// The picture to show now: the pup, one of yours, or yours in turn.
+pub fn picture(s: &wbp_app::Settings) -> String {
+    let list = p::pictures(s.get_or("presence.pictures", ""));
+    let rotate = s
+        .get("presence.rotate")
+        .and_then(|v| v.trim().parse::<i64>().ok())
+        .unwrap_or(0);
+    p::picture_now(
+        s.get_or("presence.picture", p::PUP_PICTURE),
+        &list,
+        rotate,
+        chrono::Utc::now().timestamp(),
+    )
 }
 
 /// A change in Settings shows straight away.
@@ -216,13 +244,14 @@ fn run(h: Handle) {
             sleep(&h, 60_000);
             continue;
         }
-        let (on, app_id, info, hidden, title) = match h.lock() {
+        let (on, app_id, info, hidden, title, picture) = match h.lock() {
             Ok(s) => (
                 s.on,
                 s.app_id.clone(),
                 s.info.clone(),
                 s.hidden.clone(),
                 s.title.clone(),
+                s.picture.clone(),
             ),
             Err(_) => return,
         };
@@ -246,7 +275,7 @@ fn run(h: Handle) {
         }
         let x = pipe.as_mut().unwrap();
         let show = |part: &str| !hidden.iter().any(|k| k == part);
-        let Some(activity) = p::activity(&info, &show, &title) else {
+        let Some(activity) = p::activity(&info, &show, &picture, &title) else {
             // the game's closed: take the status down (once)
             if !last_sent.is_empty() {
                 x.clear();
@@ -339,6 +368,8 @@ pub fn card(app: &mut PupApp, ui: &mut egui::Ui) {
                 poke(app);
             }
         });
+        ui.add_space(8.0);
+        crate::presence_pics::picker(app, ui);
         let status = app
             .ui_state
             .presence
