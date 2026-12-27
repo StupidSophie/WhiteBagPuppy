@@ -135,6 +135,8 @@ pub struct UiState {
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
     pub overlay_shiny: crate::cache::Cached<String>,
+    /// the widget bar's play time from play-log.txt (today, in total; ms)
+    pub widget_play: crate::cache::Cached<(u64, u64)>,
     /// the UPE guild rank from Biscuit, the mini UPE window, and the run's last scored item
     pub upe_rank: crate::upe_mini::RankHandle,
     pub upe_mini: crate::upe_mini::Mini,
@@ -364,6 +366,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     }
     search_box(app, ui);
     ui.add_space(6.0);
+    crate::widget_bar::show(app, ui);
     body(app, ui);
 }
 
@@ -917,6 +920,16 @@ fn pup_card(app: &mut PupApp, ui: &mut egui::Ui) {
             "Mini overlay (right-click it for its rows)",
         ) {
             app.settings.set("overlay.on", mini.to_string());
+            app.save_settings();
+        }
+        let mut bar = app.settings.get_or("widgets.on", "true") == "true";
+        if widgets::switch(
+            ui,
+            &pal,
+            &mut bar,
+            "Widget bar under the header (gold, fame, rank, dust, forge; right-click it to choose)",
+        ) {
+            app.settings.set("widgets.on", bar.to_string());
             app.save_settings();
         }
         // something that killed or nearly killed you before shows up (Java 2.30.59)

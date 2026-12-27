@@ -61,6 +61,7 @@ mod updater;
 mod upe_mini;
 mod vault_page;
 mod wardrobe;
+mod widget_bar;
 mod widgets;
 
 use std::path::PathBuf;

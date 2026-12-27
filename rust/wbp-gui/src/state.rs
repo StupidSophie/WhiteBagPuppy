@@ -71,6 +71,8 @@ pub struct Whereabouts {
     pub label: Option<String>,
     /// when it came into this area
     pub entered: Option<std::time::Instant>,
+    /// the dungeon's modifiers with their bonuses (from the callout's lookup)
+    pub here: Option<wbp_app::callout::Here>,
 }
 
 #[derive(Debug, Default)]
@@ -118,6 +120,9 @@ pub struct State {
     pub fame: HashMap<usize, FameSession>,
     /// when the game was last heard from (your character, an area, a bag)
     pub heard: Option<std::time::Instant>,
+    /// the stretch of play going on (started, last heard), and this session's finished stretches (ms)
+    pub play: Option<(std::time::Instant, std::time::Instant)>,
+    pub play_done_ms: u64,
     /// the mini overlay's flash: when, and its colour (pink for a white bag, gold for a shiny)
     pub flash: Option<(std::time::Instant, u32)>,
     /// a danger warning on the overlay, for 12 seconds
@@ -433,7 +438,18 @@ impl State {
             e,
             Event::Me { .. } | Event::Entered { .. } | Event::Bag { .. } | Event::Chat { .. }
         ) {
-            self.heard = Some(std::time::Instant::now());
+            let now = std::time::Instant::now();
+            self.heard = Some(now);
+            // time in game: a gap of two minutes ends a stretch (as the engine's play-log.txt)
+            match &mut self.play {
+                Some((start, last)) if last.elapsed().as_secs() <= 120 => *last = now,
+                p => {
+                    if let Some((start, last)) = p {
+                        self.play_done_ms += last.duration_since(*start).as_millis() as u64;
+                    }
+                    *p = Some((now, now));
+                }
+            }
         }
         match e {
             Event::Opened { .. } => self.connections += 1,
@@ -460,6 +476,9 @@ impl State {
                     l.2 = std::time::Instant::now();
                 }
                 let w = self.whereabouts(account.index);
+                if w.here.as_ref().is_some_and(|h| h.map != map) {
+                    w.here = None;
+                }
                 w.map = map;
                 w.modifiers = modifiers;
                 w.grade = grade;
@@ -489,9 +508,16 @@ impl State {
                 self.bags.truncate(KEEP);
             }
             Event::Dungeon {
-                account, server, ..
-            } if !server.is_empty() => {
-                self.whereabouts(account.index).server = server;
+                account,
+                server,
+                here,
+                ..
+            } => {
+                let w = self.whereabouts(account.index);
+                if !server.is_empty() {
+                    w.server = server;
+                }
+                w.here = Some(here);
             }
             Event::Upgrade { .. } => self.upgrades += 1,
             Event::Died { .. } | Event::GuildDeath { .. } => self.deaths += 1,
