@@ -52,6 +52,8 @@ mod theme;
 mod titles_page;
 mod toast;
 mod total_loot;
+mod tray;
+mod tray_ask;
 mod vault_page;
 mod wardrobe;
 mod widgets;
@@ -79,6 +81,7 @@ fn main() -> eframe::Result {
         tab: opt("--tab").and_then(|t| t.split('.').next()?.parse().ok()),
         subtab: opt("--tab").and_then(|t| t.split('.').nth(1)?.parse().ok()),
         search: opt("--search"),
+        startup: args.iter().any(|a| a == "--startup"),
     };
     // the window's icon: the one picked on Settings ("app.icon", shared with the Java pup)
     let (settings, _) = wbp_app::Settings::load(&opts.settings);

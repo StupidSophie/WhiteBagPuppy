@@ -16,12 +16,37 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let weekly_was = weekly;
     let mut startup = crate::startup::is_on();
     let startup_was = startup;
+    let close_now = app.settings.get_or("close.action", "ask").to_string();
+    let mut close_to: Option<&str> = None;
     let pics = &mut app.pics;
     let asked = &mut app.ui_state.restore_asked;
     widgets::card(ui, &pal, w, false, |ui| {
         widgets::card_title(ui, &pal, pics, "settings", "This app");
         if crate::startup::supported() {
-            widgets::switch(ui, &pal, &mut startup, "Open the pup when Windows starts");
+            widgets::switch(
+                ui,
+                &pal,
+                &mut startup,
+                "Open the pup when Windows starts (it goes straight to the tray)",
+            );
+            ui.add_space(10.0);
+        }
+        if crate::tray::supported() {
+            const ACTIONS: [&str; 3] = ["tray", "quit", "ask"];
+            ui.label(
+                RichText::new("When I close the window")
+                    .font(draw::bold(13.0))
+                    .color(pal.ink),
+            );
+            let now = ACTIONS.iter().position(|a| *a == close_now).unwrap_or(2);
+            if let Some(i) = widgets::segments(
+                ui,
+                &pal,
+                &["Keep it in the tray", "Quit the pup", "Ask me"],
+                now,
+            ) {
+                close_to = Some(ACTIONS[i]);
+            }
             ui.add_space(10.0);
         }
         let r = ui.label(
@@ -85,6 +110,10 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         if let Some(e) = crate::startup::set(startup) {
             said = Some(format!("*tilts head* couldn't change that: {e}"));
         }
+    }
+    if let Some(c) = close_to {
+        app.settings.set("close.action", c);
+        app.save_settings();
     }
     if weekly != weekly_was {
         app.settings.set("backup.weekly", weekly.to_string());

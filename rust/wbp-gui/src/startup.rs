@@ -37,7 +37,7 @@ fn script() -> Option<String> {
         "' Opens Rust Puppy when Windows starts. Turn it off in the pup (Settings), or delete this file.\r\n\
          Set sh = CreateObject(\"WScript.Shell\")\r\n\
          sh.CurrentDirectory = \"{dir}\"\r\n\
-         sh.Run \"\"\"{run}\"\"\", 0, False\r\n"
+         sh.Run \"\"\"{run}\"\" --startup\", 0, False\r\n"
     ))
 }
 

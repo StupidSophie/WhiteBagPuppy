@@ -35,6 +35,8 @@ pub struct Options {
     pub subtab: Option<usize>,
     /// start with this in the search box, for checking the look
     pub search: Option<String>,
+    /// opened by Windows at sign-in (`--startup`): straight to the tray, watching
+    pub startup: bool,
 }
 
 /// The engine thread while watching.
@@ -90,6 +92,15 @@ pub struct PupApp {
     copy_next: Option<String>,
     /// when the minute's chores (the weekly backup) last ran
     chores: Option<Instant>,
+    /// the pup in the system tray (Windows), and when its menu was last brought up to date
+    pub tray: crate::tray::Tray,
+    tray_at: Option<Instant>,
+    /// Quit was picked: the window closes for real
+    quitting: bool,
+    /// opened at sign-in: into the tray on the first frame
+    tray_first: bool,
+    /// "Keep sniffing in the tray?" is up, and whether to remember the answer
+    pub close_ask: Option<bool>,
 }
 
 impl PupApp {
@@ -159,6 +170,11 @@ impl PupApp {
             toast: None,
             copy_next: None,
             chores: None,
+            tray: Default::default(),
+            tray_at: None,
+            quitting: false,
+            tray_first: opts.startup && crate::tray::supported(),
+            close_ask: None,
         };
         crate::startup::refresh(); // if it's on, point it at where the pup is now
         app.events = wbp_core::realm_events::EventList::load(&crate::realm_events::file(&app));
@@ -168,7 +184,9 @@ impl PupApp {
         app.restyle(&cc.egui_ctx);
         // 2.34.80: the pup only works with a /pup link Biscuit knows
         let locked = crate::gate::at_start(&mut app);
-        if !locked && (app.replay.is_some() || app.settings.flag("autostart", false)) {
+        if !locked
+            && (app.replay.is_some() || app.settings.flag("autostart", false) || opts.startup)
+        {
             app.start_watching();
         } else {
             app.state.watch = Some(Watch::Asleep("Press Start watching".into()));
@@ -212,6 +230,141 @@ impl PupApp {
             stop.clone(),
         );
         self.feed = Some(Feed { rx, cmds, stop });
+    }
+
+    /// What the tray's menu says now.
+    fn tray_look(&self) -> (String, bool, bool, bool) {
+        let watching = self.is_watching();
+        let bags = self.state.bags.len();
+        let status = format!(
+            "{}{}",
+            if watching { "Watching" } else { "Asleep" },
+            if bags > 0 {
+                format!(
+                    " · {bags} {} this session",
+                    if bags == 1 { "bag" } else { "bags" }
+                )
+            } else {
+                String::new()
+            }
+        );
+        (
+            status,
+            watching,
+            !self.settings.flag("sounds", true),
+            self.settings.flag("overlay.on", false),
+        )
+    }
+
+    /// Hides the window; the pup carries on from the tray (Java `toTray`).
+    pub fn tuck_in_tray(&mut self, ctx: &egui::Context) {
+        let (status, watching, muted, overlay) = self.tray_look();
+        let name = wbp_core::app_name::get();
+        let look = crate::tray::Look {
+            name: &name,
+            status: &status,
+            watching,
+            muted,
+            overlay,
+        };
+        let icon = crate::app_icon::Icon::of(self.settings.get("app.icon"));
+        let month = chrono::Datelike::month(&chrono::Local::now());
+        if self
+            .tray
+            .show(ctx, &look, crate::app_icon::rgba(icon, month, 32), 32)
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.note(
+                "*curls up by the clock* still watching from the tray: double-click me to open."
+                    .into(),
+            );
+        } else {
+            self.note("*tilts head* there's no system tray here, so I closed instead.".into());
+            self.quit(ctx);
+        }
+    }
+
+    /// Back from the tray.
+    pub fn open_window(&mut self, ctx: &egui::Context) {
+        self.tray.hide();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        ctx.request_repaint();
+    }
+
+    pub fn quit(&mut self, ctx: &egui::Context) {
+        self.quitting = true;
+        self.tray.hide();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        ctx.request_repaint();
+    }
+
+    /// The window's close button: to the tray, quit, or ask ("close.action", shared with the Java pup).
+    fn close_button(&mut self, ctx: &egui::Context) {
+        if self.quitting || !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        let action = if crate::tray::supported() {
+            self.settings.get_or("close.action", "ask").to_string()
+        } else {
+            "quit".into()
+        };
+        match action.as_str() {
+            "quit" => {}
+            "tray" => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.tuck_in_tray(ctx);
+            }
+            _ => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.close_ask = Some(true);
+            }
+        }
+    }
+
+    /// The tray's clicks, and its menu kept up to date (and the pup kept awake while it's there).
+    fn tray_logic(&mut self, ctx: &egui::Context) {
+        for a in self.tray.poll() {
+            match a {
+                crate::tray::Action::Open => self.open_window(ctx),
+                crate::tray::Action::ToggleWatch => {
+                    if self.is_watching() {
+                        self.stop_watching();
+                    } else {
+                        self.start_watching();
+                    }
+                }
+                crate::tray::Action::Mute => {
+                    let on = self.settings.flag("sounds", true);
+                    self.settings.set("sounds", (!on).to_string());
+                    self.save_settings();
+                }
+                crate::tray::Action::Overlay => {
+                    let on = self.settings.flag("overlay.on", false);
+                    self.settings.set("overlay.on", (!on).to_string());
+                    self.save_settings();
+                }
+                crate::tray::Action::Quit => self.quit(ctx),
+            }
+            self.tray_at = None;
+        }
+        if self.tray.showing() {
+            if self.tray_at.is_none_or(|t| t.elapsed().as_secs() >= 2) {
+                self.tray_at = Some(Instant::now());
+                let (status, watching, muted, overlay) = self.tray_look();
+                let name = wbp_core::app_name::get();
+                self.tray.refresh(&crate::tray::Look {
+                    name: &name,
+                    status: &status,
+                    watching,
+                    muted,
+                    overlay,
+                });
+            }
+            ctx.request_repaint_after(std::time::Duration::from_secs(1)); // the chores and the menu, while hidden
+        }
     }
 
     pub fn stop_watching(&mut self) {
@@ -666,7 +819,9 @@ pub fn style(ctx: &egui::Context, pal: &Palette) {
 }
 
 impl eframe::App for PupApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    /// What happens whether the window shows or not (it keeps going from the tray): the engine's news, the diary,
+    /// badges, the minute's chores, and the tray's clicks.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let msgs: Vec<Msg> = self
             .feed
             .as_ref()
@@ -685,12 +840,22 @@ impl eframe::App for PupApp {
         }
         self.diary_lines();
         crate::badges_page::check(self); // new badges, when a file changed
-                                         // once a minute: the weekly backup (not while replaying a recording or taking a picture)
+                                         // once a minute: the weekly backup and the recaps (not while replaying a recording)
         if !self.replaying() && self.chores.is_none_or(|t| t.elapsed().as_secs() >= 60) {
             self.chores = Some(Instant::now());
             crate::app_card::weekly(self);
             crate::recap_card::tick(self);
         }
+        self.tray_logic(ctx);
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.close_button(ui.ctx());
+        if self.tray_first {
+            self.tray_first = false;
+            self.tuck_in_tray(&ui.ctx().clone());
+        }
+        crate::tray_ask::show(self, ui.ctx());
         self.frames += 1;
         let ctx = ui.ctx().clone();
         // the /pup link lock: the whole window until Biscuit knows the link
