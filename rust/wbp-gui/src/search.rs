@@ -227,8 +227,8 @@ mod tests {
             h("Sounds", true),
             h("Sounds", true),
         ];
-        let got = find("sounds", &all, 8);
+        let got = find("sound", &all, 8);
         assert_eq!(got.len(), 2, "each once");
-        assert_eq!(got[0].text, "Sounds");
+        assert_eq!(got[0].text, "Sounds", "a title starting with it first");
     }
 }
