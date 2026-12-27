@@ -113,6 +113,7 @@ fn local_lines(app: &PupApp) -> Vec<Line> {
             )),
         }
     }
+    out.push(crate::updater::doctor_line(app));
     out.push(doctor::folder(&crate::live::data_dir(&app.settings)));
     out
 }

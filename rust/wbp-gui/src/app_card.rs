@@ -17,11 +17,70 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     let mut startup = crate::startup::is_on();
     let startup_was = startup;
     let close_now = app.settings.get_or("close.action", "ask").to_string();
+    let updates = std::mem::take(&mut app.ui_state.updates);
+    let (mut do_update, mut check_now) = (false, false);
     let mut close_to: Option<&str> = None;
     let pics = &mut app.pics;
     let asked = &mut app.ui_state.restore_asked;
     widgets::card(ui, &pal, w, false, |ui| {
         widgets::card_title(ui, &pal, pics, "settings", "This app");
+        // a newer pup
+        match &updates.found {
+            Some(f) => {
+                ui.label(
+                    RichText::new(format!(
+                        "{} {} is out (you have {})",
+                        wbp_core::app_name::get(),
+                        f.version,
+                        crate::updater::current()
+                    ))
+                    .font(draw::bold(14.0))
+                    .color(pal.pink_ink),
+                );
+                ui.horizontal(|ui| {
+                    if updates.busy {
+                        widgets::hint(ui, &pal, "Updating...");
+                    } else if widgets::big_button(
+                        ui,
+                        &pal,
+                        if cfg!(windows) {
+                            "Update now"
+                        } else {
+                            "Get it"
+                        },
+                    )
+                    .clicked()
+                    {
+                        do_update = true;
+                    }
+                    if !f.page.is_empty() && widgets::chips(ui, &pal, &["What's new"], 1).is_some()
+                    {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(&f.page));
+                    }
+                });
+                if cfg!(windows) {
+                    widgets::hint(
+                        ui,
+                        &pal,
+                        "Backs up first, then puts the new pup in place of this one and opens it.",
+                    );
+                }
+            }
+            None => {
+                let line = match &updates.checked {
+                    Some((_, None)) => format!("Up to date ({}).", crate::updater::current()),
+                    Some((_, Some(why))) => format!("Couldn't check for updates: {why}."),
+                    None => format!("You have {}.", crate::updater::current()),
+                };
+                ui.horizontal(|ui| {
+                    widgets::hint(ui, &pal, &line);
+                    if widgets::chips(ui, &pal, &["Check now"], 1).is_some() {
+                        check_now = true;
+                    }
+                });
+            }
+        }
+        ui.add_space(10.0);
         if crate::startup::supported() {
             widgets::switch(
                 ui,
@@ -110,6 +169,13 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         if let Some(e) = crate::startup::set(startup) {
             said = Some(format!("*tilts head* couldn't change that: {e}"));
         }
+    }
+    app.ui_state.updates = updates;
+    if do_update {
+        crate::updater::update_now(app);
+    }
+    if check_now {
+        crate::updater::check(app);
     }
     if let Some(c) = close_to {
         app.settings.set("close.action", c);

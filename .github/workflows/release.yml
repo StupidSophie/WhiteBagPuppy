@@ -18,6 +18,8 @@ permissions:
 
 jobs:
   release:
+    # Rust Puppy's own releases (rust-<version>) are built by rust-release.yml
+    if: ${{ !startsWith(github.event.release.tag_name || inputs.tag, 'rust-') }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}

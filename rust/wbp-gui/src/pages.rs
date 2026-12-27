@@ -126,6 +126,8 @@ pub struct UiState {
     pub chars_sub: usize,
     pub fame_sub: usize,
     pub badges_sub: usize,
+    /// a newer Rust Puppy, and the checks for one
+    pub updates: crate::updater::Updates,
     /// the mini overlay has been put on screen (its place is saved after it's moved)
     pub overlay_placed: bool,
     /// the first-time setup's step, while it's showing

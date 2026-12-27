@@ -54,6 +54,7 @@ mod toast;
 mod total_loot;
 mod tray;
 mod tray_ask;
+mod updater;
 mod vault_page;
 mod wardrobe;
 mod widgets;

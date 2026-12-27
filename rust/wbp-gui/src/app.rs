@@ -177,6 +177,9 @@ impl PupApp {
             close_ask: None,
         };
         crate::startup::refresh(); // if it's on, point it at where the pup is now
+        if let Ok(exe) = std::env::current_exe() {
+            wbp_app::update::tidy(&exe); // the pup the last update replaced
+        }
         app.events = wbp_core::realm_events::EventList::load(&crate::realm_events::file(&app));
         let dir = live::data_dir(&app.settings);
         app.picture.find(&cc.egui_ctx, &dir, false);
@@ -254,6 +257,10 @@ impl PupApp {
             !self.settings.flag("sounds", true),
             self.settings.flag("overlay.on", false),
         )
+    }
+
+    pub fn ctx(&self) -> egui::Context {
+        self.ctx.clone()
     }
 
     /// Hides the window; the pup carries on from the tray (Java `toTray`).
@@ -847,6 +854,7 @@ impl eframe::App for PupApp {
             crate::recap_card::tick(self);
         }
         self.tray_logic(ctx);
+        crate::updater::tick(self);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
