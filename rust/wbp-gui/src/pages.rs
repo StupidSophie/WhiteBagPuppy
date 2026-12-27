@@ -27,6 +27,9 @@ pub type QuestsRead = (
 /// What the leaderboard's sending thread reports back: what got through, and when.
 pub type BoardResult = std::sync::Arc<std::sync::Mutex<Option<(String, i64)>>>;
 
+/// The guild's puppy pats (-1 until loaded) and when they were last asked for.
+pub type GuildPats = std::sync::Arc<std::sync::Mutex<(i64, Option<std::time::Instant>)>>;
+
 /// What the pages remember between frames.
 #[derive(Debug, Default)]
 pub struct UiState {
@@ -131,6 +134,9 @@ pub struct UiState {
     pub vault_cache: crate::cache::Cached<(wbp_app::vault::Store, Vec<wbp_core::characters::Char>)>,
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
+    pub overlay_shiny: crate::cache::Cached<String>,
+    /// the guild's puppy pats from femcore.gay, and when last asked
+    pub guild_pats: Option<GuildPats>,
     pub backups_cache: crate::cache::Cached<Vec<std::path::PathBuf>>,
     pub puzzle_events: crate::cache::Cached<Vec<(String, String)>>,
     pub unlocked_cache: crate::cache::Cached<Vec<String>>,

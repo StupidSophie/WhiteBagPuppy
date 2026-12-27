@@ -118,6 +118,15 @@ pub struct State {
     pub fame: HashMap<usize, FameSession>,
     /// when the game was last heard from (your character, an area, a bag)
     pub heard: Option<std::time::Instant>,
+    /// the mini overlay's flash: when, and its colour (pink for a white bag, gold for a shiny)
+    pub flash: Option<(std::time::Instant, u32)>,
+    /// each account's loot boosts as the game last said: drop and tier time left (ms), and when it said
+    pub loot: HashMap<usize, (i64, i64, std::time::Instant)>,
+}
+
+/// The loot boosts don't count down in the Nexus and the vault (Java `MeTracker.lootSafe`).
+pub fn loot_paused(map: &str) -> bool {
+    !map.is_empty() && (wbp_core::runlog::is_hub(map) || wbp_core::runlog::is_vault(map))
 }
 
 /// Fame gained in one visit to an area (Java `MeTracker.FameVisit`).
@@ -435,6 +444,16 @@ impl State {
                 grade,
             } => {
                 self.playing = account.index;
+                // the loot boosts count down everywhere but the Nexus and the vault (Java `rollLoot`)
+                let was_map = self.whereabouts(account.index).map.clone();
+                if let Some(l) = self.loot.get_mut(&account.index) {
+                    if !loot_paused(&was_map) {
+                        let gone = l.2.elapsed().as_millis() as i64;
+                        l.0 = (l.0 - gone).max(0);
+                        l.1 = (l.1 - gone).max(0);
+                    }
+                    l.2 = std::time::Instant::now();
+                }
                 let w = self.whereabouts(account.index);
                 w.map = map;
                 w.modifiers = modifiers;
@@ -451,6 +470,11 @@ impl State {
                 items,
             } => {
                 self.feed_bag(&drop, &items);
+                if items.iter().any(|i| i.shiny) {
+                    self.flash = Some((std::time::Instant::now(), 0xE8B12A));
+                } else if drop.kind.colour() == wbp_core::bags::BagKind::White {
+                    self.flash = Some((std::time::Instant::now(), 0xFF8FB8));
+                }
                 self.bags.push_front(BagRow {
                     account: account.index,
                     drop,
@@ -517,6 +541,22 @@ impl State {
                         .entry(account.index)
                         .or_default()
                         .note(char_id, f as i64, &area, now);
+                }
+                // the loot boosts' seconds left (LD_TIMER_STAT, LT_TIMER_STAT), sent now and then
+                let (d, t) = (
+                    thing.int(67).map(|v| v.max(0) as i64 * 1000),
+                    thing.int(68).map(|v| v.max(0) as i64 * 1000),
+                );
+                if d.is_some() || t.is_some() {
+                    let was = self.loot.get(&account.index).copied();
+                    let (d, t) = (
+                        d.unwrap_or(was.map_or(0, |w| w.0)),
+                        t.unwrap_or(was.map_or(0, |w| w.1)),
+                    );
+                    if was.is_none_or(|w| (w.0, w.1) != (d, t)) {
+                        self.loot
+                            .insert(account.index, (d, t, std::time::Instant::now()));
+                    }
                 }
                 self.me.insert(account.index, (char_id, thing));
                 self.mastery.insert(account.index, mastery);

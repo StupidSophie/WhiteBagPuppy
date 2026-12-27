@@ -8,22 +8,25 @@ use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Sense, Strok
 use crate::app::PupApp;
 use crate::draw;
 
-/// The rows you can show, in the order they're drawn (the Java's ids; the ones it has that need things the window
-/// doesn't know yet are left out).
-pub const ROWS: [(&str, &str); 11] = [
+/// The rows you can show, in the order they're drawn (the Java's ids).
+pub const ROWS: [(&str, &str); 15] = [
     ("run", "This run"),
     ("dps", "Live DPS (top 3)"),
     ("rundps", "Run DPS"),
     ("white", "Last white"),
+    ("shiny", "Shinies"),
     ("dry", "Dry streak"),
     ("fame", "Fame per hour"),
     ("bags", "Bags this session"),
+    ("boost", "Loot boosts"),
     ("mods", "Dungeon mods"),
+    ("dust", "Dust"),
     ("quests", "Tinker quests"),
     ("badge", "Next badge"),
     ("pats", "Your puppy pats"),
+    ("guildpats", "Total guild puppy pats"),
 ];
-const DEFAULT_ROWS: &str = "run,dps,rundps,white,dry,fame,bags,boost,dust,quests,badge";
+const DEFAULT_ROWS: &str = "run,dps,rundps,white,shiny,dry,fame,bags,boost,dust,quests,badge";
 const W: f32 = 410.0;
 const HEAD: f32 = 34.0;
 const LINE: f32 = 21.0;
@@ -208,6 +211,163 @@ fn quests(app: &PupApp) -> Vec<(String, String)> {
     out
 }
 
+/// "1h 5m" or "12m 30s" left.
+fn left(ms: i64) -> String {
+    let s = ms.max(0) / 1000;
+    if s >= 3600 {
+        format!("{}h {}m", s / 3600, s % 3600 / 60)
+    } else {
+        format!("{}m {}s", s / 60, s % 60)
+    }
+}
+
+/// The loot boosts' time left, counting down (not in the Nexus or the vault).
+fn boost(app: &PupApp, map: &str) -> String {
+    let Some(&(d, t, at)) = app.state.loot.get(&app.state.playing) else {
+        return "None active".into();
+    };
+    let paused = crate::state::loot_paused(map);
+    let gone = if paused {
+        0
+    } else {
+        at.elapsed().as_millis() as i64
+    };
+    let (d, t) = ((d - gone).max(0), (t - gone).max(0));
+    if d == 0 && t == 0 {
+        return "None active".into();
+    }
+    let mut parts = Vec::new();
+    if d > 0 {
+        parts.push(format!("Drop {}", left(d)));
+    }
+    if t > 0 {
+        parts.push(format!("Tier {}", left(t)));
+    }
+    format!(
+        "{}{}",
+        parts.join("  ·  "),
+        if paused { "  (paused here)" } else { "" }
+    )
+}
+
+/// Your character's dust (DUST_STAT: "1:5,5:2,4:3", green, red and purple).
+fn dust(app: &PupApp) -> String {
+    let Some((_, t)) = app.state.me.get(&app.state.playing) else {
+        return "-".into();
+    };
+    let s = t.text(127);
+    if s.is_empty() {
+        return "-".into();
+    }
+    let mut d = [0i64; 3];
+    for part in s.split(',') {
+        let Some((i, n)) = part.split_once(':') else {
+            continue;
+        };
+        let (Ok(i), Ok(n)) = (i.trim().parse::<i32>(), n.trim().parse::<i64>()) else {
+            continue;
+        };
+        match i {
+            1 => d[0] = n,
+            5 => d[1] = n,
+            4 => d[2] = n,
+            _ => {}
+        }
+    }
+    format!(
+        "{} green  ·  {} red  ·  {} purple",
+        thousands(d[0] as f64),
+        thousands(d[1] as f64),
+        thousands(d[2] as f64)
+    )
+}
+
+/// Shinies you've looted: how many, and the last one.
+fn shinies(app: &mut PupApp) -> String {
+    let Some(book) = crate::collection::have_now(app).map(|h| h.book.clone()) else {
+        return "-".into();
+    };
+    let ids: std::collections::HashSet<i32> = book
+        .shinies
+        .iter()
+        .map(|i| i.id)
+        .filter(|i| *i >= 0)
+        .collect();
+    let key = app.state.here().map(|w| w.key.clone()).unwrap_or_default();
+    let legacy = app.settings.get_or("accounts.legacyOwner", "").to_string();
+    let mine = |a: &str| {
+        key.is_empty() || a == key || (a.is_empty() && (legacy.is_empty() || legacy == key))
+    };
+    let files = app.files.clone();
+    let (mut n, mut last, mut name) = (0, 0i64, String::new());
+    for e in crate::loot_pages::log(app)
+        .iter()
+        .filter(|e| mine(&e.account))
+    {
+        for &id in e.items.iter().filter(|i| ids.contains(i)) {
+            n += 1;
+            if e.at >= last {
+                last = e.at;
+                name = files
+                    .get()
+                    .map_or(format!("item {id}"), |g| g.items.info(id).name);
+            }
+        }
+    }
+    if n == 0 {
+        return "None yet".into();
+    }
+    let days = (chrono::Utc::now().timestamp() - last).max(0) / 86400;
+    let ago = match days {
+        0 => "today".to_string(),
+        1 => "yesterday".to_string(),
+        d => format!("{d} days ago"),
+    };
+    format!("{} found  ·  last: {name}, {ago}", thousands(n as f64))
+}
+
+/// The guild's puppy pats (femcore.gay), fetched once a minute in the background.
+fn guild_pats(app: &mut PupApp) -> String {
+    let g = app
+        .ui_state
+        .guild_pats
+        .get_or_insert_with(|| std::sync::Arc::new(std::sync::Mutex::new((-1, None))))
+        .clone();
+    let (total, at) = g.lock().map(|v| *v).unwrap_or((-1, None));
+    if at.is_none_or(|t: std::time::Instant| t.elapsed().as_secs() >= 60) {
+        if let Ok(mut v) = g.lock() {
+            v.1 = Some(std::time::Instant::now());
+        }
+        let ctx = app.ctx();
+        std::thread::spawn(move || {
+            let got = ureq::get("https://femcore.gay/pup/pets")
+                .timeout(std::time::Duration::from_secs(4))
+                .call()
+                .ok()
+                .and_then(|r| r.into_string().ok())
+                .and_then(|b| {
+                    // {"total": 12345, ...}
+                    let rest = &b[b.find("\"total\"")? + 7..];
+                    let rest = rest.trim_start().strip_prefix(':')?.trim_start();
+                    rest.chars()
+                        .take_while(|c| c.is_ascii_digit())
+                        .collect::<String>()
+                        .parse::<i64>()
+                        .ok()
+                });
+            if let (Some(t), Ok(mut v)) = (got, g.lock()) {
+                v.0 = t.max(0); // a failed fetch keeps the last total; the next minute tries again
+            }
+            ctx.request_repaint();
+        });
+    }
+    if total < 0 {
+        "Loading…".into()
+    } else {
+        thousands(total as f64)
+    }
+}
+
 /// The lines to draw (label, value, yours: drawn in the main colour).
 fn rows(app: &mut PupApp) -> Vec<(String, String, bool)> {
     let on = shown(app);
@@ -371,6 +531,20 @@ fn rows(app: &mut PupApp) -> Vec<(String, String, bool)> {
                     format!("{n}   ({})", kinds.join(", "))
                 }
             }
+            "shiny" => {
+                let mut c = std::mem::take(&mut app.ui_state.overlay_shiny);
+                let v = c.get(
+                    app.state.files_version,
+                    "",
+                    std::time::Duration::from_secs(15),
+                    || shinies(app),
+                );
+                app.ui_state.overlay_shiny = c;
+                (*v).clone()
+            }
+            "boost" => boost(app, &map),
+            "dust" => dust(app),
+            "guildpats" => guild_pats(app),
             "mods" => match &here {
                 Some(h) if !h.modifiers.is_empty() => h.modifiers.join(", "),
                 _ => "None here".into(),
@@ -535,13 +709,57 @@ fn draw(
         Color32::from_rgba_unmultiplied(255, 255, 255, if see { 200 } else { 248 })
     };
     let p = ui.painter().clone();
+    // a white bag or a shiny: a few seconds of glow and a hopping pup (Java `flashLevel`)
+    let (glow, colour) = match app
+        .state
+        .flash
+        .filter(|_| app.settings.get_or("overlay.flash", "true") != "false")
+    {
+        Some((at, c)) if at.elapsed().as_millis() < 3500 => {
+            let t = at.elapsed().as_secs_f64();
+            let left = 3500.0 - t * 1000.0;
+            (
+                (left / 800.0).min(1.0) * (0.55 + 0.45 * (t * std::f64::consts::PI * 3.0).sin()),
+                crate::theme::rgb(c),
+            )
+        }
+        _ => (0.0, pal.line),
+    };
+    if glow > 0.0 {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(40));
+    }
+    let edge = if glow > 0.0 {
+        draw::lerp(pal.line, colour, glow as f32)
+    } else {
+        pal.line
+    };
     p.rect(
         whole.shrink(0.5),
         CornerRadius::same((14.0 * k) as u8),
         bg,
-        Stroke::new(1.0, pal.line),
+        Stroke::new(1.2 + glow as f32 * 2.0, edge),
         egui::StrokeKind::Inside,
     );
+    for i in 1..7 {
+        if glow <= 0.0 {
+            break;
+        }
+        let a = (glow * 48.0 * (7 - i) as f64 / 6.0) as u8;
+        let c = Color32::from_rgba_unmultiplied(colour.r(), colour.g(), colour.b(), a);
+        p.rect_stroke(
+            whole.shrink(1.5 + i as f32 * 1.5 * k),
+            CornerRadius::same((13.0 * k) as u8),
+            Stroke::new(1.5 * k, c),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let hop = if glow > 0.0 {
+        let t = app.state.flash.map_or(0.0, |f| f.0.elapsed().as_secs_f64());
+        -((t * std::f64::consts::PI * 4.0).sin().abs() * 5.0) as f32
+    } else {
+        0.0
+    };
     // the title bar: drag to move, right-click for the rows, – to fold, × to hide
     let bar = Rect::from_min_size(o, Vec2::new(whole.width(), HEAD * k));
     let resp = ui.interact(
@@ -553,7 +771,7 @@ fn draw(
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
     let month = chrono::Datelike::month(&chrono::Local::now());
-    let pup = Rect::from_min_size(o + Vec2::new(8.0, 4.0) * k, Vec2::splat(26.0 * k));
+    let pup = Rect::from_min_size(o + Vec2::new(8.0, 4.0 + hop) * k, Vec2::splat(26.0 * k));
     app.pics.pup(
         ui,
         (
@@ -656,11 +874,12 @@ fn menu(app: &mut PupApp, ui: &mut egui::Ui) {
         app.save_settings();
     }
     ui.separator();
-    for (key, label) in [
-        ("overlay.dungeonsOnly", "Only in dungeons"),
-        ("overlay.seeThrough", "See-through"),
+    for (key, label, dflt) in [
+        ("overlay.dungeonsOnly", "Only in dungeons", false),
+        ("overlay.seeThrough", "See-through", false),
+        ("overlay.flash", "Flash when a white bag drops", true),
     ] {
-        let mut b = app.settings.flag(key, false);
+        let mut b = app.settings.flag(key, dflt);
         if ui.checkbox(&mut b, label).changed() {
             app.settings.set(key, b.to_string());
             app.save_settings();
