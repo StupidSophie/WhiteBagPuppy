@@ -17,6 +17,14 @@ pub mod stat {
     pub const FAME: u8 = 57;
     pub const GUILD: u8 = 62;
     pub const UNIQUE_DATA: u8 = 80;
+    pub const SKIN: u8 = 25;
+    pub const STARS: u8 = 30;
+    pub const TEX1: u8 = 32;
+    pub const TEX2: u8 = 33;
+    /// the account's fame (FAME is the character's)
+    pub const ACCOUNT_FAME: u8 = 39;
+    /// 0 initiate, 10 member, 20 officer, 30 leader, 40 founder
+    pub const GUILD_RANK: u8 = 63;
 }
 
 /// The classes' object types, for when the game files aren't read (the Java's `PlayersTracker.CLASSES`).
@@ -161,6 +169,15 @@ impl Me {
     }
 }
 
+/// A guild player who was in view.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Passer {
+    pub name: String,
+    pub guild: String,
+    pub class_type: i32,
+    pub map: String,
+}
+
 /// Recently gone players stay findable this long (ms).
 const GONE_MS: i64 = 60_000;
 
@@ -169,6 +186,10 @@ pub struct Players {
     my_id: i32,
     players: HashMap<i32, Thing>,
     gone: Vec<(String, Thing, i64)>,
+    /// guild players seen since `take_passed` (Java 2.34.x `PlayersTracker.passed`), by lower-case name, oldest first
+    passed: Vec<(String, Passer)>,
+    /// the area you're in, for who walked past
+    pub map: String,
     /// Whether an object type is a player class (from the game files); the class list without them.
     pub is_player: Box<dyn Fn(i32) -> bool + Send + Sync>,
 }
@@ -179,6 +200,8 @@ impl Default for Players {
             my_id: -1,
             players: HashMap::new(),
             gone: Vec::new(),
+            passed: Vec::new(),
+            map: String::new(),
             is_player: Box::new(|t| CLASSES.contains(&t)),
         }
     }
@@ -207,6 +230,7 @@ impl Players {
             if !n.is_empty() {
                 self.gone.retain(|(g, _, _)| !g.eq_ignore_ascii_case(&n)); // back again
             }
+            self.note_passed(&t);
             self.players.insert(o.status.id, t);
         }
         for id in &u.drops {
@@ -225,9 +249,46 @@ impl Players {
             if let Some(t) = self.players.get_mut(&s.id) {
                 if !s.stats.is_empty() {
                     t.apply(s);
+                    let t = t.clone();
+                    self.note_passed(&t); // the name or guild may only arrive now
                 }
             }
         }
+    }
+
+    fn note_passed(&mut self, t: &Thing) {
+        let (g, n) = (t.text(stat::GUILD).trim().to_string(), t.name());
+        if g.is_empty() || n.is_empty() {
+            return;
+        }
+        let k = n.to_lowercase();
+        let known = self.passed.iter().position(|(p, _)| *p == k);
+        if self.passed.len() >= 200 && known.is_none() {
+            return;
+        }
+        let p = Passer {
+            name: n,
+            guild: g,
+            class_type: t.object_type,
+            map: self.map.clone(),
+        };
+        match known {
+            Some(i) => self.passed[i].1 = p, // stays where it was first seen, as a LinkedHashMap
+            None => self.passed.push((k, p)),
+        }
+    }
+
+    /// Everyone in a guild who was in view since this was last asked (then forgotten), oldest first.
+    pub fn take_passed(&mut self) -> Vec<Passer> {
+        std::mem::take(&mut self.passed)
+            .into_iter()
+            .map(|(_, p)| p)
+            .collect()
+    }
+
+    /// The players in view.
+    pub fn in_view(&self) -> impl Iterator<Item = &Thing> {
+        self.players.values()
     }
 
     /// A player by name: in view, or gone in the last minute.

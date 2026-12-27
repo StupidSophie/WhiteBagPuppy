@@ -18,5 +18,6 @@ pub mod players;
 pub mod procs;
 pub mod roster;
 pub mod router;
+pub mod shiny;
 pub mod upgrades;
 pub mod version;

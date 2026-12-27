@@ -123,6 +123,7 @@ pub fn post_config(s: &Settings) -> Option<PostConfig> {
             .unwrap_or(0),
         user_agent: format!("WhiteBagPuppy/rust-{}", env!("CARGO_PKG_VERSION")),
         outbox: data_dir(s).join("outbox"),
+        online: s.flag("online.on", true),
     })
 }
 

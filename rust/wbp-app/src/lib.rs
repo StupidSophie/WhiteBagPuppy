@@ -5,6 +5,7 @@ pub mod engine;
 pub mod event;
 pub mod gate;
 pub mod info;
+pub mod online;
 pub mod settings;
 
 pub use engine::{Engine, PostConfig, Sink, UpeConfig, SHINY_ONLY};

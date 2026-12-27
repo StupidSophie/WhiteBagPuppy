@@ -5,13 +5,13 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 use wbp_core::bags::{BagKind, BagTracker, Delivery};
 use wbp_core::deaths;
 use wbp_core::enchant::Rarity;
-use wbp_core::players::{stat, Me, Players};
+use wbp_core::players::{stat, Me, Players, Thing};
 use wbp_core::router::{Routed, Router};
 use wbp_core::upgrades::MyUpgrades;
 use wbp_items::GameFiles;
@@ -52,6 +52,8 @@ pub struct PostConfig {
     pub user_agent: String,
     /// where posts wait while Biscuit is restarting
     pub outbox: PathBuf,
+    /// tell the guild's Biscuit who's on, for /online and the player pages ("online.on")
+    pub online: bool,
 }
 
 /// [`PostConfig::min_rarity`]: only bags with a shiny item.
@@ -109,6 +111,10 @@ struct Pup {
     kit: Option<(i32, Option<[i32; 8]>, Option<String>)>,
     /// the proc rows last sent to the window, when, and the last-seen time sent with them
     procs_sent: (Vec<wbp_core::procs::Row>, i64, i64),
+    /// shiny gear sent to Biscuit (Java 2.34.75)
+    shiny: wbp_core::shiny::ShinyWatch,
+    /// the game's last tick (you're in game while they come)
+    last_tick: Option<i64>,
 }
 
 impl Pup {
@@ -133,6 +139,8 @@ impl Pup {
             exalts: HashMap::new(),
             kit: None,
             procs_sent: (Vec::new(), i64::MIN, 0),
+            shiny: wbp_core::shiny::ShinyWatch::new(),
+            last_tick: None,
         };
         let files = files.clone();
         p.players.is_player =
@@ -195,6 +203,8 @@ pub struct Engine {
     parked: Option<Posting>,
     /// deaths already posted (name -> when), so the same death isn't posted twice
     deaths_posted: HashMap<String, i64>,
+    /// the /online reports (Java `GuildOnline`), shared with the posting thread that sends them
+    online: Arc<Mutex<crate::online::Online>>,
     upe: Option<Upe>,
     /// the account played last
     last_account: usize,
@@ -221,6 +231,7 @@ impl Engine {
             posting: None,
             parked: None,
             deaths_posted: HashMap::new(),
+            online: Arc::new(Mutex::new(crate::online::Online::new())),
             upe: None,
             last_account: 0,
             data_dir: None,
@@ -296,14 +307,19 @@ impl Engine {
 
     /// Starts posting (on a thread of its own).
     pub fn set_posting(&mut self, cfg: PostConfig) {
+        let send = wbp_post::send::http(&cfg.user_agent);
+        self.set_posting_with(cfg, send);
+    }
+
+    /// Starts posting through this transport (a made-up one for tests).
+    pub fn set_posting_with(&mut self, cfg: PostConfig, send: wbp_post::send::Transport) {
         if let Some(d) = &cfg.save {
             let _ = std::fs::create_dir_all(d);
         }
         let sink = self.sink.clone();
         let log: wbp_post::send::Log =
             Arc::new(move |s: String| sink(Event::Note(format!("({s})"))));
-        let poster =
-            wbp_post::send::Poster::new(wbp_post::send::http(&cfg.user_agent), log, &cfg.outbox);
+        let poster = wbp_post::send::Poster::new(send, log, &cfg.outbox);
         let (jobs, thread) = poster.spawn();
         self.posting = Some(Posting {
             settings: link_settings(&cfg),
@@ -317,6 +333,14 @@ impl Engine {
     /// New settings while watching. Posting and the UPE contest change in place, so the area and character already
     /// seen are kept (starting over would forget them until the next area, and bags would say "somewhere~").
     pub fn reconfigure(&mut self, posting: Option<PostConfig>, upe: Option<UpeConfig>) {
+        // stopped telling Biscuit who's on (or posting): say you've gone, through the old link
+        let new_url = posting.as_ref().filter(|c| c.online).and_then(|c| {
+            crate::online::url_for(&wbp_post::links::biscuit_link_in(&link_settings(c))?)
+        });
+        if self.online_url().is_some() && self.online_url() != new_url {
+            self.say_offline();
+            self.online.lock().unwrap().next_at = None;
+        }
         match posting {
             Some(cfg) => match self.posting.take().or_else(|| self.parked.take()) {
                 // the same posting thread and outbox carry on, with the new links
@@ -565,7 +589,138 @@ impl Engine {
         self.track_shot_bonus(a, p);
         self.track_procs(a, p, now);
         self.handle_bags(a, p, now);
+        self.track_shiny(a, p, now);
         self.snapshots(a, now, false);
+    }
+
+    /// Shiny gear for Biscuit (Java 2.34.75): a shiny you put on, and guildmates' in view (every 3 s), each once.
+    /// Only with a Biscuit link, and only when this pup posts.
+    fn track_shiny(&mut self, a: usize, p: &Packet, now: i64) {
+        // watched without a link too, so one pasted later doesn't send what you put on before
+        let link = self
+            .posting
+            .as_ref()
+            .and_then(|p| wbp_post::links::biscuit_link_in(&p.settings));
+        let files = self.items.clone();
+        let is_shiny = |id: i32| files.get().is_some_and(|g| g.items.is_shiny(id));
+        let pup = &mut self.pups[a];
+        let mut notes = Vec::new();
+        match p {
+            Packet::CreateSuccess(_) => pup.shiny.loaded(),
+            Packet::Update(_) | Packet::NewTick(_) => {
+                if let Some(t) = pup.you.me.clone() {
+                    let cid = pup.you.char_id;
+                    let gear = t.gear();
+                    let data = t.gear_data().unwrap_or_default();
+                    for slot in pup.shiny.look(cid, gear, is_shiny) {
+                        let rarity = wbp_core::shiny::rarity_of(data.get(slot).map(String::as_str));
+                        notes.push((
+                            false,
+                            t.name(),
+                            cid,
+                            t.object_type,
+                            gear[slot],
+                            slot,
+                            rarity,
+                        ));
+                    }
+                }
+                if matches!(p, Packet::NewTick(_))
+                    && pup.shiny.guild_at.is_none_or(|t| now - t >= 3000)
+                {
+                    pup.shiny.guild_at = Some(now);
+                    let guild = pup.you.guild().trim().to_string();
+                    let mine = pup.you.name();
+                    if !guild.is_empty() {
+                        let mates: Vec<wbp_core::players::Thing> = pup
+                            .players
+                            .in_view()
+                            .filter(|t| {
+                                let n = t.name();
+                                !n.is_empty()
+                                    && !n.eq_ignore_ascii_case(&mine)
+                                    && t.text(stat::GUILD).trim() == guild
+                            })
+                            .cloned()
+                            .collect();
+                        for t in mates {
+                            let n = t.name();
+                            for (item, slot, rarity) in pup.shiny.guildmate(&n, &t, is_shiny) {
+                                notes.push((
+                                    true,
+                                    n.clone(),
+                                    -1,
+                                    t.object_type,
+                                    item,
+                                    slot,
+                                    rarity,
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        let Some(link) = link else { return };
+        for (seen, player, cid, class_type, item, slot, rarity) in notes {
+            let class = files
+                .get()
+                .and_then(|g| g.items.object(class_type))
+                .map(|o| {
+                    if o.display.is_empty() {
+                        o.id_name.clone()
+                    } else {
+                        o.display.clone()
+                    }
+                })
+                .unwrap_or_default();
+            let at = wall_ms();
+            let enc = wbp_post::links::url_encode;
+            let event = if seen {
+                format!("seen-{}-{item}", player.to_lowercase())
+            } else {
+                format!("shiny-{cid}-{item}") // the same every time, so Biscuit posts it once
+            };
+            let url = format!(
+                "{}{}&player={}&character={cid}&class={}&item={item}&slot={slot}&rarity={rarity}&at={at}&event={}",
+                wbp_post::message::for_kind(&link, "shiny_equips"),
+                if seen { "&seen=1" } else { "" },
+                enc(&player),
+                enc(&class),
+                enc(&event)
+            );
+            let (json, what) = if seen {
+                (
+                    "{\"content\":\"A guild member is wearing a shiny item.\"}",
+                    "guildmate shiny",
+                )
+            } else {
+                (
+                    "{\"content\":\"A guild member equipped a shiny item.\"}",
+                    "shiny equipment",
+                )
+            };
+            self.send_biscuit(url, json.to_string(), what);
+        }
+    }
+
+    /// A note for Biscuit with its details in the link (shiny gear...), queued like the other posts.
+    fn send_biscuit(&self, url: String, json: String, what: &'static str) {
+        let Some(p) = &self.posting else { return };
+        let (save, saved) = (p.cfg.save.clone(), p.saved.clone());
+        let _ = p
+            .jobs
+            .send(Box::new(move |poster: &wbp_post::send::Poster| {
+                if let Some(dir) = save {
+                    let n = saved.fetch_add(1, Ordering::Relaxed) + 1;
+                    let _ = std::fs::write(dir.join(format!("{n:03} {what}.json")), &json);
+                    let _ = std::fs::write(dir.join(format!("{n:03} {what}.url.txt")), &url);
+                }
+                if wbp_post::message::post_target(&url).1 == wbp_post::message::Target::Biscuit {
+                    poster.post(&url, &json, &[], what);
+                }
+            }));
     }
 
     /// Damage leaderboards, the players in view, chat and your character.
@@ -912,6 +1067,7 @@ impl Engine {
         match p {
             Packet::MapInfo(m) => {
                 pup.bags.map_info(m);
+                pup.players.map = pup.bags.map_name().to_string();
                 let (mods, grade) = m.modifier_parts();
                 let modifiers: Vec<String> = mods
                     .into_iter()
@@ -952,6 +1108,7 @@ impl Engine {
                 self.upe_pick(a);
             }
             Packet::NewTick(t) => {
+                pup.last_tick = Some(now);
                 bags = pup.bags.new_tick(t, now);
                 ups = pup.me.new_tick(t, now);
                 pup.you.new_tick(t);
@@ -1088,6 +1245,326 @@ impl Engine {
                 self.snapshots(a, now, false);
             }
         }
+        if now != i64::MAX {
+            self.online_round(now);
+        }
+    }
+
+    /// Says everyone's gone (the pup is stopping, or stopped telling Biscuit), as the Java's `sendOffline`.
+    fn say_offline(&mut self) {
+        let (Some(url), Some(p)) = (self.online_url(), &self.posting) else {
+            return;
+        };
+        let online = self.online.clone();
+        online.lock().unwrap().reported.clear();
+        let _ = p
+            .jobs
+            .send(Box::new(move |poster: &wbp_post::send::Poster| {
+                // read here, after the reports queued before it have had their answers
+                let said: Vec<String> = online
+                    .lock()
+                    .unwrap()
+                    .said
+                    .drain()
+                    .map(|(_, n)| n)
+                    .collect();
+                for n in said {
+                    let _ = (poster.send)(
+                        &url,
+                        "application/json; charset=utf-8",
+                        crate::online::offline(&n).as_bytes(),
+                    );
+                }
+            }));
+    }
+
+    /// The /pup/online address, when this pup tells Biscuit who's on.
+    fn online_url(&self) -> Option<String> {
+        let p = self.posting.as_ref().filter(|p| p.cfg.online)?;
+        crate::online::url_for(&wbp_post::links::biscuit_link_in(&p.settings)?)
+    }
+
+    /// About once a minute: tells Biscuit who's playing on each account, and who's stopped (Java's `sendOnline`).
+    fn online_round(&mut self, now: i64) {
+        let Some(url) = self.online_url() else { return };
+        {
+            let mut o = self.online.lock().unwrap();
+            if o.next_at.is_some_and(|t| now < t) {
+                return;
+            }
+            // nobody in game and nobody said to be: wait for someone (the first report goes as soon as you're in)
+            let playing = self.pups.iter().any(|p| {
+                p.last_tick.is_some_and(|t| now - t <= 30_000) && !p.you.name().is_empty()
+            });
+            if !playing && o.said.is_empty() && o.reported.is_empty() {
+                return;
+            }
+            o.next_at = Some(now + 60_000);
+        }
+        for a in 0..self.pups.len() {
+            let report = self.online_report(a, now);
+            {
+                let mut o = self.online.lock().unwrap();
+                if report.is_some() {
+                    o.reported.insert(a);
+                } else if !o.reported.remove(&a) && !o.said.contains_key(&a) {
+                    continue; // nothing to say
+                }
+            }
+            let Some(p) = &self.posting else { return };
+            let (online, url) = (self.online.clone(), url.clone());
+            let _ = p.jobs.send(Box::new(move |poster: &wbp_post::send::Poster| {
+                let send = |json: &str| -> bool {
+                    matches!((poster.send)(&url, "application/json; charset=utf-8", json.as_bytes()),
+                        Ok((code, _, _)) if code / 100 == 2)
+                };
+                // read here: the jobs run in order, so the last report's answer is in
+                let said = online.lock().unwrap().said.get(&a).cloned();
+                match report {
+                    Some((json, name)) => {
+                        let ok = send(&json);
+                        let mut o = online.lock().unwrap();
+                        o.accepted(ok, wall_ms()); // its pictures count as sent only if Biscuit took it
+                        if ok {
+                            o.said.insert(a, name.clone());
+                        }
+                        drop(o);
+                        if let Some(was) = said.filter(|was| !was.eq_ignore_ascii_case(&name)) {
+                            send(&crate::online::offline(&was));
+                        }
+                    }
+                    None => {
+                        if let Some(was) = said {
+                            send(&crate::online::offline(&was));
+                            online.lock().unwrap().said.remove(&a);
+                        }
+                    }
+                }
+            }));
+        }
+    }
+
+    /// What this account is doing, and the name it's for; none when it isn't in game (Java's `GuildOnline.report`).
+    fn online_report(&mut self, a: usize, now: i64) -> Option<(String, String)> {
+        use serde_json::{json, Map, Value};
+        let files_cell = self.items.clone();
+        let files = files_cell.get();
+        let key = self.router.accounts[a].key.clone().unwrap_or_default();
+        let chars_file = self
+            .data_dir
+            .as_ref()
+            .map(|d| d.join("character-items.txt"));
+        let pup = &mut self.pups[a];
+        let name = pup.you.name();
+        if name.is_empty() || pup.last_tick.is_none_or(|t| now - t > 30_000) {
+            return None;
+        }
+        let wall = wall_ms();
+        let online = self.online.clone();
+        let mut o = online.lock().unwrap();
+        o.report_start();
+        let name_of = |t: i32| crate::online::object_name(files, t);
+        let class_max = |t: i32| {
+            files
+                .and_then(|g| g.items.object(t))
+                .filter(|o| o.class.eq_ignore_ascii_case("Player"))
+                .map(|o| o.max_stats)
+        };
+        let mut me = Map::new();
+        me.insert("name".into(), json!(name));
+        let current = pup.you.me.clone();
+        let cls = current.as_ref().map_or(-1, |t| t.object_type);
+        if cls > 0 {
+            me.insert("cls".into(), json!(name_of(cls)));
+        }
+        o.note_class(cls);
+        if let Some(f) = current
+            .as_ref()
+            .and_then(|t| t.int(stat::FAME))
+            .filter(|f| *f >= 0)
+        {
+            me.insert("fame".into(), json!(f));
+        }
+        let where_ = crate::online::place_label(pup.bags.map_name());
+        if !where_.is_empty() {
+            me.insert("map".into(), json!(where_));
+        }
+        if let Some(t) = &current {
+            let gear = t.gear();
+            let data = t.gear_data().unwrap_or_default();
+            me.insert("gear".into(), json!(gear));
+            let rar: Vec<i32> = (0..4)
+                .map(|k| {
+                    if gear[k] <= 0 {
+                        0
+                    } else {
+                        wbp_core::shiny::rarity_of(data.get(k).map(String::as_str))
+                    }
+                })
+                .collect();
+            me.insert("rar".into(), json!(rar));
+        }
+        let char_id = pup.you.char_id;
+        if char_id > 0 {
+            me.insert("char".into(), json!(char_id));
+        }
+        if let Some(t) = &current {
+            o.looks(&mut me, t, files, wall);
+            let stats = wbp_core::characters::Char::of(&key, char_id, t, wall / 1000).stats;
+            let maxed = crate::online::maxed_of(class_max(t.object_type), &stats);
+            if maxed >= 0 {
+                me.insert("maxed".into(), json!(maxed));
+            }
+        }
+        // your characters from the last week, newest first (at most 20)
+        let mut saved: Vec<wbp_core::characters::Char> = chars_file
+            .as_ref()
+            .map(|f| wbp_core::characters::read_chars(f))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|c| !key.is_empty() && c.account == key)
+            .collect();
+        saved.sort_by_key(|c| std::cmp::Reverse(c.at));
+        let mut chars = Vec::new();
+        for c in &saved {
+            if wall / 1000 - c.at > crate::online::CHAR_DAYS * 86_400
+                || c.char_id <= 0
+                || c.class_type <= 0
+            {
+                continue;
+            }
+            let mut j = Map::new();
+            j.insert("id".into(), json!(c.char_id));
+            j.insert("cls".into(), json!(name_of(c.class_type)));
+            j.insert("at".into(), json!(c.at));
+            if c.level > 0 {
+                j.insert("lvl".into(), json!(c.level));
+            }
+            if c.fame >= 0 {
+                j.insert("fame".into(), json!(c.fame));
+            }
+            let m = crate::online::maxed_of(class_max(c.class_type), &c.stats);
+            if m >= 0 {
+                j.insert("maxed".into(), json!(m));
+            }
+            let skin = if c.skin > 0 && c.skin != c.class_type {
+                c.skin
+            } else {
+                0
+            };
+            if skin > 0 {
+                j.insert("skin".into(), json!(skin));
+            }
+            if c.seasonal {
+                j.insert("seasonal".into(), json!(true));
+            }
+            if c.gear.len() == 4 {
+                j.insert("gear".into(), json!(c.gear));
+            }
+            if let Some(pic) = o.look_png(
+                files,
+                &format!("{name}#{}", c.char_id),
+                (c.class_type, skin, 0, 0),
+                wall,
+            ) {
+                j.insert("look".into(), json!(pic));
+            }
+            chars.push(Value::Object(j));
+            if chars.len() >= 20 {
+                break;
+            }
+        }
+        if !chars.is_empty() {
+            me.insert("chars".into(), Value::Array(chars));
+        }
+        // exaltations the game sent this session, and the skins seen on your characters
+        let mut exalts: Vec<(i32, [i32; 8])> = pup.exalts.iter().map(|(k, v)| (*k, *v)).collect();
+        exalts.sort();
+        let mut skins: Vec<(i32, i32)> = Vec::new();
+        if let Some(t) = &current {
+            let sk = t.int(stat::SKIN).unwrap_or(-1);
+            if sk > 0 && sk != t.object_type {
+                skins.push((sk, t.object_type));
+            }
+        }
+        for c in &saved {
+            if c.skin > 0 && c.skin != c.class_type && !skins.iter().any(|s| s.0 == c.skin) {
+                skins.push((c.skin, c.class_type));
+            }
+        }
+        o.extras(&mut me, files, &key, &exalts, &skins, wall);
+        let info = crate::info::Info(files);
+        o.graves(
+            &mut me,
+            files,
+            |t| wbp_core::roster::is_grave(&info, t),
+            wall,
+        );
+        o.classes(&mut me, files, wall);
+        if pup.roster.party_size() > 0 {
+            me.insert("party".into(), json!(pup.roster.party_size()));
+            me.insert("pmax".into(), json!(pup.roster.party_max));
+        }
+        // guildmates in view now, and those who walked past since the last report
+        let guild = pup.you.guild().trim().to_string();
+        let mut seen: Vec<Value> = Vec::new();
+        let mut done = std::collections::HashSet::new();
+        done.insert(name.to_lowercase());
+        let passed = pup.players.take_passed();
+        if !guild.is_empty() {
+            let in_view: Vec<Thing> = pup.players.in_view().cloned().collect();
+            for t in &in_view {
+                let n = t.name();
+                if n.is_empty() || t.text(stat::GUILD).trim() != guild {
+                    continue;
+                }
+                if done.insert(n.to_lowercase()) {
+                    let mut one = Map::new();
+                    one.insert("name".into(), json!(n));
+                    if t.object_type > 0 {
+                        one.insert("cls".into(), json!(name_of(t.object_type)));
+                    }
+                    o.note_class(t.object_type);
+                    if !where_.is_empty() {
+                        one.insert("map".into(), json!(where_));
+                    }
+                    o.looks(&mut one, t, files, wall);
+                    seen.push(Value::Object(one));
+                }
+                if seen.len() >= 40 {
+                    break;
+                }
+            }
+            for p in passed.iter().rev() {
+                if seen.len() >= 40 {
+                    break;
+                }
+                if p.guild != guild || !done.insert(p.name.to_lowercase()) {
+                    continue;
+                }
+                let mut one = Map::new();
+                one.insert("name".into(), json!(p.name));
+                if p.class_type > 0 {
+                    one.insert("cls".into(), json!(name_of(p.class_type)));
+                }
+                o.note_class(p.class_type);
+                let m = if p.map.is_empty() {
+                    where_.clone()
+                } else {
+                    crate::online::place_label(&p.map)
+                };
+                if !m.is_empty() {
+                    one.insert("map".into(), json!(m));
+                }
+                seen.push(Value::Object(one));
+            }
+        }
+        let mut out = Map::new();
+        out.insert("me".into(), Value::Object(me));
+        if !seen.is_empty() {
+            out.insert("seen".into(), Value::Array(seen));
+        }
+        Some((Value::Object(out).to_string(), name))
     }
 
     /// The last bags, and waits for the posts still being made.
@@ -1100,6 +1577,7 @@ impl Engine {
             self.track(a, &Packet::Other(0), 0);
             self.snapshots(a, 0, true);
         }
+        self.say_offline();
         for p in [self.posting.take(), self.parked.take()]
             .into_iter()
             .flatten()

@@ -1133,6 +1133,11 @@ fn discord_card(app: &mut PupApp, ui: &mut egui::Ui) {
             false,
             "Add a picture of the game to bag posts",
         ),
+        (
+            "online.on",
+            true,
+            "Tell my guild's Biscuit when I'm online (for /online)",
+        ),
     ];
     let mut changed = false;
     for (key, default, label) in flags.iter_mut() {
@@ -1140,6 +1145,14 @@ fn discord_card(app: &mut PupApp, ui: &mut egui::Ui) {
         if widgets::switch(ui, &pal, &mut on, label) {
             app.settings.set(key, on.to_string());
             changed = true;
+        }
+        if *key == "online.on" {
+            widgets::hint(
+                ui,
+                &pal,
+                "Needs a Biscuit link. Shares your name, class, where you are and guildmates near you, and fills in \
+                 your femcore.gay player page.",
+            );
         }
     }
     if changed {

@@ -13,4 +13,6 @@ wbp-upe = { path = "../wbp-upe" }
 wbp-proto = { path = "../wbp-proto" }
 wbp-net = { path = "../wbp-net" }
 sha2 = "0.10"
+serde_json = { version = "1", features = ["preserve_order"] }
+png = "0.17"
 ureq = { version = "2", default-features = false, features = ["tls"] }

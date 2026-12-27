@@ -3934,6 +3934,8 @@ dependencies = [
 name = "wbp-app"
 version = "3.1.0"
 dependencies = [
+ "png 0.17.16",
+ "serde_json",
  "sha2",
  "ureq",
  "wbp-core",

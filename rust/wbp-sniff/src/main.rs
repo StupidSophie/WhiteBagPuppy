@@ -287,6 +287,7 @@ fn posting(args: &[String], opt: &dyn Fn(&str) -> Option<String>) -> Option<Post
         min_rarity: 0,
         user_agent: format!("WhiteBagPuppy/rust-{}", env!("CARGO_PKG_VERSION")),
         outbox: PathBuf::from("outbox"),
+        online: false, // the command line never says who's on
     })
 }
 
