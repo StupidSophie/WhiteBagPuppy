@@ -285,6 +285,7 @@ fn entry(r: Rarity) -> String {
 
 #[test]
 fn bag_posts_match_java() {
+    wbp_core::app_name::set("White Bag Puppy"); // the Java pup's name, as its posts have
     let items = Items::from_xml_dir(&fixture()).unwrap();
     let mut ids: Vec<i32> = items.item_ids();
     ids.extend([99999, 1292, 0x701]); // not in the files, a bag, a monster

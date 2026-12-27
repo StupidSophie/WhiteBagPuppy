@@ -116,7 +116,7 @@ fn crafts_and_upgrades_post() {
     assert_eq!(o.log, ["*BARK!* UPE +16 points: Staff of Tiers: forged with Concentrated Soul Fire (5) + tier 4 (10) + uncommon (1) = 16. Total: 16."]);
     assert_eq!(
         o.json.unwrap(),
-        "{\"username\":\"White Bag Puppy\",\"embeds\":[{\"title\":\"Forged with Concentrated Soul Fire\",\"description\":\"**+16 points  \u{b7}  Total: 16  \u{b7}  Wizard Sophie #7**\\nStaff of Tiers: forged with Concentrated Soul Fire (5) + tier 4 (10) + uncommon (1) = 16\",\"color\":15234094}]}"
+        "{\"username\":\"Rust Puppy\",\"embeds\":[{\"title\":\"Forged with Concentrated Soul Fire\",\"description\":\"**+16 points  \u{b7}  Total: 16  \u{b7}  Wizard Sophie #7**\\nStaff of Tiers: forged with Concentrated Soul Fire (5) + tier 4 (10) + uncommon (1) = 16\",\"color\":15234094}]}"
     );
     let o = flow::upgrade(
         &mut c,

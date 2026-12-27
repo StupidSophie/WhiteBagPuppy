@@ -110,7 +110,7 @@ pub fn message(why: Why) -> &'static str {
         }
         Why::Offline => "Couldn't reach Biscuit to check your link. Check your internet, then press Try again.",
         Why::None => {
-            "White Bag Puppy is for Femcore members. Type /pup link in the Femcore Discord and paste the link Biscuit \
+            "Rust Puppy is for Femcore members. Type /pup link in the Femcore Discord and paste the link Biscuit \
              gives you."
         }
     }

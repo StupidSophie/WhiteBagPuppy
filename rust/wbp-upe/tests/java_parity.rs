@@ -595,6 +595,7 @@ fn compare_in(name: &str, script: &[String], xml: &Path) {
 
 #[test]
 fn contest_runs_match_java() {
+    wbp_core::app_name::set("White Bag Puppy"); // the Java pup's name, as its posts have
     let mut r = Rng(0x00c0_7e57);
     let mut script = Vec::new();
     for n in 0..30 {
@@ -607,6 +608,7 @@ fn contest_runs_match_java() {
 /// that the game files call an item, so UTs, STs, tiered gear, keys, shards, chests and the rest all come up.
 #[test]
 fn contest_runs_match_java_on_the_game_items() {
+    wbp_core::app_name::set("White Bag Puppy"); // the Java pup's name, as its posts have
     let xml = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     if !xml.join("equip.xml").is_file() {
         eprintln!("upe java_parity game items: no equip.xml at the top of the repo, skipped");

@@ -1,10 +1,10 @@
-//! White Bag Puppy's window (Rust): watches the game like the Java pup and shows it in the Plushie look.
+//! Rust Puppy, White Bag Puppy's window in Rust: watches the game like the Java pup and shows it in the Plushie look.
 //!
-//!     white-bag-puppy                     watch live (Npcap on Windows, as administrator; libpcap and root elsewhere)
-//!     white-bag-puppy --replay play.pcap  show a recording instead
-//!     white-bag-puppy --page loot         open on a page (home, loot, fights, me, chat, upe, settings)
-//!     white-bag-puppy --screenshot a.png  save a picture of the window once it has settled, and close
-//!     white-bag-puppy --proc-demo         the proc cooldown overlay with made-up rows (to check its look)
+//!     rust-puppy                          watch live (Npcap on Windows, as administrator; libpcap and root elsewhere)
+//!     rust-puppy      --replay play.pcap  show a recording instead
+//!     rust-puppy      --page loot         open on a page (home, loot, fights, me, chat, upe, settings)
+//!     rust-puppy      --screenshot a.png  save a picture of the window once it has settled, and close
+//!     rust-puppy      --proc-demo         the proc cooldown overlay with made-up rows (to check its look)
 //!
 //! Settings are the Java pup's `whitebag-notifier.properties`, in the folder it's started in (or `--settings <file>`).
 

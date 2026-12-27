@@ -7,6 +7,7 @@ use wbp_app::recap::{self, Extra, Period, COLOURS};
 
 #[test]
 fn recaps_match_the_java() {
+    wbp_core::app_name::set("White Bag Puppy"); // the Java pup's name, as its posts have
     std::env::set_var("TZ", "UTC");
     let xml = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     if !xml.join("equip.xml").is_file() {

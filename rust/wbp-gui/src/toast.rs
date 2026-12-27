@@ -110,7 +110,7 @@ pub fn show(app: &mut PupApp, ctx: &egui::Context) {
         .input(|i| i.viewport().monitor_size)
         .unwrap_or(Vec2::new(1920.0, 1080.0));
     let b = egui::ViewportBuilder::default()
-        .with_title("White Bag Puppy")
+        .with_title(wbp_core::app_name::get())
         .with_decorations(false)
         .with_always_on_top()
         .with_transparent(true)

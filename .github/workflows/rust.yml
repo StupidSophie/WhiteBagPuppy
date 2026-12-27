@@ -43,5 +43,5 @@ jobs:
           path: rust/target/release/wbp-sniff.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: white-bag-puppy-windows
-          path: rust/target/release/white-bag-puppy.exe
+          name: rust-puppy-windows
+          path: rust/target/release/rust-puppy.exe

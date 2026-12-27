@@ -560,6 +560,6 @@ fn items_command(args: &[String], game_file: Option<PathBuf>) {
 }
 
 fn fail(msg: &str) -> ! {
-    eprintln!("White Bag Puppy: {msg}");
+    eprintln!("Rust Puppy: {msg}");
     std::process::exit(1)
 }

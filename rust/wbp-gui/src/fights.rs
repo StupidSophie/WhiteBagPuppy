@@ -822,7 +822,7 @@ fn dps(app: &mut PupApp, ui: &mut egui::Ui) {
 
 const SORT: [&str; 4] = ["Newest", "Top DPS", "Longest", "Biggest group"];
 
-/// "Oryx's Sanctuary · 24 Dec 2026, 1:54 PM · White Bag Puppy V1"
+/// "Oryx's Sanctuary · 24 Dec 2026, 1:54 PM · Rust Puppy V1"
 fn footer(place: &str, at: i64) -> String {
     let mut s = String::new();
     if !place.trim().is_empty() {
@@ -837,7 +837,7 @@ fn footer(place: &str, at: i64) -> String {
             );
         }
     }
-    s + "White Bag Puppy " + &wbp_core::version::shown()
+    s + &wbp_core::app_name::get() + " " + &wbp_core::version::shown()
 }
 
 /// The board as a picture (Java 2.34.76/77, `ShareImage`): the whole board or its top 10.

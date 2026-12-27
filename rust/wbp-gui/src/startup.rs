@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-const NAME: &str = "White Bag Puppy (Rust).vbs";
+const NAME: &str = "Rust Puppy.vbs";
+/// The name it had before the pup was called Rust Puppy (moved to the new name when it's on).
+const OLD_NAME: &str = "White Bag Puppy (Rust).vbs";
 
 /// The Startup folder (%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup).
 fn folder() -> Option<PathBuf> {
@@ -32,7 +34,7 @@ fn script() -> Option<String> {
     let dir = exe.parent()?.display().to_string().replace('"', "\"\"");
     let run = exe.display().to_string().replace('"', "\"\"");
     Some(format!(
-        "' Opens White Bag Puppy (Rust) when Windows starts. Turn it off in the pup (Settings), or delete this file.\r\n\
+        "' Opens Rust Puppy when Windows starts. Turn it off in the pup (Settings), or delete this file.\r\n\
          Set sh = CreateObject(\"WScript.Shell\")\r\n\
          sh.CurrentDirectory = \"{dir}\"\r\n\
          sh.Run \"\"\"{run}\"\"\", 0, False\r\n"
@@ -67,6 +69,12 @@ pub fn set(on: bool) -> Option<String> {
 
 /// At start-up: if it's on, point it at where the pup is now (in case its folder moved).
 pub fn refresh() {
+    if let Some(old) = folder().map(|f| f.join(OLD_NAME)).filter(|f| f.is_file()) {
+        let _ = std::fs::remove_file(old);
+        if supported() {
+            let _ = set(true);
+        }
+    }
     if supported() && is_on() {
         let _ = set(true);
     }

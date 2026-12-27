@@ -162,7 +162,8 @@ fn debug_info(app: &PupApp) -> String {
     let r = |s: &str| doctor::redact(s, &home);
     let mut b = String::new();
     b += &format!(
-        "White Bag Puppy (Rust) debug info ({})\n",
+        "{} debug info ({})\n",
+        wbp_core::app_name::get(),
         chrono::Local::now().format("%Y-%m-%d %H:%M")
     );
     b += &format!(

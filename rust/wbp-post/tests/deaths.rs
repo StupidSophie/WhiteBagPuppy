@@ -157,6 +157,7 @@ fn class_name(items: &Items, t: i32) -> String {
 
 #[test]
 fn death_posts_match_java() {
+    wbp_core::app_name::set("White Bag Puppy"); // the Java pup's name, as its posts have
     let items = Items::from_xml_dir(&fixture()).unwrap();
     let ids = items.item_ids();
     let mut r = Rng(0x0dea_7400);

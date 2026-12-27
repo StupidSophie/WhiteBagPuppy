@@ -1684,7 +1684,8 @@ fn look_card(app: &mut PupApp, ui: &mut egui::Ui) {
         };
         wbp_core::app_name::set(name);
         if wbp_core::app_name::is_custom() {
-            app.settings.set("app.name", name);
+            app.settings
+                .set("app.name", wbp_core::app_name::OUPPY_SETTING);
         } else {
             app.settings.remove("app.name");
         }
