@@ -840,3 +840,224 @@ mod tests {
         assert_eq!(mix(0xB98CFF, 0xFFFFFF, 0.45), 0xD8BFFF);
     }
 }
+
+// ------------------------------------------------------------------------------------------------ a fight's board
+
+/// The board for the picture: all of it, or the top 10 plus you if you placed lower (Java 2.34.77,
+/// `pictureBoard`), with each row's place on the whole board and, when cut down, how many fought (named players).
+#[derive(Debug, Clone)]
+pub struct PictureBoard {
+    pub board: wbp_core::dps::Board,
+    pub places: Vec<usize>,
+    pub all: Option<usize>,
+}
+
+pub fn picture_board(b: &wbp_core::dps::Board, top10: bool) -> PictureBoard {
+    let named: Vec<usize> = (0..b.rows.len())
+        .filter(|i| b.rows[*i].name != wbp_core::dps::UNKNOWN)
+        .collect();
+    let mut keep: Vec<usize> = (0..b.rows.len()).collect();
+    let mut all = None;
+    if top10 && b.rows.len() > 10 {
+        keep = (0..10)
+            .chain((10..b.rows.len()).filter(|i| b.rows[*i].you))
+            .collect();
+        all = Some(named.len());
+    }
+    let keep: Vec<usize> = keep
+        .into_iter()
+        .filter(|i| b.rows[*i].name != wbp_core::dps::UNKNOWN)
+        .collect();
+    let mut board = b.clone();
+    board.rows = keep.iter().map(|i| b.rows[*i].clone()).collect();
+    let places = keep
+        .iter()
+        .map(|i| named.iter().position(|n| n == i).unwrap_or(*i) + 1)
+        .collect();
+    PictureBoard { board, places, all }
+}
+
+/// "1,234,567"
+fn grouped(n: i64) -> String {
+    let d = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (k, c) in d.chars().enumerate() {
+        if k > 0 && (d.len() - k).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 {
+        format!("-{out}")
+    } else {
+        out
+    }
+}
+
+fn mins(seconds: f64) -> String {
+    let s = seconds.max(0.0).round() as i64;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// A fight's whole board as one picture to share (Java 2.34.76, `ShareImage`): the title, how it went, and every
+/// player with their place, class, damage, share and DPS, then where and when it was at the bottom. `icons` is each
+/// row's class picture (as they looked); `all` how many fought, for a Top 10 picture ("Top 10 of 14"). Drawn twice
+/// the size, for a sharp picture.
+pub fn fight_png(pb: &PictureBoard, icons: &[Option<Sprite>], footer: &str) -> Option<Vec<u8>> {
+    let (b, all) = (&pb.board, pb.all);
+    const K: f32 = 2.0;
+    const W: f32 = 760.0;
+    const ROW: f32 = 46.0;
+    let rows: Vec<&wbp_core::dps::Row> = b
+        .rows
+        .iter()
+        .filter(|r| r.name != wbp_core::dps::UNKNOWN)
+        .collect();
+    let head = 92.0;
+    let h = head + rows.len() as f32 * ROW + 56.0;
+    let mut pm = card((W * K) as u32, (h * K) as u32);
+    let id = Transform::identity();
+    let t = |pm: &mut Pixmap, s: &str, x: f32, y: f32, size: f32, rgb: u32| {
+        text(pm, s, x * K, y * K, size * K, rgb)
+    };
+    let width = |s: &str, size: f32| string_width(s, size * K) as f32 / K;
+    // the title and how it went
+    t(&mut pm, &b.title, 28.0, 46.0, 24.0, 0x4A3A4F);
+    let named = all.unwrap_or(rows.len());
+    let how = format!(
+        "{} in {} · {} player{} · {} damage",
+        if b.killed { "Killed" } else { "Not killed" },
+        mins(b.seconds),
+        named,
+        if named == 1 { "" } else { "s" },
+        grouped(b.total)
+    );
+    t(&mut pm, &how, 28.0, 70.0, 13.0, MUTED);
+    let top = rows.iter().map(|r| r.dps).fold(0.0, f64::max).max(1.0);
+    for (i, r) in rows.iter().enumerate() {
+        let y = head + i as f32 * ROW;
+        let place = pb.places.get(i).copied().unwrap_or(i + 1);
+        let back = if r.you { 0xFFE3EC } else { 0xFFFFFF };
+        fill(
+            &mut pm,
+            round_rect(20.0 * K, y * K, (W - 40.0) * K, (ROW - 6.0) * K, 14.0 * K),
+            back,
+            255,
+            id,
+            None,
+        );
+        // the share of the damage, as a soft bar behind the row
+        let bar = ((W - 40.0) * (r.dps / top) as f32).max(14.0);
+        fill(
+            &mut pm,
+            round_rect(20.0 * K, y * K, bar * K, (ROW - 6.0) * K, 14.0 * K),
+            PINK,
+            46,
+            id,
+            None,
+        );
+        let medal = match place {
+            1 => 0xF0B10A,
+            2 => 0xB9C2CC,
+            3 => 0xD9925B,
+            _ => 0xE9DCE4,
+        };
+        let mut c = PathBuilder::new();
+        ellipse(&mut c, 30.0 * K, (y + 7.0) * K, 26.0 * K, 26.0 * K);
+        fill(&mut pm, c.finish(), medal, 255, id, None);
+        let n = place.to_string();
+        t(
+            &mut pm,
+            &n,
+            43.0 - width(&n, 13.0) / 2.0,
+            y + 25.0,
+            13.0,
+            if place <= 3 { WHITE } else { 0x6E5A6B },
+        );
+        if let Some(Some(s)) = icons.get(i) {
+            if let Some(icon) = game_icon(s, (32.0 * K) as u32) {
+                draw_sprite(&mut pm, &icon, (66.0 * K) as i32, ((y + 4.0) * K) as i32);
+            }
+        }
+        let name = if r.died {
+            format!("{}  (died)", r.name)
+        } else {
+            r.name.clone()
+        };
+        t(
+            &mut pm,
+            &name,
+            108.0,
+            y + 26.0,
+            15.0,
+            if r.you { 0xD9467A } else { 0x4A3A4F },
+        );
+        let dps = format!("{} DPS", grouped(r.dps.round() as i64));
+        let right = W - 36.0;
+        t(
+            &mut pm,
+            &dps,
+            right - width(&dps, 15.0),
+            y + 26.0,
+            15.0,
+            0x4A3A4F,
+        );
+        let dmg = format!("{} · {:.1}%", grouped(r.damage), r.percent);
+        t(
+            &mut pm,
+            &dmg,
+            right - 150.0 - width(&dmg, 13.0),
+            y + 26.0,
+            13.0,
+            MUTED,
+        );
+    }
+    let foot = match all {
+        Some(n) if n > rows.len() => format!("Top 10 of {n} · {footer}"),
+        _ => footer.to_string(),
+    };
+    t(&mut pm, &foot, 32.0, h - 24.0, 13.0, MUTED);
+    png(&pm)
+}
+
+#[cfg(test)]
+mod fight_tests {
+    use super::*;
+
+    #[test]
+    fn a_board_picture_and_its_top_10() {
+        let row = |name: &str, you: bool, dps: f64| wbp_core::dps::Row {
+            name: name.into(),
+            you,
+            damage: (dps * 30.0) as i64,
+            percent: 10.0,
+            dps,
+            class_type: -1,
+            ..Default::default()
+        };
+        let mut b = wbp_core::dps::Board {
+            title: "Oryx the Mad God 3".into(),
+            seconds: 95.0,
+            killed: true,
+            total: 1_234_567,
+            ..Default::default()
+        };
+        for k in 0..14 {
+            b.rows
+                .push(row(&format!("P{k}"), k == 12, 1000.0 - k as f64 * 50.0));
+        }
+        let c = picture_board(&b, true);
+        assert_eq!(c.board.rows.len(), 11, "the top 10 and you");
+        assert_eq!(c.all, Some(14));
+        assert!(c.board.rows[10].you);
+        assert_eq!(c.places[10], 13);
+        assert_eq!(picture_board(&b, false).board.rows.len(), 14);
+        let png = fight_png(&c, &[], "O3 · 25 Dec 2026, 4:31 PM · White Bag Puppy V1").unwrap();
+        assert_eq!(&png[1..4], b"PNG");
+        if let Ok(f) = std::env::var("WBP_FIGHT_PNG") {
+            let _ = std::fs::write(f, &png);
+        }
+        assert_eq!(grouped(1234567), "1,234,567");
+        assert_eq!(mins(95.4), "1:35");
+    }
+}

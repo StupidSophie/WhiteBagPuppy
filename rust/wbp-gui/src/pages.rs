@@ -52,6 +52,16 @@ pub struct UiState {
     pub history_kills: bool,
     pub history_shown: usize,
     pub history_open: std::collections::HashSet<(i64, String)>,
+    /// Fights > History (Java 2.34.77): the sort, Starred and Removed, and the starred and removed fights
+    pub history_sort: usize,
+    pub history_starred: bool,
+    pub history_removed: bool,
+    pub marks: Option<wbp_core::fightlog::Marks>,
+    /// boards whose picture is the Top 10, and a fight waiting for "Remove it?"
+    pub top10: std::collections::HashSet<(i64, String)>,
+    pub confirm_remove: Option<String>,
+    /// what Copy picture or Save picture said, and when
+    pub picture_said: Option<(String, std::time::Instant)>,
     pub kills: Option<(u64, std::time::Instant, Vec<wbp_core::fightlog::Dps>)>,
     pub kills_show: usize,
     pub kills_search: String,

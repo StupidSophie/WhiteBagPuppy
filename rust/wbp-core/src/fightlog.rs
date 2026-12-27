@@ -357,3 +357,134 @@ mod tests {
         assert_eq!(parse(&line(&f)).unwrap(), f);
     }
 }
+
+/// Starred and removed fights in Fights > History (Java 2.34.77, `FightMarks`), kept in fight-marks.txt as "star" or
+/// "removed", a tab and the fight's key. fights-log.txt itself is never changed, so a removed fight can be put back.
+#[derive(Debug, Default, Clone)]
+pub struct Marks {
+    pub starred: Vec<String>,
+    pub removed: Vec<String>,
+}
+
+impl Marks {
+    /// One fight: when it ended, the account and the board's title.
+    pub fn key(f: &Fight) -> String {
+        format!("{}|{}|{}", f.at, f.account, f.board.title)
+    }
+
+    pub fn load(file: &Path) -> Marks {
+        let mut m = Marks::default();
+        for l in std::fs::read_to_string(file).unwrap_or_default().lines() {
+            let Some(tab) = l.find('\t').filter(|t| *t > 0) else {
+                continue;
+            };
+            let (what, k) = (&l[..tab], l[tab + 1..].to_string());
+            let list = match what {
+                "star" => &mut m.starred,
+                "removed" => &mut m.removed,
+                _ => continue,
+            };
+            if !list.contains(&k) {
+                list.push(k);
+            }
+        }
+        m
+    }
+
+    pub fn save(&self, file: &Path) -> std::io::Result<()> {
+        let mut out = String::new();
+        for k in &self.starred {
+            out += &format!("star\t{k}\n");
+        }
+        for k in &self.removed {
+            out += &format!("removed\t{k}\n");
+        }
+        std::fs::write(file, out)
+    }
+
+    pub fn is_starred(&self, key: &str) -> bool {
+        self.starred.iter().any(|k| k == key)
+    }
+
+    pub fn is_removed(&self, key: &str) -> bool {
+        self.removed.iter().any(|k| k == key)
+    }
+
+    pub fn star(&mut self, key: &str, on: bool) {
+        self.starred.retain(|k| k != key);
+        if on {
+            self.starred.push(key.to_string());
+        }
+    }
+
+    pub fn remove(&mut self, key: &str, on: bool) {
+        self.removed.retain(|k| k != key);
+        if on {
+            self.removed.push(key.to_string());
+        }
+    }
+}
+
+/// Newest first, or by the top player's DPS, the fight's length or how many were in it (newest first on a tie):
+/// Fights > History's sort (Java 2.34.77).
+pub fn sort_fights(fights: &mut [&Fight], how: usize) {
+    let top = |f: &Fight| f.board.rows.iter().map(|r| r.dps).fold(0.0, f64::max);
+    fights.sort_by(|a, b| {
+        let by = match how {
+            1 => top(b).total_cmp(&top(a)),
+            2 => b.board.seconds.total_cmp(&a.board.seconds),
+            3 => b.board.rows.len().cmp(&a.board.rows.len()),
+            _ => std::cmp::Ordering::Equal,
+        };
+        by.then(b.at.cmp(&a.at))
+    });
+}
+
+#[cfg(test)]
+mod marks_tests {
+    use super::*;
+
+    #[test]
+    fn marks_and_sorting() {
+        let f = |at: i64, secs: f64, dps: f64, n: usize| Fight {
+            at,
+            account: "a".into(),
+            map: String::new(),
+            board: Board {
+                title: format!("B{at}"),
+                seconds: secs,
+                rows: (0..n)
+                    .map(|_| crate::dps::Row {
+                        dps,
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            },
+        };
+        let all = [
+            f(1, 50.0, 10.0, 3),
+            f(2, 10.0, 90.0, 1),
+            f(3, 30.0, 10.0, 8),
+        ];
+        let mut v: Vec<&Fight> = all.iter().collect();
+        sort_fights(&mut v, 0);
+        assert_eq!(v.iter().map(|f| f.at).collect::<Vec<_>>(), [3, 2, 1]);
+        sort_fights(&mut v, 1);
+        assert_eq!(v[0].at, 2);
+        assert_eq!(v[1].at, 3, "a tie: newest first");
+        sort_fights(&mut v, 2);
+        assert_eq!(v[0].at, 1);
+        sort_fights(&mut v, 3);
+        assert_eq!(v[0].at, 3);
+        let file = std::env::temp_dir().join(format!("wbp-marks-{}.txt", std::process::id()));
+        let mut m = Marks::default();
+        m.star(&Marks::key(&all[0]), true);
+        m.remove(&Marks::key(&all[1]), true);
+        m.save(&file).unwrap();
+        let back = Marks::load(&file);
+        assert!(back.is_starred("1|a|B1"));
+        assert!(back.is_removed("2|a|B2"));
+        let _ = std::fs::remove_file(&file);
+    }
+}

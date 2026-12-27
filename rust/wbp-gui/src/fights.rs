@@ -808,10 +808,185 @@ fn dps(app: &mut PupApp, ui: &mut egui::Ui) {
     ui.add_space(12.0);
     let run = &runs[chosen];
     let files = app.files.clone();
-    let pics = &mut app.pics;
     for b in &run.boards {
-        widgets::card(ui, &pal, w, false, |ui| board(ui, &pal, pics, &files, b));
+        widgets::card(ui, &pal, w, false, |ui| {
+            board(ui, &pal, &mut app.pics, &files, b);
+            let at = if b.end_ms > 0 { b.end_ms } else { run.start_ms };
+            share_row(app, ui, b, &run.map, at, None);
+        });
         ui.add_space(14.0);
+    }
+}
+
+const SORT: [&str; 4] = ["Newest", "Top DPS", "Longest", "Biggest group"];
+
+/// "Oryx's Sanctuary · 24 Dec 2026, 1:54 PM · White Bag Puppy V1"
+fn footer(place: &str, at: i64) -> String {
+    let mut s = String::new();
+    if !place.trim().is_empty() {
+        s += &format!("{} · ", place.trim());
+    }
+    if at > 0 {
+        if let Some(t) = chrono::DateTime::from_timestamp_millis(at) {
+            s += &format!(
+                "{} · ",
+                t.with_timezone(&chrono::Local)
+                    .format("%-d %b %Y, %-I:%M %p")
+            );
+        }
+    }
+    s + "White Bag Puppy " + &wbp_core::version::shown()
+}
+
+/// The board as a picture (Java 2.34.76/77, `ShareImage`): the whole board or its top 10.
+fn picture(app: &PupApp, b: &Board, place: &str, at: i64, top10: bool) -> Option<Vec<u8>> {
+    let pb = wbp_post::card::picture_board(b, top10);
+    let icons: Vec<Option<wbp_items::Sprite>> = pb
+        .board
+        .rows
+        .iter()
+        .map(|r| {
+            let g = app.files.get()?;
+            let skin = if r.skin > 0 && r.skin != r.class_type {
+                r.skin
+            } else {
+                0
+            };
+            g.look_sprite(r.class_type, skin, r.tex1, r.tex2)
+                .map(|s| (*s).clone())
+        })
+        .collect();
+    wbp_post::card::fight_png(&pb, &icons, &footer(place, at))
+}
+
+/// Under a board: Copy picture and Save picture (Whole board or Top 10 for a big fight), and in the history Star
+/// and Remove (or Put back), with `mark` the fight's key.
+fn share_row(
+    app: &mut PupApp,
+    ui: &mut egui::Ui,
+    b: &Board,
+    place: &str,
+    at: i64,
+    mark: Option<&str>,
+) {
+    let pal = app.pal;
+    let key = (at, b.title.clone());
+    ui.add_space(8.0);
+    let small = |ui: &mut egui::Ui, t: &str| ui.button(RichText::new(t).font(draw::bold(12.5)));
+    ui.horizontal(|ui| {
+        if let Some(mk) = mark {
+            let marks = app.ui_state.marks.get_or_insert_with(Default::default);
+            let (star, gone) = (marks.is_starred(mk), marks.is_removed(mk));
+            let r = small(ui, if star { "Unstar" } else { "Star" }).on_hover_text(if star {
+                "Unstar this fight"
+            } else {
+                "Star it to find it again with the Starred box"
+            });
+            if r.clicked() {
+                marks.star(mk, !star);
+                let _ = marks.save(&crate::live::data_dir(&app.settings).join("fight-marks.txt"));
+            }
+            let r = small(ui, if gone { "Put back" } else { "Remove" }).on_hover_text(if gone {
+                "Show this fight in the history again"
+            } else {
+                "Hide this fight from the history (Removed brings it back)"
+            });
+            if r.clicked() {
+                if gone {
+                    let marks = app.ui_state.marks.get_or_insert_with(Default::default);
+                    marks.remove(mk, false);
+                    let _ =
+                        marks.save(&crate::live::data_dir(&app.settings).join("fight-marks.txt"));
+                } else {
+                    app.ui_state.confirm_remove = Some(mk.to_string());
+                }
+            }
+            ui.add_space(12.0);
+        }
+        let named = b.rows.iter().filter(|r| r.name != UNKNOWN).count();
+        let mut top10 = app.ui_state.top10.contains(&key);
+        if named > 10 {
+            if let Some(i) = widgets::chips(ui, &pal, &["Whole board", "Top 10"], top10 as usize) {
+                top10 = i == 1;
+                if top10 {
+                    app.ui_state.top10.insert(key.clone());
+                } else {
+                    app.ui_state.top10.remove(&key);
+                }
+            }
+        }
+        if small(ui, "Copy picture")
+            .on_hover_text("The whole board as a picture, ready to paste into Discord")
+            .clicked()
+        {
+            let said = match picture(app, b, place, at, top10)
+                .and_then(|p| image::load_from_memory(&p).ok())
+            {
+                Some(img) => {
+                    let rgba = img.to_rgba8();
+                    let size = [rgba.width() as usize, rgba.height() as usize];
+                    ui.ctx()
+                        .copy_image(egui::ColorImage::from_rgba_unmultiplied(
+                            size,
+                            rgba.as_raw(),
+                        ));
+                    "*wags* copied! Paste it into Discord with Ctrl+V.".to_string()
+                }
+                None => "*whimper* couldn't make the picture.".to_string(),
+            };
+            app.ui_state.picture_said = Some((said, std::time::Instant::now()));
+        }
+        if small(ui, "Save picture")
+            .on_hover_text("Saves it in the pictures folder beside the settings")
+            .clicked()
+        {
+            let dir = crate::live::data_dir(&app.settings).join("pictures");
+            let mut name: String = b
+                .title
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-'))
+                .collect::<String>()
+                .trim()
+                .replace(' ', "-");
+            if name.is_empty() {
+                name = "fight".into();
+            }
+            let when = if at > 0 {
+                at
+            } else {
+                chrono::Utc::now().timestamp_millis()
+            };
+            let stamp = chrono::DateTime::from_timestamp_millis(when)
+                .map(|t| {
+                    t.with_timezone(&chrono::Local)
+                        .format("%Y-%m-%d_%H-%M-%S")
+                        .to_string()
+                })
+                .unwrap_or_default();
+            let file = dir.join(format!("{name}_{stamp}.png"));
+            let said = match picture(app, b, place, at, top10) {
+                Some(p)
+                    if std::fs::create_dir_all(&dir).is_ok()
+                        && std::fs::write(&file, &p).is_ok() =>
+                {
+                    format!(
+                        "*wags* saved as pictures/{}",
+                        file.file_name().unwrap_or_default().to_string_lossy()
+                    )
+                }
+                _ => "*whimper* couldn't save the picture.".to_string(),
+            };
+            app.ui_state.picture_said = Some((said, std::time::Instant::now()));
+        }
+    });
+    if let Some((line, t)) = &app.ui_state.picture_said {
+        if t.elapsed().as_secs() < 8 {
+            ui.label(
+                RichText::new(line)
+                    .font(draw::text(12.0))
+                    .color(pal.mint_ink),
+            );
+        }
     }
 }
 
@@ -863,12 +1038,19 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
         ui.add_space(6.0);
         picked_kind = widgets::chips(ui, &pal, &KINDS, st.history_kind);
         picked_when = widgets::chips(ui, &pal, &WHEN, st.history_when);
-        ui.horizontal(|ui| {
+        if let Some(i) = widgets::chips(ui, &pal, &SORT, st.history_sort) {
+            st.history_sort = i;
+        }
+        ui.horizontal_wrapped(|ui| {
             widgets::switch(ui, &pal, &mut st.history_with_me, "I was in it");
             ui.add_space(10.0);
             widgets::switch(ui, &pal, &mut st.history_died, "Someone died");
             ui.add_space(10.0);
             widgets::switch(ui, &pal, &mut st.history_kills, "Only kills");
+            ui.add_space(10.0);
+            widgets::switch(ui, &pal, &mut st.history_starred, "Starred");
+            ui.add_space(10.0);
+            widgets::switch(ui, &pal, &mut st.history_removed, "Removed");
         });
     });
     if let Some(k) = picked_kind {
@@ -890,9 +1072,20 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
     }
     .map(|t| t.timestamp_millis())
     .unwrap_or(i64::MIN);
-    let shown: Vec<&Fight> = all
+    let marks = st
+        .marks
+        .get_or_insert_with(|| wbp_core::fightlog::Marks::load(&dir.join("fight-marks.txt")))
+        .clone();
+    let mut shown: Vec<&Fight> = all
         .iter()
         .filter(|f| {
+            let mk = wbp_core::fightlog::Marks::key(f);
+            // removed fights only show under Removed
+            if marks.is_removed(&mk) != st.history_removed
+                || (st.history_starred && !marks.is_starred(&mk))
+            {
+                return false;
+            }
             let b = &f.board;
             let kind_ok = match st.history_kind {
                 1 => b.kind == Kind::Boss,
@@ -911,8 +1104,50 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
                     || b.rows.iter().any(|r| r.name.to_lowercase().contains(&q)))
         })
         .collect();
+    wbp_core::fightlog::sort_fights(&mut shown, st.history_sort);
     ui.add_space(14.0);
+    // "Remove this fight?" (nothing is deleted: Removed brings it back)
+    if let Some(mk) = st.confirm_remove.clone() {
+        let mut answer = None;
+        widgets::card(ui, &pal, w, false, |ui| {
+            ui.label(
+                RichText::new("Remove this fight from your history?")
+                    .font(draw::heavy(14.0))
+                    .color(pal.ink),
+            );
+            widgets::hint(ui, &pal, "You can put it back from the Removed box.");
+            ui.horizontal(|ui| {
+                if ui.button("Remove").clicked() {
+                    answer = Some(true);
+                }
+                if ui.button("Cancel").clicked() {
+                    answer = Some(false);
+                }
+            });
+        });
+        ui.add_space(10.0);
+        if let Some(yes) = answer {
+            st.confirm_remove = None;
+            if yes {
+                let m = st.marks.get_or_insert_with(Default::default);
+                m.remove(&mk, true);
+                let _ = m.save(&dir.join("fight-marks.txt"));
+            }
+        }
+    }
     if shown.is_empty() {
+        if st.history_removed {
+            widgets::hint(ui, &pal, "No removed fights. Remove one from under its board, and it waits here in case you want it back.");
+            return;
+        }
+        if st.history_starred {
+            widgets::hint(
+                ui,
+                &pal,
+                "No starred fights yet. Open a fight and press Star to keep it handy here.",
+            );
+            return;
+        }
         widgets::hint(
             ui,
             &pal,
@@ -926,7 +1161,30 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
     }
     let files = app.files.clone();
     let limit = st.history_shown.max(20);
+    // 2.34.61: under a heading per day; 2.34.77: sorted another way, no headings and each card says its date
+    let by_day = st.history_sort == 0;
+    let mut last_day = String::new();
+    let shown: Vec<Fight> = shown.into_iter().take(limit + 1).cloned().collect();
+    let more = shown.len() > limit;
     for f in shown.iter().take(limit) {
+        let st = &mut app.ui_state;
+        if by_day {
+            let day = chrono::DateTime::from_timestamp_millis(f.at)
+                .map(|t| {
+                    t.with_timezone(&chrono::Local)
+                        .format("%A %-d %B")
+                        .to_string()
+                })
+                .unwrap_or_default();
+            if day != last_day {
+                ui.add_space(4.0);
+                ui.label(RichText::new(&day).font(draw::bold(12.5)).color(pal.muted));
+                ui.add_space(4.0);
+                last_day = day;
+            }
+        }
+        let mk = wbp_core::fightlog::Marks::key(f);
+        let starred = st.marks.as_ref().is_some_and(|m| m.is_starred(&mk));
         let key = (f.at, f.board.title.clone());
         let open = st.history_open.contains(&key);
         let when = chrono::DateTime::from_timestamp_millis(f.at)
@@ -962,7 +1220,8 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
                         );
                         ui.label(
                             RichText::new(format!(
-                                "{} · {} · {} players · {}{}",
+                                "{}{} · {} · {} players · {}{}",
+                                if starred { "Starred · " } else { "" },
                                 if f.map.is_empty() { "?" } else { &f.map },
                                 when,
                                 f.board.rows.iter().filter(|r| r.name != UNKNOWN).count(),
@@ -982,12 +1241,16 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
                 if open {
                     ui.add_space(10.0);
                     board(ui, &pal, &mut app.pics, &files, &f.board);
+                    share_row(app, ui, &f.board, &f.map, f.at, Some(&mk));
                 }
             })
             .response;
+        let st = &mut app.ui_state;
+        // only the card's head opens and closes it (the buttons under an open board are its own)
+        let head = egui::Rect::from_min_size(resp.rect.min, Vec2::new(resp.rect.width(), 56.0));
         if ui
             .interact(
-                resp.rect,
+                head,
                 ui.scope_id().with(("fight", f.at, &f.board.title)),
                 Sense::click(),
             )
@@ -1001,8 +1264,8 @@ fn history(app: &mut PupApp, ui: &mut egui::Ui) {
         }
         ui.add_space(6.0);
     }
-    if shown.len() > limit && widgets::chips(ui, &pal, &["Show more"], 1).is_some() {
-        st.history_shown = limit + 20;
+    if more && widgets::chips(ui, &pal, &["Show more"], 1).is_some() {
+        app.ui_state.history_shown = limit + 20;
     }
 }
 
