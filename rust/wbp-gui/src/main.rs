@@ -37,6 +37,7 @@ mod pup_art;
 mod puzzle_page;
 mod quests_page;
 mod realm_events;
+mod recap_card;
 mod search;
 mod sidebar;
 mod sleek;

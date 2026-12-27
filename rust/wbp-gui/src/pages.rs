@@ -24,6 +24,9 @@ pub type QuestsRead = (
     wbp_app::quests::Ticks,
 );
 
+/// What the leaderboard's sending thread reports back: what got through, and when.
+pub type BoardResult = std::sync::Arc<std::sync::Mutex<Option<(String, i64)>>>;
+
 /// What the pages remember between frames.
 #[derive(Debug, Default)]
 pub struct UiState {
@@ -125,6 +128,10 @@ pub struct UiState {
     pub badges_sub: usize,
     /// Settings > This app: the backup asked to be restored (its name), waiting for "Yes"
     pub restore_asked: Option<String>,
+    /// the friends leaderboard: what was last sent and when, what the sending thread reports back, and the minutes
+    pub board_sent: Option<(String, i64)>,
+    pub board_result: Option<BoardResult>,
+    pub board_ticks: u64,
     /// Fights > Puzzle
     pub puzzle: crate::puzzle_page::Puzzle,
     /// Me > Quests: the quests as last read (files version, account, saved, ticks)
@@ -1370,6 +1377,8 @@ fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
     });
     ui.add_space(18.0);
     procs_card(app, ui);
+    ui.add_space(18.0);
+    crate::recap_card::show(app, ui);
     ui.add_space(18.0);
     crate::app_card::show(app, ui);
     ui.add_space(18.0);

@@ -1356,3 +1356,115 @@ pub fn medal_png(tier_rgb: u32, glyph: &str, prismatic: bool) -> Option<Vec<u8>>
     medal(&mut pm, 10.0, 6.0, 100.0, tier_rgb, glyph, prismatic);
     png(&pm)
 }
+
+/// One bag in a recap picture: its sprite (or its colour, drawn when there's no sprite), a title ("Pirate Cave ·
+/// 9:05 pm") and its items.
+pub struct RecapBag<'a> {
+    pub bag: Option<&'a Sprite>,
+    pub colour: u32,
+    pub title: String,
+    pub items: Vec<CardItem<'a>>,
+}
+
+/// A recap page (Java `LootImage.recapPage`): each bag with its title, then its items six to a row. None when no
+/// item has a picture (the recap then goes out as text).
+pub fn recap_png(bags: &[RecapBag], page: usize, pages: usize) -> Option<Vec<u8>> {
+    const PER: i32 = 6;
+    const HEAD: i32 = 46;
+    if bags.is_empty() {
+        return None;
+    }
+    let icons: Vec<Vec<Option<Sprite>>> = bags
+        .iter()
+        .map(|b| {
+            b.items
+                .iter()
+                .map(|c| c.sprite.and_then(|s| game_icon(s, (SLOT - 30) as u32)))
+                .collect()
+        })
+        .collect();
+    if icons.iter().flatten().all(Option::is_none) {
+        return None;
+    }
+    let w = PAD * 2 + PER * SLOT + (PER - 1) * GAP;
+    let mut h = PAD + 22;
+    for b in bags {
+        let rows = ((b.items.len() as i32 + PER - 1) / PER).max(1);
+        h += HEAD + rows * (SLOT + GAP) + 8;
+    }
+    h += PAD - 8;
+    let mut pm = card(w as u32, h as u32);
+    let id = Transform::identity();
+    if pages > 1 {
+        let s = format!("page {page} of {pages}");
+        text(
+            &mut pm,
+            &s,
+            (w - PAD - string_width(&s, 13.0)) as f32,
+            (PAD + 9) as f32,
+            13.0,
+            MUTED,
+        );
+    }
+    let mut y = PAD + 22;
+    for (n, b) in bags.iter().enumerate() {
+        let mut tx = PAD;
+        match b.bag.and_then(|s| game_icon(s, 36)) {
+            Some(icon) => {
+                draw_sprite(&mut pm, &icon, PAD, y + (HEAD - 8 - icon.h as i32) / 2);
+                tx += icon.w as i32 + 10;
+            }
+            None => {
+                fill(
+                    &mut pm,
+                    round_rect(PAD as f32, (y + 4) as f32, 30.0, 28.0, 10.0),
+                    b.colour,
+                    255,
+                    id,
+                    None,
+                );
+                tx += 42;
+            }
+        }
+        let mut t = b.title.clone();
+        while string_width(&t, 17.0) > w - tx - PAD && t.chars().count() > 4 {
+            t = t.chars().take(t.chars().count() - 2).collect();
+        }
+        if t != b.title {
+            t.push('…');
+        }
+        text(
+            &mut pm,
+            &t,
+            tx as f32,
+            (y + (HEAD - 8) / 2 + 6) as f32,
+            17.0,
+            0x5A4A55,
+        );
+        y += HEAD;
+        for (i, c) in b.items.iter().enumerate() {
+            let i = i as i32;
+            let x = PAD + (i % PER) * (SLOT + GAP);
+            slot(
+                &mut pm,
+                x,
+                y + 8 + (i / PER) * (SLOT + GAP),
+                c,
+                icons[n][i as usize].as_ref(),
+            );
+        }
+        let rows = ((b.items.len() as i32 + PER - 1) / PER).max(1);
+        y += rows * (SLOT + GAP) + 8;
+        if n + 1 < bags.len() {
+            fill(
+                &mut pm,
+                round_rect(PAD as f32, (y - 6) as f32, (w - PAD * 2) as f32, 2.0, 1.0),
+                CARD_EDGE,
+                255,
+                id,
+                None,
+            );
+        }
+    }
+    png(&pm)
+}

@@ -672,6 +672,7 @@ impl eframe::App for PupApp {
         if !self.replaying() && self.chores.is_none_or(|t| t.elapsed().as_secs() >= 60) {
             self.chores = Some(Instant::now());
             crate::app_card::weekly(self);
+            crate::recap_card::tick(self);
         }
         self.frames += 1;
         let ctx = ui.ctx().clone();
