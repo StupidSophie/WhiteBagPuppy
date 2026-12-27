@@ -383,3 +383,138 @@ fn realm_boards_time() {
     }
     eprintln!("{boards} boards: {:?} each time", start.elapsed() / n);
 }
+
+fn gear_tick(id: i32, weapon: i32) -> NewTick {
+    NewTick {
+        tick_id: 0,
+        tick_time: 0,
+        server_real_time_ms: 0,
+        server_last_rtt_ms: 0,
+        statuses: vec![ObjectStatus {
+            id,
+            pos: Pos { x: 5.0, y: 5.0 },
+            stats: vec![int(8, weapon)],
+        }],
+    }
+}
+
+/// Java V1: a board shows the gear each player did the most damage in, not what they had on at the end; and how
+/// many hits they landed (2.34.74).
+#[test]
+fn boards_show_the_gear_that_did_the_damage() {
+    let i = &Info;
+    let mut t = fight("Lost Halls");
+    // a fresh fight on a second boss: Bob hits a little with his staff, a lot with another, then swaps at the end
+    t.update(
+        &appear(vec![(
+            BOSS + 1,
+            BOSS_TYPE,
+            vec![int(0, 50_000), int(1, 50_000), int(21, 30)],
+        )]),
+        5000,
+        i,
+    );
+    let hit_2 = |dmg: u16| Damage {
+        target_id: BOSS + 1,
+        ..bob_hits(dmg)
+    };
+    t.damage(&hit_2(500), 6000, i);
+    t.new_tick(&gear_tick(BOB, STAFF + 1), 6100);
+    t.damage(&hit_2(4000), 6200, i);
+    t.damage(&hit_2(4000), 6300, i);
+    t.new_tick(&gear_tick(BOB, STAFF + 2), 6400);
+    let runs = t.runs();
+    let boards = runs[0].boards(i);
+    let bob = |b: usize| {
+        boards[b]
+            .rows
+            .iter()
+            .find(|r| r.name == "Bob")
+            .unwrap()
+            .clone()
+    };
+    // the first boss: all with the staff
+    assert_eq!(bob(0).gear.as_deref(), Some(&[STAFF, -1, -1, -1][..]));
+    assert_eq!(bob(0).hits, 2);
+    // the second: most of it with the other weapon, though he ended on a third
+    assert_eq!(bob(1).gear.as_deref(), Some(&[STAFF + 1, -1, -1, -1][..]));
+    assert_eq!(bob(1).hits, 3);
+    // the whole run: 3,500 with the staff, 8,000 with the other
+    let whole = boards.iter().find(|b| b.kind == Kind::WholeRun).unwrap();
+    let w = whole.rows.iter().find(|r| r.name == "Bob").unwrap();
+    assert_eq!(w.gear.as_deref(), Some(&[STAFF + 1, -1, -1, -1][..]));
+    assert_eq!(w.hits, -1, "only fight boards count hits");
+    // your hits: your three shots
+    assert_eq!(boards[0].rows.iter().find(|r| r.you).unwrap().hits, 3);
+}
+
+/// Java 2.34.76: damage enchants and Exaltation Mastery scale your shots like the game, truncated (not rounded).
+#[test]
+fn shot_scaling_like_the_game() {
+    use wbp_core::dps::{mastery_multiplier, scale_damage, scale_shot_damage};
+    assert_eq!(
+        scale_shot_damage(100, 1.05, 1.0),
+        104,
+        "100 x 1.05f is 104.99..."
+    );
+    assert_eq!(scale_damage(100, 1.05, 1.0), 105, "the tooltip rounds");
+    assert_eq!(mastery_multiplier(None), 1.0);
+    assert_eq!(
+        mastery_multiplier(Some(&[75; 8])),
+        1.1,
+        "capped at 4 levels"
+    );
+    assert_eq!(
+        mastery_multiplier(Some(&[75, 75, 75, 75, 75, 75, 75, 14])),
+        1.025
+    );
+    assert_eq!(mastery_multiplier(Some(&[30; 8])), 1.075);
+    assert_eq!(mastery_multiplier(Some(&[4; 8])), 1.0);
+    assert_eq!(
+        mastery_multiplier(Some(&[100; 7])),
+        1.0,
+        "incomplete: neutral"
+    );
+    // a fight with both: the roll on the scaled range, the dice kept in step
+    let i = &Info;
+    let mut t = DpsTracker::new();
+    t.map_info(&map("Lost Halls", 12345), 0, i);
+    t.create_success(&CreateSuccess {
+        object_id: ME,
+        char_id: 7,
+        text: String::new(),
+    });
+    t.set_mastery(1.025);
+    let mut b = wbp_core::dps::ShotBonus::default();
+    b.min.insert(-1, 1.05);
+    b.max.insert(-1, 1.05);
+    t.set_weapon_bonus(b);
+    t.update(
+        &appear(vec![
+            (
+                ME,
+                WIZARD,
+                vec![name("Sophie"), int(1, 600), int(20, 75), int(8, STAFF)],
+            ),
+            (
+                BOSS,
+                BOSS_TYPE,
+                vec![int(0, 50_000), int(1, 50_000), int(21, 30)],
+            ),
+        ]),
+        0,
+        i,
+    );
+    t.player_shoot(&shoot(0), i);
+    t.enemy_hit(&hit(0, false), 1000, i);
+    let mut rng = Rng::new(12345);
+    let (lo, hi) = (
+        scale_shot_damage(100, 1.05, 1.025),
+        scale_shot_damage(200, 1.05, 1.025),
+    );
+    assert_eq!((lo, hi), (107, 215));
+    let dmg = ((lo as i64 + rng.roll() % (hi - lo) as i64) as f32 * 2.0) as i32;
+    let want = damage_with_defense(dmg, false, 30, 0, 0) as i64;
+    let boards = t.current().unwrap().boards(i);
+    assert_eq!(boards[0].rows.iter().find(|r| r.you).unwrap().damage, want);
+}

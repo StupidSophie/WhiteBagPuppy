@@ -86,6 +86,9 @@ pub fn line(f: &Fight) -> String {
                 j.insert("td".into(), json!(r.taken_dmg));
                 j.insert("th".into(), json!(r.taken_hits));
             }
+            if r.hits > 0 {
+                j.insert("hc".into(), json!(r.hits));
+            }
             if r.guard_hits > 0 {
                 j.insert("gh".into(), json!(r.guard_hits));
                 j.insert("gdm".into(), json!(r.guard_dmg));
@@ -144,6 +147,8 @@ pub fn parse(l: &str) -> Option<Fight> {
             r.taken_dmg = v;
             r.taken_hits = h("th").and_then(i64_of).unwrap_or(0);
         }
+        // all their hits (Java 2.34.74), -1 for fights saved before
+        r.hits = h("hc").and_then(i64_of).unwrap_or(-1);
         if let Some(v) = h("gh").and_then(i64_of) {
             r.guard_hits = v;
             r.guard_dmg = h("gdm").and_then(i64_of).unwrap_or(0);

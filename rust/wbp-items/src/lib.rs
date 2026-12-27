@@ -4,6 +4,7 @@
 //! out, [`xml`] reads each object, and [`info`] gives an item its name and badge (UT, ST, T12, Potion...) by White
 //! Bag Puppy's rules. Unlike the Java, nothing is written to disk: reading the game's file takes well under a second.
 
+pub mod enchants;
 pub mod info;
 pub mod sprites;
 pub mod unity;
@@ -108,6 +109,8 @@ impl Items {
 pub struct GameFiles {
     pub items: Items,
     pub sprites: Sprites,
+    /// weapon damage and fire-rate mutators, by enchantment (Java 2.34.76, from enchantments.xml)
+    pub enchants: std::collections::HashMap<i32, enchants::Mutators>,
     /// text files read
     pub texts: usize,
 }
@@ -131,9 +134,17 @@ impl GameFiles {
             .map(|t| &t.data[..])
             .unwrap_or_default();
         let sprites = Sprites::new(assets, &data.sheets, flat);
+        let enchants = data
+            .texts
+            .iter()
+            .rev()
+            .find(|t| t.name == "enchantments")
+            .map(|t| enchants::parse(&String::from_utf8_lossy(&t.data)))
+            .unwrap_or_default();
         Ok(GameFiles {
             items,
             sprites,
+            enchants,
             texts: data.texts.len(),
         })
     }

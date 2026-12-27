@@ -103,6 +103,10 @@ struct Pup {
     finished: HashMap<i64, Arc<crate::FightRun>>,
     /// proc cooldowns (Protective Matrix, Amulet of Restoration)
     procs: wbp_core::procs::ProcWatch,
+    /// each class's exaltation progress (HP, MP, ATT, DEF, SPD, DEX, VIT, WIS), from the game
+    exalts: HashMap<i32, [i32; 8]>,
+    /// what your shots' damage was last worked out from: class, its exaltations, your weapon's item data
+    kit: Option<(i32, Option<[i32; 8]>, Option<String>)>,
     /// the proc rows last sent to the window, when, and the last-seen time sent with them
     procs_sent: (Vec<wbp_core::procs::Row>, i64, i64),
 }
@@ -126,6 +130,8 @@ impl Pup {
             me_changed: false,
             finished: HashMap::new(),
             procs: wbp_core::procs::ProcWatch::new(),
+            exalts: HashMap::new(),
+            kit: None,
             procs_sent: (Vec::new(), i64::MIN, 0),
         };
         let files = files.clone();
@@ -546,12 +552,68 @@ impl Engine {
 
     fn handle(&mut self, a: usize, p: &Packet, now: i64) {
         self.track(a, p, now);
+        self.track_shot_bonus(a, p);
         self.track_procs(a, p, now);
         self.handle_bags(a, p, now);
         self.snapshots(a, now, false);
     }
 
     /// Damage leaderboards, the players in view, chat and your character.
+    /// Your shots' damage scaling (Java 2.34.76): Exaltation Mastery from your class's exaltations, and your weapon's
+    /// damage enchants, worked out again whenever either changes (the Java's `meChanged`).
+    fn track_shot_bonus(&mut self, a: usize, p: &Packet) {
+        let pup = &mut self.pups[a];
+        match p {
+            Packet::ExaltationUpdate(x) => {
+                pup.exalts.insert(
+                    x.obj_type as i32,
+                    [
+                        x.health_progress,
+                        x.mana_progress,
+                        x.attack_progress,
+                        x.defense_progress,
+                        x.speed_progress,
+                        x.dexterity_progress,
+                        x.vitality_progress,
+                        x.wisdom_progress,
+                    ],
+                );
+            }
+            Packet::Update(_) | Packet::NewTick(_) | Packet::CreateSuccess(_) => {}
+            _ => return,
+        }
+        let Some(t) = pup.you.me.as_ref() else {
+            if pup.kit.take().is_some() {
+                pup.dps.set_mastery(1.0);
+                pup.dps.set_weapon_bonus(Default::default());
+            }
+            return;
+        };
+        let key = (
+            t.object_type,
+            pup.exalts.get(&t.object_type).copied(),
+            t.gear_data().and_then(|d| d.into_iter().next()),
+        );
+        if pup.kit.as_ref() == Some(&key) {
+            return;
+        }
+        pup.dps.set_mastery(wbp_core::dps::mastery_multiplier(
+            key.1.as_ref().map(|e| &e[..]),
+        ));
+        let mut bonus = wbp_core::dps::ShotBonus::default();
+        if let (Some(g), Some(data)) = (self.items.get(), key.2.as_deref()) {
+            if !data.trim().is_empty() {
+                for id in wbp_core::enchant::slots(Some(data)).unwrap_or_default() {
+                    if let Some(m) = (id >= 0).then(|| g.enchants.get(&id)).flatten() {
+                        bonus.add(&m.min, &m.max, m.rate);
+                    }
+                }
+            }
+        }
+        pup.dps.set_weapon_bonus(bonus);
+        pup.kit = Some(key);
+    }
+
     /// Proc cooldowns (Java 2.34.50): the sounds when something procs or is ready again, and the rows for the overlay
     /// when they change (and about once a second while you wear a proc item, so the window knows the game's still on).
     fn track_procs(&mut self, a: usize, p: &Packet, now: i64) {

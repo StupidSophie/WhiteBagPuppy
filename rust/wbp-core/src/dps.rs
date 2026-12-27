@@ -145,6 +145,8 @@ pub struct Row {
     /// Oryx 3's guarded hits and their damage
     pub guard_hits: i64,
     pub guard_dmg: i64,
+    /// every hit they landed (Java 2.34.74, for "N of their hits were guarded"); -1 when not known
+    pub hits: i64,
     /// damage taken during the fight and how many hits (-1: unknown)
     pub taken_dmg: i64,
     pub taken_hits: i64,
@@ -205,6 +207,27 @@ struct Fight {
     my_calc: i64,
     my_guard_calc: i64,
     my_calc_hits: i64,
+    /// every hit each player landed (Java 2.34.74)
+    hit_count: Vec<(String, i64)>,
+    /// each player's damage by what they had on when it landed (Java V1): name -> (kit key, damage)
+    kit_damage: Vec<(String, Vec<(String, i64)>)>,
+}
+
+impl Fight {
+    /// Damage this player did, filed under what they have on (`kit`).
+    fn credit_kit(&mut self, who: &str, kit: Option<String>, dmg: i64) {
+        let (Some(kit), true) = (kit, dmg > 0) else {
+            return;
+        };
+        let pos = match self.kit_damage.iter().position(|(n, _)| n == who) {
+            Some(p) => p,
+            None => {
+                self.kit_damage.push((who.to_string(), Vec::new()));
+                self.kit_damage.len() - 1
+            }
+        };
+        merge(&mut self.kit_damage[pos].1, &kit, dmg);
+    }
 }
 
 fn merge(v: &mut Vec<(String, i64)>, who: &str, d: i64) {
@@ -287,6 +310,9 @@ pub struct Run {
     skins: HashMap<String, i32>,
     dyes: HashMap<String, [i32; 2]>,
     gear_data: HashMap<String, Vec<String>>,
+    /// the gear (and item data) behind each kit key (Java V1)
+    kit_gear: HashMap<String, Vec<i32>>,
+    kit_data: HashMap<String, Vec<String>>,
     used: Vec<(String, String)>,
     opened_with: Vec<(String, String)>,
     last_used_ms: i64,
@@ -347,6 +373,48 @@ impl Run {
         b
     }
 
+    /// The key for what this player has on right now (none if not seen yet), remembering the gear behind it.
+    fn kit_now(&mut self, who: &str) -> Option<String> {
+        let g = self.gear.get(who)?.clone();
+        let d = self.gear_data.get(who).cloned();
+        let key = format!(
+            "{g:?}{}",
+            d.as_ref()
+                .map_or(String::new(), |d| format!("|{}", d.join(",")))
+        );
+        self.kit_gear.entry(key.clone()).or_insert(g);
+        if let Some(d) = d {
+            self.kit_data.entry(key.clone()).or_insert(d);
+        }
+        Some(key)
+    }
+
+    /// The kit this player did the most damage with in these fights (none if their gear was never seen), so a board
+    /// shows what did the work, not what they had on at the end (Java V1, `bestKit`).
+    fn best_kit<'a>(
+        &self,
+        who: &str,
+        fights: impl IntoIterator<Item = &'a Fight>,
+    ) -> Option<String> {
+        let mut sum: Vec<(String, i64)> = Vec::new();
+        for f in fights {
+            if let Some((_, k)) = f.kit_damage.iter().find(|(n, _)| n == who) {
+                for (kit, d) in k {
+                    merge(&mut sum, kit, *d);
+                }
+            }
+        }
+        let mut best: Option<String> = None;
+        let mut most = 0;
+        for (kit, d) in sum {
+            if d > most {
+                most = d;
+                best = Some(kit);
+            }
+        }
+        best
+    }
+
     fn taken_between(&self, from: i64, to: i64) -> (i64, i64) {
         let dmg = self
             .taken
@@ -402,14 +470,32 @@ impl Run {
             return None;
         }
         let guard = f.guarded_by_name();
-        let rows = self.rows(
+        let mut rows = self.rows(
             by,
             t,
             f.seconds(),
             &guard,
             (f.first_hit_ms, f.last_hit_ms),
             f.killed,
+            std::slice::from_ref(f),
         );
+        for r in rows.iter_mut() {
+            // your own hits come from your shots (the server doesn't send damage packets for them)
+            let count = |n: &str| {
+                f.hit_count
+                    .iter()
+                    .find(|(k, _)| k == n)
+                    .map_or(0, |(_, v)| *v)
+            };
+            let n = if r.you {
+                f.my_hits.max(count(YOU))
+            } else {
+                count(&r.name)
+            };
+            if n > 0 {
+                r.hits = n.max(r.guard_hits);
+            }
+        }
         let (td, th) = self.taken_between(f.first_hit_ms, f.last_hit_ms);
         Some(Board {
             kind,
@@ -471,6 +557,7 @@ impl Run {
                 &all_guard,
                 (i64::MIN, i64::MAX),
                 false,
+                &self.fights,
             );
             let (td, th) = self.taken_between(i64::MIN, i64::MAX);
             out.push(Board {
@@ -507,6 +594,7 @@ impl Run {
         out
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn rows(
         &self,
         by_name: &[(String, i64)],
@@ -515,6 +603,7 @@ impl Run {
         guard: &[(String, [i64; 2])],
         (from, to): (i64, i64),
         killed: bool,
+        fights: &[Fight],
     ) -> Vec<Row> {
         let mut rows = Vec::new();
         for (who, dmg) in by_name {
@@ -534,6 +623,7 @@ impl Run {
                 dps: *dmg as f64 / secs,
                 taken_dmg: -1,
                 taken_hits: -1,
+                hits: -1,
                 class_type: -1,
                 skin: -1,
                 ..Default::default()
@@ -557,8 +647,17 @@ impl Run {
                     r.tex1 = d[0];
                     r.tex2 = d[1];
                 }
-                r.gear = self.gear.get(who).cloned();
-                r.gear_data = self.gear_data.get(who).cloned();
+                // the gear they did the most damage in here (Java V1); what they had on last if that's not known
+                match self.best_kit(who, fights) {
+                    Some(kit) => {
+                        r.gear = self.kit_gear.get(&kit).cloned();
+                        r.gear_data = self.kit_data.get(&kit).cloned();
+                    }
+                    None => {
+                        r.gear = self.gear.get(who).cloned();
+                        r.gear_data = self.gear_data.get(who).cloned();
+                    }
+                }
                 if let Some(&(at, died)) = self.gone.get(who) {
                     let grace = if killed {
                         if died {
@@ -686,6 +785,95 @@ pub struct Saved {
 }
 
 /// The tracker.
+/// A weapon's enchantment damage and fire-rate multipliers (Java 2.34.76, `EnchantXml.Bonus`): by projectile, -1
+/// for every projectile.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShotBonus {
+    pub min: HashMap<i32, f32>,
+    pub max: HashMap<i32, f32>,
+    pub rate: f32,
+}
+
+impl Default for ShotBonus {
+    fn default() -> Self {
+        ShotBonus {
+            min: HashMap::new(),
+            max: HashMap::new(),
+            rate: 1.0,
+        }
+    }
+}
+
+impl ShotBonus {
+    pub fn min(&self, projectile: i32) -> f32 {
+        self.min.get(&-1).copied().unwrap_or(1.0)
+            * if projectile < 0 {
+                1.0
+            } else {
+                self.min.get(&projectile).copied().unwrap_or(1.0)
+            }
+    }
+
+    pub fn max(&self, projectile: i32) -> f32 {
+        self.max.get(&-1).copied().unwrap_or(1.0)
+            * if projectile < 0 {
+                1.0
+            } else {
+                self.max.get(&projectile).copied().unwrap_or(1.0)
+            }
+    }
+
+    /// Adds one enchantment's multipliers (the Java's `combine`).
+    pub fn add(&mut self, min: &HashMap<i32, f32>, max: &HashMap<i32, f32>, rate: f32) {
+        for (k, v) in min {
+            *self.min.entry(*k).or_insert(1.0) *= v;
+        }
+        for (k, v) in max {
+            *self.max.entry(*k).or_insert(1.0) *= v;
+        }
+        self.rate *= rate;
+    }
+}
+
+/// Exaltation Mastery's weapon damage multiplier from a class's eight exaltation progress values (Java 2.34.76,
+/// `DpsDamage.masteryMultiplier`): each stat's tier by the game's thresholds, the lowest of the eight, at most 4
+/// levels of 2.5%. Missing data is neutral.
+pub fn mastery_multiplier(progress: Option<&[i32]>) -> f32 {
+    let Some(p) = progress.filter(|p| p.len() >= 8) else {
+        return 1.0;
+    };
+    let mut level = 5;
+    for &raw in &p[..8] {
+        let raw = raw.max(0);
+        let l = if raw >= 75 {
+            5
+        } else if raw >= 50 {
+            4
+        } else if raw >= 30 {
+            3
+        } else if raw >= 15 {
+            2
+        } else if raw >= 5 {
+            1
+        } else {
+            0
+        };
+        level = level.min(l);
+    }
+    1.0 + level.min(4) as f32 * 0.025
+}
+
+/// A shot's damage scaled the way the game does it when it fires: one float multiply and a truncation, no rounding
+/// (100 x 1.05 is 104.99..., so 104) (the Java's `EnchantXml.scaleShotDamage`).
+pub fn scale_shot_damage(base: i32, enchant: f32, mastery: f32) -> i32 {
+    (base as f32 * enchant * mastery) as i32
+}
+
+/// The tooltip's and calculator's order: the enchanted range rounded, then mastery (`EnchantXml.scaleDamage`).
+pub fn scale_damage(base: i32, enchant: f32, mastery: f32) -> i32 {
+    ((base as f32 * enchant + 0.5).floor() as i32 as f32 * mastery) as i32
+}
+
 #[derive(Default)]
 pub struct DpsTracker {
     runs: Vec<Run>,
@@ -704,6 +892,10 @@ pub struct DpsTracker {
     my_attack: i32,
     my_cond: i32,
     my_exalt: i32,
+    /// Exaltation Mastery (none: x1)
+    my_mastery: Option<f32>,
+    /// your weapon's damage enchantments
+    my_weapon_bonus: ShotBonus,
     enemy_def: HashMap<i32, [i32; 3]>,
     shots: HashMap<i32, (i32, bool)>,
     shot_order: VecDeque<i32>,
@@ -1053,8 +1245,11 @@ impl DpsTracker {
         };
         let guarded = self.guarded(d.target_id);
         let c = self.current.as_mut().unwrap();
+        let kit = c.kit_now(&who);
         let f = &mut c.fights[k];
         merge(&mut f.from_packets, &who, amount);
+        merge(&mut f.hit_count, &who, 1);
+        f.credit_kit(&who, kit, amount);
         f.touch(now);
         if guarded {
             match f.guarded.iter_mut().find(|(x, _)| *x == who) {
@@ -1084,6 +1279,7 @@ impl DpsTracker {
             .copied()
             .unwrap_or_default();
         let c = self.current.as_mut().unwrap();
+        let kit = c.kit_now(YOU);
         let f = &mut c.fights[k];
         f.my_hits += 1;
         if guard {
@@ -1093,10 +1289,13 @@ impl DpsTracker {
             let dmg = damage_with_defense(dmg, ap, def[0], def[1], def[2]) as i64;
             f.my_calc += dmg;
             f.my_calc_hits += 1;
+            f.credit_kit(YOU, kit, dmg);
             if guard {
                 f.my_guard_calc += dmg;
             }
             self.changed = true;
+        } else {
+            f.credit_kit(YOU, kit, 1); // a shot that couldn't be worked out still says what you hit with
         }
         f.touch(now);
         if h.kill {
@@ -1131,6 +1330,16 @@ impl DpsTracker {
         }
     }
 
+    /// Your character's Exaltation Mastery multiplier (neutral when unknown).
+    pub fn set_mastery(&mut self, m: f32) {
+        self.my_mastery = (m.is_finite() && m >= 1.0).then_some(m);
+    }
+
+    /// Your weapon's enchantment multipliers (neutral when unknown).
+    pub fn set_weapon_bonus(&mut self, b: ShotBonus) {
+        self.my_weapon_bonus = b;
+    }
+
     /// One of your weapon's shots: its damage rolled as the game does.
     pub fn player_shoot(&mut self, p: &PlayerShoot, info: &dyn GameInfo) {
         let weapon = p.weapon_id as i32;
@@ -1142,11 +1351,19 @@ impl DpsTracker {
         if min < 0 || max < 0 {
             return;
         }
-        let mut dmg = if min != max {
-            (min as i64 + rng.roll() % (max - min) as i64) as i32
+        // Java 2.34.76: mastery and damage enchants scale the range before the seeded roll; whether the dice roll
+        // stays tied to the original range, so later shots stay in step
+        let mastery = self.my_mastery.unwrap_or(1.0);
+        let lo = scale_shot_damage(min, self.my_weapon_bonus.min(proj), mastery);
+        let hi = scale_shot_damage(max, self.my_weapon_bonus.max(proj), mastery);
+        let mut dmg = if min != max && hi > lo {
+            (lo as i64 + rng.roll() % (hi - lo) as i64) as i32
         } else {
-            min
+            lo
         };
+        if min != max && hi <= lo {
+            rng.roll();
+        }
         if is_main_weapon(info.slot_type(weapon)) {
             dmg = (dmg as f32 * self.attack_multiplier()) as i32;
         }

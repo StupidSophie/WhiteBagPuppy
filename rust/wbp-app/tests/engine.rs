@@ -330,6 +330,7 @@ fn the_upe_reports_its_settings() {
     let _ = files.set(wbp_items::GameFiles {
         items,
         sprites: wbp_items::sprites::Sprites::new(std::path::Path::new(""), &[], &[]),
+        enchants: Default::default(),
         texts: 0,
     });
     let seen = Arc::new(Mutex::new(Vec::new()));

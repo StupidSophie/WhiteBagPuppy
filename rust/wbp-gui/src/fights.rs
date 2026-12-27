@@ -27,6 +27,47 @@ pub fn short_num(n: i64) -> String {
     }
 }
 
+/// 41%, 4.2%, 0.19%: enough digits to not round small shares to 0 (the Java's `pct`).
+fn pct(v: f64) -> String {
+    if v >= 10.0 {
+        format!("{v:.0}%")
+    } else if v >= 1.0 {
+        format!("{v:.1}%")
+    } else {
+        format!("{v:.2}%")
+    }
+}
+
+/// The hover on a player's guarded damage (Java 2.34.74, `guardShare`): their guarded hits (and what share of all
+/// their hits that was), their guarded damage, and how much of the boss's HP that is.
+pub fn guard_share(max_hp: i32, r: &wbp_core::dps::Row) -> String {
+    let mut t = format!("{}\n", r.name);
+    if r.guard_hits <= 0 {
+        return t + "No guarded hits";
+    }
+    t += &format!(
+        "{} guarded {}",
+        thousands(r.guard_hits),
+        if r.guard_hits == 1 { "hit" } else { "hits" }
+    );
+    if r.hits > 0 {
+        t += &format!(
+            " out of {} hits ({})",
+            thousands(r.hits),
+            pct(100.0 * r.guard_hits as f64 / r.hits as f64)
+        );
+    }
+    t += &format!("\n{} guarded damage", thousands(r.guard_dmg));
+    if max_hp > 0 {
+        t += &format!(
+            " ({} of the boss's {} HP)",
+            pct(100.0 * r.guard_dmg as f64 / max_hp as f64),
+            short_num(max_hp as i64)
+        );
+    }
+    t
+}
+
 /// "12,345"
 pub fn thousands(n: i64) -> String {
     let s = n.abs().to_string();
@@ -693,6 +734,17 @@ fn table(ui: &egui::Ui, pal: &Palette, pics: &mut Pictures, files: &Files, b: &B
                 draw::text(13.0),
                 ink(pal.muted),
             );
+            // their guarded hits out of all their hits, and how much of the boss that was (Java 2.34.74)
+            let cell = Rect::from_min_max(
+                Pos2::new(x_guard - 84.0, cy - 12.0),
+                Pos2::new(x_guard, cy + 12.0),
+            );
+            ui.interact(
+                cell,
+                ui.scope_id().with(("guarded", i, &row.name)),
+                egui::Sense::hover(),
+            )
+            .on_hover_text(guard_share(b.max_hp, row));
         }
     }
 }
