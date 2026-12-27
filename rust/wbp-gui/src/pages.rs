@@ -98,6 +98,17 @@ pub struct UiState {
     pub finder_class: i32,
     pub finder_search: String,
     pub finder_pick: Option<String>,
+    /// Me > Badges: the logs and this account's counts (files version, when, account), what's been checked, the view
+    #[allow(clippy::type_complexity)]
+    pub badges: Option<(
+        u64,
+        std::time::Instant,
+        String,
+        std::sync::Arc<wbp_app::badges::Logs>,
+        std::sync::Arc<wbp_app::badges::Stats>,
+    )>,
+    pub badges_checked: Option<(u64, String)>,
+    pub badges_show: usize,
     /// Loot > Stats: every place in the tables
     pub stats_all_places: bool,
     pub stats_all_rates: bool,
@@ -255,7 +266,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             None,
             &[("Me", false)],
             Some((
-                &["This character", "All characters", "Wardrobe"],
+                &["This character", "All characters", "Badges", "Wardrobe"],
                 app.ui_state.me_tab,
             )),
         ),

@@ -121,6 +121,7 @@ impl PupApp {
         if let Some(t) = opts.subtab {
             ui_state.bags_tab = t;
             ui_state.collection_tab = t;
+            ui_state.badges_show = t;
         }
         let mut app = PupApp {
             inbox: Default::default(),
@@ -471,6 +472,11 @@ impl PupApp {
             .send_viewport_cmd(egui::ViewportCommand::Icon(Some(data)));
     }
 
+    /// Reading a recording (nothing is saved or posted).
+    pub fn replaying(&self) -> bool {
+        self.replay.is_some()
+    }
+
     /// When the window opened (this session).
     pub fn started(&self) -> std::time::Instant {
         self.started
@@ -643,6 +649,7 @@ impl eframe::App for PupApp {
             self.note(l);
         }
         self.diary_lines();
+        crate::badges_page::check(self); // new badges, when a file changed
         self.frames += 1;
         let ctx = ui.ctx().clone();
         // the /pup link lock: the whole window until Biscuit knows the link
@@ -744,6 +751,12 @@ impl eframe::App for PupApp {
                     self.pats.pet(&mut self.settings);
                     crate::sound::Sounds::of(&self.settings).boop(); // a soft boop, as the Java's petting
                     self.save_settings();
+                    // pets count towards the puppy badges (badge-events.txt, shared with the Java pup)
+                    let key = self.state.here().map(|w| w.key.clone()).unwrap_or_default();
+                    let events = live::data_dir(&self.settings).join("badge-events.txt");
+                    wbp_app::badges::note(&events, &key, "pet", chrono::Utc::now().timestamp());
+                    self.ui_state.badges = None;
+                    self.ui_state.badges_checked = None;
                 }
                 None => {}
             }

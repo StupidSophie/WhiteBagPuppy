@@ -263,6 +263,50 @@ pub fn name_of(path: &Path, account: &str) -> String {
         .unwrap_or_default()
 }
 
+/// titles-worn.txt: every title (by its hex id) each account has been seen wearing, first time each.
+pub fn read_worn(path: &Path) -> Vec<(String, i32)> {
+    let mut out: Vec<(String, i32)> = Vec::new();
+    for l in lines(path) {
+        let f: Vec<&str> = l.split('|').collect();
+        if f.len() >= 3 {
+            if let Ok(t) = i32::from_str_radix(&f[1].to_lowercase(), 16) {
+                if !out.iter().any(|(a, x)| a == f[0] && *x == t) {
+                    out.push((f[0].into(), t));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Remembers the titles an account is wearing ("a19d,fe3") in titles-worn.txt (Java `Titles.noteWorn`).
+pub fn note_worn(path: &Path, account: &str, codes: &str, now_s: i64) {
+    if account.is_empty() || codes.is_empty() {
+        return;
+    }
+    let known: Vec<String> = lines(path)
+        .iter()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('|').collect();
+            (f.len() >= 3).then(|| format!("{}|{}", f[0], f[1].to_lowercase()))
+        })
+        .collect();
+    for c in codes.split(',') {
+        let hex = c.trim().to_lowercase();
+        if hex.is_empty()
+            || hex.len() > 8
+            || !hex.chars().all(|c| c.is_ascii_hexdigit())
+            || hex.chars().all(|c| c == '0')
+        {
+            continue;
+        }
+        let k = format!("{account}|{hex}");
+        if !known.contains(&k) {
+            append(path, &format!("{k}|{now_s}"));
+        }
+    }
+}
+
 /// Notes an account's name (as the game sends it, with its title codes); true if names.txt changed.
 pub fn remember_name(path: &Path, account: &str, raw: &str) -> bool {
     if account.is_empty() || raw.trim().is_empty() {

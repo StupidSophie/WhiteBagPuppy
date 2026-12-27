@@ -61,6 +61,8 @@ pub enum ActivityKind {
 pub struct Whereabouts {
     /// the server (from the last dungeon it entered)
     pub server: String,
+    /// the account's id in the shared files ("" until the game says)
+    pub key: String,
     pub map: String,
     pub modifiers: Vec<String>,
     pub grade: Option<String>,
@@ -369,7 +371,11 @@ impl State {
                 char_id,
                 thing,
                 mastery,
+                key,
             } => {
+                if !key.is_empty() {
+                    self.whereabouts(account.index).key = key;
+                }
                 if let Some(f) = thing.int(57) {
                     // CURR_FAME_STAT: the first seen this session is where fame an hour counts from
                     self.fame_start

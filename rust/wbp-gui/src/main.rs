@@ -14,6 +14,7 @@ mod alerts;
 mod app;
 mod app_icon;
 mod backgrounds;
+mod badges_page;
 mod callout;
 mod chat_page;
 mod collection;

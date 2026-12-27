@@ -787,6 +787,13 @@ impl Engine {
         pup.named = raw.to_string();
         if let Some(dir) = &self.data_dir {
             wbp_core::history::remember_name(&dir.join("names.txt"), key, raw);
+            let codes = wbp_core::history::title_codes(raw);
+            wbp_core::history::note_worn(
+                &dir.join("titles-worn.txt"),
+                key,
+                &codes,
+                wall_ms() / 1000,
+            );
         }
     }
 
@@ -1408,6 +1415,7 @@ impl Engine {
                 );
                 out.push(Event::Me {
                     account,
+                    key: self.router.accounts[a].key.clone().unwrap_or_default(),
                     char_id: pup.you.char_id,
                     mastery,
                     thing: t,

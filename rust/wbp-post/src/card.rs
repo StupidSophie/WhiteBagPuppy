@@ -1198,3 +1198,161 @@ pub fn collection_png(
     }
     png(&pm)
 }
+
+/// A badge's medal (Java `BadgesPage.Card.medal`) at (x, y), `s` wide: a ribbon, a coin in the tier's colour with
+/// a lighter ring, and its glyph (a letter, ♥, ★, a paw or a bone). Prismatic coins are a rainbow.
+fn medal(pm: &mut Pixmap, x: f32, y: f32, s: f32, tier_rgb: u32, glyph: &str, prismatic: bool) {
+    let id = Transform::identity();
+    let c = tier_rgb;
+    // ribbon
+    let mut rib = PathBuilder::new();
+    let pts = [
+        (0.30, 0.55),
+        (0.18, 1.02),
+        (0.34, 0.92),
+        (0.44, 1.05),
+        (0.50, 0.62),
+        (0.56, 1.05),
+        (0.66, 0.92),
+        (0.82, 1.02),
+        (0.70, 0.55),
+    ];
+    rib.move_to(x + s * pts[0].0, y + s * pts[0].1);
+    for (px, py) in &pts[1..] {
+        rib.line_to(x + s * px, y + s * py);
+    }
+    rib.close();
+    fill(pm, rib.finish(), mix(c, PINK, 0.5), 255, id, None);
+    // coin
+    let r = s * 0.40;
+    let (cx, cy) = (x + s / 2.0, y + s * 0.42);
+    let mut shadow = PathBuilder::new();
+    ellipse(&mut shadow, cx - r, cy - r + 2.0, r * 2.0, r * 2.0);
+    fill(pm, shadow.finish(), mix(c, 0x000000, 0.22), 255, id, None);
+    let mut coin = PathBuilder::new();
+    ellipse(&mut coin, cx - r, cy - r, r * 2.0, r * 2.0);
+    if prismatic {
+        let stops: Vec<tiny_skia::GradientStop> = [
+            0xFF6FA8u32,
+            0xFFB347,
+            0xFFE066,
+            0x7BDCB5,
+            0x6EC6FF,
+            0xB388FF,
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, rgb)| {
+            tiny_skia::GradientStop::new(
+                i as f32 / 5.0,
+                Color::from_rgba8((rgb >> 16) as u8, (rgb >> 8) as u8, *rgb as u8, 255),
+            )
+        })
+        .collect();
+        if let (Some(path), Some(shader)) = (
+            coin.finish(),
+            tiny_skia::LinearGradient::new(
+                tiny_skia::Point::from_xy(cx - r, cy - r),
+                tiny_skia::Point::from_xy(cx + r, cy + r),
+                stops,
+                tiny_skia::SpreadMode::Pad,
+                id,
+            ),
+        ) {
+            let paint = Paint {
+                shader,
+                anti_alias: true,
+                ..Default::default()
+            };
+            pm.fill_path(&path, &paint, FillRule::Winding, id, None);
+        }
+    } else {
+        fill(pm, coin.finish(), c, 255, id, None);
+    }
+    // the ring
+    let mut ring = PathBuilder::new();
+    ellipse(
+        &mut ring,
+        cx - r + 4.0,
+        cy - r + 4.0,
+        r * 2.0 - 8.0,
+        r * 2.0 - 8.0,
+    );
+    if let Some(p) = ring.finish() {
+        let stroke = tiny_skia::Stroke {
+            width: 2.0,
+            ..Default::default()
+        };
+        pm.stroke_path(&p, &paint(mix(c, WHITE, 0.45), 255), &stroke, id, None);
+    }
+    let white = WHITE;
+    match glyph {
+        "paw" => paw(pm, cx, cy + s * 0.12, s * 0.30, white, id, None),
+        "bone" => {
+            let rr = s * 0.34;
+            let t = Transform::from_rotate_at(-45.0, cx, cy);
+            fill(
+                pm,
+                round_rect(
+                    cx - rr * 0.75,
+                    cy - rr * 0.17,
+                    rr * 1.5,
+                    rr * 0.34,
+                    rr * 0.2,
+                ),
+                white,
+                255,
+                t,
+                None,
+            );
+            let k = rr * 0.24;
+            let mut ends = PathBuilder::new();
+            for sx in [-1.0f32, 1.0] {
+                for sy in [-1.0f32, 1.0] {
+                    ellipse(
+                        &mut ends,
+                        cx + sx * rr * 0.78 - k,
+                        cy + sy * rr * 0.15 - k,
+                        k * 2.0,
+                        k * 2.0,
+                    );
+                }
+            }
+            fill(pm, ends.finish(), white, 255, t, None);
+        }
+        "♥" => heart(pm, cx - s * 0.2, cy - s * 0.18, s * 0.4, white),
+        "★" => {
+            let mut st = PathBuilder::new();
+            for k in 0..10 {
+                let a = -std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::PI / 5.0;
+                let rad = if k % 2 == 0 { s * 0.2 } else { s * 0.085 };
+                let (px, py) = (cx + rad * a.cos(), cy + rad * a.sin());
+                if k == 0 {
+                    st.move_to(px, py);
+                } else {
+                    st.line_to(px, py);
+                }
+            }
+            st.close();
+            fill(pm, st.finish(), white, 255, id, None);
+        }
+        g => {
+            let size = s * 0.36;
+            text(
+                pm,
+                g,
+                cx - string_width(g, size) as f32 / 2.0,
+                cy + size * 0.36,
+                size,
+                white,
+            );
+        }
+    }
+}
+
+/// The medal picture for a badge's Discord post (Java `BadgesPage.medalPng`): 120 by 128.
+pub fn medal_png(tier_rgb: u32, glyph: &str, prismatic: bool) -> Option<Vec<u8>> {
+    let mut pm = Pixmap::new(120, 128)?;
+    medal(&mut pm, 10.0, 6.0, 100.0, tier_rgb, glyph, prismatic);
+    png(&pm)
+}
