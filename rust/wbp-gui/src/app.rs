@@ -908,6 +908,10 @@ impl eframe::App for PupApp {
     /// What happens whether the window shows or not (it keeps going from the tray): the engine's news, the diary,
     /// badges, the minute's chores, and the tray's clicks.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        crate::single::ready(ctx);
+        if crate::single::asked() {
+            self.open_window(ctx); // the pup was opened again: this one comes to the front
+        }
         let msgs: Vec<Msg> = self
             .feed
             .as_ref()

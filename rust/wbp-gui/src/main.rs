@@ -45,6 +45,7 @@ mod recap_card;
 mod search;
 mod setup;
 mod sidebar;
+mod single;
 mod sleek;
 mod sound;
 mod squeak;
@@ -110,6 +111,10 @@ fn main() -> eframe::Result {
             .with_icon(icon),
         ..Default::default()
     };
+    // only one pup at a time: opening it again brings the running one to the front (not for a recording)
+    if opts.replay.is_none() && opts.screenshot.is_none() && !single::claim(opts.startup) {
+        return Ok(());
+    }
     eframe::run_native(
         &name,
         native,
