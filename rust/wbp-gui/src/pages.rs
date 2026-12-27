@@ -123,6 +123,8 @@ pub struct UiState {
     pub chars_sub: usize,
     pub fame_sub: usize,
     pub badges_sub: usize,
+    /// Settings > This app: the backup asked to be restored (its name), waiting for "Yes"
+    pub restore_asked: Option<String>,
     /// Fights > Puzzle
     pub puzzle: crate::puzzle_page::Puzzle,
     /// Me > Quests: the quests as last read (files version, account, saved, ticks)
@@ -1368,6 +1370,8 @@ fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
     });
     ui.add_space(18.0);
     procs_card(app, ui);
+    ui.add_space(18.0);
+    crate::app_card::show(app, ui);
     ui.add_space(18.0);
     let w = ui.available_width();
     let file = app.settings.path.display().to_string();

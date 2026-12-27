@@ -12,6 +12,7 @@
 
 mod alerts;
 mod app;
+mod app_card;
 mod app_icon;
 mod backgrounds;
 mod badges_page;
@@ -41,6 +42,7 @@ mod sidebar;
 mod sleek;
 mod sound;
 mod squeak;
+mod startup;
 mod state;
 mod theme;
 mod titles_page;

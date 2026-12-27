@@ -19,3 +19,4 @@ serde_json = { version = "1", features = ["preserve_order"] }
 png = "0.17"
 regex = "1"
 ureq = { version = "2", default-features = false, features = ["tls"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }

@@ -88,6 +88,8 @@ pub struct PupApp {
     pub toast: Option<crate::toast::Toast>,
     /// text to put on the clipboard on the next frame (a callout)
     copy_next: Option<String>,
+    /// when the minute's chores (the weekly backup) last ran
+    chores: Option<Instant>,
 }
 
 impl PupApp {
@@ -155,7 +157,9 @@ impl PupApp {
             events: Default::default(),
             toast: None,
             copy_next: None,
+            chores: None,
         };
+        crate::startup::refresh(); // if it's on, point it at where the pup is now
         app.events = wbp_core::realm_events::EventList::load(&crate::realm_events::file(&app));
         let dir = live::data_dir(&app.settings);
         app.picture.find(&cc.egui_ctx, &dir, false);
@@ -664,6 +668,11 @@ impl eframe::App for PupApp {
         }
         self.diary_lines();
         crate::badges_page::check(self); // new badges, when a file changed
+                                         // once a minute: the weekly backup (not while replaying a recording or taking a picture)
+        if !self.replaying() && self.chores.is_none_or(|t| t.elapsed().as_secs() >= 60) {
+            self.chores = Some(Instant::now());
+            crate::app_card::weekly(self);
+        }
         self.frames += 1;
         let ctx = ui.ctx().clone();
         // the /pup link lock: the whole window until Biscuit knows the link
