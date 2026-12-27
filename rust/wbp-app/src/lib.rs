@@ -22,6 +22,7 @@ pub mod servers;
 pub mod settings;
 pub mod titles;
 pub mod update;
+pub mod upe_rank;
 pub mod vault;
 pub mod weapon;
 

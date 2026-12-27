@@ -57,6 +57,7 @@ mod total_loot;
 mod tray;
 mod tray_ask;
 mod updater;
+mod upe_mini;
 mod vault_page;
 mod wardrobe;
 mod widgets;

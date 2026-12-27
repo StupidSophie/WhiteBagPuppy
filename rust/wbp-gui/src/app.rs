@@ -934,6 +934,7 @@ impl eframe::App for PupApp {
         }
         self.tray_logic(ctx);
         crate::updater::tick(self);
+        crate::upe_mini::tick(self);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -1088,6 +1089,7 @@ impl eframe::App for PupApp {
         }
         crate::proc_overlay::show(self, &ctx);
         crate::mini_overlay::show(self, &ctx);
+        crate::upe_mini::show(self, &ctx);
         crate::toast::show(self, &ctx);
         if let Some(t) = self.copy_next.take() {
             ctx.copy_text(t);

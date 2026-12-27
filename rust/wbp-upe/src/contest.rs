@@ -433,6 +433,56 @@ fn java_date(secs: i64) -> String {
     )
 }
 
+/// The last item that scored on this run, "Doom Bow +120" ("" if none), from the run file's lines by the same rules
+/// the contest reads them at start (its `last_loaded`), without writing anything: for the mini UPE box when another
+/// pup keeps the count. `tiered`: whether an item id is a reskin of tiered gear (those rows don't count any more).
+pub fn last_of(lines: &[String], tiered: &dyn Fn(i32) -> bool) -> String {
+    let mut last = String::new();
+    for l in lines {
+        if l.starts_with("==") {
+            last.clear();
+            continue;
+        }
+        let f: Vec<&str> = l.split('|').collect();
+        if f.len() < 7 {
+            continue;
+        }
+        let saved_forged = if f.len() >= 9 && !f[8].is_empty() {
+            f[8].starts_with("forged:")
+        } else {
+            item_key(f[2]).starts_with("forged:")
+        };
+        let why = if f.len() >= 10 { f[9] } else { "" };
+        if why == MERGE_FIX {
+            continue;
+        }
+        let fix = why == FIX || why.starts_with("fix: ");
+        if why == RESKIN_FIX || fix {
+            if strict_int(f[5]).is_none() {
+                break;
+            }
+            continue;
+        }
+        let row_id = parse_int(f[1]);
+        if row_id > 0 && tiered(row_id) {
+            continue; // doesn't count any more
+        }
+        if saved_forged {
+            if f.len() >= 12 && strict_int(f[10]).is_none() {
+                break;
+            }
+            continue;
+        }
+        let (Some(_), Some(pts)) = (strict_int(f[4]), strict_int(f[5])) else {
+            break;
+        };
+        if pts > 0 {
+            last = format!("{} +{pts}", f[2].replace(" (forged)", ""));
+        }
+    }
+    last
+}
+
 /// This run's best items from the run file's lines (name, points, why), most points first: the lines after the last
 /// "==" (a new run), each item once with its points added up.
 pub fn best_of(lines: &[String]) -> Vec<[String; 3]> {
@@ -717,6 +767,13 @@ impl Contest {
     }
 
     /// A reskin of tiered gear (a T11 sword with a new look): the original wouldn't count, so it doesn't either.
+    /// The run file's last scored item by this contest's rules (`last_of`).
+    pub fn last_in_file(&self, lines: &[String]) -> String {
+        last_of(lines, &|id| {
+            self.tiered_reskin(&It::of(&self.items, id, Enchant::None))
+        })
+    }
+
     pub fn tiered_reskin(&self, it: &It) -> bool {
         self.reskin_of(it).is_some_and(|x| x.tiered)
     }

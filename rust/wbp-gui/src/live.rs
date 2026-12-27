@@ -32,6 +32,8 @@ pub enum Cmd {
     UpePick,
     /// "Post my contest total"
     UpePostTotal,
+    /// Biscuit's count for the contest run (its total, and the character it scored)
+    UpeBiscuitTotal(i32, i32),
     /// The settings changed: new posting links and UPE contest settings (none: off).
     Settings(Box<(Option<PostConfig>, Option<UpeConfig>)>),
     /// New enchant alerts.
@@ -207,6 +209,7 @@ fn command(engine: &mut Engine, c: Cmd) {
             engine.upe_pick_now();
         }
         Cmd::UpePostTotal => engine.upe_post_total(),
+        Cmd::UpeBiscuitTotal(t, c) => engine.upe_biscuit_total(t, c),
         Cmd::Settings(c) => {
             let (posting, upe) = *c;
             engine.reconfigure(posting, upe);

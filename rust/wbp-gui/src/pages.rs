@@ -135,6 +135,10 @@ pub struct UiState {
     pub overlay_quests: crate::cache::Cached<Vec<(String, String)>>,
     pub overlay_dry: crate::cache::Cached<String>,
     pub overlay_shiny: crate::cache::Cached<String>,
+    /// the UPE guild rank from Biscuit, the mini UPE window, and the run's last scored item
+    pub upe_rank: crate::upe_mini::RankHandle,
+    pub upe_mini: crate::upe_mini::Mini,
+    pub upe_last: crate::cache::Cached<String>,
     /// the last chat ping's chime, and the words being typed on Chat ("chat.pings")
     pub last_ping: Option<std::time::Instant>,
     pub ping_words: Option<String>,
@@ -1174,6 +1178,8 @@ fn upe_controls(app: &mut PupApp, ui: &mut egui::Ui) {
             false,
         ),
         ("contest.ripShot", "Add a game picture to my RIP post", true),
+        ("upe.mini", "Mini UPE window (on top of the game)", false),
+        ("upe.mini.transparent", "Transparent mini UPE box", false),
     ] {
         let mut on = app.settings.flag(key, default);
         if widgets::switch(ui, &pal, &mut on, label) {
@@ -1181,6 +1187,7 @@ fn upe_controls(app: &mut PupApp, ui: &mut egui::Ui) {
             changed = true;
         }
     }
+    upe_mini_controls(app, ui, &mut changed);
     ui.add_space(6.0);
     ui.label(
         RichText::new("UPE posts go to")
@@ -1305,6 +1312,76 @@ fn pick(app: &mut PupApp) {
 }
 
 /// The run: who, its points and items, its best drops, and what it did this session.
+/// When the mini UPE box shows, for how long, and its text colour (Java `ContestPage`).
+fn upe_mini_controls(app: &mut PupApp, ui: &mut egui::Ui, changed: &mut bool) {
+    let pal = app.pal;
+    if !app.settings.flag("upe.mini", false) {
+        return;
+    }
+    const MODES: [(&str, &str); 3] = [
+        ("always", "Always visible"),
+        ("timed", "Timed (when points increase)"),
+        ("hover", "Auto-hide (show on hover)"),
+    ];
+    let now = app
+        .settings
+        .get_or("upe.mini.display", "always")
+        .to_string();
+    let i = MODES.iter().position(|(k, _)| *k == now).unwrap_or(0);
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new("Mini UPE display")
+                .font(draw::bold(13.0))
+                .color(pal.ink),
+        );
+        let labels: Vec<&str> = MODES.iter().map(|m| m.1).collect();
+        if let Some(n) = widgets::chips(ui, &pal, &labels, i) {
+            app.settings.set("upe.mini.display", MODES[n].0);
+            app.ui_state.upe_mini = Default::default(); // a first short showing in the new mode
+            *changed = true;
+        }
+    });
+    let timed = i == 1;
+    ui.horizontal(|ui| {
+        let secs = crate::upe_mini::seconds(app);
+        ui.add_enabled_ui(timed && secs > 1, |ui| {
+            if widgets::chips(ui, &pal, &["−"], 1).is_some() {
+                app.settings.set("upe.mini.seconds", (secs - 1).to_string());
+                *changed = true;
+            }
+        });
+        ui.label(
+            RichText::new(format!(
+                "{secs} {}",
+                if secs == 1 { "second" } else { "seconds" }
+            ))
+            .font(draw::bold(12.0))
+            .color(if timed { pal.ink } else { pal.muted }),
+        );
+        ui.add_enabled_ui(timed && secs < 60, |ui| {
+            if widgets::chips(ui, &pal, &["+"], 1).is_some() {
+                app.settings.set("upe.mini.seconds", (secs + 1).to_string());
+                *changed = true;
+            }
+        });
+        ui.add_space(16.0);
+        ui.label(
+            RichText::new("Font colour")
+                .font(draw::bold(13.0))
+                .color(pal.ink),
+        );
+        let c = crate::upe_mini::font_colour(app);
+        let mut rgb = [c.r(), c.g(), c.b()];
+        if ui.color_edit_button_srgb(&mut rgb).changed() {
+            app.settings.set(
+                "upe.mini.fontColor",
+                format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]),
+            );
+            *changed = true;
+        }
+    });
+}
+
 fn upe_run(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
     let s = &app.settings;
@@ -1313,7 +1390,6 @@ fn upe_run(app: &mut PupApp, ui: &mut egui::Ui) {
         .get("contest.charId")
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(-1);
-    let total = s.get_or("contest.total", "0").trim().to_string();
     let items = s.get_or("contest.items", "0").trim().to_string();
     let who = format!(
         "{} {}",
@@ -1337,7 +1413,32 @@ fn upe_run(app: &mut PupApp, ui: &mut egui::Ui) {
                 .collect()
         })
         .unwrap_or_default();
-    let best = wbp_upe::contest::best_of(&lines);
+    // Biscuit's scoring wins when it has this run (it's what the guild scoreboard counts, hand-added items too)
+    let run = crate::upe_mini::Run::of(&app.settings);
+    let from_biscuit = crate::upe_mini::biscuit(app, &run);
+    let rank = if run.playing() {
+        crate::upe_mini::latest(app, &run)
+    } else {
+        None
+    };
+    let season = app
+        .ui_state
+        .upe_rank
+        .lock()
+        .ok()
+        .and_then(|r| r.season.clone());
+    let has_link = crate::upe_mini::biscuit_link(&app.settings).is_some();
+    let best = match &from_biscuit {
+        Some(i) => i.items.clone().unwrap_or_default(),
+        None => wbp_upe::contest::best_of(&lines),
+    };
+    let shown = from_biscuit.as_ref().map_or(run.total, |i| i.total);
+    // when this contest character was picked (Unix seconds, 0 if unknown)
+    let picked_at: i64 = app
+        .settings
+        .get("contest.started")
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(0);
     let w = ui.available_width();
     let session: Vec<String> = app.state.upe.iter().take(50).cloned().collect();
     let pics = &mut app.pics;
@@ -1371,26 +1472,105 @@ fn upe_run(app: &mut PupApp, ui: &mut egui::Ui) {
                 &format!("\u{2713} Fresh character at the start: {fresh}"),
             );
         }
+        // no season, or a character picked before this one started: its posts don't count
+        if let (Some(s), true) = (&season, char_id >= 0) {
+            let name = if s.name.is_empty() {
+                "UPE season"
+            } else {
+                &s.name
+            };
+            if !s.open {
+                ui.add_space(4.0);
+                widgets::hint(ui, &pal, "No UPE season is running right now, so new posts don't count. Biscuit will say when the next one starts.");
+            } else if s.start > 0 && picked_at < s.start {
+                let when = chrono::DateTime::from_timestamp(s.start, 0)
+                    .map(|t| {
+                        t.with_timezone(&chrono::Local)
+                            .format("%-d %b %Y, %H:%M")
+                            .to_string()
+                    })
+                    .unwrap_or_default();
+                ui.add_space(4.0);
+                widgets::hint(ui, &pal, &format!("{name} started on {when}, but this character was picked before that, so its posts won't count. Load in on your new UPE character and press Use the character I'm on now."));
+            }
+        }
         ui.add_space(10.0);
-        let tile_w = (ui.available_width() - 12.0) / 2.0;
+        let tile_w = (ui.available_width() - 24.0) / 3.0;
+        let items_n: i32 = items.parse().unwrap_or(0);
+        let score_under = if !run.playing() {
+            "No contest character yet".to_string()
+        } else if let Some(b) = &from_biscuit {
+            format!(
+                "Biscuit's count · {} item{}{}",
+                best.len(),
+                if best.len() == 1 { "" } else { "s" },
+                if b.total != run.total {
+                    format!(" (your pup: {})", run.total)
+                } else {
+                    String::new()
+                }
+            )
+        } else {
+            format!(
+                "{} · {items_n} item{}",
+                run.name,
+                if items_n == 1 { "" } else { "s" }
+            )
+        };
+        let rank_big = rank
+            .as_ref()
+            .filter(|r| r.rank > 0)
+            .map_or("-".to_string(), |r| {
+                format!(
+                    "#{}{}",
+                    r.rank,
+                    if r.of > 0 {
+                        format!(" of {}", r.of)
+                    } else {
+                        String::new()
+                    }
+                )
+            });
+        let rank_under = if !run.playing() {
+            "Set a contest character".to_string()
+        } else if !has_link {
+            "Needs your Biscuit link (/pup link)".to_string()
+        } else {
+            rank.as_ref()
+                .map_or("Asking Biscuit...".to_string(), |r| r.line())
+        };
+        let (best_big, best_under) = match best.first() {
+            Some(b) => (format!("+{}", b[1]), b[0].clone()),
+            None => ("-".to_string(), "nothing scored yet".to_string()),
+        };
+        let shown_text = shown.to_string();
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             widgets::number_tile(
                 ui,
                 &pal,
                 pics,
-                Tone::Peach,
+                Tone::Lavender,
                 "upe",
-                (&total, "UPE points"),
+                (&shown_text, &score_under),
                 tile_w,
             );
             widgets::number_tile(
                 ui,
                 &pal,
                 pics,
-                Tone::Lavender,
+                Tone::Peach,
+                "heart",
+                (&rank_big, &rank_under),
+                tile_w,
+            );
+            widgets::number_tile(
+                ui,
+                &pal,
+                pics,
+                Tone::Mint,
                 "loot",
-                (&items, "items counted"),
+                (&best_big, &best_under),
                 tile_w,
             );
         });

@@ -508,6 +508,25 @@ impl Engine {
         !waiting
     }
 
+    /// Biscuit's count for this run (Java `askUpeRankLater`): it's the one the guild's leaderboard uses (hand-added
+    /// items, removals and fixes), so it's taken when the pup's own count has drifted, unless the pup changed its own
+    /// in the last 45 seconds (Biscuit may not have read the newest post yet).
+    pub fn upe_biscuit_total(&mut self, total: i32, char_id: i32) {
+        let Some(c) = self.contest() else { return };
+        if !c.on() || char_id < 0 || c.char_id() != char_id {
+            return;
+        }
+        let old = c.match_biscuit(total);
+        if old < 0 {
+            return;
+        }
+        self.upe_lines(&[format!(
+            "*tilts head* UPE: Biscuit counts {total} points for this run and I had {old}, so I'm using Biscuit's total now."
+        )]);
+        self.save_upe();
+        self.emit(Event::UpeTotal { points: total });
+    }
+
     /// "Post my contest total": the run's total, to the UPE link (with a picture of the game where it can).
     pub fn upe_post_total(&mut self) {
         let Some(url) = self.upe_url() else {

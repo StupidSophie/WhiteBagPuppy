@@ -135,7 +135,18 @@ impl Runner {
                 String::new()
             }
             "fixes" => {
+                // what the file says scored last, before the fixes write their rows: as a fresh contest reads it
+                let before: Vec<String> = std::fs::read_to_string(&self.file)
+                    .unwrap_or_default()
+                    .lines()
+                    .map(String::from)
+                    .collect();
+                let fresh = self.c().last.is_empty();
                 let (a, b) = (self.c().load_fix(), self.c().load_reskin_fix());
+                if fresh {
+                    let from_file = self.c().last_in_file(&before);
+                    assert_eq!(from_file, self.c().last, "last_of");
+                }
                 format!("{a} {b} {}", self.c().total())
             }
             "pick" => {
