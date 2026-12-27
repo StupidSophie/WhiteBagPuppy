@@ -43,6 +43,7 @@ mod theme;
 mod titles_page;
 mod toast;
 mod total_loot;
+mod vault_page;
 mod wardrobe;
 mod widgets;
 

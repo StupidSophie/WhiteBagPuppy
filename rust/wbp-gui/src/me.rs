@@ -11,9 +11,9 @@ use crate::fights::{enchant_colour, sprite, thousands};
 use crate::theme::Palette;
 use crate::widgets;
 
-type Files = std::sync::Arc<std::sync::OnceLock<wbp_items::GameFiles>>;
+pub(crate) type Files = std::sync::Arc<std::sync::OnceLock<wbp_items::GameFiles>>;
 
-fn object_name(files: &Files, t: i32, fallback: &str) -> String {
+pub(crate) fn object_name(files: &Files, t: i32, fallback: &str) -> String {
     files
         .get()
         .and_then(|g| g.items.object(t))
@@ -27,7 +27,7 @@ fn object_name(files: &Files, t: i32, fallback: &str) -> String {
         .unwrap_or_else(|| fallback.to_string())
 }
 
-fn item_name(files: &Files, id: i32) -> String {
+pub(crate) fn item_name(files: &Files, id: i32) -> String {
     match files.get() {
         Some(g) => g.items.info(id).name,
         None => format!("item {id}"),
@@ -44,7 +44,7 @@ fn class_max(files: &Files, t: i32) -> Option<[i32; 8]> {
 
 /// A character's header: its picture, name (and Seasonal), a line under it, and fame on the right.
 #[allow(clippy::too_many_arguments)]
-fn header(
+pub(crate) fn header(
     ui: &mut egui::Ui,
     pal: &Palette,
     pics: &mut Pictures,
@@ -170,7 +170,7 @@ fn stats(ui: &mut egui::Ui, pal: &Palette, stats: &[i32], max: Option<[i32; 8]>)
 }
 
 /// Item pictures in a grid, with their enchantments' colours (hover for the name).
-fn items(
+pub(crate) fn items(
     ui: &mut egui::Ui,
     pal: &Palette,
     pics: &mut Pictures,
@@ -228,9 +228,10 @@ fn label(ui: &mut egui::Ui, pal: &Palette, t: &str) {
 pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     match app.ui_state.me_tab {
         0 => this_character(app, ui),
-        2 => crate::badges_page::show(app, ui),
-        3 => crate::titles_page::show(app, ui),
-        4 => crate::wardrobe::show(app, ui),
+        2 => crate::vault_page::show(app, ui),
+        3 => crate::badges_page::show(app, ui),
+        4 => crate::titles_page::show(app, ui),
+        5 => crate::wardrobe::show(app, ui),
         _ => all_characters(app, ui),
     }
 }

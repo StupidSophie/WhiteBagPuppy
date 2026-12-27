@@ -88,6 +88,7 @@ fn pages() -> Vec<(Page, &'static str, Vec<&'static str>)> {
             vec![
                 "This character",
                 "All characters",
+                "Vault",
                 "Badges",
                 "Titles",
                 "Wardrobe",

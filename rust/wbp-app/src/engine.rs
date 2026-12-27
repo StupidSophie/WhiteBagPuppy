@@ -100,6 +100,10 @@ struct Pup {
     named: String,
     /// the trade window (trade-log.txt)
     trade: wbp_core::tradelog::Window,
+    /// the vault as last seen, and the account it was loaded for; the reward chest just used (item, wall ms)
+    vault: crate::vault::Store,
+    vault_key: Option<String>,
+    chest: (i32, i64),
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -180,6 +184,9 @@ impl Pup {
             history: wbp_core::history::Tracker::new(),
             named: String::new(),
             trade: wbp_core::tradelog::Window::new(),
+            vault: crate::vault::Store::default(),
+            vault_key: None,
+            chest: (0, 0),
         };
         let files = files.clone();
         p.players.is_player =
@@ -258,6 +265,8 @@ pub struct Engine {
     keep_logs: bool,
     /// the app is closing: the history in progress is saved
     closing: bool,
+    /// the pup's first account ("accounts.legacyOwner"), whose vault is vault.txt; none: not known yet
+    legacy_owner: Option<String>,
 }
 
 impl Engine {
@@ -287,6 +296,7 @@ impl Engine {
             data_dir: None,
             keep_logs: true,
             closing: false,
+            legacy_owner: None,
         }
     }
 
@@ -301,6 +311,12 @@ impl Engine {
     /// Writes the files the Java pup keeps (`fights-log.txt`, `dps-log.txt`, `character-items.txt`, `deaths.txt`)
     /// in this folder, so both pups share them.
     /// Whether this pup keeps the counting logs (loot-log, runs-log, dps-log, fame-log, play-log, exalt-log).
+    /// The pup's first account, from the settings ("" if none yet: the first account seen becomes it, reported as
+    /// [`Event::LegacyOwner`]).
+    pub fn legacy_owner(&mut self, key: &str) {
+        self.legacy_owner = Some(key.to_string());
+    }
+
     pub fn keep_logs(&mut self, on: bool) {
         self.keep_logs = on;
     }
@@ -661,7 +677,145 @@ impl Engine {
         self.track_events(a, p, now);
         self.track_place(a, p);
         self.track_history(a, p);
+        self.track_vault(a, p);
         self.snapshots(a, now, false);
+    }
+
+    /// Your vault (vault.txt, Java `VaultStore`), reward chests (quest-chests.txt, Java `ChestLog`), and what you own
+    /// (owned-items.txt, for the Collection and the badges).
+    fn track_vault(&mut self, a: usize, p: &Packet) {
+        let Some(key) = self.router.accounts[a].key.clone() else {
+            return;
+        };
+        let Some(dir) = self.data_dir.clone() else {
+            return;
+        };
+        let owned = dir.join("owned-items.txt");
+        let now = wall_ms();
+        // the account's saved vault, once it's known whose it is
+        if self.pups[a].vault_key.as_deref() != Some(key.as_str()) {
+            let owner = match self.legacy_owner.clone().filter(|o| !o.is_empty()) {
+                Some(o) => o,
+                None => {
+                    self.legacy_owner = Some(key.clone());
+                    self.emit(Event::LegacyOwner(key.clone()));
+                    key.clone()
+                }
+            };
+            let store = crate::vault::Store::load(&dir.join(crate::vault::file_name(&key, &owner)));
+            let pup = &mut self.pups[a];
+            pup.vault_key = Some(key.clone());
+            if store.regular.at > 0 {
+                let c = &store.regular;
+                let n = crate::collection::note_owned(&owned, &key, "vault", &c.vault, now / 1000)
+                    + crate::collection::note_owned(
+                        &owned,
+                        &key,
+                        "gift chest",
+                        &c.gifts,
+                        now / 1000,
+                    )
+                    + crate::collection::note_owned(
+                        &owned,
+                        &key,
+                        "seasonal spoils",
+                        &c.spoils,
+                        now / 1000,
+                    );
+                if n > 0 {
+                    self.emit(Event::Saved("owned"));
+                }
+            }
+            self.pups[a].vault = store;
+        }
+        let seasonal = self.pups[a]
+            .you
+            .me
+            .as_ref()
+            .is_some_and(|t| t.int(wbp_core::characters::stat::SEASONAL).unwrap_or(0) != 0);
+        match p {
+            Packet::VaultContent(v) => {
+                let Some((c, s)) = self.pups[a].vault.piece(v, seasonal, now) else {
+                    return;
+                };
+                let owner = self.legacy_owner.clone().unwrap_or_default();
+                self.pups[a]
+                    .vault
+                    .save(&dir.join(crate::vault::file_name(&key, &owner)));
+                let place = if s { "seasonal vault" } else { "vault" };
+                crate::collection::note_owned(&owned, &key, place, &c.vault, now / 1000);
+                crate::collection::note_owned(&owned, &key, "gift chest", &c.gifts, now / 1000);
+                crate::collection::note_owned(
+                    &owned,
+                    &key,
+                    "seasonal spoils",
+                    &c.spoils,
+                    now / 1000,
+                );
+                self.note(crate::vault::read_note(&c, s));
+                self.emit(Event::Saved("vault"));
+            }
+            Packet::ClaimChestReward(c) if c.accepted && c.slot_object_data.object_type > 0 => {
+                self.pups[a].chest = (c.slot_object_data.object_type, now);
+            }
+            Packet::ChestRewardResult(r) => {
+                let items: Vec<i32> = r.contents.iter().copied().filter(|i| *i > 0).collect();
+                let (chest, at) = std::mem::take(&mut self.pups[a].chest);
+                if items.is_empty() {
+                    return;
+                }
+                let chest = if now - at < 60_000 { chest } else { 0 };
+                if let Some(logs) = self.log_dir() {
+                    use std::io::Write;
+                    let line = format!(
+                        "{}|{}|{chest}|{}",
+                        now / 1000,
+                        key.replace('|', "/"),
+                        items
+                            .iter()
+                            .map(|i| i.to_string())
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    );
+                    if let Ok(mut f) = std::fs::OpenOptions::new()
+                        .create(true)
+                        .append(true)
+                        .open(logs.join("quest-chests.txt"))
+                    {
+                        let _ = writeln!(f, "{line}");
+                    }
+                    self.emit(Event::Saved("chests"));
+                }
+                let names = self
+                    .items
+                    .get()
+                    .map(|g| {
+                        let name = |i: i32| g.items.info(i).name;
+                        let chest = Some(name(chest))
+                            .filter(|n| chest > 0 && !n.is_empty() && !n.starts_with("Item #"))
+                            .unwrap_or_else(|| "Reward chest".into());
+                        (
+                            chest,
+                            items
+                                .iter()
+                                .map(|&i| name(i))
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                        )
+                    })
+                    .unwrap_or_else(|| ("Reward chest".into(), format!("{} items", items.len())));
+                self.note(format!(
+                    "*sniff sniff* opened a {}: {}!",
+                    names.0.to_lowercase(),
+                    names.1
+                ));
+                // they're yours now
+                if crate::collection::note_owned(&owned, &key, "vault", &items, now / 1000) > 0 {
+                    self.emit(Event::Saved("owned"));
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Fame per visit, play time, exaltations and your name, into the files both pups share (Java `MeTracker` and
@@ -1431,8 +1585,24 @@ impl Engine {
         {
             if char_id >= 0 && !t.name().is_empty() {
                 let c = wbp_core::characters::Char::of(&key, char_id, &t, wall_ms() / 1000);
+                let place = if c.seasonal {
+                    "seasonal character"
+                } else {
+                    "character"
+                };
+                let on: Vec<i32> = c.gear.iter().chain(&c.bags).copied().collect();
+                let fresh = crate::collection::note_owned(
+                    &dir.join("owned-items.txt"),
+                    &key,
+                    place,
+                    &on,
+                    c.at,
+                );
                 if wbp_core::characters::note_char(&dir.join("character-items.txt"), c) {
                     self.emit(Event::Saved("characters"));
+                }
+                if fresh > 0 {
+                    self.emit(Event::Saved("owned"));
                 }
             }
         }

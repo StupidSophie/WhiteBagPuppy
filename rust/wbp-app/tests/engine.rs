@@ -475,6 +475,29 @@ fn the_real_session_feeds_the_pages() {
     assert!(me > 0, "your character");
     assert!(players > 0 && named > 0, "players in view");
     assert!(!chars.is_empty(), "character-items.txt");
+    // the vault visit: the first account's vault is vault.txt, and what's in it (and on you) counts as owned
+    assert!(
+        seen.iter().any(|e| matches!(e, Event::LegacyOwner(_))),
+        "the first account"
+    );
+    let vault = wbp_app::vault::Store::load(&dir.join("vault.txt"));
+    assert_eq!(
+        (
+            vault.regular.vault.len(),
+            wbp_app::vault::count(&vault.regular.vault)
+        ),
+        (96, 52),
+        "vault.txt"
+    );
+    let owned = wbp_app::collection::read_owned(&dir.join("owned-items.txt"));
+    assert!(
+        owned.iter().any(|o| o.place == "vault"),
+        "owned-items.txt: the vault"
+    );
+    assert!(
+        owned.iter().any(|o| o.place == "character"),
+        "owned-items.txt: your character"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -111,6 +111,11 @@ pub struct UiState {
     pub badges_show: usize,
     /// Me > Titles: all, worn, not worn yet
     pub titles_show: usize,
+    /// Me > Vault: the seasonal side, the searches and the kind of item
+    pub vault_seasonal: bool,
+    pub vault_search: String,
+    pub vault_dungeon: String,
+    pub vault_kind: usize,
     /// Loot > Stats: every place in the tables
     pub stats_all_places: bool,
     pub stats_all_rates: bool,
@@ -271,6 +276,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
                 &[
                     "This character",
                     "All characters",
+                    "Vault",
                     "Badges",
                     "Titles",
                     "Wardrobe",

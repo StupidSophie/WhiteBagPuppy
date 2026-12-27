@@ -38,6 +38,8 @@ pub enum Cmd {
     Alerts(wbp_app::Alerts),
     /// Whether this pup keeps the counting logs (it does the posting).
     KeepLogs(bool),
+    /// The pup's first account ("accounts.legacyOwner"), whose vault is vault.txt.
+    LegacyOwner(String),
 }
 
 /// The enchant alerts from the shared settings ("enchant.alerts", "enchant.discord"), and the realm events.
@@ -179,6 +181,9 @@ pub fn start(
     let events = wbp_core::realm_events::EventList::load(&data_dir.join("events.properties"));
     let _ = cmd_tx.send(Cmd::Alerts(alerts(settings, &events))); // the first thing the engine reads
     let _ = cmd_tx.send(Cmd::KeepLogs(keeps_logs(settings)));
+    let _ = cmd_tx.send(Cmd::LegacyOwner(
+        settings.get_or("accounts.legacyOwner", "").to_string(),
+    ));
     std::thread::Builder::new()
         .name("engine".into())
         .spawn(move || {
@@ -208,6 +213,7 @@ fn command(engine: &mut Engine, c: Cmd) {
         }
         Cmd::Alerts(a) => engine.set_alerts(a),
         Cmd::KeepLogs(on) => engine.keep_logs(on),
+        Cmd::LegacyOwner(k) => engine.legacy_owner(&k),
     }
 }
 

@@ -252,6 +252,8 @@ pub enum Event {
         /// the account's id, as its lines in the shared files are saved under ("" until the game says)
         key: String,
     },
+    /// The first account the pup has seen: its vault is vault.txt ("accounts.legacyOwner" in the settings).
+    LegacyOwner(String),
     /// A file the Java pup keeps changed ("fights", "characters", "deaths"): pages showing it read it again.
     Saved(&'static str),
 }
@@ -342,6 +344,7 @@ impl Event {
             | Event::RealmEvents { .. }
             | Event::Dungeon { .. }
             | Event::LoadedIn { .. }
+            | Event::LegacyOwner(_)
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {

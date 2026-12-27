@@ -14,6 +14,7 @@ pub mod online;
 pub mod servers;
 pub mod settings;
 pub mod titles;
+pub mod vault;
 pub mod weapon;
 
 pub use engine::{Alerts, Engine, PostConfig, Sink, UpeConfig, SHINY_ONLY};
