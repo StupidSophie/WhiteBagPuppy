@@ -287,7 +287,7 @@ impl Runner {
 }
 
 /// A random run: settings, a pick, then bags, crafts, upgrades, reloads and checks.
-fn run_script(r: &mut Rng, s: &mut Vec<String>, n: usize) {
+fn run_script(r: &mut Rng, s: &mut Vec<String>, n: usize, pool: &[i32]) {
     let maps = [
         "Oryx's Sanctuary",
         "Moonlight Village",
@@ -334,7 +334,7 @@ fn run_script(r: &mut Rng, s: &mut Vec<String>, n: usize) {
                 let most = if r.chance(8) { 12 } else { 4 };
                 let k = r.below(most) + 1;
                 let list: Vec<(i32, Enchant)> = (0..k)
-                    .map(|_| (ITEMS[r.below(ITEMS.len())], enchant(r)))
+                    .map(|_| (pool[r.below(pool.len())], enchant(r)))
                     .collect();
                 scored.extend(list.iter().map(|(id, _)| *id));
                 let kind = [1292, 1296, 1291, 1708, 1294][r.below(5)];
@@ -358,7 +358,7 @@ fn run_script(r: &mut Rng, s: &mut Vec<String>, n: usize) {
             }
             10 | 11 => {
                 let (id, e, c, soul) = (
-                    ITEMS[r.below(ITEMS.len())],
+                    pool[r.below(pool.len())],
                     enchant(r).java_name(),
                     r.pick(&classes),
                     r.below(2),
@@ -370,7 +370,7 @@ fn run_script(r: &mut Rng, s: &mut Vec<String>, n: usize) {
                 let id = if !scored.is_empty() && r.chance(80) {
                     scored[r.below(scored.len())]
                 } else {
-                    ITEMS[r.below(ITEMS.len())]
+                    pool[r.below(pool.len())]
                 };
                 let (c, e) = (r.pick(&classes), Enchant::ALL[1 + r.below(4)].java_name());
                 s.push(format!("upgrade {id} {c} {e}"));
@@ -379,13 +379,13 @@ fn run_script(r: &mut Rng, s: &mut Vec<String>, n: usize) {
             15 => s.push(format!("summary {} {}", r.below(2), r.below(2))),
             16 => {
                 let list: Vec<(i32, Enchant)> = (0..1 + r.below(5))
-                    .map(|_| (ITEMS[r.below(ITEMS.len())], Enchant::None))
+                    .map(|_| (pool[r.below(pool.len())], Enchant::None))
                     .collect();
                 s.push(format!("zero {}", items_spec(&list)));
             }
             17 => {
                 let (id, e, c) = (
-                    ITEMS[r.below(ITEMS.len())],
+                    pool[r.below(pool.len())],
                     enchant(r).java_name(),
                     r.pick(&classes),
                 );
@@ -508,14 +508,20 @@ fn harness() -> Option<(PathBuf, PathBuf)> {
 
 /// One script through both, in fresh folders.
 fn compare(name: &str, script: &[String]) {
+    compare_in(name, script, &fixture());
+}
+
+fn compare_in(name: &str, script: &[String], xml: &Path) {
     let Some((jar, classes)) = harness() else {
         return;
     };
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("upe-run-{name}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("assets/xml")).unwrap();
-    for e in std::fs::read_dir(fixture()).unwrap().flatten() {
-        std::fs::copy(e.path(), dir.join("assets/xml").join(e.file_name())).unwrap();
+    for e in std::fs::read_dir(xml).unwrap().flatten() {
+        if e.path().extension().is_some_and(|x| x == "xml") {
+            std::fs::copy(e.path(), dir.join("assets/xml").join(e.file_name())).unwrap();
+        }
     }
     std::fs::write(dir.join("script.txt"), script.join("\n") + "\n").unwrap();
     let cp = format!(
@@ -542,7 +548,7 @@ fn compare(name: &str, script: &[String]) {
     let rdir = dir.join("rust");
     std::fs::create_dir_all(&rdir).unwrap();
     let mut run = Runner {
-        items: Arc::new(Items::from_xml_dir(&fixture()).unwrap()),
+        items: Arc::new(Items::from_xml_dir(xml).unwrap()),
         file: rdir.join("upe-contest.txt"),
         props: Props::new(),
         c: None,
@@ -592,9 +598,35 @@ fn contest_runs_match_java() {
     let mut r = Rng(0x00c0_7e57);
     let mut script = Vec::new();
     for n in 0..30 {
-        run_script(&mut r, &mut script, n);
+        run_script(&mut r, &mut script, n, &ITEMS);
     }
     compare("runs", &script);
+}
+
+/// The same runs on the real game's items (the XML at the top of the repo), when it's there: every 23rd item
+/// that the game files call an item, so UTs, STs, tiered gear, keys, shards, chests and the rest all come up.
+#[test]
+fn contest_runs_match_java_on_the_game_items() {
+    let xml = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !xml.join("equip.xml").is_file() {
+        eprintln!("upe java_parity game items: no equip.xml at the top of the repo, skipped");
+        return;
+    }
+    let items = Items::from_xml_dir(&xml).unwrap();
+    let mut ids: Vec<i32> = items.item_ids();
+    ids.sort();
+    let pool: Vec<i32> = ids.iter().copied().step_by(23).collect();
+    eprintln!(
+        "upe java_parity game items: {} items, {} in the pool",
+        ids.len(),
+        pool.len()
+    );
+    let mut r = Rng(0x0bad_5eed);
+    let mut script = Vec::new();
+    for n in 0..40 {
+        run_script(&mut r, &mut script, n, &pool);
+    }
+    compare_in("game", &script, &xml);
 }
 
 #[test]
