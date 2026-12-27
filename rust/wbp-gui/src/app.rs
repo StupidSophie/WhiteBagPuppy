@@ -238,6 +238,10 @@ impl PupApp {
             stop.clone(),
         );
         self.feed = Some(Feed { rx, cmds, stop });
+        // can't see the game after a while? work out why (Java's net check)
+        if self.replay.is_none() {
+            self.ui_state.net_check = Some(Instant::now());
+        }
     }
 
     /// What the tray's menu says now.
@@ -975,6 +979,23 @@ impl eframe::App for PupApp {
         crate::updater::tick(self);
         crate::upe_mini::tick(self);
         crate::presence::tick(self);
+        if let Some(at) = self
+            .ui_state
+            .net_check
+            .filter(|t| t.elapsed().as_secs() >= 45)
+        {
+            self.ui_state.net_check = None;
+            let seen = self.state.heard.is_some_and(|h| h >= at);
+            if self.is_watching() && !seen {
+                self.note("*tilts head* I've been watching for 45 seconds and haven't seen the game yet. Checking why...".into());
+                let say = self.say_handle();
+                std::thread::spawn(move || {
+                    for l in wbp_app::netcheck::run() {
+                        say(format!("*sniff* {l}"));
+                    }
+                });
+            }
+        }
         // the PC's memory for the health chip, every couple of seconds
         if self
             .ui_state

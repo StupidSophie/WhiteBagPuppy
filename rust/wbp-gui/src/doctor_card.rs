@@ -173,6 +173,20 @@ fn run(app: &mut PupApp) {
     std::thread::spawn(move || {
         let mut lines = vec![doctor::biscuit(link.as_deref(), hook.as_deref(), &get)];
         lines.extend(local);
+        // can't see the game: why, from Windows' lists of programs and connections
+        if let Some(l) = lines.iter_mut().find(|l| {
+            l.mark == Mark::Bad
+                && (l.title.starts_with("The pup hasn't seen")
+                    || l.title.starts_with("The pup can't see"))
+        }) {
+            if cfg!(windows) {
+                let why = wbp_app::netcheck::run().join(" ");
+                let mut c = why.chars();
+                if let Some(f) = c.next() {
+                    l.detail = f.to_uppercase().chain(c).collect();
+                }
+            }
+        }
         if let Ok(mut v) = o.lock() {
             *v = Some(lines);
         }
