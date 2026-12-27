@@ -220,6 +220,18 @@ pub fn forget_char(path: &Path, account: &str, char_id: i32) {
     }
 }
 
+/// Takes all of an account's characters off the list; how many (Java `CharacterBags.forgetAccount`).
+pub fn forget_account(path: &Path, account: &str) -> usize {
+    let mut all = read_chars(path);
+    let n = all.len();
+    all.retain(|x| x.account != account);
+    let gone = n - all.len();
+    if gone > 0 {
+        write_chars(path, &all);
+    }
+    gone
+}
+
 fn write_chars(path: &Path, all: &[Char]) {
     let text: String = all.iter().map(|c| c.line() + "\n").collect();
     let _ = std::fs::write(path, text);

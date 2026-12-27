@@ -2,6 +2,7 @@
 //! what happened comes out as [`Event`]s, instead of being printed.
 
 pub mod ability;
+pub mod accounts;
 pub mod backup;
 pub mod badges;
 pub mod callout;

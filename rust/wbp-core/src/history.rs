@@ -323,6 +323,24 @@ pub fn remember_name(path: &Path, account: &str, raw: &str) -> bool {
         }
         None => all.push((account.into(), name, codes)),
     }
+    write_names(path, &all);
+    true
+}
+
+/// Takes an account's name off names.txt (Settings > Accounts > Forget; Java `History.forgetName`). It comes back if
+/// that account logs in again.
+pub fn forget_name(path: &Path, account: &str) -> bool {
+    let mut all = read_names(path);
+    let n = all.len();
+    all.retain(|(a, _, _)| a != account);
+    if all.len() == n {
+        return false;
+    }
+    write_names(path, &all);
+    true
+}
+
+fn write_names(path: &Path, all: &[(String, String, String)]) {
     let text: String = all
         .iter()
         .map(|(a, n, t)| {
@@ -338,7 +356,6 @@ pub fn remember_name(path: &Path, account: &str, raw: &str) -> bool {
         })
         .collect();
     let _ = std::fs::write(path, text);
-    true
 }
 
 // ------------------------------------------------------------------------------------------------ one account

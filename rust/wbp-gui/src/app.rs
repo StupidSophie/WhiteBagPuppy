@@ -902,6 +902,7 @@ impl eframe::App for PupApp {
             self.tuck_in_tray(&ui.ctx().clone());
         }
         crate::tray_ask::show(self, ui.ctx());
+        crate::accounts_card::modal(self, ui.ctx());
         self.frames += 1;
         let ctx = ui.ctx().clone();
         // the /pup link lock: the whole window until Biscuit knows the link

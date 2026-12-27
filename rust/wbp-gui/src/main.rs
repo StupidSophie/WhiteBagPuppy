@@ -10,6 +10,7 @@
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod accounts_card;
 mod alerts;
 mod app;
 mod app_card;
@@ -92,10 +93,18 @@ fn main() -> eframe::Result {
     // the name it goes by (Java 2.34.51): the title bar, its pages and its posts
     wbp_core::app_name::set(wbp_core::app_name::from_setting(settings.get("app.name")));
     let name = wbp_core::app_name::get();
+    // WBP_SIZE=1100x2400: a bigger window, for screenshots of long pages
+    let size = std::env::var("WBP_SIZE")
+        .ok()
+        .and_then(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some([w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?])
+        })
+        .unwrap_or([1100.0, 760.0]);
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(name.clone())
-            .with_inner_size([1100.0, 760.0])
+            .with_inner_size(size)
             .with_min_inner_size([640.0, 280.0])
             .with_icon(icon),
         ..Default::default()

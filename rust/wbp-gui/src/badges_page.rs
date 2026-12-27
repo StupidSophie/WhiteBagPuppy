@@ -270,6 +270,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             widgets::hint(ui, &pal, &format!("{n} of {}", all.len()));
         });
         ui.add_space(8.0);
+        crate::accounts_card::badges_prompt(app, ui, &key, n);
         bar(
             ui,
             &pal,
