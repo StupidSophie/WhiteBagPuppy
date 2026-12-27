@@ -22,6 +22,7 @@ pub mod pcstats;
 mod pcstats_tables;
 pub mod players;
 pub mod procs;
+pub mod puzzle;
 pub mod realm_events;
 pub mod roster;
 pub mod router;

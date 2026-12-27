@@ -756,6 +756,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         0 => dps(app, ui),
         1 => history(app, ui),
         3 => crate::dps_calc::show(app, ui),
+        4 => crate::puzzle_page::show(app, ui),
         _ => kills(app, ui),
     }
 }

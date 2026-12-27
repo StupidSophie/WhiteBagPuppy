@@ -252,6 +252,13 @@ pub enum Event {
         /// the account's id, as its lines in the shared files are saved under ("" until the game says)
         key: String,
     },
+    /// The Shatters' puzzle board as read in game (bit i set: tower i is green), and the towers' object types
+    /// (green, red) for their pictures.
+    Puzzle {
+        account: Account,
+        green: u16,
+        types: (Option<i32>, Option<i32>),
+    },
     /// The first account the pup has seen: its vault is vault.txt ("accounts.legacyOwner" in the settings).
     LegacyOwner(String),
     /// A file the Java pup keeps changed ("fights", "characters", "deaths"): pages showing it read it again.
@@ -295,7 +302,8 @@ impl Event {
             | Event::RealmEvents { account, .. }
             | Event::Dungeon { account, .. }
             | Event::LoadedIn { account, .. }
-            | Event::Procs { account, .. } => Some(account.index),
+            | Event::Procs { account, .. }
+            | Event::Puzzle { account, .. } => Some(account.index),
             _ => None,
         }
     }
@@ -345,6 +353,7 @@ impl Event {
             | Event::Dungeon { .. }
             | Event::LoadedIn { .. }
             | Event::LegacyOwner(_)
+            | Event::Puzzle { .. }
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {

@@ -221,6 +221,9 @@ impl PupApp {
             s += "\n\nMake a new character, load in on it, then press this again.";
             self.ui_state.upe_said = Some((s, std::time::Instant::now()));
         }
+        if let Msg::Event(wbp_app::Event::Puzzle { green, types, .. }) = &m {
+            crate::puzzle_page::seen(self, *green, *types);
+        }
         if let Msg::Event(wbp_app::Event::LegacyOwner(key)) = &m {
             // the first account: its vault is vault.txt (unless the Java pup already picked one)
             if self.settings.get_or("accounts.legacyOwner", "").is_empty() {

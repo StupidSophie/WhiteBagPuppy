@@ -123,6 +123,8 @@ pub struct UiState {
     pub chars_sub: usize,
     pub fame_sub: usize,
     pub badges_sub: usize,
+    /// Fights > Puzzle
+    pub puzzle: crate::puzzle_page::Puzzle,
     /// Me > Quests: the quests as last read (files version, account, saved, ticks)
     pub quests: Option<QuestsRead>,
     /// Me > Fame > Fame Bonuses: fame-dungeons.txt as last read (files version, when)
@@ -279,7 +281,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             None,
             &[("Fights", false)],
             Some((
-                &["DPS", "History", "Boss Kills", "DPS Calc"],
+                &["DPS", "History", "Boss Kills", "DPS Calc", "Puzzle"],
                 app.ui_state.fights_tab,
             )),
         ),

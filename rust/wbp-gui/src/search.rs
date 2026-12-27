@@ -80,7 +80,7 @@ fn pages() -> Vec<(Page, &'static str, Vec<&'static str>)> {
         (
             Page::Fights,
             "Fights",
-            vec!["DPS", "History", "Boss Kills", "DPS Calc"],
+            vec!["DPS", "History", "Boss Kills", "DPS Calc", "Puzzle"],
         ),
         (Page::Me, "Me", crate::me::TABS.to_vec()),
         (Page::Chat, "Chat", vec!["Chat", "Trades", "Players"]),

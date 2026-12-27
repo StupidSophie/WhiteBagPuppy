@@ -4705,7 +4705,7 @@ pub fn read_unlocks(path: &Path) -> Vec<Unlock> {
         .collect()
 }
 
-fn read_events(path: &Path) -> Vec<(String, String)> {
+pub fn read_events(path: &Path) -> Vec<(String, String)> {
     std::fs::read_to_string(path)
         .unwrap_or_default()
         .lines()

@@ -110,6 +110,8 @@ struct Pup {
     ticked: Option<(String, i64)>,
     /// the character label last put in fame-dungeons.txt (character, label)
     fame_label: (i32, String),
+    /// the Shatters' Puzzle Room, read from the towers in view
+    puzzle: wbp_core::puzzle::Reader,
     me: MyUpgrades,
     name: String,
     /// your character's stats, and the other players in view (for death posts)
@@ -196,6 +198,7 @@ impl Pup {
             mark_map: None,
             ticked: None,
             fame_label: (-1, String::new()),
+            puzzle: wbp_core::puzzle::Reader::new(),
         };
         let files = files.clone();
         p.players.is_player =
@@ -687,7 +690,63 @@ impl Engine {
         self.track_place(a, p);
         self.track_history(a, p);
         self.track_vault(a, p);
+        self.track_puzzle(a, p, now);
         self.snapshots(a, now, false);
+    }
+
+    /// The Shatters' Puzzle Room: the board, once it settles after a shot (Java `ShattersPuzzle`).
+    fn track_puzzle(&mut self, a: usize, p: &Packet, now: i64) {
+        let files = self.items.clone();
+        let name = |t: i32| -> String {
+            let Some(o) = files.get().and_then(|g| g.items.object(t)) else {
+                return String::new();
+            };
+            let shown = if o.display.is_empty() || o.display.starts_with('{') {
+                o.id_name.clone()
+            } else {
+                o.display.clone()
+            };
+            if !o.id_name.is_empty() && shown != o.id_name {
+                format!("{shown} / {}", o.id_name)
+            } else {
+                shown
+            }
+        };
+        let pup = &mut self.pups[a];
+        match p {
+            Packet::MapInfo(_) => {
+                let map = pup.bags.map_name().to_string();
+                pup.puzzle.map(&map);
+            }
+            Packet::Update(u) if pup.puzzle.active() => {
+                let new: Vec<(i32, i32, String, f32, f32)> = u
+                    .new_objects
+                    .iter()
+                    .map(|o| {
+                        (
+                            o.status.id,
+                            o.kind as i32,
+                            name(o.kind as i32),
+                            o.status.pos.x,
+                            o.status.pos.y,
+                        )
+                    })
+                    .collect();
+                pup.puzzle.update(&new, &u.drops, now);
+            }
+            Packet::NewTick(_) => {
+                if let Some(green) = pup.puzzle.tick(now) {
+                    let types = pup.puzzle.types;
+                    let account = self.account(a);
+                    self.emit(Event::Puzzle {
+                        account,
+                        green,
+                        types,
+                    });
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Your vault (vault.txt, Java `VaultStore`), reward chests (quest-chests.txt, Java `ChestLog`), and what you own
