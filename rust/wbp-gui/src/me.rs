@@ -228,6 +228,7 @@ fn label(ui: &mut egui::Ui, pal: &Palette, t: &str) {
 pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
     match app.ui_state.me_tab {
         0 => this_character(app, ui),
+        2 => crate::wardrobe::show(app, ui),
         _ => all_characters(app, ui),
     }
 }

@@ -464,6 +464,15 @@ impl PupApp {
         }
         self.pal = pal;
         style(ctx, &self.pal);
+        self.dress();
+    }
+
+    /// What the pup wears, from the settings (the Wardrobe saves it there, as the Java pup does).
+    pub fn dress(&mut self) {
+        let s = &self.settings;
+        let mut w = crate::pup_art::Wear::of(|k| s.get(k).map(str::to_string));
+        w.dark = self.pal.dark;
+        self.pics.wear = w;
     }
 
     /// The background on show ("background.preset"; your picture only if there is one).

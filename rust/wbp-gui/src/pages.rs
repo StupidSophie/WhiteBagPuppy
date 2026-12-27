@@ -211,7 +211,10 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             &pal,
             None,
             &[("Me", false)],
-            Some((&["This character", "All characters"], app.ui_state.me_tab)),
+            Some((
+                &["This character", "All characters", "Wardrobe"],
+                app.ui_state.me_tab,
+            )),
         ),
         Page::Chat => widgets::header(
             ui,

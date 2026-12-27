@@ -37,6 +37,7 @@ mod state;
 mod theme;
 mod toast;
 mod total_loot;
+mod wardrobe;
 mod widgets;
 
 use std::path::PathBuf;

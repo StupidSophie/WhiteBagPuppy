@@ -276,9 +276,14 @@ pub struct Pictures {
             crate::pup_art::Ears,
             crate::pup_art::Tail,
             u32,
+            crate::pup_art::Wear,
         ),
         TextureHandle,
     >,
+    /// what the pup wears (the Wardrobe), set by the window
+    pub wear: crate::pup_art::Wear,
+    /// pixel art drawn once by name (the Wardrobe's choices)
+    art: HashMap<String, TextureHandle>,
     bags: HashMap<(u32, u32), TextureHandle>,
     sprites: HashMap<i32, TextureHandle>,
     app_icons: HashMap<(crate::app_icon::Icon, u32, bool), TextureHandle>,
@@ -385,6 +390,37 @@ impl Pictures {
         ui.painter().image(tex.id(), rect, uv, Color32::WHITE);
     }
 
+    /// ARGB pixel art (`w` by `h`) made once under `key`, drawn with crisp pixels at `scale` from `at`.
+    pub fn art(
+        &mut self,
+        ui: &egui::Ui,
+        key: &str,
+        size: [usize; 2],
+        make: impl FnOnce() -> Vec<u32>,
+        at: Pos2,
+        scale: f32,
+    ) {
+        if !self.art.contains_key(key) {
+            let rgba: Vec<u8> = make()
+                .iter()
+                .flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8, (c >> 24) as u8])
+                .collect();
+            let t = ui.ctx().load_texture(
+                key,
+                egui::ColorImage::from_rgba_unmultiplied(size, &rgba),
+                TextureOptions::NEAREST,
+            );
+            self.art.insert(key.to_string(), t);
+        }
+        let r = Rect::from_min_size(at, Vec2::new(size[0] as f32, size[1] as f32) * scale);
+        ui.painter().image(
+            self.art[key].id(),
+            r,
+            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
+
     /// The pixel pup, scaled up with crisp pixels into `rect` (whole pixels when there's room).
     pub fn pup(
         &mut self,
@@ -400,14 +436,9 @@ impl Pictures {
         use crate::pup_art::{H, W};
         let tex = self
             .pups
-            .entry((mood.0, mood.1, mood.2, month))
+            .entry((mood.0, mood.1, mood.2, month, self.wear.clone()))
             .or_insert_with(|| {
-                let px = crate::pup_art::frame(
-                    mood.0,
-                    mood.1,
-                    mood.2,
-                    crate::pup_art::seasonal_hat(month),
-                );
+                let px = crate::pup_art::frame_worn(mood.0, mood.1, mood.2, month, &self.wear);
                 let rgba: Vec<u8> = px
                     .iter()
                     .flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8, (c >> 24) as u8])
