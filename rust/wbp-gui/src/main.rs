@@ -19,6 +19,7 @@ mod badges_page;
 mod callout;
 mod chat_page;
 mod collection;
+mod doctor_card;
 mod dps_calc;
 mod draw;
 mod fame_page;

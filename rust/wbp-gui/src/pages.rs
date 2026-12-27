@@ -132,6 +132,8 @@ pub struct UiState {
     pub board_sent: Option<(String, i64)>,
     pub board_result: Option<BoardResult>,
     pub board_ticks: u64,
+    /// Settings > Something not working?: the check running, and its answer once back (with when)
+    pub doctor: Option<crate::doctor_card::Doctor>,
     /// Fights > Puzzle
     pub puzzle: crate::puzzle_page::Puzzle,
     /// Me > Quests: the quests as last read (files version, account, saved, ticks)
@@ -1381,6 +1383,8 @@ fn settings(app: &mut PupApp, ui: &mut egui::Ui) {
     crate::recap_card::show(app, ui);
     ui.add_space(18.0);
     crate::app_card::show(app, ui);
+    ui.add_space(18.0);
+    crate::doctor_card::show(app, ui);
     ui.add_space(18.0);
     let w = ui.available_width();
     let file = app.settings.path.display().to_string();

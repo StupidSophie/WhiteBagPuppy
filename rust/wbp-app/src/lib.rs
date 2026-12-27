@@ -7,6 +7,7 @@ pub mod badges;
 pub mod callout;
 mod callout_tables;
 pub mod collection;
+pub mod doctor;
 pub mod engine;
 pub mod event;
 pub mod fame_dungeons;

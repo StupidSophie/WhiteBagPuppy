@@ -114,6 +114,8 @@ pub struct State {
     pub realm_events: HashMap<usize, (String, Vec<wbp_core::realm_events::Entry>)>,
     /// each account's fame this session (Me > Fame)
     pub fame: HashMap<usize, FameSession>,
+    /// when the game was last heard from (your character, an area, a bag)
+    pub heard: Option<std::time::Instant>,
 }
 
 /// Fame gained in one visit to an area (Java `MeTracker.FameVisit`).
@@ -410,6 +412,12 @@ impl State {
             ) {
                 self.note_for(line, e.account());
             }
+        }
+        if matches!(
+            e,
+            Event::Me { .. } | Event::Entered { .. } | Event::Bag { .. } | Event::Chat { .. }
+        ) {
+            self.heard = Some(std::time::Instant::now());
         }
         match e {
             Event::Opened { .. } => self.connections += 1,
