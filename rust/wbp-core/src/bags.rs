@@ -144,6 +144,9 @@ pub struct BagDrop {
     enchants: [Rarity; SLOTS],
     /// Items from its overflow bag.
     extra: Vec<(i32, Rarity)>,
+    /// Each slot's item code (Java 2.34.67: a key's grade and modifiers are in it), then the overflow's.
+    codes: Vec<String>,
+    extra_codes: Vec<String>,
     sent: bool,
     /// A quiet bag (Java 2.34.66: brown, pink, purple, soulbound): its name, like "Purple". Never posted or logged,
     /// only looked inside for a Divine item (its `kind` means nothing).
@@ -210,6 +213,8 @@ impl BagDrop {
             slots: [-1; SLOTS],
             enchants: [Rarity::None; SLOTS],
             extra: Vec::new(),
+            codes: vec![String::new(); SLOTS],
+            extra_codes: Vec::new(),
             sent: false,
             quiet: None,
         }
@@ -226,6 +231,9 @@ impl BagDrop {
                     let parts = entries(t);
                     for (i, e) in self.enchants.iter_mut().enumerate() {
                         *e = parts.get(i).map_or(Rarity::None, |p| Rarity::of(p));
+                    }
+                    for (i, c) in self.codes.iter_mut().enumerate() {
+                        *c = parts.get(i).map(|p| p.to_string()).unwrap_or_default();
                     }
                 }
             }
@@ -249,6 +257,7 @@ impl BagDrop {
                 d.enchants[k] = r;
             } else {
                 d.extra.push((id, r));
+                d.extra_codes.push(String::new());
             }
         }
         d
@@ -263,9 +272,21 @@ impl BagDrop {
         for i in 0..SLOTS {
             if other.slots[i] > 0 {
                 self.extra.push((other.slots[i], other.enchants[i]));
+                self.extra_codes.push(other.codes[i].clone());
             }
         }
         self.extra.extend_from_slice(&other.extra);
+        self.extra_codes.extend_from_slice(&other.extra_codes);
+    }
+
+    /// Each item's code, in the same order as `items()` ("" where there's none).
+    pub fn codes(&self) -> Vec<String> {
+        let mut out: Vec<String> = (0..SLOTS)
+            .filter(|&i| self.slots[i] > 0)
+            .map(|i| self.codes[i].clone())
+            .collect();
+        out.extend(self.extra_codes.iter().cloned());
+        out
     }
 
     /// Every item (the bag's, then its overflow's) with the rarity this copy rolled.

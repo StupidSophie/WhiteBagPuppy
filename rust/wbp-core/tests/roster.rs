@@ -137,3 +137,51 @@ fn died_left_or_out_of_view() {
     );
     assert_eq!(r.just_gone.len(), 2);
 }
+
+/// Java 2.34.55: one gravestone is one death: whoever vanished closest to it, not everyone standing beside it.
+#[test]
+fn one_gravestone_one_death() {
+    let i = &Info;
+    let mut r = Roster::new();
+    r.create_success(&CreateSuccess {
+        object_id: 1,
+        char_id: 1,
+        text: String::new(),
+    });
+    r.update(
+        &update(
+            vec![
+                player(2, "Ann", 3.0),
+                player(3, "Bob", 4.0),
+                player(4, "Cat", 4.5),
+            ],
+            vec![],
+        ),
+        0,
+        i,
+    );
+    // all three vanish together with one gravestone by Bob: he died, the others nexused with him
+    r.update(
+        &update(
+            vec![Object {
+                kind: GRAVE as u16,
+                status: ObjectStatus {
+                    id: 9,
+                    pos: Pos { x: 4.1, y: 0.0 },
+                    stats: vec![],
+                },
+            }],
+            vec![2, 3, 4],
+        ),
+        1000,
+        i,
+    );
+    r.new_tick(&tick(), 4000, i);
+    let died: Vec<String> = r
+        .gone()
+        .iter()
+        .filter(|g| g.died)
+        .map(|g| g.name.clone())
+        .collect();
+    assert_eq!(died, ["Bob"]);
+}

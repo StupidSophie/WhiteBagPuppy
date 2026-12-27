@@ -273,6 +273,29 @@ pub fn entries(unique: &str) -> Vec<&str> {
     unique.split(',').collect()
 }
 
+/// A key's grade and modifiers, for its line in a bag: "grade B: Weakboss III, Loot Boost" (numbers shown as "mod 85"
+/// when the modifier's name isn't known). Empty if the code isn't a key's (Java 2.34.67, `DungeonMods.keyText`).
+pub fn key_text(c: Option<&Code>, name_of: impl Fn(i32) -> Option<String>) -> String {
+    let Some(c) = c.filter(|c| c.grade != '\0') else {
+        return String::new();
+    };
+    let mods: Vec<String> = c
+        .key_mods
+        .iter()
+        .map(|t| name_of(*t).unwrap_or_else(|| format!("mod {t}")))
+        .collect();
+    let g = if c.grade == '#' {
+        String::new()
+    } else {
+        format!("grade {}", c.grade)
+    };
+    match (mods.is_empty(), g.is_empty()) {
+        (true, _) => g,
+        (false, true) => mods.join(", "),
+        (false, false) => format!("{g}: {}", mods.join(", ")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

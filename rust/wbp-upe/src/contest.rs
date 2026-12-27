@@ -822,6 +822,23 @@ impl Contest {
         self.num("contest.items", 0)
     }
 
+    /// How the character looked when its run started ("level 1, 0 fame"), or "" for runs from before this check
+    /// (Java 2.34.68).
+    pub fn fresh(&self) -> String {
+        self.p
+            .get("contest.fresh")
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default()
+    }
+
+    /// Like `pick`, saving how fresh the character was.
+    pub fn pick_fresh(&mut self, account: &str, char_id: i32, name: &str, cls: &str, fresh: &str) {
+        self.pick(account, char_id, name, cls);
+        if !fresh.is_empty() {
+            self.p.insert("contest.fresh".into(), fresh.into());
+        }
+    }
+
     /// Picks the contest character: a new run.
     pub fn pick(&mut self, account: &str, char_id: i32, name: &str, cls: &str) {
         self.p.insert("contest.account".into(), account.into());
@@ -833,6 +850,7 @@ impl Contest {
         self.set_total(0);
         self.p.insert("contest.items".into(), "0".into());
         self.p.remove("contest.diedTo");
+        self.p.remove("contest.fresh");
         self.have = Some(HashMap::new());
         self.last.clear();
         let header = format!("== {} started {} ==", self.who(), java_date(now_secs()));
@@ -1658,6 +1676,10 @@ impl Contest {
             "**Total: {total} points** from {n}{}\n",
             if n == 1 { " item" } else { " items" }
         );
+        let fresh = self.fresh();
+        if !fresh.is_empty() {
+            sb += &format!("\u{2705} Fresh at start: {fresh}\n");
+        }
         if !best.is_empty() {
             sb += "\n**Best drops**\n";
             for b in best.iter().take(10) {
@@ -1797,3 +1819,59 @@ pub mod wbp_post_json {
 }
 
 pub use wbp_post_json::json_str;
+
+/// The UPE starts on a fresh character (Java 2.34.68): at most this level...
+pub const FRESH_MAX_LEVEL: i32 = 5;
+/// ...and this much fame.
+pub const FRESH_MAX_FAME: i32 = 50;
+
+/// What stops a character from being a fresh UPE character (empty if it's fine): level over 5, more than 50 fame, an
+/// older character than the newest one the pup has seen on the account, or a UT/ST worn in the four gear slots
+/// (`worn`: each item's badge and name). `level` and `fame` are -1 when not known (then not held against it);
+/// `newest_seen` is the highest character number seen on the account, -1 if none. Java's `Contest.freshProblems`.
+pub fn fresh_problems(
+    level: i32,
+    fame: i32,
+    char_id: i32,
+    newest_seen: i32,
+    worn: &[(String, String)],
+) -> Vec<String> {
+    let mut out = Vec::new();
+    if level > FRESH_MAX_LEVEL {
+        out.push(format!("Level {level} ({FRESH_MAX_LEVEL} or less)"));
+    }
+    if fame > FRESH_MAX_FAME {
+        out.push(format!(
+            "Fame {} ({FRESH_MAX_FAME} or less)",
+            thousands(fame)
+        ));
+    }
+    if newest_seen > char_id {
+        out.push(format!(
+            "Not your newest character: #{char_id} (I've seen #{newest_seen})"
+        ));
+    }
+    for (badge, name) in worn {
+        if badge == "UT" || badge == "ST" {
+            out.push(format!("Wearing {badge}: {name}"));
+        }
+    }
+    out
+}
+
+/// 12345 -> "12,345" (Java's `%,d`).
+fn thousands(n: i32) -> String {
+    let digits = n.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (k, c) in digits.chars().enumerate() {
+        if k > 0 && (digits.len() - k).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if n < 0 {
+        format!("-{out}")
+    } else {
+        out
+    }
+}

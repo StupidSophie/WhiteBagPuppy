@@ -331,6 +331,7 @@ fn the_upe_reports_its_settings() {
         items,
         sprites: wbp_items::sprites::Sprites::new(std::path::Path::new(""), &[], &[]),
         enchants: Default::default(),
+        mods: Default::default(),
         texts: 0,
     });
     let seen = Arc::new(Mutex::new(Vec::new()));

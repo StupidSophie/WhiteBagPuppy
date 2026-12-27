@@ -10,8 +10,9 @@ use eframe::egui;
 use wbp_app::{Engine, Event, PostConfig, Settings, UpeConfig};
 use wbp_core::bags::BagKind;
 
-/// What the engine thread tells the window.
+/// What the engine thread tells the window. (Events are most of what goes by, so they aren't boxed.)
 #[derive(Debug, Clone)]
+#[allow(clippy::large_enum_variant)]
 pub enum Msg {
     Event(Event),
     /// Watching this many network interfaces for the game.

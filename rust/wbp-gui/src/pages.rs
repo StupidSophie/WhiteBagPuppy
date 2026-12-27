@@ -696,7 +696,11 @@ fn item_chip(
         .x;
     let sprite = files.get().and_then(|g| g.sprite(it.id));
     let icon_w = if sprite.is_some() { 22.0 } else { 0.0 };
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(tw + 20.0 + icon_w, 26.0), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(tw + 20.0 + icon_w, 26.0), Sense::hover());
+    if !it.key.is_empty() {
+        // 2.34.67: a key's grade and modifiers
+        resp.on_hover_text(&it.key);
+    }
     let p = ui.painter();
     p.rect_filled(rect, draw::rr(13.0), pal.sheet);
     let edge = if it.rarity == Rarity::None {
@@ -874,7 +878,13 @@ fn upe_controls(app: &mut PupApp, ui: &mut egui::Ui) {
         });
     }
     if let Some((line, at)) = &app.ui_state.upe_said {
-        if at.elapsed().as_secs() < 10 {
+        // a refusal stays up longer: it says what to do
+        let keep = if line.starts_with("*tilts head*") {
+            60
+        } else {
+            10
+        };
+        if at.elapsed().as_secs() < keep {
             ui.label(RichText::new(line).color(pal.mint_ink));
         }
     }
@@ -947,6 +957,15 @@ fn upe_run(app: &mut PupApp, ui: &mut egui::Ui) {
                 format!("{who} (#{char_id})")
             },
         );
+        let fresh = s.get_or("contest.fresh", "").trim().to_string();
+        if char_id >= 0 && !fresh.is_empty() {
+            ui.add_space(4.0);
+            widgets::hint(
+                ui,
+                &pal,
+                &format!("\u{2713} Fresh character at the start: {fresh}"),
+            );
+        }
         ui.add_space(10.0);
         let tile_w = (ui.available_width() - 12.0) / 2.0;
         ui.horizontal(|ui| {

@@ -356,3 +356,30 @@ fn all_yours_counts_each_drop_once() {
     assert!(!all_yours(&[1, 1], &[(1, 0)], 100));
     assert!(!all_yours(&[], &[(1, 0)], 100));
 }
+
+/// Java 2.34.67: a key's code holds its grade and modifiers.
+#[test]
+fn key_text() {
+    use wbp_core::enchant::{key_text, Code};
+    let c = Code {
+        slots: None,
+        grade: 'B',
+        key_mods: vec![0x55, 7],
+    };
+    let names = |t: i32| (t == 0x55).then(|| "Weakboss III".to_string());
+    assert_eq!(key_text(Some(&c), names), "grade B: Weakboss III, mod 7");
+    let plain = Code {
+        grade: '#',
+        ..c.clone()
+    };
+    assert_eq!(key_text(Some(&plain), names), "Weakboss III, mod 7");
+    let none = Code {
+        grade: 'A',
+        key_mods: vec![],
+        slots: None,
+    };
+    assert_eq!(key_text(Some(&none), names), "grade A");
+    let not_key = Code { grade: '\0', ..c };
+    assert_eq!(key_text(Some(&not_key), names), "");
+    assert_eq!(key_text(None, names), "");
+}

@@ -38,6 +38,8 @@ pub struct ItemLine {
     pub badge: String,
     pub shiny: bool,
     pub rarity: Rarity,
+    /// a dungeon key's grade and modifiers ("grade B: Weakboss III, Loot Boost"), Java 2.34.67; empty for others
+    pub key: String,
 }
 
 impl fmt::Display for ItemLine {
@@ -48,16 +50,22 @@ impl fmt::Display for ItemLine {
         } else {
             format!(" ({})", self.rarity.label())
         };
+        let key = if self.key.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", self.key)
+        };
         match &self.name {
             Some(name) => {
                 let shiny = if self.shiny { " ✨" } else { "" };
+                let name = format!("{name}{key}");
                 if self.badge.is_empty() {
                     write!(f, "{name}{shiny}{r}")
                 } else {
                     write!(f, "{name} [{}]{shiny}{r}", self.badge)
                 }
             }
-            None => write!(f, "{}{r}", self.id),
+            None => write!(f, "{}{key}{r}", self.id),
         }
     }
 }
@@ -159,6 +167,8 @@ pub enum Event {
     },
     /// The UPE contest: what it did (scores, a new run, why something didn't count...).
     Upe(String),
+    /// "Use the character I'm on now" was refused: the character isn't fresh (Java 2.34.68), for these reasons.
+    UpeNotFresh(Vec<String>),
     /// The UPE character died: the run's final total.
     UpeTotal {
         points: i32,
@@ -374,6 +384,11 @@ impl Event {
                 }
             ),
             Event::Upe(l) => format!("({l})"),
+            Event::UpeNotFresh(why) => format!(
+                "*tilts head* The UPE has to start on a brand-new character: {}. Make a new character, load in on \
+                 it, then press \"Use the character I'm on now\" again.",
+                why.join("; ")
+            ),
             Event::UpeTotal { points } => format!("(Final UPE total: {points} points.)"),
         })
     }

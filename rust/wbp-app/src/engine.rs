@@ -538,6 +538,7 @@ impl Engine {
                     badge: info.badge,
                     shiny: k.is_shiny(id),
                     rarity,
+                    key: String::new(),
                 }
             }
             None => ItemLine {
@@ -546,8 +547,17 @@ impl Engine {
                 badge: String::new(),
                 shiny: false,
                 rarity,
+                key: String::new(),
             },
         }
+    }
+
+    /// A key's grade and modifiers from its code (Java 2.34.67), with the modifiers' names once the game files are read.
+    pub fn key_text(&self, code: &str) -> String {
+        let mods = self.items.get().map(|g| &g.mods);
+        wbp_core::enchant::key_text(wbp_core::enchant::read(code).as_ref(), |t| {
+            mods.and_then(|m| m.get(&t).cloned())
+        })
     }
 
     fn handle(&mut self, a: usize, p: &Packet, now: i64) {
@@ -1353,15 +1363,50 @@ impl Engine {
             return;
         }
         let account = self.router.accounts[a].key.clone().unwrap_or_default();
+        // 2.34.68: only a fresh character can start a run
+        let level = t.int(wbp_core::players::stat::LEVEL).unwrap_or(-1);
+        let fame = t.int(wbp_core::players::stat::FAME).unwrap_or(-1);
+        let newest = self
+            .data_dir
+            .as_ref()
+            .map(|d| wbp_core::characters::read_chars(&d.join("character-items.txt")))
+            .unwrap_or_default()
+            .iter()
+            .filter(|c| c.account == account)
+            .map(|c| c.char_id)
+            .max()
+            .unwrap_or(-1);
+        let worn: Vec<(String, String)> = t
+            .gear()
+            .iter()
+            .filter(|id| **id > 0)
+            .map(|id| {
+                let i = self.item(*id, wbp_core::enchant::Rarity::None);
+                let name = i.name.clone().unwrap_or_else(|| id.to_string());
+                (i.badge, name)
+            })
+            .collect();
+        let why = wbp_upe::contest::fresh_problems(level, fame, char_id, newest, &worn);
         let Some(c) = self.contest() else { return };
         let cls = wbp_upe::contest::object_name(c.items(), t.object_type);
         let mut said = None;
-        if c.char_id() != char_id {
-            c.pick(&account, char_id, &name, &cls);
+        let mut refused = None;
+        if c.char_id() != char_id && !why.is_empty() {
+            refused = Some(why);
+        } else if c.char_id() != char_id {
+            let fresh = if level < 0 {
+                String::new()
+            } else {
+                format!("level {level}, {} fame", fame.max(0))
+            };
+            c.pick_fresh(&account, char_id, &name, &cls, &fresh);
             said = Some(format!("UPE: a new run for {}", c.who()));
         }
         if let Some(s) = said {
             self.emit(Event::Upe(s));
+        }
+        if let Some(why) = refused {
+            self.emit(Event::UpeNotFresh(why));
         }
         self.upe.as_mut().unwrap().pick = false;
         self.save_upe();
@@ -1595,11 +1640,25 @@ impl Engine {
     fn show_bags(&mut self, a: usize, bags: Vec<Delivery>) {
         let account = self.account(a);
         for mut d in bags {
+            let codes = d.drop.codes();
             let items: Vec<ItemLine> = d
                 .drop
                 .items()
                 .iter()
-                .map(|(id, r)| self.item(*id, *r))
+                .zip(
+                    codes
+                        .iter()
+                        .map(String::as_str)
+                        .chain(std::iter::repeat("")),
+                )
+                .map(|((id, r), code)| ItemLine {
+                    key: if code.is_empty() {
+                        String::new()
+                    } else {
+                        self.key_text(code)
+                    },
+                    ..self.item(*id, *r)
+                })
                 .collect();
             // a Divine item, in any bag (Java 2.34.66): said in the diary
             let divine: Vec<&str> = items

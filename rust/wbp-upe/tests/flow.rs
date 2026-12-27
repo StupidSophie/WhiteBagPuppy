@@ -211,3 +211,46 @@ fn what_the_forge_made() {
     );
     assert_eq!(flow::forged_enchant(0x1001, None, None, 6), Enchant::None);
 }
+
+/// 2.34.68: the UPE only starts on a fresh character (level 5, 50 fame at most), with nothing UT/ST worn (the Java's
+/// `upeFreshCharacter` test).
+#[test]
+fn fresh_character() {
+    use wbp_upe::contest::fresh_problems;
+    let none: Vec<(String, String)> = vec![];
+    assert!(fresh_problems(1, 0, 32, 31, &none).is_empty(), "brand new");
+    assert!(
+        fresh_problems(5, 50, 32, 32, &none).is_empty(),
+        "level 5 and 50 fame"
+    );
+    assert!(
+        fresh_problems(-1, -1, 3, -1, &none).is_empty(),
+        "nothing known"
+    );
+    assert_eq!(
+        fresh_problems(18, 2412, 12, 31, &none),
+        [
+            "Level 18 (5 or less)",
+            "Fame 2,412 (50 or less)",
+            "Not your newest character: #12 (I've seen #31)"
+        ]
+    );
+    assert_eq!(fresh_problems(6, 0, 1, -1, &none).len(), 1);
+    let worn = vec![
+        ("T0".to_string(), "Short Sword".to_string()),
+        ("UT".to_string(), "Doom Bow".to_string()),
+    ];
+    assert_eq!(
+        fresh_problems(1, 0, 40, 40, &worn),
+        ["Wearing UT: Doom Bow"]
+    );
+
+    let mut c = contest("fresh");
+    c.pick_fresh("acc", 32, "Sophie", "Wizard", "level 1, 0 fame");
+    assert_eq!(c.fresh(), "level 1, 0 fame");
+    assert!(c
+        .summary_text(false)
+        .contains("Fresh at start: level 1, 0 fame"));
+    c.pick("acc", 33, "Sophie", "Wizard");
+    assert_eq!(c.fresh(), "");
+}

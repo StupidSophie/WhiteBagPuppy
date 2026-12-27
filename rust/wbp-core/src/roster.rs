@@ -57,7 +57,8 @@ pub struct Roster {
     pub party_name: String,
     pub party_max: i32,
     pending: Vec<Pending>,
-    graves: VecDeque<(f32, f32, i64)>,
+    /// x, y, when, and whose it is once matched (Java 2.34.55)
+    graves: VecDeque<(f32, f32, i64, bool)>,
     gone: VecDeque<Gone>,
     me: Option<(f32, f32)>,
     /// when you last teleported, if you have
@@ -188,15 +189,10 @@ impl Roster {
             let t = o.kind as i32;
             if !is_player(info, t) {
                 if is_grave(info, t) {
-                    let g = (o.status.pos.x, o.status.pos.y, now);
-                    self.graves.push_back(g);
+                    self.graves
+                        .push_back((o.status.pos.x, o.status.pos.y, now, false));
                     while self.graves.len() > 30 {
                         self.graves.pop_front();
-                    }
-                    for d in self.pending.iter_mut() {
-                        if near(&d.thing, &g) {
-                            d.died = true;
-                        }
                     }
                 }
                 continue;
@@ -229,19 +225,42 @@ impl Roster {
                 Some((x, y)) if !t.x.is_nan() => ((t.x - x).powi(2) + (t.y - y).powi(2)).sqrt(),
                 _ => -1.0,
             };
-            let died = self
-                .graves
-                .iter()
-                .any(|g| now - g.2 < DECIDE_MS && near(&t, g));
             self.pending.push(Pending {
                 party: self.in_party(&n),
                 name: n,
                 thing: t,
                 at: now,
                 dist,
-                died,
+                died: false,
                 crowd: drops >= 3,
             });
+        }
+        self.match_graves(now);
+    }
+
+    /// Java 2.34.55: one gravestone is one death: whoever vanished closest to it, not everyone standing nearby
+    /// (people stand together at a boss, then nexus or take the portal together). Gravestones and people leaving can
+    /// come in the same update, so this runs once both are in.
+    fn match_graves(&mut self, now: i64) {
+        for g in self.graves.iter_mut() {
+            if g.3 || now - g.2 >= DECIDE_MS {
+                continue;
+            }
+            let at = (g.0, g.1, g.2);
+            let dist = |t: &Thing| ((t.x - at.0) as f64).hypot((t.y - at.1) as f64);
+            let mut best: Option<usize> = None;
+            for (k, d) in self.pending.iter().enumerate() {
+                if !d.died
+                    && near(&d.thing, &at)
+                    && best.is_none_or(|b| dist(&d.thing) < dist(&self.pending[b].thing))
+                {
+                    best = Some(k);
+                }
+            }
+            if let Some(b) = best {
+                self.pending[b].died = true;
+                g.3 = true;
+            }
         }
     }
 

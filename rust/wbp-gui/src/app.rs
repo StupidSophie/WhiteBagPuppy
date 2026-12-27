@@ -171,6 +171,14 @@ impl PupApp {
     /// One message from the engine: the UPE's settings go into the shared settings (and are saved), the rest into
     /// what the window shows.
     fn take(&mut self, m: Msg) {
+        if let Msg::Event(wbp_app::Event::UpeNotFresh(why)) = &m {
+            let mut s = "*tilts head* The UPE has to start on a brand-new character.\n".to_string();
+            for w in why {
+                s += &format!("\n\u{2717} {w}");
+            }
+            s += "\n\nMake a new character, load in on it, then press this again.";
+            self.ui_state.upe_said = Some((s, std::time::Instant::now()));
+        }
         if let Msg::Event(wbp_app::Event::UpeSettings(changed)) = &m {
             live::merge_upe(&mut self.settings, changed);
             self.save_settings();

@@ -6,6 +6,7 @@
 
 pub mod enchants;
 pub mod info;
+pub mod mods;
 pub mod sprites;
 pub mod unity;
 pub mod xml;
@@ -111,6 +112,8 @@ pub struct GameFiles {
     pub sprites: Sprites,
     /// weapon damage and fire-rate mutators, by enchantment (Java 2.34.76, from enchantments.xml)
     pub enchants: std::collections::HashMap<i32, enchants::Mutators>,
+    /// dungeon modifiers' names by number, for keys (Java 2.34.67, from mods.xml)
+    pub mods: std::collections::HashMap<i32, String>,
     /// text files read
     pub texts: usize,
 }
@@ -141,10 +144,23 @@ impl GameFiles {
             .find(|t| t.name == "enchantments")
             .map(|t| enchants::parse(&String::from_utf8_lossy(&t.data)))
             .unwrap_or_default();
+        // mods.xml, under whatever name: any text listing dungeon modifiers
+        let mut mods = std::collections::HashMap::new();
+        for t in data.texts.iter().filter(|t| t.name == "mods") {
+            mods::parse(&String::from_utf8_lossy(&t.data), &mut mods);
+        }
+        if mods.is_empty() {
+            for t in &data.texts {
+                if t.data.len() <= 20_000_000 && memchr_has(&t.data, b"<DungeonModifier ") {
+                    mods::parse(&String::from_utf8_lossy(&t.data), &mut mods);
+                }
+            }
+        }
         Ok(GameFiles {
             items,
             sprites,
             enchants,
+            mods,
             texts: data.texts.len(),
         })
     }
@@ -215,4 +231,9 @@ pub fn game_file(path: &Path) -> Option<PathBuf> {
             .find_map(|e| walk(&e.path(), depth - 1))
     }
     walk(path, 5)
+}
+
+/// True if `needle` is in `hay`.
+fn memchr_has(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
 }
