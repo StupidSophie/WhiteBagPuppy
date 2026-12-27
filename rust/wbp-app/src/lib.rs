@@ -1,13 +1,16 @@
 //! White Bag Puppy's engine, shared by the window and the logger (`wbp-sniff`): captured game traffic goes in, and
 //! what happened comes out as [`Event`]s, instead of being printed.
 
+pub mod callout;
+mod callout_tables;
 pub mod engine;
 pub mod event;
 pub mod gate;
 pub mod info;
 pub mod online;
+pub mod servers;
 pub mod settings;
 
-pub use engine::{Engine, PostConfig, Sink, UpeConfig, SHINY_ONLY};
+pub use engine::{Alerts, Engine, PostConfig, Sink, UpeConfig, SHINY_ONLY};
 pub use event::{Account, Event, FightRun, ItemLine};
 pub use settings::Settings;

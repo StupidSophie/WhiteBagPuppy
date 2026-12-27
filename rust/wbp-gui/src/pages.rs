@@ -33,6 +33,14 @@ pub struct UiState {
     pub fights_tab: usize,
     pub me_tab: usize,
     pub chat_tab: usize,
+    /// Alerts: Enchant alerts, Dungeon callout, Realm events, Sounds
+    pub alerts_tab: usize,
+    /// the enchant family picker's search, by rule
+    pub family_search: String,
+    /// Alerts > Realm events: the search box
+    pub event_search: String,
+    /// Alerts > Dungeon callout: the preview's puppy line (kept while the switches change)
+    pub callout_puppy: String,
     /// the run picked on DPS (by when it started); none: the newest
     pub run_pick: Option<i64>,
     pub history: Option<(u64, std::time::Instant, Vec<wbp_core::fightlog::Fight>)>,
@@ -169,6 +177,13 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             &[("Chat", false)],
             Some((&["Chat", "Players"], app.ui_state.chat_tab)),
         ),
+        Page::Alerts => widgets::header(
+            ui,
+            &pal,
+            None,
+            &[("Alerts", false)],
+            Some((&crate::alerts::TABS, app.ui_state.alerts_tab)),
+        ),
     };
     if let Some(i) = picked {
         match app.page {
@@ -176,6 +191,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
             Page::Fights => app.ui_state.fights_tab = i,
             Page::Me => app.ui_state.me_tab = i,
             Page::Chat => app.ui_state.chat_tab = i,
+            Page::Alerts => app.ui_state.alerts_tab = i,
             _ => {}
         }
     }
@@ -188,6 +204,7 @@ pub fn show(app: &mut PupApp, ui: &mut egui::Ui) {
         Page::Fights => crate::fights::show(app, ui),
         Page::Me => crate::me::show(app, ui),
         Page::Chat => crate::chat_page::show(app, ui),
+        Page::Alerts => crate::alerts::show(app, ui),
     }
 }
 
@@ -352,18 +369,41 @@ fn bags_card(app: &mut PupApp, ui: &mut egui::Ui) {
                 let is_on = app.settings.flag(&key, k.default_on());
                 let boosted = k != k.colour();
                 let sprite = files.get().and_then(|g| g.sprite(k.object_type()));
-                if widgets::bag_slot(
-                    ui,
-                    &pal,
-                    &mut app.pics,
-                    (bag_colour(k), boosted),
-                    sprite.as_deref(),
-                    is_on,
-                    &format!("{} bag", k.name()),
-                ) {
-                    app.settings.set(&key, (!is_on).to_string());
-                    changed = true;
-                }
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    if widgets::bag_slot(
+                        ui,
+                        &pal,
+                        &mut app.pics,
+                        (bag_colour(k), boosted),
+                        sprite.as_deref(),
+                        is_on,
+                        &format!("{} bag", k.name()),
+                    ) {
+                        app.settings.set(&key, (!is_on).to_string());
+                        changed = true;
+                        if !is_on {
+                            crate::sound::Sounds::of(&app.settings).bag(k); // preview this bag's sound
+                        }
+                    }
+                    // its built-in sound on or off (your own sound file still plays if it's off)
+                    let skey = crate::sound::sound_key(k);
+                    let mut snd = app.settings.flag(&skey, true);
+                    if ui
+                        .checkbox(&mut snd, RichText::new("Sound").font(draw::text(11.0)).color(pal.muted))
+                        .on_hover_text(format!(
+                            "Play the pup's {} bag sound (your own sound file still plays if it's off)",
+                            k.name()
+                        ))
+                        .changed()
+                    {
+                        app.settings.set(&skey, snd.to_string());
+                        app.save_settings();
+                        if snd {
+                            crate::sound::Sounds::of(&app.settings).bag_default(k);
+                        }
+                    }
+                });
             }
         });
         ui.add_space(6.0);
@@ -413,7 +453,6 @@ fn sounds(app: &mut PupApp, ui: &mut egui::Ui) {
     let pal = app.pal;
     ui.add_space(10.0);
     let level = crate::sound::Level::of(&app.settings);
-    let dir = crate::sound::folder(&crate::live::data_dir(&app.settings));
     let mut on = level.on;
     if widgets::switch(ui, &pal, &mut on, "Sounds") {
         app.settings.set("sounds", on.to_string());
@@ -433,9 +472,38 @@ fn sounds(app: &mut PupApp, ui: &mut egui::Ui) {
             }
             if r.drag_stopped() || (r.changed() && !r.dragged()) {
                 app.save_settings();
-                crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir);
+                crate::sound::Sounds::of(&app.settings).bag_default(wbp_core::bags::BagKind::White);
                 // how loud that is
             }
+        });
+    }
+    if on {
+        // the built-in bag sounds to pick from (your own sound files still win)
+        ui.add_space(6.0);
+        ui.label(
+            RichText::new("Bag sounds")
+                .font(draw::bold(12.5))
+                .color(pal.muted),
+        );
+        let pack = crate::squeak::Pack::of(app.settings.get("sound.pack"));
+        let names: Vec<&str> = crate::squeak::Pack::ALL.iter().map(|p| p.label()).collect();
+        let at = crate::squeak::Pack::ALL
+            .iter()
+            .position(|p| *p == pack)
+            .unwrap_or(0);
+        if let Some(i) = widgets::chips(ui, &pal, &names, at) {
+            app.settings
+                .set("sound.pack", crate::squeak::Pack::ALL[i].key());
+            app.save_settings();
+            crate::sound::Sounds::of(&app.settings).bag_default(BagKind::White);
+        }
+        ui.horizontal(|ui| {
+            widgets::hint(
+                ui,
+                &pal,
+                "Your own sounds (white.wav, divine.wav...) go in the",
+            );
+            crate::alerts::folder_link(app, ui);
         });
     }
     let mut divine = app.settings.flag("divine.sound", true);
@@ -448,7 +516,7 @@ fn sounds(app: &mut PupApp, ui: &mut egui::Ui) {
         app.settings.set("divine.sound", divine.to_string());
         app.save_settings();
         if divine {
-            crate::sound::play_divine(crate::sound::Level::of(&app.settings), &dir);
+            crate::sound::Sounds::of(&app.settings).divine();
             // a little preview
         }
     }
@@ -1266,15 +1334,14 @@ fn procs_card(app: &mut PupApp, ui: &mut egui::Ui) {
     if picked.is_empty() {
         return;
     }
-    let dir = crate::sound::folder(&crate::live::data_dir(&app.settings));
     for (key, v, preview) in picked {
         app.settings.set(&key, v.to_string());
         app.save_settings();
         // a little preview
-        let level = crate::sound::Level::of(&app.settings);
+        let s = crate::sound::Sounds::of(&app.settings);
         match (preview, v) {
-            (Some((f, false)), true) => crate::sound::play_proc(level, &dir, f),
-            (Some((f, true)), true) => crate::sound::play_proc_ready(level, &dir, f),
+            (Some((f, false)), true) => s.proc(f),
+            (Some((f, true)), true) => s.proc_ready(f),
             _ => {}
         }
     }

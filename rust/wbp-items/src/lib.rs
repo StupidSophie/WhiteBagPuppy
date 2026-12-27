@@ -97,6 +97,30 @@ impl Items {
         ids
     }
 
+    /// The ids of every object of this class ("Character" for monsters), in order.
+    pub fn ids_of_class(&self, class: &str) -> Vec<i32> {
+        let mut ids: Vec<i32> = self
+            .objects
+            .values()
+            .filter(|o| o.class.trim().eq_ignore_ascii_case(class))
+            .map(|o| o.id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    /// Every class (objects of class Player that list their slots), in game order.
+    pub fn class_types(&self) -> Vec<i32> {
+        let mut ids: Vec<i32> = self
+            .objects
+            .values()
+            .filter(|o| o.class.eq_ignore_ascii_case("Player") && o.slot_types.is_some())
+            .map(|o| o.id)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+
     pub fn len(&self) -> usize {
         self.objects.len()
     }
@@ -112,8 +136,10 @@ pub struct GameFiles {
     pub sprites: Sprites,
     /// weapon damage and fire-rate mutators, by enchantment (Java 2.34.76, from enchantments.xml)
     pub enchants: std::collections::HashMap<i32, enchants::Mutators>,
-    /// dungeon modifiers' names by number, for keys (Java 2.34.67, from mods.xml)
-    pub mods: std::collections::HashMap<i32, String>,
+    /// dungeon modifiers: names and bonuses by token, names by number for keys (Java 2.34.67, from mods.xml)
+    pub mods: mods::Mods,
+    /// enchantments' names and descriptions, by type (Java's `EnchantNames`)
+    pub enchant_names: std::collections::HashMap<i32, (String, String)>,
     /// text files read
     pub texts: usize,
 }
@@ -144,8 +170,22 @@ impl GameFiles {
             .find(|t| t.name == "enchantments")
             .map(|t| enchants::parse(&String::from_utf8_lossy(&t.data)))
             .unwrap_or_default();
+        let mut enchant_names = data
+            .texts
+            .iter()
+            .rev()
+            .find(|t| t.name == "enchantments")
+            .map(|t| enchants::names(&String::from_utf8_lossy(&t.data)))
+            .unwrap_or_default();
+        if enchant_names.is_empty() {
+            for t in &data.texts {
+                if t.data.len() <= 50_000_000 && memchr_has(&t.data, b"<Enchantment") {
+                    enchant_names.extend(enchants::names(&String::from_utf8_lossy(&t.data)));
+                }
+            }
+        }
         // mods.xml, under whatever name: any text listing dungeon modifiers
-        let mut mods = std::collections::HashMap::new();
+        let mut mods = mods::Mods::default();
         for t in data.texts.iter().filter(|t| t.name == "mods") {
             mods::parse(&String::from_utf8_lossy(&t.data), &mut mods);
         }
@@ -161,6 +201,7 @@ impl GameFiles {
             sprites,
             enchants,
             mods,
+            enchant_names,
             texts: data.texts.len(),
         })
     }

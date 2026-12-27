@@ -219,3 +219,152 @@ mod tests {
         assert_eq!(java_decode("x"), None);
     }
 }
+
+/// Java's `Integer.decode`: "0x1a", "#1a", "26", "-5".
+fn decode(s: &str) -> Option<i32> {
+    let s = s.trim();
+    let (neg, s) = match s.strip_prefix('-') {
+        Some(r) => (true, r),
+        None => (false, s.strip_prefix('+').unwrap_or(s)),
+    };
+    let v = if let Some(h) = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .or_else(|| s.strip_prefix('#'))
+    {
+        i64::from_str_radix(h, 16).ok()?
+    } else if s.len() > 1 && s.starts_with('0') {
+        i64::from_str_radix(&s[1..], 8).ok()?
+    } else {
+        s.parse::<i64>().ok()?
+    };
+    i32::try_from(if neg { -v } else { v }).ok()
+}
+
+/// Every enchantment's name and description (Java's `EnchantNames`): type -> (name, description). A name the game
+/// keeps as a text key ("{…}") or leaves out is made from its id; a description in braces is left empty.
+pub fn names(xml: &str) -> HashMap<i32, (String, String)> {
+    let mut out = HashMap::new();
+    if xml.is_empty() || xml.len() > 50_000_000 {
+        return out;
+    }
+    let mut r = Reader::from_str(xml);
+    // the Enchantment being read: its attributes, then its direct children's text
+    let mut cur: Option<HashMap<String, String>> = None;
+    let mut depth = 0usize;
+    let mut child: Option<String> = None;
+    let attrs = |e: &quick_xml::events::BytesStart| -> HashMap<String, String> {
+        e.attributes()
+            .flatten()
+            .map(|a| {
+                (
+                    String::from_utf8_lossy(a.key.as_ref()).into_owned(),
+                    a.unescape_value()
+                        .map(|v| v.into_owned())
+                        .unwrap_or_default(),
+                )
+            })
+            .collect()
+    };
+    let finish = |m: HashMap<String, String>, out: &mut HashMap<i32, (String, String)>| {
+        let get = |k: &str| m.get(k).map(|v| v.trim().to_string()).unwrap_or_default();
+        let Some(t) = decode(&get("type")).filter(|_| !get("type").is_empty()) else {
+            return;
+        };
+        let mut name = get("DisplayId");
+        if name.is_empty() || name.starts_with('{') {
+            name = get("id")
+                .replace('_', " ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
+        let mut desc = get("Description");
+        if desc.starts_with('{') {
+            desc.clear();
+        }
+        if name.is_empty() {
+            name = format!("Enchant 0x{t:x}");
+        }
+        out.insert(t, (name, desc));
+    };
+    while let Ok(ev) = r.read_event() {
+        match ev {
+            Event::Start(ref e) => {
+                if let Some(m) = cur.as_mut() {
+                    depth += 1;
+                    child = (depth == 1)
+                        .then(|| String::from_utf8_lossy(e.name().as_ref()).into_owned());
+                    if let Some(c) = &child {
+                        m.entry(format!("child:{c}")).or_default();
+                    }
+                } else if e.name().as_ref() == b"Enchantment" {
+                    cur = Some(attrs(e));
+                    depth = 0;
+                }
+            }
+            Event::Empty(ref e) => {
+                if cur.is_none() && e.name().as_ref() == b"Enchantment" {
+                    finish(attrs(e), &mut out);
+                }
+            }
+            Event::Text(t) => {
+                if let (Some(m), Some(c)) = (cur.as_mut(), &child) {
+                    let s = t.unescape().map(|c| c.into_owned()).unwrap_or_default();
+                    m.entry(format!("child:{c}")).or_default().push_str(&s);
+                }
+            }
+            Event::End(_) => {
+                if let Some(m) = cur.as_mut() {
+                    if depth == 0 {
+                        // an attribute wins, else the first child of that name
+                        let mut m = cur.take().unwrap();
+                        for k in ["type", "DisplayId", "id", "Description"] {
+                            let has = m.get(k).is_some_and(|v| !v.trim().is_empty());
+                            if !has {
+                                if let Some(v) = m.get(&format!("child:{k}")).cloned() {
+                                    m.insert(k.to_string(), v);
+                                }
+                            }
+                        }
+                        finish(m, &mut out);
+                    } else {
+                        depth -= 1;
+                        if depth == 0 {
+                            child = None;
+                        }
+                        let _ = m;
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn names_and_descriptions() {
+        let n = names(
+            r#"<Enchantments>
+            <Enchantment type="0x1a" id="Loot_Bonus_3"><DisplayId>{enchant.loot}</DisplayId><Description>More loot</Description></Enchantment>
+            <Enchantment type="27"><DisplayId>Attack Bonus I</DisplayId><Description>{x}</Description><Mutators><DisplayId>no</DisplayId></Mutators></Enchantment>
+            <Enchantment id="NoType"/>
+            </Enchantments>"#,
+        );
+        assert_eq!(
+            n.get(&0x1a),
+            Some(&("Loot Bonus 3".to_string(), "More loot".to_string()))
+        );
+        assert_eq!(
+            n.get(&27),
+            Some(&("Attack Bonus I".to_string(), String::new()))
+        );
+        assert_eq!(n.len(), 2);
+    }
+}

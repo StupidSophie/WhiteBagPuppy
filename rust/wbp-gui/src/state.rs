@@ -74,6 +74,8 @@ pub struct State {
     pub chat: VecDeque<(usize, wbp_core::chat::Line)>,
     /// bumped when a file the Java pup keeps changes, so pages read it again
     pub files_version: u64,
+    /// each account's realm events: the map, and what's been seen
+    pub realm_events: HashMap<usize, (String, Vec<wbp_core::realm_events::Entry>)>,
 }
 
 /// The players in view on one account's map.
@@ -237,6 +239,13 @@ impl State {
                 thing,
             } => {
                 self.me.insert(account.index, (char_id, thing));
+            }
+            Event::RealmEvents {
+                account,
+                map,
+                entries,
+            } => {
+                self.realm_events.insert(account.index, (map, entries));
             }
             Event::Procs {
                 account,

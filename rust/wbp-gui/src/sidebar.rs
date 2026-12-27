@@ -16,6 +16,7 @@ pub enum Page {
     Fights,
     Me,
     Chat,
+    Alerts,
     Upe,
     Settings,
 }
@@ -29,6 +30,7 @@ impl Page {
             Page::Fights => "fights",
             Page::Me => "me",
             Page::Chat => "chat",
+            Page::Alerts => "alerts",
             Page::Upe => "UPE",
             Page::Settings => "settings",
         }
@@ -40,6 +42,7 @@ impl Page {
             "fights" => Page::Fights,
             "me" => Page::Me,
             "chat" => Page::Chat,
+            "alerts" => Page::Alerts,
             "upe" => Page::Upe,
             "settings" => Page::Settings,
             _ => Page::Home,
@@ -48,12 +51,13 @@ impl Page {
 }
 
 /// The pages in the sidebar, with their names and icons, in the Java's order (Settings is at the bottom).
-pub const TABS: [(Page, &str, &str); 6] = [
+pub const TABS: [(Page, &str, &str); 7] = [
     (Page::Home, "Home", "home"),
     (Page::Loot, "Loot", "loot"),
     (Page::Fights, "Fights", "fights"),
     (Page::Me, "Me", "me"),
     (Page::Chat, "Chat", "chat"),
+    (Page::Alerts, "Alerts", "alerts"),
     (Page::Upe, "UPE", "upe"),
 ];
 

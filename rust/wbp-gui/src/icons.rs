@@ -163,6 +163,25 @@ pub fn draw(name: &str, px: u32) -> Vec<u8> {
             }),
             W,
         ),
+        // a bell (Java 2.34.63)
+        "alerts" => {
+            c.stroke(
+                build(|p| {
+                    p.move_to(3.0, 12.0);
+                    p.line_to(13.0, 12.0);
+                    p.quad_to(11.6, 10.4, 11.6, 7.4);
+                    p.quad_to(11.6, 3.2, 8.0, 3.2);
+                    p.quad_to(4.4, 3.2, 4.4, 7.4);
+                    p.quad_to(4.4, 10.4, 3.0, 12.0);
+                    p.close();
+                }),
+                W,
+            );
+            c.fill(build(|p| {
+                oval(p, 6.6, 12.4, 2.8, 2.6);
+                oval(p, 7.1, 1.2, 1.8, 1.8);
+            }));
+        }
         "upe" => c.fill(build(|p| {
             for i in 0..10 {
                 let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;

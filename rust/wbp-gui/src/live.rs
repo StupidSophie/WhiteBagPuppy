@@ -34,6 +34,17 @@ pub enum Cmd {
     UpePostTotal,
     /// The settings changed: new posting links and UPE contest settings (none: off).
     Settings(Box<(Option<PostConfig>, Option<UpeConfig>)>),
+    /// New enchant alerts.
+    Alerts(wbp_app::Alerts),
+}
+
+/// The enchant alerts from the shared settings ("enchant.alerts", "enchant.discord"), and the realm events.
+pub fn alerts(s: &Settings, events: &wbp_core::realm_events::EventList) -> wbp_app::Alerts {
+    wbp_app::Alerts {
+        rules: wbp_core::enchant_alerts::parse(s.get_or("enchant.alerts", "")),
+        discord: s.flag("enchant.discord", true),
+        events: events.clone(),
+    }
 }
 
 /// The UPE contest, from the shared settings: when it's on and this pup does the posting (so the Java pup and this
@@ -157,6 +168,8 @@ pub fn start(
     let posting = post_config(settings);
     let upe = upe_config(settings);
     let data_dir = data_dir(settings);
+    let events = wbp_core::realm_events::EventList::load(&data_dir.join("events.properties"));
+    let _ = cmd_tx.send(Cmd::Alerts(alerts(settings, &events))); // the first thing the engine reads
     std::thread::Builder::new()
         .name("engine".into())
         .spawn(move || {
@@ -184,6 +197,7 @@ fn command(engine: &mut Engine, c: Cmd) {
             let (posting, upe) = *c;
             engine.reconfigure(posting, upe);
         }
+        Cmd::Alerts(a) => engine.set_alerts(a),
     }
 }
 
@@ -224,6 +238,10 @@ fn run(
     engine.set_data_dir(data_dir);
     if let Some(u) = upe {
         engine.set_upe(u);
+    }
+    // what came before the start (the enchant alerts)
+    while let Ok(c) = cmds.try_recv() {
+        command(&mut engine, c);
     }
     match source {
         Source::Replay(path) => {

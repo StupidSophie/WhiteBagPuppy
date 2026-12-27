@@ -332,6 +332,7 @@ fn the_upe_reports_its_settings() {
         sprites: wbp_items::sprites::Sprites::new(std::path::Path::new(""), &[], &[]),
         enchants: Default::default(),
         mods: Default::default(),
+        enchant_names: Default::default(),
         texts: 0,
     });
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -577,6 +578,7 @@ fn shiny_gear_is_sent_to_biscuit_once() {
         sprites: wbp_items::sprites::Sprites::new(std::path::Path::new(""), &[], &[]),
         enchants: Default::default(),
         mods: Default::default(),
+        enchant_names: Default::default(),
         texts: 0,
     });
     let mut e = Engine::with_game_files(Arc::new(|_| {}), files);
@@ -723,6 +725,7 @@ fn biscuit_hears_who_is_online() {
         sprites: wbp_items::sprites::Sprites::new(std::path::Path::new(""), &[], &[]),
         enchants: Default::default(),
         mods: Default::default(),
+        enchant_names: Default::default(),
         texts: 0,
     });
     let mut e = Engine::with_game_files(Arc::new(|_| {}), files);

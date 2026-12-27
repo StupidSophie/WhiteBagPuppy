@@ -74,6 +74,12 @@ pub struct PupApp {
     pub ui_state: pages::UiState,
     /// when the window opened (Unix seconds): "this session"
     pub started_secs: i64,
+    /// the realm events watched, and which ones alert you (events.properties)
+    pub events: wbp_core::realm_events::EventList,
+    /// the little card in the corner of the screen (a callout copied, a realm event)
+    pub toast: Option<crate::toast::Toast>,
+    /// text to put on the clipboard on the next frame (a callout)
+    copy_next: Option<String>,
 }
 
 impl PupApp {
@@ -114,7 +120,11 @@ impl PupApp {
             settings_problem: problem,
             ui_state,
             started_secs: chrono::Local::now().timestamp(),
+            events: Default::default(),
+            toast: None,
+            copy_next: None,
         };
+        app.events = wbp_core::realm_events::EventList::load(&crate::realm_events::file(&app));
         let dir = live::data_dir(&app.settings);
         app.picture.find(&cc.egui_ctx, &dir, false);
         app.sync_diary(); // a queue left last time drains even before a new line
@@ -193,29 +203,111 @@ impl PupApp {
             };
             // each item's own switch (Java 2.34.70), else the shared one
             if crate::sound::proc_setting(&self.settings, key, *family) && self.replay.is_none() {
-                let level = crate::sound::Level::of(&self.settings);
-                let dir = crate::sound::folder(&live::data_dir(&self.settings));
+                let s = crate::sound::Sounds::of(&self.settings);
                 if *ready {
-                    crate::sound::play_proc_ready(level, &dir, *family);
+                    s.proc_ready(*family);
                 } else {
-                    crate::sound::play_proc(level, &dir, *family);
+                    s.proc(*family);
                 }
             }
         }
-        // a Divine item, in any bag colour (even one that isn't posted): the chime (Java 2.34.43)
+        // a bag: its own sound (only the bags you watch), then a Divine item's chime and a shiny's sparkle, in any
+        // bag colour, even one that isn't posted (Java 2.34.43, 2.34.66). Not while replaying a recording.
         if let Msg::Event(
-            wbp_app::Event::Bag { items, .. } | wbp_app::Event::QuietBag { items, .. },
+            wbp_app::Event::Bag { items, drop, .. } | wbp_app::Event::QuietBag { items, drop, .. },
         ) = &m
         {
-            if items
-                .iter()
-                .any(|i| i.rarity == wbp_core::enchant::Rarity::Divine)
-                && self.settings.flag("divine.sound", true)
+            if self.replay.is_none() {
+                let s = crate::sound::Sounds::of(&self.settings);
+                let watched = self
+                    .settings
+                    .flag(&live::bag_key(drop.kind), drop.kind.default_on());
+                if drop.quiet.is_none() && watched {
+                    s.bag(drop.kind);
+                }
+                if items
+                    .iter()
+                    .any(|i| i.rarity == wbp_core::enchant::Rarity::Divine)
+                    && self.settings.flag("divine.sound", true)
+                {
+                    s.later(1000, |s| s.divine());
+                }
+                if items.iter().any(|i| i.shiny) && self.settings.flag("shiny.sound", true) {
+                    s.later(900, |s| s.shiny());
+                }
+            }
+        }
+        // a dungeon (Java 2.34.63): its call, copied, when the callout is on
+        if let Msg::Event(wbp_app::Event::Dungeon {
+            map, server, here, ..
+        }) = &m
+        {
+            if self.settings.flag("callout.on", false) {
+                crate::callout::copy_call(self, map, server, here);
+            }
+        }
+        // loaded into a dungeon (2.34.80): its sound, a moment after the loading screen
+        if let Msg::Event(wbp_app::Event::LoadedIn { map, .. }) = &m {
+            if self.replay.is_none()
+                && wbp_app::callout::is_dungeon(map)
+                && self.settings.flag("dungeon.sound", false)
             {
-                crate::sound::play_divine(
-                    crate::sound::Level::of(&self.settings),
-                    &crate::sound::folder(&live::data_dir(&self.settings)),
+                crate::sound::Sounds::of(&self.settings).later(600, |s| s.dungeon());
+            }
+        }
+        // a realm event that alerts you (Java's `onEvent`): its sound, a pop-up and a line in the diary
+        if let Msg::Event(wbp_app::Event::RealmEvent { entry: e, .. }) = &m {
+            if self.settings.flag("realm.events.on", true) {
+                if self.replay.is_none() {
+                    let sound = self
+                        .settings
+                        .get_or("realm.events.sound", "Howl")
+                        .to_string();
+                    crate::realm_events::play(
+                        &crate::sound::Sounds::of(&self.settings),
+                        &sound,
+                        &e.name,
+                    );
+                }
+                if self.settings.flag("realm.events.toast", true) {
+                    let how = e.how.first().map(String::as_str).unwrap_or("");
+                    let why = match how {
+                        "your quest arrow" => "Your quest arrow points to it",
+                        "came into view" => "It's on your screen",
+                        "Oryx announced it" => "Oryx announced it",
+                        "game notification" => "The game announced it",
+                        _ => "Spotted",
+                    };
+                    let line = if e.map.is_empty() {
+                        why.to_string()
+                    } else {
+                        format!("{why} · {}", e.map)
+                    };
+                    self.toast = Some(crate::toast::Toast::new(
+                        &format!("{} is up!", e.name),
+                        &line,
+                        false,
+                    ));
+                }
+                let line = format!(
+                    "*ears up* {}!{} ({})",
+                    e.name,
+                    if e.map.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" in {}", e.map)
+                    },
+                    e.how.join(", ")
                 );
+                self.state.apply(Msg::Event(wbp_app::Event::Note(line)));
+            }
+        }
+        // an enchant you wanted (Java 2.34.63): its rule's sound, after the bag's own
+        if let Msg::Event(wbp_app::Event::EnchantWanted { sound, quiet, .. }) = &m {
+            if self.replay.is_none() {
+                let sound = sound.clone();
+                crate::sound::Sounds::of(&self.settings)
+                    .later(if *quiet { 300 } else { 700 }, move |s| s.enchant(&sound));
             }
         }
         self.state.apply(m);
@@ -268,6 +360,17 @@ impl PupApp {
         for (line, who) in fresh {
             d.add(wbp_post::diary::entry_line(&stamp, &line, &home), &who);
         }
+    }
+
+    /// The enchant alerts or realm events changed: to the engine.
+    pub fn alerts_changed(&mut self) {
+        let a = live::alerts(&self.settings, &self.events);
+        let _ = self.ask(live::Cmd::Alerts(a));
+    }
+
+    /// Puts this on the clipboard (on the next frame).
+    pub fn copy(&mut self, text: String) {
+        self.copy_next = Some(text);
     }
 
     pub fn posting_changed(&mut self) {
@@ -504,6 +607,7 @@ impl eframe::App for PupApp {
                 0,
                 0,
                 0,
+                0,
             ],
             month: chrono::Datelike::month(&now),
             // a blink every 4 s
@@ -531,6 +635,7 @@ impl eframe::App for PupApp {
             Some(sidebar::Click::Page(p)) => self.go(p),
             Some(sidebar::Click::Pet) => {
                 self.pats.pet(&mut self.settings);
+                crate::sound::Sounds::of(&self.settings).boop(); // a soft boop, as the Java's petting
                 self.save_settings();
             }
             None => {}
@@ -567,6 +672,10 @@ impl eframe::App for PupApp {
             ctx.set_embed_viewports(true);
         }
         crate::proc_overlay::show(self, &ctx);
+        crate::toast::show(self, &ctx);
+        if let Some(t) = self.copy_next.take() {
+            ctx.copy_text(t);
+        }
         self.screenshot(&ctx);
         // the pup blinks, and the status keeps up
         ctx.request_repaint_after(std::time::Duration::from_millis(350));

@@ -151,6 +151,8 @@ pub struct BagDrop {
     /// A quiet bag (Java 2.34.66: brown, pink, purple, soulbound): its name, like "Purple". Never posted or logged,
     /// only looked inside for a Divine item (its `kind` means nothing).
     pub quiet: Option<String>,
+    /// "Loot Bonus III on Doom Bow" when an item has an enchant from your enchant alerts (Java 2.34.63)
+    pub enchant_alert: Option<String>,
 }
 
 /// Bags the pup doesn't post or log, but still looks inside (Java 2.34.66, `BagType.quietName`; ids as RealmHound's
@@ -217,6 +219,7 @@ impl BagDrop {
             extra_codes: Vec::new(),
             sent: false,
             quiet: None,
+            enchant_alert: None,
         }
     }
 
@@ -277,6 +280,20 @@ impl BagDrop {
         }
         self.extra.extend_from_slice(&other.extra);
         self.extra_codes.extend_from_slice(&other.extra_codes);
+    }
+
+    /// Each item's enchantments (their types), in the same order as `items()` (for enchant alerts).
+    pub fn item_enchants(&self) -> Vec<Vec<i32>> {
+        self.codes()
+            .iter()
+            .map(|c| {
+                crate::enchant::slots((!c.is_empty()).then_some(c.as_str()))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|t| *t >= 0)
+                    .collect()
+            })
+            .collect()
     }
 
     /// Each item's code, in the same order as `items()` ("" where there's none).

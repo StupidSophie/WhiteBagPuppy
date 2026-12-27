@@ -1,0 +1,126 @@
+/p Join snake 25% lb
+/p Join snake 25% lb synd Resilient IV
+/p Join snake 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join shatts 25% lb
+/p Join shatts 25% lb synd Resilient IV
+/p Join shatts 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join halls 25% lb
+/p Join halls 25% lb synd Resilient IV
+/p Join halls 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join puppet 25% lb
+/p Join puppet 25% lb synd Resilient IV
+/p Join puppet 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join Some New Place 25% lb
+/p Join Some New Place 25% lb synd Resilient IV
+/p Join Some New Place 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join USE2 snake 25% lb
+/p Join USE2 snake 25% lb synd Resilient IV
+/p Join USE2 snake 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join USE2 shatts 25% lb
+/p Join USE2 shatts 25% lb synd Resilient IV
+/p Join USE2 shatts 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join USE2 halls 25% lb
+/p Join USE2 halls 25% lb synd Resilient IV
+/p Join USE2 halls 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join USE2 puppet 25% lb
+/p Join USE2 puppet 25% lb synd Resilient IV
+/p Join USE2 puppet 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join USE2 Some New Place 25% lb
+/p Join USE2 Some New Place 25% lb synd Resilient IV
+/p Join USE2 Some New Place 25% lb synd souv court generous skinhunt squared Resilient, Vigorous, Weakboss, Loot Boost
+/g Join Snake Pit 25% lb
+/g Join Snake Pit 25% lb synd Resilient IV
+/g Join Snake Pit 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/g Join The Shatters 25% lb
+/g Join The Shatters 25% lb synd Resilient IV
+/g Join The Shatters 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/g Join Lost Halls 25% lb
+/g Join Lost Halls 25% lb synd Resilient IV
+/g Join Lost Halls 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/g Join Puppet Master's Theater 25% lb
+/g Join Puppet Master's Theater 25% lb synd Resilient IV
+/g Join Puppet Master's Theater 25% lb synd souv court generous skinhunt squared Resilient, Vigorous, Weakboss, Loot Boost
+/g Join Some New Place 25% lb
+/g Join Some New Place 25% lb synd Resilient IV
+/g Join Some New Place 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+snake 25% lb 10% db
+snake 25% lb 10% db synd Resilient IV
+snake 25% lb 10% db synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+shatts 25% lb 10% db
+shatts 25% lb 10% db synd Resilient IV
+shatts 25% lb 10% db synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+halls 25% lb 10% db
+halls 25% lb 10% db synd Resilient IV
+halls 25% lb 10% db synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+puppet 25% lb 10% db
+puppet 25% lb 10% db synd Resilient IV
+puppet 25% lb 10% db synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+Some New Place 25% lb 10% db
+Some New Place 25% lb 10% db synd Resilient IV
+Some New Place 25% lb 10% db synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join snake 25% lb
+/p Join snake 25% lb Merca, Resilient IV
+/p Join snake 25% lb Merca, Resilient, Vigorous, Souvenir, Nobleboss, Weakboss, Generous, Skinhunter, Loot Boost, Squared
+/p Join shatts 25% lb
+/p Join shatts 25% lb Merca, Resilient IV
+/p Join shatts 25% lb Merca, Resilient, Vigorous, Souvenir, Nobleboss, Weakboss, Generous, Skinhunter, Loot Boost, Squared
+/p Join halls 25% lb
+/p Join halls 25% lb Merca, Resilient IV
+/p Join halls 25% lb Merca, Resilient, Vigorous, Souvenir, Nobleboss, Weakboss, Generous, Skinhunter, Loot Boost, Squared
+/p Join puppet 25% lb
+/p Join puppet 25% lb Merca, Resilient IV
+/p Join puppet 25% lb Merca, Resilient, Vigorous, Souvenir, Nobleboss, Weakboss, Generous, Skinhunter, Loot Boost, Squared
+/p Join Some New Place 25% lb
+/p Join Some New Place 25% lb Merca, Resilient IV
+/p Join Some New Place 25% lb Merca, Resilient, Vigorous, Souvenir, Nobleboss, Weakboss, Generous, Skinhunter +2 more
+/p Join snake 25% lb
+/p Join snake 25% lb synd
+/p Join snake 25% lb synd souv court generous skinhunt squared
+/p Join shatts 25% lb
+/p Join shatts 25% lb synd
+/p Join shatts 25% lb synd souv court generous skinhunt squared
+/p Join halls 25% lb
+/p Join halls 25% lb synd
+/p Join halls 25% lb synd souv court generous skinhunt squared
+/p Join puppet 25% lb
+/p Join puppet 25% lb synd
+/p Join puppet 25% lb synd souv court generous skinhunt squared
+/p Join Some New Place 25% lb
+/p Join Some New Place 25% lb synd
+/p Join Some New Place 25% lb synd souv court generous skinhunt squared
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+null
+/p Join EUSW snake 25% lb
+/p Join EUSW snake 25% lb synd Resilient IV
+/p Join EUSW snake 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join EUSW shatts 25% lb
+/p Join EUSW shatts 25% lb synd Resilient IV
+/p Join EUSW shatts 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join EUSW halls 25% lb
+/p Join EUSW halls 25% lb synd Resilient IV
+/p Join EUSW halls 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join EUSW puppet 25% lb
+/p Join EUSW puppet 25% lb synd Resilient IV
+/p Join EUSW puppet 25% lb synd souv court generous skinhunt squared Resilient IV, Vigorous I, Weakboss III, Loot Boost II
+/p Join EUSW Some New Place 25% lb
+/p Join EUSW Some New Place 25% lb synd Resilient IV
+/p Join EUSW Some New Place 25% lb synd souv court generous skinhunt squared Resilient, Vigorous, Weakboss, Loot Boost
+USE
+USSW
+EUW2
+Asia
+Australia
+USMW2

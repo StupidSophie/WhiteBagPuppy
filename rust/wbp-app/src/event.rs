@@ -167,6 +167,37 @@ pub enum Event {
     },
     /// The UPE contest: what it did (scores, a new run, why something didn't count...).
     Upe(String),
+    /// You entered a dungeon (or /server said which server it's on): the callout's what's needed for it.
+    Dungeon {
+        account: Account,
+        map: String,
+        server: String,
+        here: crate::callout::Here,
+    },
+    /// You're in a new map: its first tick came (Java 2.34.80, for the dungeon sound).
+    LoadedIn {
+        account: Account,
+        map: String,
+    },
+    /// A realm event that alerts you was seen for the first time (Java's `onEvent`).
+    RealmEvent {
+        account: Account,
+        entry: wbp_core::realm_events::Entry,
+    },
+    /// The realm events seen so far, and the map you're in (for "Seen in this realm").
+    RealmEvents {
+        account: Account,
+        map: String,
+        entries: Vec<wbp_core::realm_events::Entry>,
+    },
+    /// A bag with an enchant your enchant alerts want (Java 2.34.63): its line, and the rule's sound. `quiet`: in a
+    /// quiet bag (its sound comes sooner, as it has none of its own).
+    EnchantWanted {
+        account: Account,
+        line: String,
+        sound: String,
+        quiet: bool,
+    },
     /// "Use the character I'm on now" was refused: the character isn't fresh (Java 2.34.68), for these reasons.
     UpeNotFresh(Vec<String>),
     /// The UPE character died: the run's final total.
@@ -253,6 +284,11 @@ impl Event {
             | Event::Me { account, .. }
             | Event::Proc { account, .. }
             | Event::QuietBag { account, .. }
+            | Event::EnchantWanted { account, .. }
+            | Event::RealmEvent { account, .. }
+            | Event::RealmEvents { account, .. }
+            | Event::Dungeon { account, .. }
+            | Event::LoadedIn { account, .. }
             | Event::Procs { account, .. } => Some(account.index),
             _ => None,
         }
@@ -297,6 +333,11 @@ impl Event {
             | Event::Proc { .. }
             | Event::Procs { .. }
             | Event::QuietBag { .. }
+            | Event::EnchantWanted { .. }
+            | Event::RealmEvent { .. }
+            | Event::RealmEvents { .. }
+            | Event::Dungeon { .. }
+            | Event::LoadedIn { .. }
             | Event::Saved(_) => return None,
             Event::Note(n) => n.clone(),
             Event::Playing { account, label } => {

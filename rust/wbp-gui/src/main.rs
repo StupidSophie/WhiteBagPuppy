@@ -10,9 +10,11 @@
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod alerts;
 mod app;
 mod app_icon;
 mod backgrounds;
+mod callout;
 mod chat_page;
 mod draw;
 mod fights;
@@ -25,10 +27,13 @@ mod pats;
 mod picture;
 mod proc_overlay;
 mod pup_art;
+mod realm_events;
 mod sidebar;
 mod sound;
+mod squeak;
 mod state;
 mod theme;
+mod toast;
 mod widgets;
 
 use std::path::PathBuf;

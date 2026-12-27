@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-use wbp_core::bags::{BagKind, BagTracker, Delivery};
+use wbp_core::bags::{BagDrop, BagKind, BagTracker, Delivery};
 use wbp_core::deaths;
 use wbp_core::enchant::Rarity;
 use wbp_core::players::{stat, Me, Players, Thing};
@@ -54,6 +54,15 @@ pub struct PostConfig {
     pub outbox: PathBuf,
     /// tell the guild's Biscuit who's on, for /online and the player pages ("online.on")
     pub online: bool,
+}
+
+/// Enchant alerts: the rules ("enchant.alerts") and whether a bag's post says so ("enchant.discord").
+#[derive(Debug, Clone, Default)]
+pub struct Alerts {
+    pub rules: Vec<wbp_core::enchant_alerts::Rule>,
+    pub discord: bool,
+    /// the realm events watched, and which ones alert you (events.properties)
+    pub events: wbp_core::realm_events::EventList,
 }
 
 /// [`PostConfig::min_rarity`]: only bags with a shiny item.
@@ -115,6 +124,17 @@ struct Pup {
     shiny: wbp_core::shiny::ShinyWatch,
     /// the game's last tick (you're in game while they come)
     last_tick: Option<i64>,
+    /// realm events seen (Java `EventTracker`)
+    events: wbp_core::realm_events::EventTracker,
+    /// the game server's address now, and where you are: which server, the place before (its address and when you
+    /// arrived, wall clock), whether it's the Nexus, the dungeon's modifiers, and a map waiting for its first tick
+    ip: String,
+    server: String,
+    last_map: Option<(String, i64)>,
+    area_nexus: bool,
+    area_realm: bool,
+    here: Option<crate::callout::Here>,
+    pending_load: Option<String>,
 }
 
 impl Pup {
@@ -141,6 +161,14 @@ impl Pup {
             procs_sent: (Vec::new(), i64::MIN, 0),
             shiny: wbp_core::shiny::ShinyWatch::new(),
             last_tick: None,
+            events: wbp_core::realm_events::EventTracker::new(),
+            ip: String::new(),
+            server: String::new(),
+            last_map: None,
+            area_nexus: false,
+            area_realm: false,
+            here: None,
+            pending_load: None,
         };
         let files = files.clone();
         p.players.is_player =
@@ -203,6 +231,10 @@ pub struct Engine {
     parked: Option<Posting>,
     /// deaths already posted (name -> when), so the same death isn't posted twice
     deaths_posted: HashMap<String, i64>,
+    /// enchant alerts (Java 2.34.63): the rules, and whether bag posts say so
+    alerts: Alerts,
+    /// what's been learned of the game's addresses (which server you're on)
+    servers_known: crate::servers::Servers,
     /// the /online reports (Java `GuildOnline`), shared with the posting thread that sends them
     online: Arc<Mutex<crate::online::Online>>,
     upe: Option<Upe>,
@@ -232,6 +264,8 @@ impl Engine {
             parked: None,
             deaths_posted: HashMap::new(),
             online: Arc::new(Mutex::new(crate::online::Online::new())),
+            alerts: Alerts::default(),
+            servers_known: crate::servers::Servers::new(None),
             upe: None,
             last_account: 0,
             data_dir: None,
@@ -249,6 +283,7 @@ impl Engine {
     /// Writes the files the Java pup keeps (`fights-log.txt`, `dps-log.txt`, `character-items.txt`, `deaths.txt`)
     /// in this folder, so both pups share them.
     pub fn set_data_dir(&mut self, dir: PathBuf) {
+        self.servers_known = crate::servers::Servers::new(Some(dir.clone()));
         self.data_dir = Some(dir);
     }
 
@@ -538,7 +573,12 @@ impl Engine {
                 Routed::Log(l) => self.note(format!("({l})")),
                 Routed::Packet {
                     account, packet, ..
-                } => self.handle(account, &packet, now),
+                } => {
+                    if let Some(p) = self.pups.get_mut(account) {
+                        p.ip = ip.clone();
+                    }
+                    self.handle(account, &packet, now)
+                }
             }
         }
         self.poll(now);
@@ -590,7 +630,171 @@ impl Engine {
         self.track_procs(a, p, now);
         self.handle_bags(a, p, now);
         self.track_shiny(a, p, now);
+        self.track_events(a, p, now);
+        self.track_place(a, p);
         self.snapshots(a, now, false);
+    }
+
+    /// Which server you're on, the dungeon's modifiers, and the dungeon callout (Java `Account`'s MapInfo and /server
+    /// handlers, 2.34.63-2.34.80): the window builds the call and copies it.
+    fn track_place(&mut self, a: usize, p: &Packet) {
+        let account = self.account(a);
+        let prefix = self.prefix(a);
+        match p {
+            Packet::MapInfo(m) => {
+                let wall = wall_ms();
+                let pup = &mut self.pups[a];
+                let area = pup.bags.map_name().to_string();
+                let (ip, was) = (pup.ip.clone(), pup.server.clone());
+                let recent = pup
+                    .last_map
+                    .as_ref()
+                    .is_some_and(|(_, at)| wall - at < 10 * 60_000);
+                // 2.34.79: only the realm itself is a realm (the game gives the Nexus and dungeons realm names too)
+                let nexus = area.eq_ignore_ascii_case("Nexus");
+                let realm = area.eq_ignore_ascii_case("Realm of the Mad God");
+                let server = self
+                    .servers_known
+                    .arrived(&ip, &was, recent, nexus, realm, wall);
+                let pup = &mut self.pups[a];
+                pup.server = server.clone();
+                pup.area_nexus = nexus;
+                pup.area_realm = realm;
+                pup.last_map = Some((ip, wall));
+                pup.pending_load = Some(area.clone());
+                let (mods, grade) = m.modifier_parts();
+                let lists: Vec<String> = mods
+                    .into_iter()
+                    .flatten()
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                let files = self.items.clone();
+                let here = crate::callout::Here::of(
+                    &area,
+                    &lists,
+                    grade.as_deref(),
+                    files.get().map(|g| &g.mods),
+                );
+                self.pups[a].here = Some(here.clone());
+                if !server.is_empty() && server != was {
+                    self.note(format!("{prefix}*sniffs the air* you're on {server}."));
+                }
+                if !here.mods.is_empty() {
+                    self.note(format!(
+                        "{prefix}*sniff sniff* {} mods: {}",
+                        here.map,
+                        here.diary()
+                    ));
+                }
+                if crate::callout::is_dungeon(&area) {
+                    self.emit(Event::Dungeon {
+                        account,
+                        map: area,
+                        server,
+                        here,
+                    });
+                }
+            }
+            Packet::NewTick(_) => {
+                // the first tick in a new map: you're in (2.34.80, for the dungeon sound)
+                if let Some(map) = self.pups[a].pending_load.take() {
+                    self.emit(Event::LoadedIn { account, map });
+                }
+            }
+            Packet::Text(t) => {
+                // 2.34.79: the game's reply when you type /server ("USWest4 Nexus") says your server for sure
+                let Some(said) =
+                    crate::servers::server_reply(&t.name, t.object_id, &t.recipient, &t.text)
+                else {
+                    return;
+                };
+                let pup = &self.pups[a];
+                let (ip, map) = (pup.ip.clone(), pup.bags.map_name().to_string());
+                let dungeon = !pup.area_nexus && !pup.area_realm && !map.is_empty();
+                let nexus = pup.area_nexus;
+                self.servers_known.told(&ip, &said, nexus, dungeon);
+                if said == self.pups[a].server {
+                    self.note(format!("{prefix}*nods* yep, you're on {said}."));
+                    return;
+                }
+                self.pups[a].server = said.clone();
+                self.note(format!(
+                    "{prefix}*sniffs the air* you're on {said} (the game says so)."
+                ));
+                if dungeon && crate::callout::is_dungeon(&map) {
+                    // the call for this dungeon, with the right server
+                    let here = self.pups[a].here.clone().unwrap_or_default();
+                    self.emit(Event::Dungeon {
+                        account,
+                        map,
+                        server: said,
+                        here,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// "[Account 2] " in the diary when more than one account is open.
+    fn prefix(&self, a: usize) -> String {
+        if self.pups.len() < 2 {
+            return String::new();
+        }
+        let label = self.router.accounts[a].label.clone().unwrap_or_default();
+        if label.is_empty() {
+            String::new()
+        } else {
+            format!("[{label}] ")
+        }
+    }
+
+    /// Realm events from what the game shows you (Java `EventTracker`): new ones that alert you go to the window,
+    /// and what's been seen in this realm when it changes.
+    fn track_events(&mut self, a: usize, p: &Packet, now: i64) {
+        struct Names<'a>(Option<&'a GameFiles>);
+        impl wbp_core::realm_events::Names for Names<'_> {
+            fn names(&self, t: i32) -> Vec<String> {
+                self.0
+                    .and_then(|g| g.items.object(t))
+                    .map(|o| vec![o.display.clone(), o.id_name.clone()])
+                    .unwrap_or_default()
+            }
+        }
+        let files = self.items.clone();
+        let names = Names(files.get());
+        let list = &self.alerts.events;
+        let pup = &mut self.pups[a];
+        let t = &mut pup.events;
+        match p {
+            Packet::MapInfo(m) => {
+                t.map_info(m, pup.bags.map_name());
+                t.changed = true;
+            }
+            Packet::Update(u) => t.update(u, list, &names, now),
+            Packet::QuestObjectId(q) => t.quest(q, list, &names, now),
+            Packet::Text(x) => t.text(x, list, now),
+            Packet::Notification(n) => t.notification(n, list, now),
+            Packet::GlobalNotification(g) => t.global(g, list, now),
+            _ => return,
+        }
+        let fresh = std::mem::take(&mut t.fresh);
+        let changed = std::mem::take(&mut t.changed);
+        let (map, entries) = (t.map.clone(), t.entries.clone());
+        let account = self.account(a);
+        for e in fresh
+            .into_iter()
+            .filter(|e| self.alerts.events.pings(&e.name))
+        {
+            self.emit(Event::RealmEvent { account, entry: e });
+        }
+        if changed {
+            self.emit(Event::RealmEvents {
+                account,
+                map,
+                entries,
+            });
+        }
     }
 
     /// Shiny gear for Biscuit (Java 2.34.75): a shiny you put on, and guildmates' in view (every 3 s), each once.
@@ -1278,6 +1482,41 @@ impl Engine {
             }));
     }
 
+    /// New enchant alerts.
+    pub fn set_alerts(&mut self, a: Alerts) {
+        self.alerts = a;
+    }
+
+    /// The first enchant in this bag your enchant alerts want.
+    fn wanted(&self, d: &BagDrop, items: &[ItemLine]) -> Option<wbp_core::enchant_alerts::Match> {
+        if self.alerts.rules.is_empty() {
+            return None;
+        }
+        let files = self.items.get()?;
+        let class_slots: Vec<Vec<i32>> = files
+            .items
+            .class_types()
+            .into_iter()
+            .filter_map(|c| files.items.object(c)?.slot_types.clone())
+            .map(|s| s.split(',').filter_map(|v| v.trim().parse().ok()).collect())
+            .collect();
+        let named: Vec<(i32, String)> = items
+            .iter()
+            .map(|i| (i.id, i.name.clone().unwrap_or_else(|| i.id.to_string())))
+            .collect();
+        wbp_core::enchant_alerts::match_bag(
+            &self.alerts.rules,
+            &named,
+            &d.item_enchants(),
+            &files.enchant_names,
+            |id| {
+                files.items.object(id).map_or(0, |o| {
+                    wbp_core::enchant_alerts::kind_of_slot(o.slot(), &class_slots)
+                })
+            },
+        )
+    }
+
     /// The /pup/online address, when this pup tells Biscuit who's on.
     fn online_url(&self) -> Option<String> {
         let p = self.posting.as_ref().filter(|p| p.cfg.online)?;
@@ -1744,9 +1983,17 @@ impl Engine {
             p.saved.clone(),
         );
         let shoot = p.cfg.screenshot;
+        let enchant_discord = self.alerts.discord;
         let job = move |poster: &wbp_post::send::Poster| {
             let dropped_at = drop.seen_ms / 1000;
-            let extras = wbp_post::message::Extras::default();
+            let extras = wbp_post::message::Extras {
+                detail: drop
+                    .enchant_alert
+                    .as_ref()
+                    .filter(|_| enchant_discord)
+                    .map(|l| format!("\u{2728} **Enchant you wanted:** {l}")),
+                ..Default::default()
+            };
             // the game as it is now, straight after the bag
             let shot = if shoot {
                 match wbp_post::shot::capture() {
@@ -2161,6 +2408,50 @@ impl Engine {
                     }
                 );
                 self.emit(Event::Note(line));
+            }
+            // a shiny in any bag: said in the diary (Java's `host.shiny`)
+            let shinies: Vec<&str> = items
+                .iter()
+                .filter(|i| i.shiny)
+                .map(|i| i.name.as_deref().unwrap_or("an item"))
+                .collect();
+            if !shinies.is_empty() {
+                let map = if d.drop.map_name.is_empty() {
+                    "?"
+                } else {
+                    d.drop.map_name.as_str()
+                };
+                self.emit(Event::Note(format!(
+                    "*sparkly zoomies* SHINY! {} in {map}!",
+                    shinies.join(", ")
+                )));
+            }
+            // an enchant you wanted (Java 2.34.63)
+            let wanted = self.wanted(&d.drop, &items);
+            if let Some(m) = &wanted {
+                let line = m.line();
+                let shown = match &d.drop.quiet {
+                    Some(q) => format!(
+                        "*sniff sniff* an enchant you wanted: {line} (in a {} bag{})",
+                        q.to_lowercase(),
+                        if d.drop.map_name.is_empty() {
+                            String::new()
+                        } else {
+                            format!(", {}", d.drop.map_name)
+                        }
+                    ),
+                    None => format!("*ears perk up* an enchant you wanted: {line}!"),
+                };
+                self.emit(Event::Note(shown));
+                self.emit(Event::EnchantWanted {
+                    account,
+                    line: line.clone(),
+                    sound: m.rule.sound.clone(),
+                    quiet: d.drop.quiet.is_some(),
+                });
+                if d.drop.quiet.is_none() {
+                    d.drop.enchant_alert = Some(line);
+                }
             }
             if d.drop.quiet.is_some() {
                 // not posted, logged or counted: only looked inside
