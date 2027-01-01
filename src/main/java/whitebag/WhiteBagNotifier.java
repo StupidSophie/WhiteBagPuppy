@@ -1278,7 +1278,7 @@ public class WhiteBagNotifier {
         StringBuilder c = new StringBuilder();
         if (test) c.append("-# A test post: deaths will look like this.\n");
         c.append("**Oh no!!** **").append(name).append("** died <t:").append(System.currentTimeMillis() / 1000).append(":R>");
-        if (killer != null && !killer.isEmpty()) c.append("\n**Murdered** by: ").append(killer);
+        if (killer != null && !killer.isEmpty()) c.append("\n**Killed** by: ").append(killer);
         if (baseFame >= 0 || totalFame > 0) {
             c.append("\n");
             if (baseFame >= 0) c.append("**Base Fame**: ").append(baseFame);
