@@ -23,7 +23,7 @@ final class UpdateCheck {
      * This build's version (never shown to users). Bump it for every release, and tag the GitHub release
      * the same: 1.0, 1.1, 1.2...
      */
-    static final String VERSION = "3.2";
+    static final String VERSION = "3.3";
 
     /**
      * What a version is called: from 3.1 on, "V1", "V2" ... (3.1 is V1, 3.2 is V2, a test build 3.1.4 is V1.4). The
