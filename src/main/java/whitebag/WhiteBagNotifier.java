@@ -2053,7 +2053,7 @@ public class WhiteBagNotifier {
         section(home, widgetsBox, 2);
         // accent colour (restarts, like dark mode)
         section(home, new Pixel.Heading("proc cooldowns", 2), 26);
-        Pixel.Check procOn = new Pixel.Check("Show proc cooldowns (Protective Matrix, Amulet of Restoration, Coral Juice Refinery)", procOverlay.isOn());
+        Pixel.Check procOn = new Pixel.Check("Show proc cooldowns (Protective Matrix, Amulet of Restoration, Coral Juice Refinery, Miniature Alien Generator)", procOverlay.isOn());
         procOn.addActionListener(e -> procOverlay.setOn(procOn.isSelected()));
         procOverlay.onClosed = () -> SwingUtilities.invokeLater(() -> procOn.setSelected(false));
         section(home, procOn, 6);
@@ -2065,7 +2065,7 @@ public class WhiteBagNotifier {
         section(home, procHide, 4);
         // 2.34.70: each item on its own: show it, its proc sound, its ready sound (sounds to pick: Alerts > Sounds)
         Object[][] procItems = {{ProcWatch.Family.MATRIX, "Protective Matrix"}, {ProcWatch.Family.AMULET, "Amulet of Restoration"},
-                {ProcWatch.Family.REFINERY, "Coral Juice Refinery"}};
+                {ProcWatch.Family.REFINERY, "Coral Juice Refinery"}, {ProcWatch.Family.ALIEN, "Miniature Alien Generator"}};
         for (Object[] it : procItems) {
             ProcWatch.Family f = (ProcWatch.Family) it[0];
             JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -2076,7 +2076,7 @@ public class WhiteBagNotifier {
                 saveSettings();
             });
             line.add(show);
-            if (!f.used) {   // the refinery has no proc sound: you press it yourself
+            if (!f.used) {   // the refinery and the alien generator have no proc sound: you press them yourself
                 Pixel.Check ps = new Pixel.Check("Proc sound", procSetting(settings, "proc.sound", f));
                 ps.addActionListener(e -> {
                     settings.setProperty("proc.sound." + f.name(), String.valueOf(ps.isSelected()));
@@ -2096,7 +2096,7 @@ public class WhiteBagNotifier {
             line.add(rs);
             section(home, line, 4);
         }
-        section(home, Pixel.note("Pick each item's sounds on Alerts > Sounds, or add your own, like proc-matrix.wav or proc-ready-refinery.wav."), 4);
+        section(home, Pixel.note("Pick each item's sounds on Alerts > Sounds, or add your own, like proc-matrix.wav, proc-ready-refinery.wav or proc-ready-alien.wav."), 4);
         section(home, Pixel.note("Ready sounds don't play when a new area resets the Matrix or amulet."), 2);
         section(home, new Pixel.Heading("look and sounds", 2), 26);
         // the name the pup goes by (window, taskbar, tray, notifications, its own pages and its Discord posts)

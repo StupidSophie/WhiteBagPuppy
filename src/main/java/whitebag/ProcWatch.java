@@ -22,6 +22,8 @@ import java.util.List;
  *   <li>Amulet of Restoration (Soul Concentration): below 20% HP you get Invulnerable (and 120 HP back).</li>
  *   <li>2.34.70: Coral Juice Refinery, an endless drink with a 15 second cooldown: it starts when you drink from it
  *   (your game says which item you used). Taking a portal doesn't reset this one.</li>
+ *   <li>Miniature Alien Generator, a quick slot item you can use again and again, with a 45 second cooldown (its
+ *   Cooldown in equip.xml): it works like the refinery, started when you use it and kept through portals.</li>
  * </ul>
  * Each version is its own item in the game, so the sprite and the cooldown come from the item you wear. The cooldown
  * is read from the game files (the longest one the item lists), with the known numbers as a fallback. Cooldowns are
@@ -33,7 +35,9 @@ final class ProcWatch {
     enum Family {
         MATRIX("Protective Matrix", 180, 0.50, false),
         AMULET("Amulet of Restoration", 1800, 0.20, false),
-        REFINERY("Coral Juice Refinery", 15, 0, true);
+        REFINERY("Coral Juice Refinery", 15, 0, true),
+        // "Miniature Alien Generator" (the patch notes also called it "Miniaturized")
+        ALIEN("Alien Generator", 45, 0, true);
 
         final String nameHas;
         final int fallbackSeconds;
