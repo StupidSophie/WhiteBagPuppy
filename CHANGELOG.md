@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## V2
+
+- **Death posts say "Killed by":** the line naming what killed a character now reads **Killed** by instead of **Murdered** by.
+
 ## V1
 
 - **New version names:** White Bag Puppy now goes by **V1**, **V2** and so on. (Behind the scenes V1 is 3.1, so pups on 2.34.80 still update to it by themselves.)
