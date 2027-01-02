@@ -2655,6 +2655,8 @@ public final class AllTests {
         expect(UpdateCheck.isNewer("3.1", "2.34.80"), "pups on 2.34.80 see V1 as newer");
         expect(UpdateCheck.isNewer("3.1", "2.34.80.11"), "and so do the test builds");
         expect(UpdateCheck.isNewer("3.2", "3.1"), "V2 is newer than V1");
+        expectEq("V3", UpdateCheck.name("3.3"), "3.3 is V3");
+        expect(UpdateCheck.isNewer("3.3", "3.2"), "V3 is newer than V2");
         expect(UpdateCheck.isNewer("3.10", "3.9"), "V10 is newer than V9");
         expect(!UpdateCheck.isNewer("3.1", "3.1"), "not newer than itself");
         expect(UpdateCheck.name().startsWith("V"), "this pup is shown as a V version");
