@@ -64,6 +64,7 @@ public final class AllTests {
         realmHoundFixes();
         upeFreshCharacter();
         refineryCooldown();
+        alienGeneratorCooldown();
         fameCountsFromTheGame();
         guardedShare();
         blastSkips();
@@ -216,6 +217,77 @@ public final class AllTests {
             expectEq("Bark", SoundsPanel.saved(picked, "proc-amulet"), "a sound picked for Matrix or amulet carries over");
             picked.setProperty(SoundsPanel.KEY + "proc-amulet", "Howl");
             expectEq("Howl", SoundsPanel.saved(picked, "proc-amulet"), "until the amulet gets its own");
+        } finally {
+            ProcWatch.clock = oldClock;
+            ProcWatch.store = oldStore;
+            ProcWatch.onReady = oldReady;
+            ProcWatch.onProc = oldProc;
+        }
+    }
+
+    /** The Miniature Alien Generator: used from a quick slot again and again, 45 seconds apart, like the refinery. */
+    static void alienGeneratorCooldown() throws Exception {
+        System.out.println("Miniature Alien Generator");
+        expectEq(ProcWatch.Family.ALIEN, ProcWatch.familyOf("Miniature Alien Generator"), "the alien generator has its own row");
+        expectEq(ProcWatch.Family.ALIEN, ProcWatch.familyOf("Miniaturized Alien Generator"), "the patch notes' name too");
+        expectEq(ProcWatch.Family.REFINERY, ProcWatch.familyOf("Coral Juice Refinery"), "the refinery is still the refinery");
+        expect(ProcWatch.Family.ALIEN.used, "started by using it");
+        // the game's own entry (equip.xml, 0xbc24) says 45 seconds
+        String xml = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("wbp.repo", "."), "equip.xml")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        int at = xml.indexOf("<Object collectionIcon=\"100\" id=\"Miniature Alien Generator\"");
+        expect(at >= 0, "equip.xml has the alien generator");
+        String one = xml.substring(at, xml.indexOf("</Object>", at) + "</Object>".length());
+        org.w3c.dom.Element item = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(new java.io.ByteArrayInputStream(one.getBytes(java.nio.charset.StandardCharsets.UTF_8))).getDocumentElement();
+        expectEq("0xbc24", item.getAttribute("type"), "its item type");
+        expectEq(45, ProcWatch.longestCooldown(item), "45 seconds in the game files");
+        long[] now = {9_000_000L};
+        java.util.function.LongSupplier oldClock = ProcWatch.clock;
+        ProcWatch.Store oldStore = ProcWatch.store;
+        java.util.function.Consumer<ProcWatch.Family> oldReady = ProcWatch.onReady, oldProc = ProcWatch.onProc;
+        ProcWatch.clock = () -> now[0];
+        ProcWatch.store = new ProcWatch.MemoryStore();
+        try {
+            java.util.Map<Integer, String> names = new java.util.HashMap<>();
+            names.put(0xbc24, "Miniature Alien Generator");
+            names.put(901, "Coral Juice Refinery");
+            ProcWatch w = new ProcWatch(() -> "acct.a");
+            w.names = id -> names.getOrDefault(id, "");
+            w.cooldowns = (id, f) -> f.fallbackSeconds;
+            java.util.List<ProcWatch.Family> procs = new java.util.ArrayList<>(), ready = new java.util.ArrayList<>();
+            ProcWatch.onProc = procs::add;
+            ProcWatch.onReady = ready::add;
+            expectEq(0, w.rows().size(), "nothing to show before you carry or use it");
+            packets.outgoing.UseItemPacket use = new packets.outgoing.UseItemPacket();
+            use.slotObject = new packets.data.SlotObjectData();
+            use.slotObject.objectType = 0xbc24;
+            w.onUseItem(use);
+            expectEq(1, w.rows().size(), "using it shows it");
+            expectEq(ProcWatch.Family.ALIEN, w.rows().get(0).family, "on its own row");
+            expectEq(45_000L, w.rows().get(0).leftMs(now[0]), "45 seconds");
+            expectEq(0, procs.size(), "no proc sound: you pressed it yourself");
+            now[0] += 2_000;
+            w.used(901);
+            expectEq("[REFINERY, ALIEN]", String.valueOf(w.rows().stream().map(r -> r.family).collect(java.util.stream.Collectors.toList())),
+                    "the refinery runs beside it");
+            java.util.function.Supplier<ProcWatch.Row> alien = () -> w.rows().stream().filter(r -> r.family == ProcWatch.Family.ALIEN).findFirst().get();
+            now[0] += 13_000;
+            w.used(0xbc24);
+            expectEq(30_000L, alien.get().leftMs(now[0]), "using it again while cooling doesn't restart it");
+            w.areaChanged();
+            expectEq(30_000L, alien.get().leftMs(now[0]), "a portal doesn't reset it");
+            now[0] += 2_001;
+            w.onNewTick(new packets.incoming.NewTickPacket());
+            w.read(new packets.data.StatData[0], true);
+            expectEq("[REFINERY]", ready.toString(), "the refinery is ready first");
+            now[0] += 28_000;
+            w.read(new packets.data.StatData[0], true);
+            expectEq(true, alien.get().ready(now[0]), "ready after 45 seconds");
+            expectEq("[REFINERY, ALIEN]", ready.toString(), "its own ready sound, once");
+            w.read(new packets.data.StatData[0], true);
+            expectEq(2, ready.size(), "not told twice");
+            expectEq("proc-ready-alien", Squeak.procId(ProcWatch.Family.ALIEN, true), "its ready sound file name");
         } finally {
             ProcWatch.clock = oldClock;
             ProcWatch.store = oldStore;
@@ -2657,6 +2729,8 @@ public final class AllTests {
         expect(UpdateCheck.isNewer("3.2", "3.1"), "V2 is newer than V1");
         expectEq("V3", UpdateCheck.name("3.3"), "3.3 is V3");
         expect(UpdateCheck.isNewer("3.3", "3.2"), "V3 is newer than V2");
+        expectEq("V4", UpdateCheck.name("3.4"), "3.4 is V4");
+        expect(UpdateCheck.isNewer("3.4", "3.3"), "V4 is newer than V3");
         expect(UpdateCheck.isNewer("3.10", "3.9"), "V10 is newer than V9");
         expect(!UpdateCheck.isNewer("3.1", "3.1"), "not newer than itself");
         expect(UpdateCheck.name().startsWith("V"), "this pup is shown as a V version");

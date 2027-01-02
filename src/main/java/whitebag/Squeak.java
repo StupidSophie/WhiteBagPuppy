@@ -226,7 +226,8 @@ final class Squeak {
         if (playNamed("proc")) return;
         switch (f) {
             case AMULET: playAsync(pcm(bell(523, 0.1), bell(659, 0.1), bell(784, 0.1), bell(1047, 0.35)), true); break;
-            case REFINERY: playAsync(pcm(bell(988, 0.06), bell(1319, 0.2)), true); break;
+            case REFINERY:
+            case ALIEN: playAsync(pcm(bell(988, 0.06), bell(1319, 0.2)), true); break;   // you press these yourself, so not heard
             default: playAsync(pcm(bell(784, 0.08), bell(1175, 0.08), bell(1568, 0.3)), true);
         }
     }
@@ -239,6 +240,7 @@ final class Squeak {
         switch (f) {
             case AMULET: playAsync(pcm(bell(880, 0.14), bell(1175, 0.14), bell(880, 0.4)), true); break;
             case REFINERY: playAsync(pcm(bell(1568, 0.08), bell(1976, 0.08), bell(2349, 0.25)), true); break;
+            case ALIEN: playAsync(pcm(bell(1047, 0.07), bell(1568, 0.07), bell(1245, 0.07), bell(1865, 0.3)), true); break;
             default: playAsync(pcm(bell(1319, 0.14), bell(1047, 0.4)), true);
         }
     }
@@ -401,7 +403,7 @@ final class Squeak {
                     + "  boosted-white.wav, boosted-red.wav, boosted-orange.wav, boosted-gold.wav, boosted-egg.wav, boosted-blue.wav, boosted-cyan.wav\r\n\r\n"
                     + "Special alerts: divine.wav for a Divine item drop, shiny.wav for a shiny item, danger.wav for danger,\r\n"
                     + "proc-matrix.wav / proc-amulet.wav when your Protective Matrix or Amulet of Restoration procs,\r\n"
-                    + "proc-ready-matrix.wav / proc-ready-amulet.wav / proc-ready-refinery.wav when one is ready again\r\n"
+                    + "proc-ready-matrix.wav / proc-ready-amulet.wav / proc-ready-refinery.wav / proc-ready-alien.wav when one is ready again\r\n"
                     + "(proc.wav and proc-ready.wav still work for all of them),\r\n"
                     + "chat-ping.wav when someone says your name in chat, enchant.wav for enchant alerts set to a built-in sound.\r\n"
                     + (Features.REALM_FEEDS

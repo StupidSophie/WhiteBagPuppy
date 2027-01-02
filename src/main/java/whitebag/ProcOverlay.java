@@ -362,7 +362,8 @@ final class ProcOverlay {
                     g.setFont(Cute.font(Font.PLAIN, 11));
                     g.setColor(MUTED);
                     String sub = r.family == ProcWatch.Family.AMULET ? "Soul Concentration"
-                            : r.family == ProcWatch.Family.REFINERY ? "Heals HP and MP" : "Invulnerable when low";
+                            : r.family == ProcWatch.Family.REFINERY ? "Heals HP and MP"
+                            : r.family == ProcWatch.Family.ALIEN ? "+24 ATT, fading" : "Invulnerable when low";
                     if (!ready) sub = ago(now - r.procAt);
                     if (shiny) sub = "Shiny · " + sub;
                     g.drawString(fit(g, sub, maxText), tx, y + 33);

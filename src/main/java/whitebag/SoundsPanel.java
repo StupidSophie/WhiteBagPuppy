@@ -20,7 +20,8 @@ final class SoundsPanel extends JPanel {
             {"dungeon", "Loading into a dungeon", 0},
             {"proc-matrix", "Protective Matrix procs", 0}, {"proc-ready-matrix", "Protective Matrix ready again", 0},
             {"proc-amulet", "Amulet of Restoration procs", 0}, {"proc-ready-amulet", "Amulet of Restoration ready again", 0},
-            {"proc-ready-refinery", "Coral Juice Refinery ready again", 0}};
+            {"proc-ready-refinery", "Coral Juice Refinery ready again", 0},
+            {"proc-ready-alien", "Miniature Alien Generator ready again", 0}};
 
     /** Saved as alertsound.&lt;id&gt; ("sound.&lt;bag&gt;" is already the bag's sound on or off, on Home). */
     static final String KEY = "alertsound.";
@@ -126,6 +127,7 @@ final class SoundsPanel extends JPanel {
                 case "proc-ready-matrix": Squeak.playProcReady(ProcWatch.Family.MATRIX); break;
                 case "proc-ready-amulet": Squeak.playProcReady(ProcWatch.Family.AMULET); break;
                 case "proc-ready-refinery": Squeak.playProcReady(ProcWatch.Family.REFINERY); break;
+                case "proc-ready-alien": Squeak.playProcReady(ProcWatch.Family.ALIEN); break;
                 default:
                     for (BagType t : BagType.values()) {
                         if (t == LootStats.colour(t) && Squeak.bagId(t).equals(id)) {
