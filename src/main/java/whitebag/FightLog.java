@@ -104,6 +104,18 @@ final class FightLog {
             o.addProperty("th", b.takenHits);
         }
         if (b.hasGuard) o.addProperty("guard", true);
+        if (b.hasSkip) {
+            o.addProperty("skip", true);
+            JsonArray w = new JsonArray();
+            for (double[] s : b.skips) {
+                JsonArray a = new JsonArray();
+                a.add(Math.round(s[0] * 10) / 10.0);
+                a.add(Math.round(s[1] * 10) / 10.0);
+                a.add((long) s[2]);
+                w.add(a);
+            }
+            o.add("bsw", w);
+        }
         if (b.keys != null && !b.keys.isEmpty()) o.addProperty("keys", b.keys);
         if (b.keyMap != null && !b.keyMap.isEmpty()) {
             JsonObject km = new JsonObject();
@@ -146,6 +158,10 @@ final class FightLog {
                 j.addProperty("gh", r.guardHits);
                 j.addProperty("gdm", r.guardDmg);
             }
+            if (r.skipHits > 0 || r.skipDmg > 0) {
+                j.addProperty("sh", r.skipHits);
+                j.addProperty("sdm", r.skipDmg);
+            }
             rows.add(j);
         }
         o.add("rows", rows);
@@ -187,6 +203,10 @@ final class FightLog {
                     r.guardHits = j.get("gh").getAsLong();
                     r.guardDmg = j.get("gdm").getAsLong();
                 }
+                if (j.has("sh")) {
+                    r.skipHits = j.get("sh").getAsLong();
+                    r.skipDmg = j.get("sdm").getAsLong();
+                }
                 rows.add(r);
             }
             DpsTracker.Board b = new DpsTracker.Board(o.get("title").getAsString(), o.get("maxHp").getAsInt(),
@@ -200,6 +220,11 @@ final class FightLog {
                 b.takenHits = o.get("th").getAsLong();
             }
             b.hasGuard = o.has("guard");
+            b.hasSkip = o.has("skip");
+            if (o.has("bsw")) for (JsonElement el : o.getAsJsonArray("bsw")) {
+                JsonArray a = el.getAsJsonArray();
+                b.skips.add(new double[]{a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble()});
+            }
             if (o.has("keys")) b.keys = o.get("keys").getAsString();
             if (o.has("km")) for (java.util.Map.Entry<String, JsonElement> e : o.getAsJsonObject("km").entrySet()) b.keyMap.put(e.getKey(), e.getValue().getAsString());
             if (o.has("et")) b.enemyType = o.get("et").getAsInt();

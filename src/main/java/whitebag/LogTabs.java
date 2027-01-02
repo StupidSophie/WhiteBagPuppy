@@ -786,10 +786,12 @@ final class LogTabs {
                 if (b.keys != null && !b.keys.isEmpty()) sb.append(b.keys).append('\n');
                 String moments = BoardView.momentsText(b);
                 if (!moments.isEmpty()) sb.append("Moments: ").append(moments).append('\n');
+                if (b.hasSkip) sb.append(BoardView.skipLine(b)).append('\n');
                 int rank = 1;
                 for (DpsTracker.Row r : b.rows) {
                     sb.append(String.format(Locale.ROOT, "%2d. %-18s %9s  %5.1f%%  %s dps%s%n", rank++, r.name, shortNum(r.damage), r.percent, shortNum((long) r.dps),
                             (r.guardHits > 0 ? "  (" + r.guardHits + " guarded hits, " + shortNum(r.guardDmg) + ")" : "")
+                                    + (r.skipHits > 0 ? "  (" + r.skipHits + " blast skip hits, " + shortNum(r.skipDmg) + ")" : "")
                                     + (r.takenHits > 0 ? "  took " + shortNum(r.takenDmg) + " in " + r.takenHits + " hits" : "")
                                     + (r.goneMs > 0 ? (r.died ? "  [died]" : "  [left]") : "")
                                     + (r.gear != null ? "  " + gearText(r.gear) : "")));
@@ -920,6 +922,8 @@ final class LogTabs {
             c.takenDmg = b.takenDmg;
             c.takenHits = b.takenHits;
             c.hasGuard = b.hasGuard;
+            c.hasSkip = b.hasSkip;
+            c.skips = b.skips;
             c.endMs = b.endMs;
             c.keys = b.keys;
             c.keyMap = b.keyMap;
@@ -1245,15 +1249,21 @@ final class LogTabs {
             showKeys = !keyKinds.isEmpty() && b.keyMap != null && !b.keyMap.isEmpty();
             // moments: most guarded hits, least and most damage taken (only players who stayed the whole fight count
             // for damage taken: someone who left after ten seconds took little because they weren't there)
-            DpsTracker.Row guard = null, least = null, most = null;
+            DpsTracker.Row guard = null, skip = null, least = null, most = null;
             for (DpsTracker.Row r : src().rows) {   // the Top 10 picture: from everyone in the fight
                 if (DpsTracker.UNKNOWN.equals(r.name)) continue;
                 if (r.guardDmg > 0 && (guard == null || r.guardDmg > guard.guardDmg)) guard = r;
+                if ((r.skipDmg > 0 || r.skipHits > 0) && (skip == null || r.skipDmg > skip.skipDmg
+                        || (r.skipDmg == skip.skipDmg && r.skipHits > skip.skipHits))) skip = r;
                 if (r.takenDmg < 0 || r.goneMs > 0) continue;
                 if (least == null || r.takenDmg < least.takenDmg) least = r;
                 if (most == null || r.takenDmg > most.takenDmg) most = r;
             }
             if (guard != null) moments.add(new String[]{"G", guard.name, shortNum(guard.guardDmg), String.valueOf(src().rows.indexOf(guard))});
+            // hard mode Archmage: how many blast skips there were, and who shot him most while the party held fire
+            if (src().hasSkip) moments.add(new String[]{"S", "", skipsText(src()), ""});
+            if (skip != null) moments.add(new String[]{"B", skip.name, shortNum(skip.skipDmg) + " in " + skip.skipHits + (skip.skipHits == 1 ? " hit" : " hits"),
+                    String.valueOf(src().rows.indexOf(skip))});
             if (least != null && most != null && least != most) {
                 moments.add(new String[]{"L", least.name, shortNum(least.takenDmg) + takenHits(least), String.valueOf(src().rows.indexOf(least))});
                 moments.add(new String[]{"M", most.name, shortNum(most.takenDmg) + takenHits(most), String.valueOf(src().rows.indexOf(most))});
@@ -1282,10 +1292,35 @@ final class LogTabs {
             StringBuilder sb = new StringBuilder();
             for (String[] m : new BoardView(b, false).moments) {
                 if (sb.length() > 0) sb.append("  ·  ");
-                sb.append("G".equals(m[0]) ? "most guarded hits " : "L".equals(m[0]) ? "least damage taken " : "most damage taken ")
+                if ("S".equals(m[0])) {
+                    sb.append("blast skips ").append(m[2]);
+                    continue;
+                }
+                sb.append("G".equals(m[0]) ? "most guarded hits " : "B".equals(m[0]) ? "most hits in blast skips " : "L".equals(m[0]) ? "least damage taken " : "most damage taken ")
                         .append(m[1]).append(' ').append(m[2]);
             }
             return sb.toString();
+        }
+
+        /** "1 skip, 19s" or "No skips" (a blast skip: a generator has the wrong element, so the party holds fire). */
+        static String skipsText(DpsTracker.Board b) {
+            int n = b.skipCount();
+            if (n == 0) return "none seen";
+            return n + (n == 1 ? " skip, " : " skips, ") + duration(b.skipSeconds());
+        }
+
+        /** "Blast skips: 1 skip, 19s  ·  15 hits for 450 during them  ·  0.15% of his HP", for Copy results. */
+        static String skipLine(DpsTracker.Board b) {
+            long hits = 0, dmg = 0;
+            for (DpsTracker.Row r : b.rows) {
+                hits += r.skipHits;
+                dmg += r.skipDmg;
+            }
+            StringBuilder t = new StringBuilder("Blast skips: ").append(skipsText(b)).append("  ·  ");
+            if (hits == 0) t.append("nobody hit him during them");
+            else t.append(String.format(Locale.ROOT, "%,d %s for %,d during them", hits, hits == 1 ? "hit" : "hits", dmg));
+            if (dmg > 0 && b.maxHp > 0) t.append("  ·  ").append(pct(100.0 * dmg / b.maxHp)).append(" of his HP");
+            return t.toString();
         }
 
         private static String takenHits(DpsTracker.Row r) {
@@ -1325,9 +1360,10 @@ final class LogTabs {
         private List<String[]> momentPills() {
             List<String[]> out = new ArrayList<>();
             for (String[] m : moments) {
-                String col = "G".equals(m[0]) ? "D63F7E" : "L".equals(m[0]) ? "2FA88F" : "C2185B";
-                String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
-                out.add(new String[]{m[0], head, m[1] + " · " + m[2], col, "", "", m[3]});
+                String col = "G".equals(m[0]) ? "D63F7E" : "S".equals(m[0]) ? "6A4BD6" : "B".equals(m[0]) ? "D9822B" : "L".equals(m[0]) ? "2FA88F" : "C2185B";
+                String head = "G".equals(m[0]) ? "MOST GUARDED HITS" : "S".equals(m[0]) ? "BLAST SKIPS" : "B".equals(m[0]) ? "MOST HITS IN BLAST SKIPS"
+                        : "L".equals(m[0]) ? "LEAST DAMAGE TAKEN" : "MOST DAMAGE TAKEN";
+                out.add(new String[]{m[0], head, m[1].isEmpty() ? m[2] : m[1] + " · " + m[2], col, "", "", m[3]});
             }
             return out;
         }
@@ -1402,6 +1438,7 @@ final class LogTabs {
                 int end = pill(g, x, py, new Color(Integer.parseInt(p[3], 16)), p[0], p[1], p[2], "1".equals(p[5]), who, idx, p[4].isEmpty() ? -1 : Integer.parseInt(p[4], 16));
                 // the "most guarded hits" pill: hover its words for that player's share (the picture keeps its class)
                 if ("G".equals(p[0]) && who != null) boxes.add(new int[]{x + 36, py + 4, end - 8 - x - 36, 38, GUARD_BOX, idx, -1});
+                if ("B".equals(p[0]) && who != null) boxes.add(new int[]{x + 36, py + 4, end - 8 - x - 36, 38, SKIP_BOX, idx, -1});
             }
         }
 
@@ -1417,6 +1454,19 @@ final class LogTabs {
 
         /** 2.34.75: a box (in {@link #boxes}) over a player's guarded damage, for its tooltip. */
         static final int GUARD_BOX = Integer.MIN_VALUE;
+        /** The same over a player's damage during the Archmage's blast skips. */
+        static final int SKIP_BOX = Integer.MIN_VALUE + 1;
+
+        /** The hover on a player's blast skip damage: their hits while the party held fire, and that share of his HP. */
+        static String skipShare(DpsTracker.Board b, DpsTracker.Row r) {
+            StringBuilder t = new StringBuilder("<html><b>").append(esc(r.name)).append("</b><br>");
+            if (r.skipHits <= 0 && r.skipDmg <= 0) return t.append("No hits during the blast skips</html>").toString();
+            t.append(String.format(Locale.ROOT, "%,d %s during the blast skips", r.skipHits, r.skipHits == 1 ? "hit" : "hits"));
+            if (r.hits > 0) t.append(String.format(Locale.ROOT, " out of %,d hits (<b>%s</b>)", r.hits, pct(100.0 * r.skipHits / r.hits)));
+            t.append(String.format(Locale.ROOT, "<br>%,d damage while a generator had the wrong element", r.skipDmg));
+            if (b.maxHp > 0) t.append(String.format(Locale.ROOT, " (<b>%s</b> of his %s HP)", pct(100.0 * r.skipDmg / b.maxHp), shortNum(b.maxHp)));
+            return t.append("</html>").toString();
+        }
 
         /**
          * The hover on a player's guarded damage, kept plain: their guarded hits (and what share of all their hits that
@@ -1446,6 +1496,7 @@ final class LogTabs {
         private String detail(int[] bx) {
             DpsTracker.Row r = bx[5] >= 0 && bx[5] < b.rows.size() ? b.rows.get(bx[5]) : null;
             if (bx[4] == GUARD_BOX) return r == null ? null : guardShare(b, r);
+            if (bx[4] == SKIP_BOX) return r == null ? null : skipShare(b, r);
             if (bx[4] < 0) {
                 String cls = AboutMe.objectName(-bx[4], "");
                 String skin = r != null && r.skin > 0 ? AboutMe.objectName(r.skin, "") : "";
@@ -1862,7 +1913,9 @@ final class LogTabs {
         // ------------------------------------------------------------------------------------------------ table
 
         private void drawTable(Graphics2D g, int w, int y) {
-            boolean guard = b.hasGuard;
+            // the boss mechanic's column: Oryx 3's guarded hits, or the hard mode Archmage's blast skips
+            boolean skip = !b.hasGuard && b.hasSkip;
+            boolean guard = b.hasGuard || skip;
             boolean narrow = w < 900;
             // columns from the right
             int xGuard = w - 12, xTaken = guard ? xGuard - 90 : xGuard, xDps = narrow ? xTaken : xTaken - 120,
@@ -1894,7 +1947,7 @@ final class LogTabs {
                 rightText(g, hf, "DPS", xDps, hy);
                 rightText(g, hf, "TAKEN", xTaken, hy);
             }
-            if (guard) rightText(g, hf, "GUARDED", xGuard, hy);
+            if (guard) rightText(g, hf, skip ? "BLAST SKIP" : "GUARDED", xGuard, hy);
             long topDmg = b.rows.isEmpty() ? 0 : b.rows.get(0).damage;
             int ry = y + HEADS;
             Color[] medal = {gold(), silver(), bronze()};
@@ -1975,8 +2028,10 @@ final class LogTabs {
                 if (guard) {
                     g.setFont(Cute.font(Font.PLAIN, 13));
                     g.setColor(amber());
-                    rightText(g, g.getFontMetrics(), r.guardHits > 0 ? String.format(Locale.ROOT, "%,d", r.guardDmg) : "–", xGuard, cy + 5);
-                    boxes.add(new int[]{xGuard - 86, cy - ROWH / 2, 98, ROWH, GUARD_BOX, i, -1}); // 2.34.75: hover for their share
+                    String part = skip ? (r.skipHits > 0 || r.skipDmg > 0 ? String.format(Locale.ROOT, "%,d", r.skipDmg) : "–")
+                            : r.guardHits > 0 ? String.format(Locale.ROOT, "%,d", r.guardDmg) : "–";
+                    rightText(g, g.getFontMetrics(), part, xGuard, cy + 5);
+                    boxes.add(new int[]{xGuard - 86, cy - ROWH / 2, 98, ROWH, skip ? SKIP_BOX : GUARD_BOX, i, -1}); // 2.34.75: hover for their share
                 }
                 g.setComposite(AlphaComposite.SrcOver);
             }

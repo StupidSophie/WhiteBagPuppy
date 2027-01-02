@@ -66,6 +66,7 @@ public final class AllTests {
         refineryCooldown();
         fameCountsFromTheGame();
         guardedShare();
+        blastSkips();
         sharedDpsDamage();
         exaltationMasteryDamage();
         weaponEnchantmentDamage();
@@ -282,6 +283,122 @@ public final class AllTests {
         st = new tomato.realmshark.RealmCharacterStats();
         st.decode(java.util.Base64.getUrlEncoder().encodeToString(o.toByteArray()));
         expect(st.completionCounts() == null, "leftovers that don't fit the new stats aren't trusted");
+    }
+
+    private static packets.data.StatData st(int type, int v) {
+        packets.data.StatData d = new packets.data.StatData();
+        d.statTypeNum = type;
+        d.statValue = v;
+        return d;
+    }
+
+    private static packets.incoming.NewTickPacket status(int id, packets.data.StatData... stats) {
+        packets.incoming.NewTickPacket t = new packets.incoming.NewTickPacket();
+        packets.data.ObjectStatusData s = new packets.data.ObjectStatusData();
+        s.objectId = id;
+        s.stats = stats;
+        t.status = new packets.data.ObjectStatusData[]{s};
+        return t;
+    }
+
+    private static packets.incoming.DamagePacket hit(int target, int from, int dmg) {
+        packets.incoming.DamagePacket d = new packets.incoming.DamagePacket();
+        d.targetId = target;
+        d.objectId = from;
+        d.damageAmount = dmg;
+        return d;
+    }
+
+    /**
+     * Hard mode Archmage's blast skips (as Rust Puppy counts them): two fire and two ice have to be sealed, so while
+     * every open generator has the element two sealed ones already have, the party holds fire. Hits on him while he
+     * can be hurt then are counted, shown in a BLAST SKIP column and the Moments, and saved with the fight.
+     */
+    static void blastSkips() {
+        System.out.println("Blast skips");
+        boolean[] f = {true, false}, i = {false, false}, sf = {true, true}, si = {false, true};
+        java.util.function.Function<boolean[][], Boolean> skip = g -> DpsTracker.blastSkip(java.util.Arrays.asList(g));
+        expect(skip.apply(new boolean[][]{sf, si, sf, f}), "fire, ice and fire sealed, the last one fire: a blast skip");
+        expect(!skip.apply(new boolean[][]{sf, si, sf, i}), "once it turns ice it can be sealed");
+        expect(skip.apply(new boolean[][]{sf, sf, f, f}), "two fire sealed and both open ones fire: a blast skip");
+        expect(!skip.apply(new boolean[][]{sf, sf, f, i}), "one of them ice: that one can be sealed");
+        expect(!skip.apply(new boolean[][]{f, f, f, f}), "nothing sealed yet: never");
+        expect(!skip.apply(new boolean[][]{sf, sf, f}), "three generators (normal mode): never");
+        expect(!skip.apply(new boolean[][]{sf, si, sf, si}), "all sealed: over");
+        expectEq(null, DpsTracker.element(101_504_734), "the sealing pose has no element");
+        expect(DpsTracker.element(DpsTracker.GEN_SEALED_ICE)[1] && !DpsTracker.element(DpsTracker.GEN_SEALED_ICE)[0], "sealed ice");
+
+        // a run: the Archmage, a player called Bob, and the four generators
+        long[] now = {1_000_000};
+        java.util.function.LongSupplier was = DpsTracker.clock;
+        DpsTracker.clock = () -> now[0];
+        try {
+            DpsTracker t = new DpsTracker(() -> { });
+            packets.incoming.MapInfoPacket m = new packets.incoming.MapInfoPacket();
+            m.name = "The Shatters";
+            m.displayName = "The Shatters";
+            t.onMapInfo(m);
+            int nox = 500, bob = 600, anim = 125, cond = 29, hpStat = 1;
+            t.onUpdate(TestKit.object(nox, DpsTracker.ARCHMAGE, st(0, 300_000), st(hpStat, 300_000), st(cond, 0x0100_0000)));
+            packets.data.StatData acct = new packets.data.StatData();
+            acct.statTypeNum = 38;
+            acct.stringStatValue = "123";
+            packets.data.StatData name = new packets.data.StatData();
+            name.statTypeNum = 31;
+            name.stringStatValue = "Bob";
+            t.onUpdate(TestKit.object(bob, 782, acct, name));
+            int[] poses = {DpsTracker.GEN_SEALED_FIRE, DpsTracker.GEN_SEALED_ICE, DpsTracker.GEN_SEALED_FIRE, DpsTracker.GEN_ICE};
+            for (int k = 0; k < 4; k++) t.onUpdate(TestKit.object(700 + k, DpsTracker.GENERATORS[k], st(anim, poses[k])));
+            // he can be hurt, the last generator is ice: a normal hit
+            t.onNewTick(status(nox, st(cond, 0), st(hpStat, 300_000)));
+            t.onDamage(hit(nox, bob, 1000));
+            t.onNewTick(status(nox, st(hpStat, 299_000)));
+            // it turns fire: a blast skip; Bob shoots anyway, twice
+            now[0] += 1000;
+            t.onNewTick(status(703, st(anim, DpsTracker.GEN_FIRE)));
+            t.onDamage(hit(nox, bob, 30));
+            t.onDamage(hit(nox, bob, 30));
+            now[0] += 500;
+            t.onNewTick(status(nox, st(hpStat, 298_940)));
+            // 19 seconds later he closes (Invulnerable): the skip ends, and a hit then doesn't count
+            now[0] += 18_500;
+            t.onNewTick(status(nox, st(cond, 0x0100_0000)));
+            t.onDamage(hit(nox, bob, 500));
+            DpsTracker.Run run = t.runs().get(0);
+            DpsTracker.Board b = null;
+            for (DpsTracker.Board x : t.boards(run)) if (x.enemyType == DpsTracker.ARCHMAGE) b = x;
+            expect(b != null && b.hasSkip, "the Archmage's board shows blast skips");
+            expectEq(1, b.skipCount(), "one blast skip");
+            expect(Math.abs(b.skipSeconds() - 19.0) < 0.01, "of 19 seconds: " + b.skipSeconds());
+            expectEq(60.0, b.skips.get(0)[2], "he lost 60 HP in it");
+            DpsTracker.Row r = b.rows.get(0);
+            expectEq(2L, r.skipHits, "Bob's two hits during it");
+            expectEq(60L, r.skipDmg, "for 60");
+            expectEq(false, b.hasGuard, "not guarded hits");
+            expectEq("Blast skips: 1 skip, 19s  ·  2 hits for 60 during them  ·  0.02% of his HP", LogTabs.BoardView.skipLine(b), "the line in Copy results");
+            String mo = LogTabs.BoardView.momentsText(b);
+            expect(mo.contains("blast skips 1 skip, 19s") && mo.contains("most hits in blast skips Bob 60 in 2 hits"), "the Moments: " + mo);
+            String hover = LogTabs.BoardView.skipShare(b, r);
+            expect(hover.contains("2 hits during the blast skips out of 4 hits") && hover.contains("60 damage while a generator had the wrong element"), "the hover: " + hover);
+            DpsTracker.Board whole = null;
+            for (DpsTracker.Board x : t.boards(run)) if (x.kind == DpsTracker.Kind.WHOLE_RUN) whole = x;
+            expect(whole != null && whole.hasSkip && whole.rows.get(0).skipHits == 2, "the whole run counts them too");
+            // saved with the fight and read back
+            FightLog.Fight saved = new FightLog.Fight();
+            saved.at = 1;
+            saved.map = "The Shatters";
+            saved.account = "acct";
+            saved.board = b;
+            FightLog.Fight back = FightLog.parse(FightLog.line(saved));
+            expect(back != null && back.board.hasSkip, "kept in the fight history");
+            expectEq(1, back.board.skipCount(), "with its blast skip");
+            expectEq(60L, back.board.rows.get(0).skipDmg, "and Bob's part");
+            // normal mode's three generators, or the Archmage's picture in Top 10: still there
+            DpsTracker.Board pic = LogTabs.FightCard.pictureBoard(b, true);
+            expect(pic.hasSkip && pic.skipCount() == 1, "the picture keeps them");
+        } finally {
+            DpsTracker.clock = was;
+        }
     }
 
     /** 2.34.75: hovering a player's guarded damage shows their share of the team's guarded hits and damage. */
