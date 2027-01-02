@@ -3,6 +3,10 @@
 What's new in each version of White Bag Puppy, newest first.
 Download the latest from [Releases](../../releases/latest).
 
+## V4
+
+- **Miniature Alien Generator on the proc cooldowns:** it shows how long until you can use it again (45 seconds), with its own ready sound. Turn it on under proc cooldowns on Home.
+
 ## V3
 
 - **Blast skips on hard mode Shatters:** Nox's board and picture show who hit him during blast skips, in a **BLAST SKIP** column and the Moments.
