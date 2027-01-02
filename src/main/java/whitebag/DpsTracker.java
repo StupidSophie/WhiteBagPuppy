@@ -44,6 +44,45 @@ public class DpsTracker {
     private static final int MAX_HP_STAT = 0, HP_STAT = 1, NAME_STAT = 31, ACCOUNT_ID_STAT = 38, ANIMATION_STAT = 125;
     /** Oryx 3 and his "guarded" animations (from Puppy): hits during these are guarded hits. */
     private static final int ORYX_3 = 45363, ORYX_GUARD = -935464302, ORYX_GUARD_EXALTED = -918686683;
+    /**
+     * Hard mode Shatters' blast skips (like Rust Puppy): the Twilight Archmage's four Magi-Generators have to be sealed
+     * as two fire and two ice, and pushing him to his next phase seals one. While every generator still open has the
+     * element two sealed ones already have, the party holds fire until one changes. Hits on him while he can be hurt
+     * during such a stretch are counted. Read from a hard mode recording (Jan 2027): a generator's element is its
+     * pose (animation stat), sealed ones have a pose of their own; he can be hurt when none of Invulnerable, the bit
+     * he holds before and after a stagger, or Armored (the finale) is set. Nox the Wild Shadow keeps his type.
+     */
+    static final int ARCHMAGE = 29021, ARCHMAGE_CLOSED = 0x0100_0000 | 0x0080_0000 | 0x0200_0000;
+    static final int[] GENERATORS = {33054, 33055, 33056, 33057};
+    static final int GEN_FIRE = -1_623_217_234, GEN_ICE = 591_208_177, GEN_SEALED_FIRE = 60_525_151, GEN_SEALED_ICE = -1_257_870_570;
+
+    /** A generator's element from its pose: {fire, sealed}, or null while it shows neither (the sealing itself). */
+    static boolean[] element(int pose) {
+        switch (pose) {
+            case GEN_FIRE: return new boolean[]{true, false};
+            case GEN_ICE: return new boolean[]{false, false};
+            case GEN_SEALED_FIRE: return new boolean[]{true, true};
+            case GEN_SEALED_ICE: return new boolean[]{false, true};
+            default: return null;
+        }
+    }
+
+    /**
+     * Whether it's a blast skip: all four generators seen, and every one still open has the element two sealed ones
+     * already have, so sealing any of them now would break two fire and two ice.
+     */
+    static boolean blastSkip(java.util.Collection<boolean[]> gens) {
+        if (gens.size() < 4) return false;
+        int fireSealed = 0, iceSealed = 0, open = 0;
+        boolean allWrong = true;
+        for (boolean[] g : gens) if (g[1]) { if (g[0]) fireSealed++; else iceSealed++; }
+        for (boolean[] g : gens) {
+            if (g[1]) continue;
+            open++;
+            if ((g[0] ? fireSealed : iceSealed) < 2) allWrong = false;
+        }
+        return open > 0 && allWrong;
+    }
     static final String YOU = "\u0000you";
     static final String UNKNOWN = "Other / unknown";
 
@@ -75,25 +114,52 @@ public class DpsTracker {
         /** Your damage worked out hit by hit, and how many hits that covers. */
         long myCalc, myGuardCalc;
         int myCalcHits;
+        /** The Archmage's blast skips: hits by player {hits, damage}, and yours, like the guarded ones. */
+        final Map<String, long[]> skipped = new LinkedHashMap<>();
+        long skipHpLost;
+        int mySkipHits;
+        long mySkipCalc;
+        /** His blast skips while he could be hurt: {started, ended, HP he lost} (ms). */
+        final List<long[]> skipWindows = new ArrayList<>();
 
         /** Guarded hits per player, with your own damage worked out like the rest of yours. */
         Map<String, long[]> guardedByName() {
+            return partByName(guarded, guardHpLost, myGuardHits, myGuardCalc, false);
+        }
+
+        /** Hits during the Archmage's blast skips per player (none for any other enemy). */
+        Map<String, long[]> skippedByName() {
+            if (enemyType != ARCHMAGE) return new LinkedHashMap<>();
+            return partByName(skipped, skipHpLost, mySkipHits, mySkipCalc, true);
+        }
+
+        /** Whether its board shows blast skips: the Archmage, with a skip seen or a hit during one. */
+        boolean hasSkip() {
+            return enemyType == ARCHMAGE && (!skipWindows.isEmpty() || !skipped.isEmpty() || mySkipHits > 0);
+        }
+
+        /**
+         * Some of the fight's hits by player: other players' from the server's numbers, yours from your shots.
+         * {@code orHealth}: when none of your shots in it could be worked out (no game files for your weapon), yours
+         * is the health he lost in it that nobody else's explains, as with no shots worked out at all.
+         */
+        private Map<String, long[]> partByName(Map<String, long[]> reportedBy, long hpLostThen, int myHitsThen, long myCalcThen, boolean orHealth) {
             Map<String, long[]> out = new LinkedHashMap<>();
             long reported = 0;
-            for (Map.Entry<String, long[]> e : guarded.entrySet()) {
+            for (Map.Entry<String, long[]> e : reportedBy.entrySet()) {
                 out.put(e.getKey(), e.getValue().clone());
                 reported += e.getValue()[1];
             }
-            if (myCalcHits > 0) {
-                if (myGuardCalc > 0 || myGuardHits > 0) {
+            if (myCalcHits > 0 && !(orHealth && myCalcThen == 0)) {
+                if (myCalcThen > 0 || myHitsThen > 0) {
                     long[] y = out.computeIfAbsent(YOU, k -> new long[2]);
-                    y[0] += myGuardHits;
-                    y[1] += myGuardCalc;
+                    y[0] += myHitsThen;
+                    y[1] += myCalcThen;
                 }
-            } else if (myGuardHits > 0) {
-                long mine = Math.max(0, guardHpLost - reported);
+            } else if (myHitsThen > 0) {
+                long mine = Math.max(0, hpLostThen - reported);
                 long[] y = out.computeIfAbsent(YOU, k -> new long[2]);
-                y[0] += myGuardHits;
+                y[0] += myHitsThen;
                 y[1] += mine;
             }
             return out;
@@ -168,6 +234,8 @@ public class DpsTracker {
         public final double dps;
         /** Guarded hits and their damage (Oryx 3), 0 if none. */
         public long guardHits, guardDmg;
+        /** Hits and damage during the hard mode Archmage's blast skips, 0 if none. */
+        public long skipHits, skipDmg;
         /** 2.34.74: how many hits they landed in all, or -1 if not known (fights saved before 2.34.74). */
         public long hits = -1;
         /** Damage this player took during the fight, and how many hits (-1 if unknown). */
@@ -205,6 +273,21 @@ public class DpsTracker {
         public long takenDmg = -1, takenHits = -1;
         /** True if anyone landed guarded hits. */
         public boolean hasGuard;
+        /** True for the hard mode Archmage once a blast skip was seen (or anyone hit him in one). */
+        public boolean hasSkip;
+        /** His blast skips while he could be hurt: {seconds into the fight, how long, HP he lost}. */
+        public List<double[]> skips = new ArrayList<>();
+
+        /** How many blast skips, and how long they lasted in all (seconds). */
+        public int skipCount() {
+            return skips.size();
+        }
+
+        public double skipSeconds() {
+            double s = 0;
+            for (double[] w : skips) s += w[1];
+            return s;
+        }
         public final String title;
         public final int maxHp;
         public final double seconds;
@@ -370,15 +453,18 @@ public class DpsTracker {
             if (!any && kind == Kind.OTHER && f.maxHp < BOSS_HP) return null;
             Map<String, Long> by = f.byName();
             Map<String, long[]> guard = f.guardedByName();
-            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, f.firstHitMs, f.lastHitMs, f.killed, java.util.Collections.singletonList(f)));
+            Map<String, long[]> skip = f.skippedByName();
+            Board b = new Board(f.enemyName, f.maxHp, f.seconds(), f.killed, t, rows(by, t, f.seconds(), guard, skip, f.firstHitMs, f.lastHitMs, f.killed, java.util.Collections.singletonList(f)));
             b.enemyType = f.enemyType;
             b.map = mapName == null ? "" : mapName;
             b.kind = kind;
             b.hasGuard = !guard.isEmpty();
+            b.hasSkip = f.hasSkip();
+            b.skips = windows(f.skipWindows, f.firstHitMs);
             for (Row r : b.rows) {
                 // your own hits come from your shots (the server doesn't send damage packets for them)
                 long n = r.you ? Math.max(f.myHits, f.hitCount.getOrDefault(YOU, 0L)) : f.hitCount.getOrDefault(r.name, 0L);
-                if (n > 0) r.hits = Math.max(n, r.guardHits);
+                if (n > 0) r.hits = Math.max(n, Math.max(r.guardHits, r.skipHits));
             }
             long[] tk = takenBetween(f.firstHitMs, f.lastHitMs);
             b.takenDmg = tk[0];
@@ -402,7 +488,9 @@ public class DpsTracker {
         private List<Board> boardsWithoutKeys() {
             List<Board> out = new ArrayList<>();
             Map<String, Long> all = new LinkedHashMap<>();
-            Map<String, long[]> allGuard = new LinkedHashMap<>();
+            Map<String, long[]> allGuard = new LinkedHashMap<>(), allSkip = new LinkedHashMap<>();
+            List<long[]> allWindows = new ArrayList<>();
+            boolean anySkip = false;
             long allTotal = 0;
             long first = Long.MAX_VALUE, last = 0;
             List<Fight> sorted = new ArrayList<>(fights);
@@ -418,6 +506,13 @@ public class DpsTracker {
                     a[0] += e.getValue()[0];
                     a[1] += e.getValue()[1];
                 }
+                for (Map.Entry<String, long[]> e : f.skippedByName().entrySet()) {
+                    long[] a = allSkip.computeIfAbsent(e.getKey(), k -> new long[2]);
+                    a[0] += e.getValue()[0];
+                    a[1] += e.getValue()[1];
+                }
+                anySkip |= f.hasSkip();
+                allWindows.addAll(f.skipWindows);
                 allTotal += t;
                 first = Math.min(first, f.firstHitMs);
                 last = Math.max(last, f.lastHitMs);
@@ -426,9 +521,11 @@ public class DpsTracker {
             }
             if (allTotal > 0) {
                 double secs = Math.max(1, (last - first) / 1000.0);
-                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, Long.MIN_VALUE, Long.MAX_VALUE, false, fights));
+                Board whole = new Board("Whole run (every enemy)", 0, secs, false, allTotal, rows(all, allTotal, secs, allGuard, allSkip, Long.MIN_VALUE, Long.MAX_VALUE, false, fights));
                 whole.kind = Kind.WHOLE_RUN;
                 whole.hasGuard = !allGuard.isEmpty();
+                whole.hasSkip = anySkip;
+                whole.skips = windows(allWindows, first);
                 long[] tk = takenBetween(Long.MIN_VALUE, Long.MAX_VALUE);
                 whole.takenDmg = tk[0];
                 whole.takenHits = tk[1];
@@ -437,7 +534,14 @@ public class DpsTracker {
             return out;
         }
 
-        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, long from, long to, boolean killed, Iterable<Fight> in) {
+        /** Blast skip windows timed from {@code from} (ms): {seconds in, how long, HP lost}. */
+        private static List<double[]> windows(List<long[]> w, long from) {
+            List<double[]> out = new ArrayList<>();
+            for (long[] a : w) out.add(new double[]{Math.max(0, (a[0] - from) / 1000.0), (a[1] - a[0]) / 1000.0, a[2]});
+            return out;
+        }
+
+        private List<Row> rows(Map<String, Long> byName, long total, double secs, Map<String, long[]> guard, Map<String, long[]> skip, long from, long to, boolean killed, Iterable<Fight> in) {
             List<Row> rows = new ArrayList<>();
             for (Map.Entry<String, Long> e : byName.entrySet()) {
                 if (e.getValue() <= 0) continue;
@@ -448,6 +552,11 @@ public class DpsTracker {
                 if (gd != null) {
                     r.guardHits = gd[0];
                     r.guardDmg = gd[1];
+                }
+                long[] sd = skip.get(e.getKey());
+                if (sd != null) {
+                    r.skipHits = sd[0];
+                    r.skipDmg = sd[1];
                 }
                 if (!UNKNOWN.equals(e.getKey())) {
                     long[] tk = takenBy(e.getKey(), from, to);
@@ -528,6 +637,11 @@ public class DpsTracker {
     private EnchantXml.Bonus myWeaponEnchantBonus = new EnchantXml.Bonus();
     /** Enemy id -> {defense, condition, new condition}. */
     private final Map<Integer, int[]> enemyDef = new HashMap<>();
+    /** The Archmage's generators in view: id -> {fire, sealed} (from their poses); all the generator ids seen. */
+    private final Map<Integer, boolean[]> generators = new LinkedHashMap<>();
+    private final java.util.Set<Integer> generatorIds = new java.util.HashSet<>();
+    /** The Archmage in a blast skip while he can be hurt: id -> {since, HP then, lowest HP since}. */
+    private final Map<Integer, long[]> skipSince = new HashMap<>();
     /** Your shots by bullet id -> {damage before defense, armor piercing}. */
     private final Map<Integer, int[]> shots = new LinkedHashMap<Integer, int[]>(1024, 0.75f, false) {
         @Override protected boolean removeEldestEntry(Map.Entry<Integer, int[]> e) {
@@ -698,6 +812,48 @@ public class DpsTracker {
         if (current != null) current.hitTimes.add(clock.getAsLong());
     }
 
+    /** A generator coming into view ({@code type}: its object type, or null for a later status), and its element. */
+    private void generatorPose(int id, Integer type, StatData[] stats) {
+        if (type != null) {
+            boolean gen = false;
+            for (int g : GENERATORS) gen |= g == type;
+            if (!gen) return;
+            generatorIds.add(id);
+        } else if (!generatorIds.contains(id)) return;
+        int pose = intStat(stats, ANIMATION_STAT, Integer.MIN_VALUE);
+        boolean[] g = pose == Integer.MIN_VALUE ? null : element(pose);
+        if (g != null) generators.put(id, g);
+    }
+
+    /** The Archmage without any of the conditions that keep him from being hurt, during a blast skip. */
+    private boolean skipping(int enemyId) {
+        int[] e = enemies.get(enemyId);
+        if (e == null || e[0] != ARCHMAGE) return false;
+        int[] d = enemyDef.get(enemyId);
+        return d != null && (d[1] & ARCHMAGE_CLOSED) == 0 && blastSkip(generators.values());
+    }
+
+    /**
+     * One blast skip starts when he can be hurt during a blast skip and ends when either stops, with the HP he lost
+     * in it; one under a second with nothing lost is left out.
+     */
+    private void skipTick(int id, long now) {
+        int[] e = enemies.get(id);
+        if (e == null) return;
+        long hp = e[2];
+        long[] open = skipSince.get(id);
+        if (skipping(id)) {
+            if (open == null) skipSince.put(id, new long[]{now, hp, hp});
+            else open[2] = Math.min(open[2], hp);
+        } else if (open != null) {
+            skipSince.remove(id);
+            long lost = Math.max(0, open[1] - Math.min(open[2], hp));
+            if (lost == 0 && now - open[0] < 1000) return;
+            Fight f = fights.get(id);
+            if (f != null) f.skipWindows.add(new long[]{open[0], now, lost});
+        }
+    }
+
     private boolean guarded(int enemyId) {
         int[] e = enemies.get(enemyId);
         if (e == null || e[0] != ORYX_3) return false;
@@ -780,6 +936,9 @@ public class DpsTracker {
         rng = new Rng(p.seed);
         shots.clear();
         enemyDef.clear();
+        generators.clear();
+        generatorIds.clear();
+        skipSince.clear();
         notifyListener();
     }
 
@@ -863,6 +1022,7 @@ public class DpsTracker {
             for (ObjectData o : p.newObjects) {
                 if (o.status == null) continue;
                 int id = o.status.objectId;
+                generatorPose(id, o.objectType, o.status.stats);
                 if (isPlayer(o.objectType, o.status.stats)) {
                     String n = cleanName(stringStat(o.status.stats, NAME_STAT));
                     if (n != null) {
@@ -923,6 +1083,7 @@ public class DpsTracker {
         long now = clock.getAsLong();
         boolean changed = false;
         for (ObjectStatusData s : p.status) {
+            generatorPose(s.objectId, null, s.stats);
             String n = playerNames.containsKey(s.objectId) ? cleanName(stringStat(s.stats, NAME_STAT)) : null;
             if (n != null) {
                 playerNames.put(s.objectId, n);
@@ -941,6 +1102,8 @@ public class DpsTracker {
             int[] e = enemies.get(s.objectId);
             if (e == null) continue;
             if (s.pos != null) enemyPos.put(s.objectId, new float[]{s.pos.x, s.pos.y});
+            // the Archmage's health lost in the tick that ends a blast skip was lost during it
+            boolean wasSkipping = skipping(s.objectId);
             readEnemyStats(s.objectId, s.stats);
             int an = intStat(s.stats, ANIMATION_STAT, Integer.MIN_VALUE);
             if (an != Integer.MIN_VALUE) animation.put(s.objectId, an);
@@ -954,6 +1117,7 @@ public class DpsTracker {
                 if (f.hp >= 0 && hp < f.hp) {
                     f.hpLost += f.hp - hp;
                     if (guarded(s.objectId)) f.guardHpLost += f.hp - hp;
+                    if (wasSkipping || skipping(s.objectId)) f.skipHpLost += f.hp - hp;
                     f.touch(now);
                     changed = true;
                 }
@@ -961,6 +1125,9 @@ public class DpsTracker {
             }
             e[2] = hp;
         }
+        // the Archmage after his generators' and his own changes this tick
+        for (Map.Entry<Integer, int[]> en : new ArrayList<>(enemies.entrySet()))
+            if (en.getValue()[0] == ARCHMAGE) skipTick(en.getKey(), now);
         if (changed) notifyListener();
     }
 
@@ -988,6 +1155,11 @@ public class DpsTracker {
             g[0]++;
             g[1] += p.damageAmount;
         }
+        if (skipping(p.targetId)) {
+            long[] g = f.skipped.computeIfAbsent(who, k -> new long[2]);
+            g[0]++;
+            g[1] += p.damageAmount;
+        }
         notifyListener();
     }
 
@@ -996,8 +1168,9 @@ public class DpsTracker {
         Fight f = fight(p.targetId);
         if (f == null) return;
         f.myHits++;
-        boolean guard = guarded(p.targetId);
+        boolean guard = guarded(p.targetId), skip = skipping(p.targetId);
         if (guard) f.myGuardHits++;
+        if (skip) f.mySkipHits++;
         int[] shot = p.shooterID == myId || myId == -1 ? findShot(p.bulletId) : null;
         if (shot != null) {
             int[] d = enemyDef.getOrDefault(p.targetId, new int[3]);
@@ -1006,6 +1179,7 @@ public class DpsTracker {
             f.myCalcHits++;
             creditKit(f, YOU, dmg);
             if (guard) f.myGuardCalc += dmg;
+            if (skip) f.mySkipCalc += dmg;
             notifyListener();
         }
         else creditKit(f, YOU, 1);   // a shot that couldn't be worked out still says what you hit with

@@ -5,6 +5,8 @@ Download the latest from [Releases](../../releases/latest).
 
 ## V2
 
+- **Blast skips on hard mode Shatters:** the Archmage (Nox the Wild Shadow) needs two fire and two ice generators sealed. When a generator still open has the wrong element, the party holds fire until it changes. The pup now counts each player's hits on him while he can be hurt during those blast skips: a **BLAST SKIP** column on his board and picture, **Blast skips** (how many, how long) and **Most hits in blast skips** in the Moments, and the same in Copy results and your fight history. Hover a player's number for their share.
+
 - **Death posts say "Killed by":** the line naming what killed a character now reads **Killed** by instead of **Murdered** by.
 
 ## V1
